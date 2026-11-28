@@ -96,7 +96,7 @@ class AppGraph(val app: Application) {
     val editor: HomeEditor by lazy { HomeEditor(layout, shortcuts, settings, widgets = widgets) }
 
     /** The one widget host, its views and the widgets' system calls, shared by home and the panel (spec §6.6). */
-    val widgets: WidgetHost by lazy { WidgetHost(app, catalog, scope, ::homeCellSize) }
+    val widgets: WidgetHost by lazy { WidgetHost(app, catalog, scope, ::homeCellSize) { layout.geometry.value?.grid } }
 
     /** The size of one home cell now, in dp, from home's measured grid area; null until home has measured itself. */
     fun homeCellSize(): CellSize? {

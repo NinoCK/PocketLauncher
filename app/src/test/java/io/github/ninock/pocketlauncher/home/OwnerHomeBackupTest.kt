@@ -16,6 +16,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Assert.fail
 import org.junit.Rule
 import org.junit.Test
+import io.github.ninock.pocketlauncher.widgets.WidgetHost
 import org.junit.rules.TemporaryFolder
 import java.io.File
 
@@ -164,6 +165,43 @@ class OwnerHomeBackupTest {
         assertEquals(setOf("hidden.today"), owner.hidden)
         assertEquals(setOf("hidden.today"), File(dir, "test-owner-hidden.txt").readLines().toSet())
         assertTrue(home.putHiddens.isEmpty())
+    }
+
+    private fun hold(dir: File) = File(dir, WidgetHost.SWEEP_HOLD_FILE)
+
+    @Test fun theWidgetSweepIsHeld_fromTheBackupUntilTheOwnersHomeIsBack() = runBlocking {
+        val dir = tmp.newFolder()
+        val home = FakeHome(owners, setOf("hidden.owner"))
+        val backup = OwnerHomeBackup(dir, home)
+        val owner = backup.backUp()
+        assertTrue("held while a test layout may be stored", hold(dir).exists())
+        home.layoutStores = false
+        assertFalse(backup.restore(owner))
+        assertTrue("still held: the owner's home isn't back", hold(dir).exists())
+        home.layoutStores = true
+        assertTrue(backup.restore(owner))
+        assertFalse(hold(dir).exists())
+    }
+
+    @Test fun aDeadRun_leavesTheSweepHeld_untilALaterRunPutsTheOwnersHomeBack() {
+        val dir = tmp.newFolder()
+        deadRun(dir)
+        assertTrue(hold(dir).exists())
+        // The next run can't put the leftover back: the hold stays.
+        val stuck = FakeHome(testLayout, emptySet()).apply { layoutStores = false }
+        try {
+            runBlocking { OwnerHomeBackup(dir, stuck).backUp() }
+            fail("the setup must fail")
+        } catch (_: LeftOverBackupException) {
+        }
+        assertTrue(hold(dir).exists())
+        // A run that can: held through its test, released at its end.
+        val home = FakeHome(testLayout, emptySet())
+        val backup = OwnerHomeBackup(dir, home)
+        val owner = runBlocking { backup.backUp() }
+        assertTrue(hold(dir).exists())
+        assertTrue(runBlocking { backup.restore(owner) })
+        assertFalse(hold(dir).exists())
     }
 
     @Test fun aRestoreThatFails_keepsTheBackupForTheNextRun() = runBlocking {

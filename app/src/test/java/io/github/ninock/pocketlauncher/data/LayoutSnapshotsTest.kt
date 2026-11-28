@@ -9,12 +9,15 @@ import io.github.ninock.pocketlauncher.core.layout.Layout
 import io.github.ninock.pocketlauncher.core.layout.LayoutItem
 import io.github.ninock.pocketlauncher.core.layout.Page
 import io.github.ninock.pocketlauncher.core.layout.Span
+import io.github.ninock.pocketlauncher.core.panel.PanelCard
+import io.github.ninock.pocketlauncher.core.panel.PanelCardKind
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
+import java.io.File
 
 class LayoutSnapshotsTest {
     @get:Rule val tmp = TemporaryFolder()
@@ -39,6 +42,38 @@ class LayoutSnapshotsTest {
         val snapshots = LayoutSnapshots(tmp.newFolder())
         snapshots.write(rich)
         assertEquals(rich, snapshots.newest())
+    }
+
+    @Test fun panelCards_roundTrip_andOlderSnapshotsHaveNone() {
+        val dir = tmp.newFolder()
+        val snapshots = LayoutSnapshots(dir, clock = { 1_000 })
+        val cards = listOf(PanelCard("c", PanelCardKind.WIDGET, widgetId = 9, widgetProvider = "a/a.W", heightDp = 180, position = 0))
+        snapshots.write(layoutWith(1), cards)
+        assertEquals(LayoutSnapshot(layoutWith(1), cards), snapshots.newestSnapshot())
+        // A snapshot written before cards were kept: they are unknown, not empty.
+        val old = """{"version":1,"takenAt":5000,"pages":[{"id":"p1","position":0}],"items":[]}"""
+        File(dir, "layout-5000.json").writeText(old)
+        assertNull(snapshots.newestSnapshot()!!.panelCards)
+    }
+
+    @Test fun widgetIds_coverEveryRetainedSnapshot_andAreUnknownWhenOneIsDamaged() {
+        var now = 1_000L
+        val dir = tmp.newFolder()
+        val snapshots = LayoutSnapshots(dir, clock = { now })
+        fun widgetLayout(id: Int) = Layout(
+            listOf(Page("p1", 0)),
+            listOf(LayoutItem("w$id", ItemKind.WIDGET, Container.Page("p1"), Cell(0, 0), Span(2, 2), target = ItemTarget.widget(id, "a/a.W", 0))),
+        )
+        snapshots.write(widgetLayout(41))
+        now += 1_000
+        snapshots.write(widgetLayout(42), listOf(PanelCard("c", PanelCardKind.WIDGET, widgetId = 43)))
+        assertEquals(setOf(41, 42, 43), snapshots.widgetIds())
+        File(dir, "layout-9999.json").writeText("{ damaged")
+        assertNull(snapshots.widgetIds())
+    }
+
+    @Test fun widgetIds_ofNoSnapshots_isEmpty() {
+        assertEquals(emptySet<Int>(), LayoutSnapshots(tmp.newFolder()).widgetIds())
     }
 
     @Test fun keepsTheNewestFive() {

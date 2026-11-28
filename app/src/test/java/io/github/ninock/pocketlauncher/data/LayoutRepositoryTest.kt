@@ -100,6 +100,70 @@ class LayoutRepositoryTest {
         assertTrue(r.panelCards()!!.isEmpty())
     }
 
+    @Test fun aHealthyStart_isNotRecovered() = runTest {
+        val r = repo(FakeStore(stored))
+        r.awaitLoaded()
+        assertFalse(r.recovered)
+        assertNull(r.quarantinedTo)
+    }
+
+    @Test fun snapshots_holdThePanelsCards() = runTest {
+        val snapshots = LayoutSnapshots(tmp.newFolder(), clock = { testScheduler.currentTime })
+        val store = FakeStore(stored).apply { panel = listOf(widgetCard) }
+        val r = repo(store, snapshots)
+        r.awaitLoaded()
+        assertTrue(r.snapshotNow())
+        assertEquals(listOf(widgetCard), snapshots.newestSnapshot()!!.panelCards)
+        assertEquals(setOf(9), r.snapshotWidgetIds())
+    }
+
+    @Test fun anUnreadableDatabase_restoresTheCardsToo_andTheSessionIsRecovered() = runTest {
+        val snapshots = LayoutSnapshots(tmp.newFolder(), clock = { 1_000 })
+        snapshots.write(stored, listOf(widgetCard))
+        val store = FakeStore(Layout.EMPTY).apply { failRead = true }
+        val r = repo(store, snapshots)
+        assertEquals(stored, r.awaitLoaded())
+        assertTrue(r.recovered)
+        assertNotNull(r.quarantinedTo)
+        assertEquals(listOf(widgetCard), store.panel)
+        assertEquals(listOf(widgetCard), r.panelCards())
+    }
+
+    @Test fun anUnreadableDatabaseWithoutSnapshots_isRecoveredEmpty() = runTest {
+        val store = FakeStore(Layout.EMPTY).apply { failRead = true }
+        val r = repo(store)
+        assertEquals(Layout.EMPTY, r.awaitLoaded())
+        assertTrue("started from empty after a failure", r.recovered)
+        assertTrue(r.writable)
+    }
+
+    @Test fun anEmptyDatabaseRefilledFromASnapshot_isRecovered_withItsCards() = runTest {
+        val snapshots = LayoutSnapshots(tmp.newFolder(), clock = { 1_000 })
+        snapshots.write(stored, listOf(widgetCard))
+        val store = FakeStore(Layout.EMPTY)
+        val r = repo(store, snapshots)
+        assertEquals(stored, r.awaitLoaded())
+        assertTrue(r.recovered)
+        assertEquals(listOf(widgetCard), store.panel)
+    }
+
+    @Test fun aSnapshotWithoutCards_leavesTheDatabasesCards() = runTest {
+        val snapshots = LayoutSnapshots(tmp.newFolder(), clock = { 1_000 })
+        snapshots.write(stored)
+        val store = FakeStore(Layout.EMPTY).apply { panel = listOf(widgetCard) }
+        val r = repo(store, snapshots)
+        r.awaitLoaded()
+        assertEquals("unknown cards are not written as none", listOf(widgetCard), store.panel)
+    }
+
+    @Test fun aReadOnlyStart_isRecovered() = runTest {
+        val store = FakeStore(stored).apply { passingFailures = 99 }
+        val r = repo(store, retryDelaysMs = emptyList())
+        r.awaitLoaded()
+        assertFalse(r.writable)
+        assertTrue(r.recovered)
+    }
+
     @Test fun unreadablePanelCards_readAsNull() = runTest {
         val store = FakeStore(stored).apply { failPanelRead = true }
         val r = repo(store)

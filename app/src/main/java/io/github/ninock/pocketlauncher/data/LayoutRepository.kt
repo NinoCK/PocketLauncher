@@ -87,7 +87,8 @@ sealed interface PanelEditResult {
  * Startup (spec §6.3): a database whose data can't be read ([LayoutUnreadableException]) is moved aside, never
  * overwritten, and the newest snapshot restored. An empty database with snapshots around is restored from the newest
  * one instead of being seeded. A passing failure (disk full, locked, can't open) is retried once, then the session is
- * read-only: the newest snapshot is shown and nothing is written.
+ * read-only: the newest snapshot is shown and nothing is written. Snapshots hold the left panel's cards too, so a
+ * restore brings them back; a session that restored or showed a snapshot is [recovered].
  *
  * A read-only session keeps trying to open for writing: after [retryDelaysMs] (the last delay repeats) and whenever
  * [retryIfReadOnly] is called (home calls it on resume). Confirmed uninstalls that arrive meanwhile
@@ -131,6 +132,16 @@ class LayoutRepository(
     /** Where an unreadable database was moved at startup, or null when it opened fine. */
     @Volatile
     var quarantinedTo: String? = null
+        private set
+
+    /**
+     * True once this session's layout wasn't the database's own: the database was moved aside and the newest snapshot
+     * (or nothing) restored, an empty database was refilled from a snapshot, or the database couldn't be opened and a
+     * snapshot was shown. The real layout may still be in the database kept aside, so nothing irreversible (deleting
+     * widget ids) may be decided from this one.
+     */
+    @Volatile
+    var recovered: Boolean = false
         private set
 
     /**
@@ -264,6 +275,19 @@ class LayoutRepository(
     suspend fun snapshotNow(): Boolean = withContext(io) { _layout.value?.let { takeSnapshot(it) } ?: false }
 
     /**
+     * Every widget id the retained snapshots hold (items and panel cards); null when one can't be read. The orphan
+     * sweep spares them: a reset, a test guard or a recovery may bring those layouts back.
+     */
+    suspend fun snapshotWidgetIds(): Set<Int>? = withContext(io) {
+        try {
+            snapshots.widgetIds()
+        } catch (e: Exception) {
+            Log.w(TAG, "Snapshots unreadable", e)
+            null
+        }
+    }
+
+    /**
      * When the session is read-only, tries once to open the database for writing again, exactly as at startup (a
      * database that now reads fine is shown; one that turned out unreadable is moved aside and the snapshot restored),
      * then applies the uninstalls queued meanwhile. True when the session is writable afterwards.
@@ -350,6 +374,17 @@ class LayoutRepository(
                 Long.MIN_VALUE
             }
         }
+        // The panel's cards come from the same database, so a snapshot holds both from the first one on.
+        if (writable && _panel.value == null) {
+            _panel.value = try {
+                store.readPanelCards()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Log.w(TAG, "Panel cards unreadable", e)
+                null
+            }
+        }
         _layout.value = loaded
         return loaded
     }
@@ -362,10 +397,11 @@ class LayoutRepository(
                 val read = store.read()
                 if (read.isEmpty()) {
                     // Nothing stored, yet snapshots exist: the database was lost. Restore rather than seed over it.
-                    newestSnapshot()?.takeUnless { it.isEmpty() }?.let { restored ->
+                    newestSnapshot()?.takeUnless { it.layout.isEmpty() }?.let { restored ->
                         Log.w(TAG, "Layout database is empty; restoring the newest snapshot")
-                        storeRestored(restored)
-                        return restored
+                        recovered = true
+                        storeRestored(restored.layout, restored.panelCards)
+                        return restored.layout
                     }
                 }
                 return read
@@ -381,13 +417,16 @@ class LayoutRepository(
                 }
                 Log.e(TAG, "Layout database unavailable; read-only until it can be opened", e)
                 writable = false
-                return _layout.value ?: newestSnapshot() ?: Layout.EMPTY
+                recovered = true
+                return _layout.value ?: newestSnapshot()?.layout ?: Layout.EMPTY
             }
         }
     }
 
     private suspend fun recover(): Layout {
-        val restored = newestSnapshot() ?: Layout.EMPTY
+        recovered = true
+        val snapshot = newestSnapshot()
+        val restored = snapshot?.layout ?: Layout.EMPTY
         try {
             quarantinedTo = store.quarantine()
             _panel.value = null
@@ -396,14 +435,20 @@ class LayoutRepository(
             writable = false
             return _layout.value ?: restored
         }
-        storeRestored(restored)
+        storeRestored(restored, snapshot?.panelCards)
         return restored
     }
 
-    /** Writes a restored layout into a fresh database; if that fails, the session goes read-only so it isn't lost. */
-    private suspend fun storeRestored(restored: Layout) {
+    /**
+     * Writes a restored layout, and the panel's cards when the snapshot knew them, into the database; if that fails,
+     * the session goes read-only so it isn't lost.
+     */
+    private suspend fun storeRestored(restored: Layout, cards: List<PanelCard>?) {
         try {
             store.replaceAll(restored)
+            if (cards != null) store.writePanelCards(cards)
+            // Unknown cards are read again from the database.
+            _panel.value = cards
         } catch (e: Exception) {
             Log.e(TAG, "Could not store the restored layout; read-only until it can be", e)
             writable = false
@@ -425,8 +470,8 @@ class LayoutRepository(
         }
     }
 
-    private fun newestSnapshot(): Layout? = try {
-        snapshots.newest()
+    private fun newestSnapshot(): LayoutSnapshot? = try {
+        snapshots.newestSnapshot()
     } catch (e: Exception) {
         Log.e(TAG, "No readable snapshot", e)
         null
@@ -448,9 +493,12 @@ class LayoutRepository(
         }
     }
 
-    /** Writes a snapshot of [layout]. Snapshot writes are serialized by [LayoutSnapshots]. False when it failed. */
+    /**
+     * Writes a snapshot of [layout] with the panel's cards as last read (unknown when they couldn't be). Snapshot
+     * writes are serialized by [LayoutSnapshots]. False when it failed.
+     */
     private fun takeSnapshot(layout: Layout): Boolean = try {
-        snapshots.write(layout)
+        snapshots.write(layout, _panel.value)
         synchronized(snapshotLock) { lastSnapshotAt = clock() }
         true
     } catch (e: Exception) {

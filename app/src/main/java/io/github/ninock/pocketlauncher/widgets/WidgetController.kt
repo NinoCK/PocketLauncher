@@ -3,7 +3,6 @@ package io.github.ninock.pocketlauncher.widgets
 import androidx.annotation.MainThread
 import androidx.lifecycle.SavedStateHandle
 import io.github.ninock.pocketlauncher.R
-import io.github.ninock.pocketlauncher.core.layout.Grid
 import io.github.ninock.pocketlauncher.core.layout.Span
 import io.github.ninock.pocketlauncher.core.panel.PanelCard
 import io.github.ninock.pocketlauncher.core.panel.PanelCardKind
@@ -14,7 +13,6 @@ import io.github.ninock.pocketlauncher.core.widgets.WidgetSpans
 import io.github.ninock.pocketlauncher.core.widgets.hasRoomFor
 import io.github.ninock.pocketlauncher.core.widgets.newWidgetItem
 import io.github.ninock.pocketlauncher.core.widgets.placeWidget
-import io.github.ninock.pocketlauncher.core.widgets.widgetSpans
 import io.github.ninock.pocketlauncher.data.EditResult
 import io.github.ninock.pocketlauncher.data.LayoutRepository
 import io.github.ninock.pocketlauncher.data.PanelEditResult
@@ -53,7 +51,7 @@ class SavedStatePendingStore(private val handle: SavedStateHandle) : PendingAddS
  * - [reconfigure] opens a placed widget's configure activity again.
  *
  * Every outcome is told through [say] (a string resource and its arguments): no room, couldn't save, couldn't add.
- * The add in progress lives in [saved]; [cellSize] is a home cell's size now, for the spans a widget gets.
+ * The add in progress lives in [saved]; spans come from [WidgetHost.spansFor], shared with pin requests.
  */
 class WidgetController(
     val host: WidgetHost,
@@ -61,7 +59,6 @@ class WidgetController(
     private val layout: LayoutRepository,
     saved: SavedStateHandle,
     private val scope: CoroutineScope,
-    private val cellSize: () -> CellSize?,
     private val say: (Int, Array<out Any>) -> Unit,
 ) {
     private var screens: WidgetScreens? = null
@@ -106,14 +103,11 @@ class WidgetController(
         flow.ui = null
     }
 
-    /** A home cell's size now, in dp (a typical phone's until home has measured itself). */
-    fun cellSizeNow(): CellSize = cellSize() ?: FALLBACK_CELL
+    /** A home cell's size now, in dp ([WidgetHost.cellSizeNow]). */
+    fun cellSizeNow(): CellSize = host.cellSizeNow()
 
-    /** The spans a widget declaring [size] gets on home's grid now: what it is added with and may be resized to. */
-    fun spansFor(size: WidgetSizeSpec): WidgetSpans {
-        val grid = layout.geometry.value?.grid ?: FALLBACK_GRID
-        return widgetSpans(size, cellSize() ?: FALLBACK_CELL, grid)
-    }
+    /** The spans a widget declaring [size] gets on home's grid now ([WidgetHost.spansFor]). */
+    fun spansFor(size: WidgetSizeSpec): WidgetSpans = host.spansFor(size)
 
     /** Adds [provider]'s widget at [target] (spec §6.6's five steps); the outcome is told in the snackbar. */
     @MainThread
@@ -162,10 +156,4 @@ class WidgetController(
     }
 
     private fun newId(): String = UUID.randomUUID().toString()
-
-    private companion object {
-        /** Only until home has measured itself: a typical phone's grid. */
-        val FALLBACK_GRID = Grid(5, 6)
-        val FALLBACK_CELL = CellSize(75f, 90f)
-    }
 }

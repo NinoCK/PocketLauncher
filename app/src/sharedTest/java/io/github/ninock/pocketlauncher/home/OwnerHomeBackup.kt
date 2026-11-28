@@ -3,6 +3,7 @@ package io.github.ninock.pocketlauncher.home
 import android.util.Log
 import io.github.ninock.pocketlauncher.core.layout.Layout
 import io.github.ninock.pocketlauncher.data.LayoutSnapshots
+import io.github.ninock.pocketlauncher.widgets.WidgetHost
 import java.io.File
 
 /** The phone owner's home as [OwnerHomeBackup] sees it: read it, and put it back. */
@@ -33,13 +34,20 @@ class LeftOverBackupException(message: String) : IllegalStateException(message)
  * it is never replaced or pruned while it may be the only copy of the owner's home:
  * - put back fine: it stays as the backup, and the test runs;
  * - can't be read or put back: the test setup fails loudly, and the backup stays exactly as it was.
+ *
+ * While a test layout may be stored, the launcher's widget sweep is held ([hold], a file named
+ * [WidgetHost.SWEEP_HOLD_FILE] in [dir], the app's files folder): a process started meanwhile (the run died, and
+ * Android restarted the launcher as home) must not delete the owner's widget ids because the test layout doesn't
+ * reference them. The hold is written before anything else and removed only once the owner's home is back, so a dead
+ * run leaves it until a later run puts the owner's home back.
  */
-class OwnerHomeBackup(dir: File, private val home: OwnerHome) {
+class OwnerHomeBackup(dir: File, private val home: OwnerHome, private val hold: File = File(dir, WidgetHost.SWEEP_HOLD_FILE)) {
     private val layoutBackup = LayoutSnapshots(File(dir, "test-owner-layout"), keep = 1)
     private val hiddenBackup = File(dir, "test-owner-hidden.txt")
 
     /** Before a test: the owner's home, backed up (or restored from a leftover backup, which then stays the backup). */
     suspend fun backUp(): OwnerHomeState {
+        hold.writeText("Held by OwnerHomeGuard until the owner's home is put back\n")
         if (layoutBackup.files().isNotEmpty()) return restoreLeftOver()
         val owner = OwnerHomeState(home.layout(), home.hidden())
         layoutBackup.write(owner.layout)
@@ -60,6 +68,7 @@ class OwnerHomeBackup(dir: File, private val home: OwnerHome) {
         }
         layoutBackup.files().forEach { it.delete() }
         hiddenBackup.delete()
+        hold.delete()
         return true
     }
 

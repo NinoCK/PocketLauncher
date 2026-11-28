@@ -23,6 +23,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import java.util.concurrent.ConcurrentHashMap
 
 /**
  * Every change the home screen makes: layout edits (drops, menu actions, folders, edit mode, accessibility moves, pin
@@ -44,6 +45,12 @@ class HomeEditor(
      */
     private val pinLock = Mutex()
 
+    /** Widget ids removed by edits still offered with Undo: kept bound until [releaseWidgets] decides them. */
+    private val heldForUndo: MutableSet<Int> = ConcurrentHashMap.newKeySet()
+
+    /** The widget ids removals still offered with Undo hold; the orphan sweep spares them. */
+    val widgetsHeldForUndo: Set<Int> get() = heldForUndo.toSet()
+
     /**
      * Applies [transform] to the layout the home screen shows, on its grid. With [syncPins] (the default), shortcut
      * items it added are pinned and those it removed unpinned, each merged into the app's existing pinned list. A pin
@@ -56,7 +63,7 @@ class HomeEditor(
         val result = layout.editOnGrid(transform)
         if (result is EditResult.Saved) {
             if (syncPins) syncPins(result.before, result.layout)
-            if (!undoable) releaseWidgets(result.before, result.layout)
+            if (undoable) heldForUndo += widgetIdsRemoved(result.before, result.layout) else releaseWidgets(result.before, result.layout)
         }
         return result
     }
@@ -69,6 +76,7 @@ class HomeEditor(
     suspend fun releaseWidgets(before: Layout, after: Layout) {
         val gone = widgetIdsRemoved(before, after)
         if (gone.isEmpty()) return
+        heldForUndo -= gone
         val panel = layout.panelCards() ?: return
         val stored = layout.layout.value ?: after
         widgets.release(gone - widgetIds(stored) - panelWidgetIds(panel))

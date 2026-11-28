@@ -29,7 +29,14 @@ import io.github.ninock.pocketlauncher.core.panel.panelWidgetIds
 import io.github.ninock.pocketlauncher.core.widgets.CellSize
 import io.github.ninock.pocketlauncher.core.widgets.WidgetChoice
 import io.github.ninock.pocketlauncher.core.widgets.WidgetSizeSpec
-import io.github.ninock.pocketlauncher.core.widgets.orphanWidgetIds
+import io.github.ninock.pocketlauncher.core.layout.Grid
+import io.github.ninock.pocketlauncher.core.widgets.FALLBACK_CELL
+import io.github.ninock.pocketlauncher.core.widgets.SweepDecision
+import io.github.ninock.pocketlauncher.core.widgets.SweepSession
+import io.github.ninock.pocketlauncher.core.widgets.WidgetSpans
+import io.github.ninock.pocketlauncher.core.widgets.sweepOrphans as decideSweep
+import io.github.ninock.pocketlauncher.core.widgets.widgetIds
+import io.github.ninock.pocketlauncher.core.widgets.widgetSpansNow
 import io.github.ninock.pocketlauncher.core.widgets.spanSizeDp
 import io.github.ninock.pocketlauncher.data.LayoutRepository
 import kotlinx.coroutines.CancellationException
@@ -41,6 +48,7 @@ import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.io.File
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.Executor
 import java.util.concurrent.Executors
@@ -73,13 +81,15 @@ class WidgetProvider(val choice: WidgetChoice, val info: AppWidgetProviderInfo, 
  * - **The orphan sweep** at startup ([sweepOrphans]) and freeing removed widgets' ids ([release]).
  * - **[touch]:** the widget the current gesture started on, for home's gesture arbiter.
  *
- * [cellSize] is the size of a home cell now (null before home has measured), for the sizes given when binding.
+ * [cellSize] is the size of a home cell now and [grid] home's grid (both null before home has measured): the span
+ * maths everything that adds a widget shares ([spansFor]).
  */
 class WidgetHost(
     context: Context,
     private val catalog: AppCatalog,
     private val scope: CoroutineScope,
     private val cellSize: () -> CellSize?,
+    private val grid: () -> Grid?,
 ) : WidgetBinder, WidgetIdReleaser {
     private val app = context.applicationContext
     private val manager: AppWidgetManager = AppWidgetManager.getInstance(app)
@@ -378,6 +388,17 @@ class WidgetHost(
         null
     }
 
+    /**
+     * The spans a widget declaring [size] gets on home's grid now (a typical phone's until home has measured itself):
+     * what the picker shows, an add uses and a pin request places with. The one place that does this sum.
+     */
+    @AnyThread
+    fun spansFor(size: WidgetSizeSpec): WidgetSpans = widgetSpansNow(size, cellSize(), grid())
+
+    /** A home cell's size now, in dp (a typical phone's until home has measured itself). */
+    @AnyThread
+    fun cellSizeNow(): CellSize = cellSize() ?: FALLBACK_CELL
+
     /** [info]'s declared sizes in dp (the info gives pixels, at this display's density). */
     fun sizeSpecOf(info: AppWidgetProviderInfo): WidgetSizeSpec {
         val d = density
@@ -399,27 +420,29 @@ class WidgetHost(
     // The orphan sweep.
 
     /**
-     * Once per process, from home: deletes the host's widget ids that nothing references, neither the layout nor a
-     * panel card, sparing [spare] (an add in progress) and the ids handed out in this process. Skipped while the
-     * layout can't be read for sure (a read-only session) or the panel's cards can't be.
+     * Once per process, from home: deletes the host's widget ids that nothing may still mean. Deleting an id can't be
+     * undone, so `:core`'s [decideSweep] decides: never in a read-only or recovered session, nor while the sweep is
+     * held (a file named [SWEEP_HOLD_FILE] in the app's files: a test run stored its own layout), nor when the panel's
+     * cards or the snapshots can't be read; and it spares the ids of the stored layout, the panel's cards, every
+     * retained snapshot, the add in progress ([pendingAdd]), removals still offered with Undo ([pendingUndo]) and
+     * ids handed out in this process.
      */
-    suspend fun sweepOrphans(layout: LayoutRepository, spare: Set<Int>) {
+    suspend fun sweepOrphans(layout: LayoutRepository, pendingAdd: Int?, pendingUndo: () -> Set<Int>) {
         if (!swept.compareAndSet(false, true)) return
         try {
             val stored = layout.awaitLoaded()
-            if (!layout.writable) {
-                Log.i(TAG, "Layout is read-only; widget sweep skipped")
-                return
-            }
-            val panel = layout.panelCards() ?: run {
-                Log.i(TAG, "Panel cards unreadable; widget sweep skipped")
-                return
-            }
+            val held = withContext(Dispatchers.IO) { File(app.filesDir, SWEEP_HOLD_FILE).exists() }
+            val session = SweepSession(writable = layout.writable, recovered = layout.recovered, held = held)
+            val panel = layout.panelCards()?.let(::panelWidgetIds)
+            val snapshots = layout.snapshotWidgetIds()
             val hostIds = withContext(Dispatchers.IO) { host.appWidgetIds?.toList().orEmpty() }
-            val orphans = orphanWidgetIds(hostIds, stored, panelWidgetIds(panel), spare + allocated)
-            if (orphans.isEmpty()) return
-            Log.i(TAG, "Deleting ${orphans.size} orphaned widget ids")
-            withContext(Dispatchers.IO) { orphans.forEach(::delete) }
+            when (val decision = decideSweep(session, hostIds, widgetIds(stored), panel, snapshots, pendingAdd, pendingUndo(), allocated.toSet())) {
+                is SweepDecision.Skip -> Log.i(TAG, "Widget sweep skipped: ${decision.reason}")
+                is SweepDecision.Delete -> if (decision.ids.isNotEmpty()) {
+                    Log.i(TAG, "Deleting ${decision.ids.size} orphaned widget ids")
+                    withContext(Dispatchers.IO) { decision.ids.forEach(::delete) }
+                }
+            }
         } catch (e: CancellationException) {
             swept.set(false)
             throw e
@@ -431,6 +454,14 @@ class WidgetHost(
     companion object {
         /** The launcher's widget host id. Every widget id it binds is under this host. */
         const val HOST_ID = 0x504C
+
+        /**
+         * While a file of this name is in the app's files folder, the orphan sweep doesn't run: something has stored a
+         * temporary layout in place of the owner's (the instrumented tests' OwnerHomeGuard writes it before storing
+         * its test layout and deletes it once the owner's is back), so the stored layout says nothing about which
+         * widgets are the owner's. A run that dies leaves it, and the sweep keeps off until a guard puts things back.
+         */
+        const val SWEEP_HOLD_FILE = "widget-sweep.hold"
 
         /** The widget id a picker preview is set up with: it shows a layout, not a bound widget. */
         private const val NO_WIDGET_ID = -1

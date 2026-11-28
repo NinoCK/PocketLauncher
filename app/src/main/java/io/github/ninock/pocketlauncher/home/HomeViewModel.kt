@@ -128,7 +128,6 @@ class HomeViewModel(private val graph: AppGraph, savedState: SavedStateHandle) :
         graph.layout,
         savedState,
         viewModelScope,
-        graph::homeCellSize,
     ) { message, args -> say(message, *args) }
 
     /** The drawer label override of [key], or null. */
@@ -182,7 +181,7 @@ class HomeViewModel(private val graph: AppGraph, savedState: SavedStateHandle) :
         }
         graph.seedLayoutIfEmpty()
         // Once per process, after the add in progress (if any) is restored, so its widget id is spared.
-        viewModelScope.launch { graph.widgets.sweepOrphans(graph.layout, setOfNotNull(widgets.pendingWidgetId)) }
+        viewModelScope.launch { graph.widgets.sweepOrphans(graph.layout, widgets.pendingWidgetId) { graph.editor.widgetsHeldForUndo } }
         viewModelScope.launch {
             graph.icons.ensureSizeDp(iconSizeDp.first())
             val defaultPage = graph.settings.flow(Prefs.DefaultPage).first()

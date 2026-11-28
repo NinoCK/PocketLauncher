@@ -33,6 +33,7 @@ import io.github.ninock.pocketlauncher.home.menu.MENU_TAG
 import io.github.ninock.pocketlauncher.home.widget.WIDGET_PICKER_SEARCH_TAG
 import io.github.ninock.pocketlauncher.home.widget.WIDGET_PICKER_TAG
 import io.github.ninock.pocketlauncher.prefs.Prefs
+import io.github.ninock.pocketlauncher.widgets.WidgetHost
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
@@ -42,6 +43,7 @@ import org.junit.Before
 import org.junit.Rule
 import org.junit.rules.RuleChain
 import org.junit.Test
+import java.io.File
 
 /**
  * Home's interactions on the real home window, with a known layout: two installed apps on one page. The layout is
@@ -145,6 +147,11 @@ class HomeInteractionsTest {
         rule.onNodeWithTag(EDIT_BAR_TAG).assertIsDisplayed()
         rule.runOnUiThread { rule.activity.onBackPressedDispatcher.onBackPressed() }
         rule.waitUntil(5_000) { rule.onAllNodesWithTag(EDIT_BAR_TAG).fetchSemanticsNodes().isEmpty() }
+    }
+
+    @Test fun theWidgetSweepIsHeld_whileTheTestLayoutIsStored() {
+        // If this run dies now, a launcher restarted meanwhile must not delete the owner's widget ids.
+        assertTrue(File(ApplicationProvider.getApplicationContext<PocketLauncherApp>().filesDir, WidgetHost.SWEEP_HOLD_FILE).exists())
     }
 
     @Test fun editModesWidgetsButton_opensThePicker_andBackClosesIt() {

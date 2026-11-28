@@ -2,24 +2,36 @@ package io.github.ninock.pocketlauncher.data
 
 import androidx.annotation.WorkerThread
 import io.github.ninock.pocketlauncher.core.layout.Layout
+import io.github.ninock.pocketlauncher.core.panel.PanelCard
+import io.github.ninock.pocketlauncher.core.panel.panelWidgetIds
+import io.github.ninock.pocketlauncher.core.widgets.widgetIds
+import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import java.io.File
 import java.util.UUID
 
-/** The JSON shape of one snapshot file. */
+/**
+ * The JSON shape of one snapshot file. [panelCards] is null in snapshots taken before the panel's cards were kept, or
+ * while they couldn't be read: unknown, not "none".
+ */
 @Serializable
 internal data class SnapshotFile(
     val version: Int = SNAPSHOT_VERSION,
     val takenAt: Long,
     val pages: List<PageEntity>,
     val items: List<ItemEntity>,
+    @SerialName("panel_cards") val panelCards: List<PanelCardEntity>? = null,
 )
+
+/** One snapshot: the layout, and the left panel's cards when they were known when it was taken (else null). */
+data class LayoutSnapshot(val layout: Layout, val panelCards: List<PanelCard>?)
 
 private const val SNAPSHOT_VERSION = 1
 
 /**
- * Rolling JSON exports of the layout in a folder (spec §6.3): `layout-<millis>.json`, newest [keep] kept. Each file
+ * Rolling JSON exports of the layout and the left panel's cards in a folder (spec §6.3): `layout-<millis>.json`,
+ * newest [keep] kept. Each file
  * is written to a `.part` file first and renamed, so a crash never leaves a half-written snapshot. The file just
  * written always carries the newest stamp, so it is never pruned, even if the clock went back. Calls block on disk.
  *
@@ -40,18 +52,20 @@ class LayoutSnapshots(
     }
 
     /**
-     * Writes a snapshot of [layout] and prunes the oldest beyond [keep]. Throws when the file can't be written.
-     * Writes are serialized, and each uses its own `.part` name, so two snapshots never collide.
+     * Writes a snapshot of [layout] and the panel's [panelCards] (null when they aren't known), and prunes the oldest
+     * beyond [keep]. Throws when the file can't be written. Writes are serialized, and each uses its own `.part` name,
+     * so two snapshots never collide.
      */
     @WorkerThread
     @Synchronized
-    fun write(layout: Layout): File {
+    fun write(layout: Layout, panelCards: List<PanelCard>? = null): File {
         dir.mkdirs()
         val stamp = maxOf(clock(), (stamps().firstOrNull() ?: Long.MIN_VALUE) + 1)
         val body = SnapshotFile(
             takenAt = stamp,
             pages = layout.pages.map { it.toEntity() },
             items = layout.items.map { it.toEntity() },
+            panelCards = panelCards?.map { it.toEntity() },
         )
         val file = File(dir, "$PREFIX$stamp$SUFFIX")
         val part = File(dir, "${file.name}.${UUID.randomUUID()}.part")
@@ -65,18 +79,46 @@ class LayoutSnapshots(
         return file
     }
 
-    /** The newest snapshot that decodes, skipping damaged ones; null when there is none. */
+    /** The newest snapshot's layout that decodes, skipping damaged ones; null when there is none. */
     @WorkerThread
-    fun newest(): Layout? {
+    fun newest(): Layout? = newestSnapshot()?.layout
+
+    /** The newest snapshot that decodes (layout and panel cards), skipping damaged ones; null when there is none. */
+    @WorkerThread
+    fun newestSnapshot(): LayoutSnapshot? {
         for (file in files()) {
             try {
-                val body = json.decodeFromString(SnapshotFile.serializer(), file.readText())
-                return decodeLayout(body.pages, body.items)
+                return decode(file)
             } catch (_: Exception) {
                 // A damaged or unreadable snapshot: try the next older one.
             }
         }
         return null
+    }
+
+    /**
+     * Every widget id the retained snapshots hold, in their items and panel cards: the widgets a reset, a test run or
+     * a recovery may bring back. Null when a snapshot can't be read, since its widgets can't be known.
+     */
+    @WorkerThread
+    @Synchronized
+    fun widgetIds(): Set<Int>? {
+        val ids = HashSet<Int>()
+        for (file in files()) {
+            val snapshot = try {
+                decode(file)
+            } catch (_: Exception) {
+                return null
+            }
+            ids += widgetIds(snapshot.layout)
+            snapshot.panelCards?.let { ids += panelWidgetIds(it) }
+        }
+        return ids
+    }
+
+    private fun decode(file: File): LayoutSnapshot {
+        val body = json.decodeFromString(SnapshotFile.serializer(), file.readText())
+        return LayoutSnapshot(decodeLayout(body.pages, body.items), body.panelCards?.map { it.toModel() })
     }
 
     /** When the newest snapshot was taken, or null when there is none. */

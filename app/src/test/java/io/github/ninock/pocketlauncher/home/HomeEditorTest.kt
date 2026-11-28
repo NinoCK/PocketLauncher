@@ -148,11 +148,13 @@ class HomeEditorTest {
         val editor = editor(start, RecordingPinner(), widgets)
         val removed = editor.edit(undoable = true) { layout, _ -> removeItem(layout, "w") } as EditResult.Saved
         assertTrue("held while Undo is offered", widgets.released.isEmpty())
+        assertEquals("the sweep sees it held", setOf(41), editor.widgetsHeldForUndo)
         // Undo put it back: releasing afterwards frees nothing.
         val undone = editor.edit { _, _ -> removed.before }
         assertTrue(undone is EditResult.Saved)
         editor.releaseWidgets(removed.before, removed.layout)
         assertTrue(widgets.released.isEmpty())
+        assertTrue("decided: no longer held", editor.widgetsHeldForUndo.isEmpty())
         // Removed again, and the offer lapses: now it goes.
         val again = editor.edit(undoable = true) { layout, _ -> removeItem(layout, "w") } as EditResult.Saved
         editor.releaseWidgets(again.before, again.layout)
