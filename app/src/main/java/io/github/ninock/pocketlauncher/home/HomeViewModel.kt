@@ -390,6 +390,10 @@ class HomeViewModel(private val graph: AppGraph, savedState: SavedStateHandle) :
         if (index == null) SearchResults.empty() else searchApps(query, index.forTab(tab), scope = tab)
     }.flowOn(Dispatchers.Default).stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), SearchResults.empty())
 
+    /** Whether the keyboard comes up on the drawer's field once the drawer has settled open (Settings › Drawer). */
+    val drawerKeyboard: StateFlow<Boolean> = graph.settings.flow(Prefs.DrawerKeyboard)
+        .stateIn(viewModelScope, SharingStarted.Eagerly, Prefs.DrawerKeyboard.default)
+
     /**
      * What Enter does for [query], worked out now (not from results that may lag a fast typist): the top hit among
      * every app ([tab] null, the search layer) or the drawer tab's, else a web search.

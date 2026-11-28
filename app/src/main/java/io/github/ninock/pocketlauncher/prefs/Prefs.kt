@@ -190,6 +190,9 @@ object Prefs {
      * `themed_icons` of 1.0.0, which [SettingsMigrations.ThemedIconsChoice] moves here (on is Apps that support it).
      */
     val ThemedIcons = enumSetting("themed_icons_mode", ThemedIconMode.OFF)
+
+    /** The keyboard comes up, on the drawer's search field, once the drawer has settled open (off by default). */
+    val DrawerKeyboard = BoolSetting("drawer_keyboard", false)
 }
 
 class SettingsStore(private val dataStore: DataStore<Preferences>) {

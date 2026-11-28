@@ -192,6 +192,12 @@ object SettingsCatalog {
                         scale = IntScale(Prefs.DrawerColumns.range),
                         valueLabel = { it.toString() },
                     ),
+                    SwitchRow(
+                        id = "drawer_keyboard",
+                        title = R.string.settings_drawer_keyboard,
+                        summary = R.string.settings_drawer_keyboard_summary,
+                        setting = Prefs.DrawerKeyboard,
+                    ),
                 ),
             ),
             RowGroup(

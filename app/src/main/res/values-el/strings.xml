@@ -411,5 +411,7 @@
     <string name="settings_themed_icons_supported">Εφαρμογές που το υποστηρίζουν</string>
     <string name="settings_themed_icons_all">Όλες οι εφαρμογές</string>
     <string name="settings_themed_icons_all_summary">Οι εφαρμογές χωρίς εικονίδιο με θέμα παίρνουν ένα, φτιαγμένο από το δικό τους εικονίδιο</string>
+    <string name="settings_drawer_keyboard">Εμφάνιση πληκτρολογίου όταν ανοίγει το συρτάρι</string>
+    <string name="settings_drawer_keyboard_summary">Έτοιμο για να πληκτρολογήσετε το όνομα της εφαρμογής που θέλετε</string>
     <string name="drawer_search_pocketsearch">Αναζήτηση για «%1$s» με το PocketSearch</string>
 </resources>

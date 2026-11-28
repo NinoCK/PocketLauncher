@@ -85,6 +85,7 @@ class HomeState(
 
     fun dragDrawerBy(deltaFraction: Float, gesture: Int = generation) {
         if (gesture != generation) return
+        drawerSettledOpen = false
         val next = (known + deltaFraction).coerceIn(0f, 1f)
         if (next > 0f) openLayer() else closeLayer()
         known = next
@@ -103,6 +104,13 @@ class HomeState(
     }
 
     fun openDrawer() = animateTo(1f, 0f)
+
+    /**
+     * True once the drawer has settled fully open (its opening finished, with no drag since), false from the moment it
+     * starts to move away: a close, a drag, a drag of an app to home. Snapshot state; the drawer's keyboard follows it.
+     */
+    var drawerSettledOpen: Boolean by mutableStateOf(false)
+        private set
 
     /**
      * The drawer's search field (spec §5.2). Its text filters the drawer; it is emptied when the drawer closes, and Back
@@ -420,6 +428,7 @@ class HomeState(
     private fun snapClosed() {
         closeLayer()
         known = 0f
+        drawerSettledOpen = false
         start { progress.snapTo(0f) }
     }
 
@@ -427,11 +436,14 @@ class HomeState(
         if (target > 0f) openLayer()
         val from = known
         known = target
+        // Asked to open while already open (say, by accessibility): it stays settled, so its keyboard doesn't blink.
+        if (target < 1f || from < 1f) drawerSettledOpen = false
         start {
             progress.snapTo(from)
             progress.animateTo(target, settleSpec, velocity) { known = value }
             known = target
             if (target == 0f) closeLayer()
+            if (target == 1f) drawerSettledOpen = true
         }
     }
 

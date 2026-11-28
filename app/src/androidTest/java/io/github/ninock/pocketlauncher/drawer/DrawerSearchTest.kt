@@ -4,7 +4,11 @@ import android.content.ComponentName
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsFocused
+import androidx.compose.ui.test.assertIsNotFocused
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
@@ -41,6 +45,7 @@ import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
@@ -49,9 +54,10 @@ import org.junit.rules.RuleChain
 
 /**
  * The drawer's own search (H1, spec §5.2): its field always filters the drawer in place, PocketSearch chosen or not,
- * and reaches PocketSearch only through the row at the end of its results; Back empties it before closing the drawer.
+ * and reaches PocketSearch only through the row at the end of its results; Back empties it before closing the drawer;
+ * and with Settings › Drawer's keyboard on, the field takes focus once the drawer has settled open.
  *
- * Inside [OwnerHomeGuard], which puts the owner's settings back: the test sets "Search with".
+ * Inside [OwnerHomeGuard], which puts the owner's settings back: the tests set "Search with" and the keyboard setting.
  * Every action goes to a recording runner, so nothing is launched, PocketSearch least of all.
  */
 class DrawerSearchTest {
@@ -113,9 +119,12 @@ class DrawerSearchTest {
             }
         }
         rule.runOnIdle { state.openDrawer() }
-        rule.waitUntil(5_000) { state.drawerProgress == 1f }
+        rule.waitUntil(5_000) { state.drawerSettledOpen }
         return state
     }
+
+    private fun fieldFocused(): Boolean =
+        rule.onNodeWithTag(DRAWER_SEARCH_TAG).fetchSemanticsNode().config.getOrNull(SemanticsProperties.Focused) == true
 
     @Test fun withPocketSearchChosen_typingFiltersTheGrid_PocketSearchIsNotLaunched_andItsRowHandsTheTextOn() {
         set { graph.settings.set(Prefs.SearchProvider, SearchProvider.POCKET_SEARCH) }
@@ -157,5 +166,51 @@ class DrawerSearchTest {
         }
         rule.runOnUiThread { rule.activity.onBackPressedDispatcher.onBackPressed() }
         rule.waitUntil(5_000) { Layer.DRAWER !in state.layers.layers }
+    }
+
+    @Test fun withTheKeyboardSettingOn_theFieldIsFocusedOnceTheDrawerSettlesOpen_andLetGoWhenItCloses() {
+        set { graph.settings.set(Prefs.DrawerKeyboard, true) }
+        rule.waitUntil(5_000) { vm.drawerKeyboard.value }
+        val state = showDrawer(Recording())
+        rule.waitUntil(5_000) { fieldFocused() }
+        rule.onNodeWithTag(DRAWER_SEARCH_TAG).assertIsFocused()
+
+        // As soon as the drawer starts to close, the field lets go (and the keyboard goes with it).
+        rule.runOnIdle { state.closeDrawer() }
+        rule.waitUntil(5_000) { !fieldFocused() }
+        rule.waitUntil(5_000) { Layer.DRAWER !in state.layers.layers }
+    }
+
+    @Test fun withTheKeyboardSettingOff_openingTheDrawerLeavesTheFieldAlone() {
+        set { graph.settings.set(Prefs.DrawerKeyboard, false) }
+        rule.waitUntil(5_000) { !vm.drawerKeyboard.value }
+        showDrawer(Recording())
+        rule.waitForIdle()
+        rule.onNodeWithTag(DRAWER_SEARCH_TAG).assertIsNotFocused()
+    }
+
+    @Test fun theDrawerIsSettledOpen_onlyOnceItsOpeningEnds_andNotWhileItIsDragged() {
+        lateinit var state: HomeState
+        rule.setContent { PocketLauncherTheme { state = rememberHomeState() } }
+        rule.runOnIdle {
+            state.dragDrawerBy(1f)
+            assertFalse("dragged all the way up, but still held", state.drawerSettledOpen)
+            state.settleDrawer(0f)
+        }
+        rule.waitUntil(5_000) { state.drawerSettledOpen }
+        rule.runOnIdle {
+            // Opened again while open: it stays settled.
+            state.openDrawer()
+            assertTrue(state.drawerSettledOpen)
+            // A close drag, or a close, ends it at once.
+            state.dragDrawerBy(-0.1f)
+            assertFalse(state.drawerSettledOpen)
+            state.openDrawer()
+        }
+        rule.waitUntil(5_000) { state.drawerSettledOpen }
+        rule.runOnIdle {
+            state.closeDrawer()
+            assertFalse(state.drawerSettledOpen)
+        }
     }
 }

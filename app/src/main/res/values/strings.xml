@@ -431,5 +431,7 @@
     <string name="settings_themed_icons_supported">Apps that support it</string>
     <string name="settings_themed_icons_all">All apps</string>
     <string name="settings_themed_icons_all_summary">Apps without a themed icon get one made from their own icon</string>
+    <string name="settings_drawer_keyboard">Show keyboard when the drawer opens</string>
+    <string name="settings_drawer_keyboard_summary">Ready to type the name of the app you want</string>
     <string name="drawer_search_pocketsearch">Search for “%1$s” with PocketSearch</string>
 </resources>
