@@ -215,6 +215,24 @@ class HomeStateTest {
         assertEquals("", s.searchField.text.toString())
     }
 
+    @Test fun reopeningSearchWhileItCloses_startsAfresh() {
+        lateinit var s: HomeState
+        rule.mainClock.autoAdvance = false
+        rule.setContent { s = rememberHomeState() }
+        rule.runOnIdle { s.openSearch("old") }
+        rule.mainClock.advanceTimeBy(1_000)
+        rule.runOnIdle { s.closeSearch() }
+        rule.mainClock.advanceTimeBy(16)
+        rule.runOnIdle {
+            assertTrue("still closing", Layer.SEARCH in s.layers.layers && !s.searchOpen)
+            s.openSearch("n")
+        }
+        rule.mainClock.autoAdvance = true
+        rule.waitForIdle()
+        assertEquals("n", s.searchField.text.toString())
+        assertEquals(1f, s.searchProgress)
+    }
+
     @Test fun aStaleGesture_cantOpenSearch() {
         lateinit var s: HomeState
         rule.setContent { s = rememberHomeState() }

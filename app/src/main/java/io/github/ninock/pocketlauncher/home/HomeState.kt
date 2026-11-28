@@ -219,12 +219,14 @@ class HomeState(
     /**
      * Opens the built-in search layer (spec §5.3) over whatever is open, closing a menu, a folder or a widget's resize
      * frame first. [text] prefills a fresh search; while search is already open (keys typed before its field took
-     * focus) it is added to the query instead. A [gesture] that began before the last Back or HOME can't open it.
+     * focus) it is added to the query instead. Reopened while it is closing, it starts afresh. A [gesture] that began
+     * before the last Back or HOME can't open it.
      */
     fun openSearch(text: String? = null, gesture: Int = generation) {
         if (gesture != generation) return
         closeForSearch()
-        if (Layer.SEARCH in layers.layers) {
+        // Open, or on its way in: add to it. Closed, or on its way out: a fresh search.
+        if (searchOpen) {
             if (!text.isNullOrEmpty()) {
                 searchField.edit {
                     append(text)
