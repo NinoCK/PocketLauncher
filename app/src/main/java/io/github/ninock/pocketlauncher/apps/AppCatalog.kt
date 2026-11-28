@@ -282,7 +282,8 @@ class AppCatalog(context: Context, private val scope: CoroutineScope) {
                     val key = AppKey(info.componentName.packageName, info.componentName.className, serial)
                     profileInfos[key] = info
                     val suspended = (info.applicationInfo.flags and ApplicationInfo.FLAG_SUSPENDED) != 0
-                    profileEntries += AppEntry(key, info.label.toString(), kind, suspended)
+                    val archived = Build.VERSION.SDK_INT >= 35 && info.applicationInfo.isArchived
+                    profileEntries += AppEntry(key, info.label.toString(), kind, suspended, archived)
                 }
                 entries += profileEntries
                 found += profileInfos

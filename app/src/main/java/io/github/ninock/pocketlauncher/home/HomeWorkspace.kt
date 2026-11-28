@@ -1,13 +1,16 @@
 package io.github.ninock.pocketlauncher.home
 
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.systemBars
+import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
@@ -16,36 +19,52 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntRect
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.max
 import io.github.ninock.pocketlauncher.actions.Action
 import io.github.ninock.pocketlauncher.actions.LocalActionRunner
 import io.github.ninock.pocketlauncher.core.layout.ItemKind
+import io.github.ninock.pocketlauncher.icons.IconCache
+import io.github.ninock.pocketlauncher.prefs.Prefs
 
 const val HOME_PAGER_TAG = "home_pager"
 const val HOME_DOCK_TAG = "home_dock"
 
 private val PageTopPadding = 8.dp
 private val PageSidePadding = 8.dp
-private val DockMinHeight = 80.dp
 private val PillTopPadding = 8.dp
 private val PillBottomPadding = 12.dp
 
 /**
- * Space below the grid that the Auto rows count on: indicator, dock at the default icon size, and the search pill.
- * It is counted even while the pill is hidden, so toggling the pill never changes the grid.
+ * The dock's height: room for the largest icon the icon-size setting allows, plus padding. Fixed, so the Auto rows
+ * (which reserve exactly this) never change with the icon size.
  */
-private val ReservedBelowGrid = PageTopPadding + PageIndicatorHeight + DockMinHeight + PillTopPadding + SearchPillHeight + PillBottomPadding
+val DockHeight: Dp = (IconCache.BASE_DP * Prefs.IconSizePercent.range.last / 100f).dp + 24.dp
+
+/**
+ * Space below the grid that the Auto rows count on: the page padding, indicator, dock and search pill. It is
+ * counted even while the pill is hidden, so toggling the pill never changes the grid.
+ */
+private val ReservedBelowGrid = PageTopPadding + PageIndicatorHeight + DockHeight + PillTopPadding + SearchPillHeight + PillBottomPadding
+
+/**
+ * The insets home lays out in: the system bars and the display cutout. Not the IME, so a keyboard over home never
+ * re-measures the grid.
+ */
+private val HomeInsets: WindowInsets
+    @Composable get() = WindowInsets.systemBars.union(WindowInsets.displayCutout)
 
 /**
  * The home screen proper: pages of icons in a pager, the page indicator, the dock and the search pill, inside the
- * system bars. It reports the space its grid gets through [onGridArea], follows [HomeState.pageRequests], and runs
- * every tap through [LocalActionRunner]. [onLaunchFailed] is told when an app could not be opened.
+ * system bars. It reports the space its grid gets through [onGridArea] from the layout pass (not composition),
+ * follows [HomeState.pageRequests], and runs every tap through [LocalActionRunner]. [onLaunchFailed] is told when an
+ * app could not be opened.
  */
 @Composable
 fun HomeWorkspace(
@@ -59,14 +78,30 @@ fun HomeWorkspace(
 ) {
     val runner = LocalActionRunner.current
     val reportArea by rememberUpdatedState(onGridArea)
-    BoxWithConstraints(modifier.fillMaxSize()) {
-        val density = LocalDensity.current
-        val insets = WindowInsets.safeDrawing
-        val usableHeight = with(density) { (constraints.maxHeight - insets.getTop(density) - insets.getBottom(density)).toDp() }
-        val gridArea = GridArea(maxWidth.value, (usableHeight - ReservedBelowGrid).value)
-        LaunchedEffect(gridArea) { reportArea(gridArea) }
-
-        model ?: return@BoxWithConstraints
+    val insets = HomeInsets
+    val lastArea = remember { arrayOfNulls<GridArea>(1) }
+    Box(
+        modifier
+            .fillMaxSize()
+            .layout { measurable, constraints ->
+                val placeable = measurable.measure(constraints)
+                // Insets are read here, in the layout pass: a change re-runs layout only, never composition.
+                val top = insets.getTop(this)
+                val bottom = insets.getBottom(this)
+                val usable = (constraints.maxHeight - top - bottom).toDp()
+                val area = GridArea(
+                    widthDp = constraints.maxWidth.toDp().value,
+                    heightDp = (usable - ReservedBelowGrid).value,
+                    insetsKnown = top > 0 || bottom > 0,
+                )
+                if (constraints.hasBoundedHeight && constraints.maxWidth > 0 && area != lastArea[0]) {
+                    lastArea[0] = area
+                    reportArea(area)
+                }
+                layout(placeable.width, placeable.height) { placeable.place(0, 0) }
+            },
+    ) {
+        model ?: return@Box
         val pages by rememberUpdatedState(model.pages)
         val defaultPage = look.defaultPage.coerceIn(0, (model.pages.size - 1).coerceAtLeast(0))
         val pagerState = rememberPagerState(initialPage = defaultPage) { pages.size }
@@ -111,9 +146,8 @@ fun HomeWorkspace(
                 }
             }
             PageIndicator(pagerState, model.pages.size, labelStyle.color)
-            val dockHeight = max(DockMinHeight, iconDp + 24.dp)
             val slots = model.geometry.dock.slots
-            BoxWithConstraints(Modifier.fillMaxWidth().height(dockHeight).padding(horizontal = PageSidePadding)) {
+            BoxWithConstraints(Modifier.fillMaxWidth().height(DockHeight).padding(horizontal = PageSidePadding)) {
                 val iconSize = fittedIconSize(iconDp, maxWidth / slots, maxHeight, showLabel = false)
                 DockRow(model.dock, slots, Modifier.fillMaxSize().testTag(HOME_DOCK_TAG)) { tile ->
                     HomeTileView(tile, iconSize, showLabel = false, labelStyle = labelStyle, onClick = onTileClick)

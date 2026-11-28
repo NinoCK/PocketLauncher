@@ -17,7 +17,7 @@ data class ShortcutRef(val packageName: String, val shortcutId: String, val user
 
 /**
  * One thing drawn on a home page or in the dock: an app, shortcut, folder or widget, at its fitted [cell] and [span].
- * [greyed] marks apps that are suspended, disabled, missing, or in a paused work profile; they stay where they are.
+ * [greyed] marks apps that are suspended, archived, disabled, missing, or in a paused work profile; they stay put.
  */
 @Immutable
 data class HomeTile(
@@ -69,7 +69,8 @@ fun buildHomeModel(fitted: FittedLayout, catalog: CatalogState): HomeModel {
                     span = item.span,
                     label = item.label ?: entry?.label ?: target.packageName.orEmpty(),
                     app = key,
-                    greyed = entry == null || entry.suspended || (entry.profile == ProfileKind.WORK && entry.key.userSerial == pausedSerial),
+                    greyed = entry == null || entry.suspended || entry.archived ||
+                        (entry.profile == ProfileKind.WORK && entry.key.userSerial == pausedSerial),
                 )
             }
             ItemKind.SHORTCUT -> {
@@ -84,7 +85,7 @@ fun buildHomeModel(fitted: FittedLayout, catalog: CatalogState): HomeModel {
                     span = item.span,
                     label = item.label.orEmpty(),
                     shortcut = ref,
-                    greyed = ref == null || ownerApps.isEmpty() || ownerApps.all { it.suspended } || serial == pausedSerial,
+                    greyed = ref == null || ownerApps.isEmpty() || ownerApps.all { it.suspended || it.archived } || serial == pausedSerial,
                 )
             }
             ItemKind.FOLDER -> HomeTile(

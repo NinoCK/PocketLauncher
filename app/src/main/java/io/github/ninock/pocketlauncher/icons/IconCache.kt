@@ -27,6 +27,7 @@ import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.onSubscription
 import kotlinx.coroutines.withContext
 import java.util.concurrent.ConcurrentHashMap
 import kotlin.math.ceil
@@ -186,13 +187,17 @@ class IconCache(context: Context, private val catalog: AppCatalog) {
     }
 }
 
-/** Shows the cached icon immediately when present, then loads it off the main thread. */
+/**
+ * Shows the cached icon immediately when present, then loads (or confirms) it off the main thread, and reloads it
+ * whenever its package's icons are evicted.
+ */
 @Composable
 fun rememberAppIcon(key: AppKey): ImageBitmap? {
     val cache = (LocalContext.current.applicationContext as PocketLauncherApp).graph.icons
     val icon by produceState(initialValue = cache.cached(key), key) {
-        if (value == null) value = cache.load(key)
+        // Subscribed before the first load, so an eviction that races it is still seen.
         cache.evictions
+            .onSubscription { value = cache.load(key) }
             .filter { it == key.packageName || it == IconCache.ALL_PACKAGES }
             .collect { value = cache.load(key) }
     }
@@ -204,8 +209,8 @@ fun rememberAppIcon(key: AppKey): ImageBitmap? {
 fun rememberShortcutIcon(packageName: String, shortcutId: String, userSerial: Long): ImageBitmap? {
     val cache = (LocalContext.current.applicationContext as PocketLauncherApp).graph.icons
     val icon by produceState(initialValue = cache.cachedShortcut(packageName, shortcutId, userSerial), packageName, shortcutId, userSerial) {
-        if (value == null) value = cache.loadShortcut(packageName, shortcutId, userSerial)
         cache.evictions
+            .onSubscription { value = cache.loadShortcut(packageName, shortcutId, userSerial) }
             .filter { it == packageName || it == IconCache.ALL_PACKAGES }
             .collect { value = cache.loadShortcut(packageName, shortcutId, userSerial) }
     }

@@ -91,8 +91,9 @@ fun HomeScreen(
         ) {
             // The home content fades out as the drawer rises.
             HomeWorkspace(
-                model = model,
-                look = look,
+                // Nothing is laid out until the real settings are in, so the first page shown is the default page.
+                model = model.takeIf { look != null },
+                look = look ?: HomeLook(),
                 state = state,
                 labelStyle = labelStyle,
                 onGridArea = viewModel::onGridArea,

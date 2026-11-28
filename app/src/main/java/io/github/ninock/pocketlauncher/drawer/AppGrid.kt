@@ -184,7 +184,7 @@ private fun AppTile(
     modifier: Modifier = Modifier,
 ) {
     val icon = rememberAppIcon(entry.key)
-    val grey = greyed || entry.suspended
+    val grey = greyed || entry.suspended || entry.archived
     val coordinates = remember { arrayOfNulls<LayoutCoordinates>(1) }
     Column(
         modifier

@@ -15,6 +15,8 @@ import io.github.ninock.pocketlauncher.core.layout.resolveGeometry
 import io.github.ninock.pocketlauncher.icons.IconCache
 import io.github.ninock.pocketlauncher.prefs.Prefs
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -26,6 +28,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.transformLatest
 import kotlinx.coroutines.launch
 import java.text.Collator
 import java.util.Locale
@@ -41,9 +44,13 @@ data class HomeLook(
     val iconSizeDp: Float get() = IconCache.BASE_DP * iconSizePercent / 100f
 }
 
-/** The window space the home grid gets, in dp: the full width, and the height above the dock. */
-data class GridArea(val widthDp: Float, val heightDp: Float)
+/**
+ * The window space the home grid gets, in dp: the full width, and the height above the dock. [insetsKnown] is false
+ * while the system bars still measure zero (before the first insets dispatch).
+ */
+data class GridArea(val widthDp: Float, val heightDp: Float, val insetsKnown: Boolean = true)
 
+@OptIn(ExperimentalCoroutinesApi::class)
 class HomeViewModel(private val graph: AppGraph) : ViewModel() {
     /** null until the catalog has loaded. */
     val drawer: StateFlow<DrawerModel?> = run {
@@ -70,13 +77,14 @@ class HomeViewModel(private val graph: AppGraph) : ViewModel() {
     val drawerColumns: StateFlow<Int> = graph.settings.flow(Prefs.DrawerColumns)
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), Prefs.DrawerColumns.default)
 
-    val look: StateFlow<HomeLook> = combine(
+    /** The home settings; null until they have loaded, so nothing is laid out from placeholder values. */
+    val look: StateFlow<HomeLook?> = combine(
         graph.settings.flow(Prefs.IconSizePercent),
         graph.settings.flow(Prefs.ShowLabels),
         graph.settings.flow(Prefs.SearchPillVisible),
         graph.settings.flow(Prefs.DefaultPage),
     ) { size, labels, pill, page -> HomeLook(size, labels, pill, page) }
-        .stateIn(viewModelScope, SharingStarted.Eagerly, HomeLook())
+        .stateIn(viewModelScope, SharingStarted.Eagerly, null)
 
     /** What home draws: null until the layout, the grid and the catalog are all known. */
     val home: StateFlow<HomeModel?> = combine(graph.layout.fitted, graph.catalog.state) { fitted, catalog ->
@@ -104,7 +112,11 @@ class HomeViewModel(private val graph: AppGraph) : ViewModel() {
         // The grid: settings, with Auto resolved from the space the home screen measured.
         viewModelScope.launch {
             combine(
-                gridArea.filterNotNull(),
+                // A measurement with zero insets is used only if no real one follows shortly.
+                gridArea.filterNotNull().transformLatest { area ->
+                    if (!area.insetsKnown) delay(ZERO_INSETS_GRACE_MS)
+                    emit(area)
+                },
                 graph.settings.flow(Prefs.HomeColumns),
                 graph.settings.flow(Prefs.HomeRows),
                 graph.settings.flow(Prefs.DockSlots),
@@ -162,5 +174,6 @@ class HomeViewModel(private val graph: AppGraph) : ViewModel() {
 
     private companion object {
         const val STOP_TIMEOUT_MS = 5_000L
+        const val ZERO_INSETS_GRACE_MS = 300L
     }
 }

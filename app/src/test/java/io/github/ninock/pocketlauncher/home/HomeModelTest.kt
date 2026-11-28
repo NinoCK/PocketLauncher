@@ -26,6 +26,7 @@ class HomeModelTest {
     private val workMail = AppKey("com.mail", "com.mail.Main", 10)
     private val gone = AppKey("com.gone", "com.gone.Main", 0)
     private val frozen = AppKey("com.frozen", "com.frozen.Main", 0)
+    private val offloaded = AppKey("com.offloaded", "com.offloaded.Main", 0)
 
     private fun app(id: String, key: AppKey, x: Int, label: String? = null, container: Container = Container.Page("p1")) =
         LayoutItem(id, ItemKind.APP, container, Cell(x, 0), target = ItemTarget.app(key), label = label)
@@ -37,6 +38,7 @@ class HomeModelTest {
             AppEntry(maps, "Maps", ProfileKind.PERSONAL, suspended = false),
             AppEntry(workMail, "Mail", ProfileKind.WORK, suspended = false),
             AppEntry(frozen, "Frozen", ProfileKind.PERSONAL, suspended = true),
+            AppEntry(offloaded, "Offloaded", ProfileKind.PERSONAL, suspended = false, archived = true),
         ),
         work = WorkProfileState(10, paused = true),
     )
@@ -53,9 +55,10 @@ class HomeModelTest {
         assertEquals("com.gone", m.tile("c").label)
     }
 
-    @Test fun greyed_forMissingSuspendedAndPausedWorkApps() {
-        val m = model(app("a", mail, 0), app("g", gone, 1), app("s", frozen, 2), app("w", workMail, 3))
+    @Test fun greyed_forMissingSuspendedArchivedAndPausedWorkApps() {
+        val m = model(app("a", mail, 0), app("g", gone, 1), app("s", frozen, 2), app("w", workMail, 3), app("o", offloaded, 4))
         assertFalse(m.tile("a").greyed)
+        assertTrue(m.tile("o").greyed)
         assertTrue(m.tile("g").greyed)
         assertTrue(m.tile("s").greyed)
         assertTrue(m.tile("w").greyed)
