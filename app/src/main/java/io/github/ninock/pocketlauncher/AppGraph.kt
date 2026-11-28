@@ -2,6 +2,7 @@ package io.github.ninock.pocketlauncher
 
 import android.app.Application
 import android.content.Intent
+import android.util.Log
 import androidx.datastore.preferences.preferencesDataStore
 import io.github.ninock.pocketlauncher.apps.AppCatalog
 import io.github.ninock.pocketlauncher.icons.IconCache
@@ -35,7 +36,12 @@ class AppGraph(val app: Application) {
         }
     }
 
-    private fun packagesResolving(action: String): Set<String> =
+    /** Packages with an activity for [action]; empty if the query fails, so callers keep at least the own package. */
+    private fun packagesResolving(action: String): Set<String> = try {
         app.packageManager.queryIntentActivities(Intent(action), 0)
             .mapTo(HashSet()) { it.activityInfo.packageName }
+    } catch (e: Exception) {
+        Log.w("Recents", "Package query failed", e)
+        emptySet()
+    }
 }
