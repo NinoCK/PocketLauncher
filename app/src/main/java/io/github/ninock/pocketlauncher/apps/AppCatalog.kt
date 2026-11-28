@@ -15,10 +15,12 @@ import android.os.Bundle
 import android.os.Process
 import android.os.UserHandle
 import android.os.UserManager
+import android.util.Log
 import androidx.core.content.ContextCompat
 import io.github.ninock.pocketlauncher.core.apps.AppEntry
 import io.github.ninock.pocketlauncher.core.apps.AppKey
 import io.github.ninock.pocketlauncher.core.apps.ProfileKind
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -51,7 +53,16 @@ class AppCatalog(context: Context, scope: CoroutineScope) {
 
     init {
         scope.launch {
-            for (ignored in rescanRequests) scan()
+            for (ignored in rescanRequests) {
+                try {
+                    scan()
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    Log.w(TAG, "Rescan failed; keeping previous state", e)
+                    if (!_state.value.loaded) _state.value = _state.value.copy(loaded = true)
+                }
+            }
         }
         launcherApps.registerCallback(object : LauncherApps.Callback() {
             override fun onPackageRemoved(packageName: String, user: UserHandle) = changed(packageName)
@@ -131,19 +142,35 @@ class AppCatalog(context: Context, scope: CoroutineScope) {
         val found = HashMap<AppKey, LauncherActivityInfo>()
         var work: WorkProfileState? = null
         for (user in userManager.userProfiles) {
-            val kind = profileKind(user) ?: continue
-            val serial = userManager.getSerialNumberForUser(user)
-            if (kind == ProfileKind.WORK && work == null) {
-                work = WorkProfileState(serial, userManager.isQuietModeEnabled(user))
-            }
-            for (info in launcherApps.getActivityList(null, user)) {
-                val key = AppKey(info.componentName.packageName, info.componentName.className, serial)
-                found[key] = info
-                val suspended = (info.applicationInfo.flags and ApplicationInfo.FLAG_SUSPENDED) != 0
-                entries += AppEntry(key, info.label.toString(), kind, suspended)
+            try {
+                val kind = profileKind(user) ?: continue
+                val serial = userManager.getSerialNumberForUser(user)
+                val profileWork = if (kind == ProfileKind.WORK) {
+                    WorkProfileState(serial, userManager.isQuietModeEnabled(user))
+                } else {
+                    null
+                }
+                val profileEntries = ArrayList<AppEntry>()
+                val profileInfos = HashMap<AppKey, LauncherActivityInfo>()
+                for (info in launcherApps.getActivityList(null, user)) {
+                    val key = AppKey(info.componentName.packageName, info.componentName.className, serial)
+                    profileInfos[key] = info
+                    val suspended = (info.applicationInfo.flags and ApplicationInfo.FLAG_SUSPENDED) != 0
+                    profileEntries += AppEntry(key, info.label.toString(), kind, suspended)
+                }
+                entries += profileEntries
+                found += profileInfos
+                if (work == null) work = profileWork
+            } catch (e: Exception) {
+                if (e is CancellationException) throw e
+                Log.w(TAG, "Skipping profile that failed to scan", e)
             }
         }
         infos.set(found)
         _state.value = CatalogState(loaded = true, apps = entries, work = work)
+    }
+
+    private companion object {
+        const val TAG = "AppCatalog"
     }
 }
