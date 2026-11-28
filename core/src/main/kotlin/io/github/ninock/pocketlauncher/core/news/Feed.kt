@@ -154,6 +154,14 @@ fun relativeTime(publishedAt: Long, now: Long): RelativeTime {
     }
 }
 
+/**
+ * How long the News tab's clock waits from [now] before its headlines' ages ("2 min", "3 h") are worked out again: to
+ * the next whole minute, the smallest step they show (at least a moment, so it never spins).
+ */
+fun ageTickDelay(now: Long): Long = (MINUTE - Math.floorMod(now, MINUTE)).coerceAtLeast(MIN_TICK_MS)
+
+private const val MIN_TICK_MS = 50L
+
 private const val MINUTE = 60_000L
 private const val HOUR = 60 * MINUTE
 private const val DAY = 24 * HOUR

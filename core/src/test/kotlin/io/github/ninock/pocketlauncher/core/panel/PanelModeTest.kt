@@ -8,6 +8,11 @@ class PanelModeTest {
     @Test fun feedStatus_fromWhatTheLauncherCouldSee() {
         assertEquals(FeedStatus.MISSING, feedStatus(providerFound = false, permissionGranted = true, info = null))
         assertEquals(FeedStatus.MISSING, feedStatus(providerFound = false, permissionGranted = false, info = FeedInfo.Answered(1)))
+        // Installed, but without the feed provider (a PocketNews before 1.3.0): too old, not missing.
+        assertEquals(FeedStatus.TOO_OLD, feedStatus(providerFound = false, permissionGranted = false, info = null, packageInstalled = true))
+        assertEquals(FeedStatus.TOO_OLD, feedStatus(providerFound = false, permissionGranted = true, info = null, packageInstalled = true))
+        // With a provider, being installed changes nothing.
+        assertEquals(FeedStatus.READY, feedStatus(providerFound = true, permissionGranted = true, info = FeedInfo.Answered(1), packageInstalled = true))
         // Found, but installed after the launcher: no permission, so `info` isn't even asked.
         assertEquals(FeedStatus.NO_PERMISSION, feedStatus(providerFound = true, permissionGranted = false, info = null))
         // Granted, yet the provider still refuses (a SecurityException): the same state, never a crash.
@@ -53,6 +58,51 @@ class PanelModeTest {
         assertEquals(listOf(PanelTab.CARDS, PanelTab.NEWS), panelTabs(PanelMode.BOTH, FeedStatus.NO_PERMISSION))
         assertEquals("not checked yet: as installed", listOf(PanelTab.CARDS, PanelTab.NEWS), panelTabs(PanelMode.BOTH, null))
         assertEquals(listOf(PanelTab.CARDS), panelTabs(PanelMode.BOTH, FeedStatus.MISSING))
+    }
+
+    @Test fun anOldPocketNews_saysUpdate_andKeepsItsTabInBoth() {
+        val old = feedStatus(providerFound = false, permissionGranted = false, info = null, packageInstalled = true)
+        val choices = panelModeChoices(old).associateBy { it.mode }
+        assertEquals(ModeBlock.UPDATE_POCKETNEWS, choices.getValue(PanelMode.NEWS).blockedBy)
+        assertEquals(ModeBlock.UPDATE_POCKETNEWS, choices.getValue(PanelMode.BOTH).blockedBy)
+        assertEquals("the tab says Update PocketNews", listOf(PanelTab.CARDS, PanelTab.NEWS), panelTabs(PanelMode.BOTH, old))
+    }
+
+    private val release = "com.pocketnews.app"
+    private val debug = "com.pocketnews.app.debug"
+
+    @Test fun presence_keepsTheSameBuildsOwnVerdict() {
+        val found = FeedSeen(FeedStatus.READY, release)
+        // What its last info said holds: ready, or too old.
+        assertEquals(FeedSeen(FeedStatus.READY, release), mergePresence(FeedSeen(FeedStatus.READY, release), found, connected = false))
+        assertEquals(FeedSeen(FeedStatus.TOO_OLD, release), mergePresence(FeedSeen(FeedStatus.TOO_OLD, release), found, connected = false))
+        // While connected, the session's check counts, even "missing" (its provider threw).
+        assertEquals(FeedSeen(FeedStatus.MISSING, release), mergePresence(FeedSeen(FeedStatus.MISSING, release), found, connected = true))
+        assertEquals(FeedSeen(null, release), mergePresence(FeedSeen(null, release), found, connected = true))
+    }
+
+    @Test fun presence_makesTheVersionUnknown_forAnotherBuildOrAStaleVerdict() {
+        val found = FeedSeen(FeedStatus.READY, debug)
+        val unknown = FeedSeen(null, debug)
+        // Another build than the one known.
+        assertEquals(unknown, mergePresence(FeedSeen(FeedStatus.READY, release), found, connected = true))
+        // Nothing known yet.
+        assertEquals(unknown, mergePresence(FeedSeen(null, null), found, connected = false))
+        // Missing or without permission before, found and permitted now (installed, or the launcher reinstalled).
+        assertEquals(unknown, mergePresence(FeedSeen(FeedStatus.MISSING, debug), found, connected = false))
+        assertEquals(unknown, mergePresence(FeedSeen(FeedStatus.NO_PERMISSION, debug), found, connected = false))
+    }
+
+    @Test fun presence_appliesWhatItFound_whenThatIsntReady() {
+        val ready = FeedSeen(FeedStatus.READY, release)
+        listOf(
+            FeedSeen(FeedStatus.MISSING, null),
+            FeedSeen(FeedStatus.TOO_OLD, release),
+            FeedSeen(FeedStatus.NO_PERMISSION, release),
+        ).forEach { found ->
+            assertEquals(found, mergePresence(ready, found, connected = false))
+            assertEquals("uninstalled while shown, too", found, mergePresence(ready, found, connected = true))
+        }
     }
 
     @Test fun theLastTabUsed_isShownWhenItIsThere() {

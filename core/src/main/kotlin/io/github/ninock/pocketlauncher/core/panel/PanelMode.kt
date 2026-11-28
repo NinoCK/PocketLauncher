@@ -11,8 +11,9 @@ enum class PanelTab { CARDS, NEWS }
 /**
  * How the News tab can reach PocketNews (spec §5.4, §6.9):
  * - [READY]: the provider answers with a contract version the launcher can use;
- * - [MISSING]: no provider (PocketNews isn't installed, or is older than 1.3.0), or it threw on the way;
- * - [TOO_OLD]: a provider whose `info` gives a version below [FeedContract.VERSION] (or no `info` at all);
+ * - [MISSING]: no PocketNews package is installed at all, or its provider threw on the way;
+ * - [TOO_OLD]: PocketNews is installed but has no feed provider (it is older than 1.3.0, which added it), or its
+ *   `info` gives a version below [FeedContract.VERSION] (or no `info` at all): "Update PocketNews";
  * - [NO_PERMISSION]: the provider is there, but the launcher doesn't hold its `READ_FEED` permission. A normal
  *   permission is granted at install time only, so PocketLauncher was installed before PocketNews 1.3.0 and needs
  *   reinstalling (or updating) to receive it.
@@ -34,10 +35,18 @@ sealed interface FeedInfo {
 /**
  * Where PocketNews stands for the launcher. [providerFound]: `resolveContentProvider` found the feed authority of a
  * PocketNews build; [permissionGranted]: the launcher holds that build's `READ_FEED`; [info]: what `info` answered, or
- * null when it wasn't asked (no provider, or no permission).
+ * null when it wasn't asked (no provider, or no permission); [packageInstalled]: without a provider, whether a
+ * PocketNews package is installed all the same (`getPackageInfo`), which makes it a PocketNews too old to share its
+ * feed rather than a missing one.
  */
-fun feedStatus(providerFound: Boolean, permissionGranted: Boolean, info: FeedInfo?, minVersion: Int = FeedContract.VERSION): FeedStatus = when {
-    !providerFound -> FeedStatus.MISSING
+fun feedStatus(
+    providerFound: Boolean,
+    permissionGranted: Boolean,
+    info: FeedInfo?,
+    packageInstalled: Boolean = false,
+    minVersion: Int = FeedContract.VERSION,
+): FeedStatus = when {
+    !providerFound -> if (packageInstalled) FeedStatus.TOO_OLD else FeedStatus.MISSING
     !permissionGranted -> FeedStatus.NO_PERMISSION
     info == null || info is FeedInfo.Failed -> FeedStatus.MISSING
     info is FeedInfo.Refused -> FeedStatus.NO_PERMISSION
@@ -95,3 +104,23 @@ fun panelTabs(mode: PanelMode, feed: FeedStatus?): List<PanelTab> = when (mode) 
 
 /** The tab to show among [tabs]: the last one used when it is there, else the first. */
 fun shownTab(tabs: List<PanelTab>, lastTab: PanelTab): PanelTab = if (lastTab in tabs) lastTab else tabs.first()
+
+/** PocketNews as the News tab knows it: its [status] (null: not known yet) and the build it is ([packageName]). */
+data class FeedSeen(val status: FeedStatus?, val packageName: String?)
+
+/**
+ * What the News tab keeps after the presence check home runs on every resume ([found]: `resolveContentProvider`,
+ * the build's permission, and whether a PocketNews package is installed; no provider call) when it knew [current]:
+ * - **found ready** (a provider, and permitted) for the same build: [current] is kept when its own `info` said ready
+ *   or too old, and whenever the tab is [connected] (its session's check is the one that counts: a provider that
+ *   resolves but throws stays missing until the tab connects again);
+ * - **found ready** otherwise (another build, or the last status was missing, no permission, or unknown): the status
+ *   becomes unknown, for the tab to check `info` when it connects;
+ * - **anything else** (missing, too old, no permission): that is the status now.
+ */
+fun mergePresence(current: FeedSeen, found: FeedSeen, connected: Boolean): FeedSeen {
+    if (found.status != FeedStatus.READY) return found
+    val sameBuild = current.packageName == found.packageName
+    val keep = sameBuild && (connected || current.status == FeedStatus.READY || current.status == FeedStatus.TOO_OLD)
+    return if (keep) current else FeedSeen(null, found.packageName)
+}

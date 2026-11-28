@@ -85,6 +85,15 @@ class FeedTest {
         assertFalse("a clock that went back", needsRefresh(now + 60_000, now))
     }
 
+    @Test fun theAgeClock_ticksOnTheMinute() {
+        val minute = 60_000L
+        assertEquals(minute, ageTickDelay(10 * minute))
+        assertEquals(1_000L, ageTickDelay(10 * minute + 59_000))
+        assertEquals(30_000L, ageTickDelay(10 * minute + 30_000))
+        assertEquals("never zero", 50L, ageTickDelay(11 * minute - 1))
+        assertTrue(ageTickDelay(-1L) in 1L..minute)
+    }
+
     @Test fun relativeTimes() {
         val now = 10_000_000_000L
         val minute = 60_000L
