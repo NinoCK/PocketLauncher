@@ -22,6 +22,12 @@ class WidgetGesturesTest {
         assertEquals("a static widget, or a list at its end", SwipeOwner.HOME, swipeOwnerOverWidget(widgetScrolled = false, canScroll = false))
     }
 
+    @Test fun aWidgetWhoseContentIsBlocked_neverKeepsTheGesture() {
+        // Edit mode: the content gets no touches, so it can't scroll; the swipe pages or opens the drawer as usual.
+        assertEquals(SwipeOwner.HOME, swipeOwnerOverWidget(widgetScrolled = false, canScroll = true, contentBlocked = true))
+        assertEquals(SwipeOwner.HOME, swipeOwnerOverWidget(widgetScrolled = true, canScroll = true, contentBlocked = true))
+    }
+
     @Test fun panelCards_addRemoveAndWidgetIds() {
         val media = PanelCard("m", PanelCardKind.MEDIA)
         val widget = PanelCard("w", PanelCardKind.WIDGET, widgetId = 9, widgetProvider = "p/p.W")

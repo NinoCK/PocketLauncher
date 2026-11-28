@@ -89,6 +89,20 @@ class WidgetLayoutTest {
         assertSame("unchanged", l, resizeWidget(l, "w", CellBounds(Cell(0, 0), Span(2, 2)), grid))
     }
 
+    @Test fun resizeEdges_onlyAlongAxesTheWidgetMayChange() {
+        assertEquals(
+            listOf(ResizeEdge.LEFT, ResizeEdge.RIGHT, ResizeEdge.TOP, ResizeEdge.BOTTOM),
+            resizeEdges(Span(2, 2), Span(1, 1), Span(4, 4)),
+        )
+        assertEquals("width only", listOf(ResizeEdge.LEFT, ResizeEdge.RIGHT), resizeEdges(Span(2, 1), Span(1, 1), Span(4, 1)))
+        assertEquals("not resizable", emptyList<ResizeEdge>(), resizeEdges(Span(2, 2), Span(2, 2), Span(2, 2)))
+        assertEquals(
+            "fitted below its minimum: it can be brought back",
+            listOf(ResizeEdge.LEFT, ResizeEdge.RIGHT),
+            resizeEdges(Span(1, 2), Span(2, 2), Span(2, 2)),
+        )
+    }
+
     // Stacking.
 
     @Test fun overlapsAnother_onlyForItemsSharingCells_onTheSamePage() {
@@ -119,13 +133,5 @@ class WidgetLayoutTest {
         assertEquals(setOf(11, 12), widgetIds(before))
         assertEquals(setOf(12), widgetIdsRemoved(before, removeItem(before, "b")))
         assertTrue(widgetIdsRemoved(before, removeItem(before, "x")).isEmpty())
-    }
-
-    @Test fun orphans_areHostIdsNothingReferences_exceptTheSpared() {
-        val l = layout(widget("a", 0, 0, 2, 2, widgetId = 11), widget("b", 2, 0, 2, 2, widgetId = 12))
-        val orphans = orphanWidgetIds(hostIds = listOf(11, 12, 13, 14, 15, 16), layout = l, panelIds = listOf(13), spare = listOf(15))
-        assertEquals(setOf(14, 16), orphans)
-        assertTrue(orphanWidgetIds(emptyList(), l, emptyList(), emptyList()).isEmpty())
-        assertTrue("a referenced id the host lost is not the sweep's business", orphanWidgetIds(listOf(11), l, emptyList(), emptyList()).isEmpty())
     }
 }

@@ -26,13 +26,17 @@ fun contentScrollFor(direction: SwipeDirection): ContentScroll = when (direction
 /**
  * The rule for a swipe that started on a widget, decided once, when the swipe is classified (spec §6.2: "a widget
  * that scrolls keeps its own gesture"):
- * - the widget takes it when it already asked its parents not to intercept during this gesture ([widgetScrolled]:
- *   a child called `requestDisallowInterceptTouchEvent(true)`), or when content under the finger can scroll the way
- *   the finger moves ([canScroll]);
+ * - a widget whose content gets no touches ([contentBlocked]: edit mode) never takes it: it couldn't scroll anyway;
+ * - otherwise the widget takes it when it already asked its parents not to intercept during this gesture
+ *   ([widgetScrolled]: a child called `requestDisallowInterceptTouchEvent(true)`), or when content under the finger
+ *   can scroll the way the finger moves ([canScroll]);
  * - otherwise home does: vertically the root may claim it, sideways the pager pages.
  *
  * So a list widget keeps vertical swipes while it can scroll that way and gives them back at its end, and a static
  * widget never takes any; sideways swipes page unless the widget scrolls sideways.
  */
-fun swipeOwnerOverWidget(widgetScrolled: Boolean, canScroll: Boolean): SwipeOwner =
-    if (widgetScrolled || canScroll) SwipeOwner.WIDGET else SwipeOwner.HOME
+fun swipeOwnerOverWidget(widgetScrolled: Boolean, canScroll: Boolean, contentBlocked: Boolean = false): SwipeOwner = when {
+    contentBlocked -> SwipeOwner.HOME
+    widgetScrolled || canScroll -> SwipeOwner.WIDGET
+    else -> SwipeOwner.HOME
+}

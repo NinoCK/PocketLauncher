@@ -99,6 +99,20 @@ fun widgetSpans(spec: WidgetSizeSpec, cell: CellSize, grid: Grid): WidgetSpans {
     )
 }
 
+/** A typical phone's grid (5 × 6 on a 393 dp wide screen): what span maths use until home has measured itself. */
+val FALLBACK_GRID = Grid(5, 6)
+
+/** A typical phone's cell, in dp, for the same purpose. */
+val FALLBACK_CELL = CellSize(75f, 90f)
+
+/**
+ * The spans of a widget declaring [spec] on home's grid now: [grid] with cells of [cell], or, until home has measured
+ * itself (either is null), [FALLBACK_GRID] and [FALLBACK_CELL]. What the picker shows, an add uses and a pin request
+ * places with.
+ */
+fun widgetSpansNow(spec: WidgetSizeSpec, cell: CellSize?, grid: Grid?): WidgetSpans =
+    widgetSpans(spec, cell ?: FALLBACK_CELL, grid ?: FALLBACK_GRID)
+
 /** The size in dp a widget of [span] gets on cells of [cell]: what is reported to its provider. */
 fun spanSizeDp(span: Span, cell: CellSize): Pair<Float, Float> = span.w * cell.widthDp to span.h * cell.heightDp
 

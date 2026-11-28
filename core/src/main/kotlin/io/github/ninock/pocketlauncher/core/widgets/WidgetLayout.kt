@@ -16,6 +16,22 @@ enum class ResizeEdge { LEFT, TOP, RIGHT, BOTTOM }
 data class CellBounds(val cell: Cell, val span: Span)
 
 /**
+ * The edges of a widget of [span] that get resize handles: both of an axis along which it may change size, that is
+ * when [minSpan] and [maxSpan] differ along it, or when [span] lies outside them there (a fitted widget may). Empty for
+ * a widget that can't be resized at all.
+ */
+fun resizeEdges(span: Span, minSpan: Span, maxSpan: Span): List<ResizeEdge> = buildList {
+    if (minSpan.w < maxSpan.w || span.w !in minSpan.w..maxSpan.w) {
+        add(ResizeEdge.LEFT)
+        add(ResizeEdge.RIGHT)
+    }
+    if (minSpan.h < maxSpan.h || span.h !in minSpan.h..maxSpan.h) {
+        add(ResizeEdge.TOP)
+        add(ResizeEdge.BOTTOM)
+    }
+}
+
+/**
  * Where the widget [itemId] ends up when its [edge] is dragged [delta] whole cells (positive is right or down; the
  * opposite edge stays put). The result snaps to cells and is limited by:
  * - [minSpan] and [maxSpan] (a span the widget already exceeds is allowed, so it is never forced to grow or shrink);
@@ -114,13 +130,3 @@ fun widgetIds(layout: Layout): Set<Int> = layout.items.mapNotNullTo(HashSet()) {
 
 /** The widget ids an edit from [before] to [after] took off the layout. */
 fun widgetIdsRemoved(before: Layout, after: Layout): Set<Int> = widgetIds(before) - widgetIds(after)
-
-/**
- * The orphan sweep's ids: those the widget host holds ([hostIds]) that nothing references any more, neither an item
- * of [layout] nor a panel card ([panelIds]), and that aren't in [spare] (an add in progress, a pin request binding
- * one, ids handed out in this session). These are deleted at startup.
- */
-fun orphanWidgetIds(hostIds: Collection<Int>, layout: Layout, panelIds: Collection<Int>, spare: Collection<Int>): Set<Int> {
-    val kept = widgetIds(layout) + panelIds + spare
-    return hostIds.filterTo(LinkedHashSet()) { it !in kept }
-}
