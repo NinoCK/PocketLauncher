@@ -8,6 +8,8 @@ import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.core.stringSetPreferencesKey
 import android.util.Log
+import io.github.ninock.pocketlauncher.core.gestures.DoubleTapAction
+import io.github.ninock.pocketlauncher.core.gestures.SwipeDownAction
 import io.github.ninock.pocketlauncher.core.layout.AUTO
 import io.github.ninock.pocketlauncher.core.layout.GridLimits
 import kotlinx.coroutines.CancellationException
@@ -75,7 +77,7 @@ enum class ThemeMode {
     }
 }
 
-/** What every search entry point opens (spec §5.3). Milestone E reads it. */
+/** What every search entry point opens (spec §5.3), read each time search opens, so a change applies at once. */
 enum class SearchProvider {
     /** PocketSearch's overlay when it is installed; the built-in search when it is not. */
     POCKET_SEARCH,
@@ -127,6 +129,18 @@ object Prefs {
 
     /** The drawer's label overrides, flattened `AppKey` → label; set with Edit in an app's long-press menu. */
     val AppLabels = StringMapSetting("app_labels")
+
+    /** What a swipe down on home does: the notifications (default) or search (spec §5.5). */
+    val SwipeDown = enumSetting("swipe_down", SwipeDownAction.NOTIFICATIONS)
+
+    /** What a double tap on empty home space does: nothing (default) or lock the screen (spec §5.5). */
+    val DoubleTap = enumSetting("double_tap", DoubleTapAction.OFF)
+
+    /**
+     * Internal: the in-tree hint offering to turn on the accessibility service (when a gesture needs it) was shown.
+     * It shows once; later a short message names the setting instead.
+     */
+    val ServiceHintShown = BoolSetting("service_hint_shown", false)
 }
 
 class SettingsStore(private val dataStore: DataStore<Preferences>) {

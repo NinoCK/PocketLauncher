@@ -23,6 +23,7 @@ import io.github.ninock.pocketlauncher.icons.IconCache
 import io.github.ninock.pocketlauncher.prefs.Prefs
 import io.github.ninock.pocketlauncher.prefs.SettingsStore
 import io.github.ninock.pocketlauncher.search.PocketSearch
+import io.github.ninock.pocketlauncher.system.SystemActions
 import io.github.ninock.pocketlauncher.ui.theme.ThemeSettings
 import io.github.ninock.pocketlauncher.usage.LaunchLog
 import io.github.ninock.pocketlauncher.usage.RecentsRepository
@@ -88,6 +89,9 @@ class AppGraph(val app: Application) {
     val layout: LayoutRepository by lazy {
         LayoutRepository(RoomLayoutStore(app), LayoutSnapshots({ File(app.filesDir, "layout-snapshots") }), scope)
     }
+
+    /** The notification shade and the screen lock, for home's gestures (spec §5.5). */
+    val system: SystemActions by lazy { SystemActions(app) }
 
     /** App shortcuts: the long-press menu's list, and the launcher's pinned shortcuts. */
     val shortcuts: Shortcuts by lazy { Shortcuts(app) }

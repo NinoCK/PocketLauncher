@@ -19,6 +19,30 @@
     <string name="usage_hint_hide">Hide</string>
     <string name="search_pill_hint">Search</string>
     <string name="search_pill_settings">Home settings</string>
+
+    <!-- Search (built-in, and the PocketSearch seam) -->
+    <string name="search_field_hint">Search apps</string>
+    <string name="drawer_search_hint">Search apps</string>
+    <string name="search_clear">Clear search</string>
+    <string name="search_close">Close search</string>
+    <string name="search_recent">Recent</string>
+    <string name="search_no_apps">No apps match “%1$s”</string>
+    <string name="search_web">Search the web for “%1$s”</string>
+    <string name="search_web_failed">No app can search the web</string>
+    <string name="search_calc_label">Result</string>
+    <string name="search_calc_result">= %1$s</string>
+    <string name="search_calc_copied">Result copied</string>
+
+    <!-- Gestures that need the accessibility service -->
+    <string name="gesture_needs_service_notifications">To open notifications with a swipe, turn on PocketLauncher gestures in the accessibility settings (Settings › Gestures)</string>
+    <string name="gesture_needs_service_lock">To lock with a double tap, turn on PocketLauncher gestures in the accessibility settings (Settings › Gestures)</string>
+    <string name="service_hint_title_notifications">Open notifications with a swipe</string>
+    <string name="service_hint_title_lock">Lock with a double tap</string>
+    <string name="service_hint_body">This needs PocketLauncher’s accessibility service. It only locks the screen and opens the notifications when you ask, and it reads nothing on your screen.</string>
+    <string name="service_hint_dismiss">Not now</string>
+    <string name="service_hint_turn_on">Turn on</string>
+    <string name="accessibility_service_label">PocketLauncher gestures</string>
+    <string name="accessibility_service_description">Lets PocketLauncher’s home gestures lock the screen (double tap) and open the notifications (swipe down) when the phone allows no other way. It receives no events, can’t read what is on the screen, and collects nothing.</string>
     <string name="wallpaper_chooser_title">Choose wallpaper</string>
     <string name="launch_failed">This app can\'t be opened</string>
     <string name="setup_settings">Settings</string>
@@ -169,6 +193,7 @@
     <string name="settings_search_with_summary">What the search bar, the drawer\'s search and the search gesture open</string>
     <string name="settings_search_pocketsearch">PocketSearch</string>
     <string name="settings_search_pocketsearch_summary">Used when it is installed; otherwise built-in search</string>
+    <string name="settings_search_pocketsearch_missing">Not installed, so the built-in search is used until it is</string>
     <string name="settings_search_builtin">Built-in</string>
     <string name="settings_search_builtin_summary">Searches your apps inside the launcher</string>
     <string name="settings_search_state">PocketSearch</string>
@@ -194,6 +219,29 @@
 
     <string name="settings_section_gestures">Gestures</string>
     <string name="settings_section_gestures_summary">Swipes and double tap</string>
+    <string name="settings_group_swipe_down">Swipe down</string>
+    <string name="settings_swipe_down">Swipe down on home</string>
+    <string name="settings_swipe_down_summary">What a swipe down on the home screen opens</string>
+    <string name="settings_swipe_down_notifications">Notifications</string>
+    <string name="settings_swipe_down_notifications_summary">Pulls down the notification shade</string>
+    <string name="settings_swipe_down_notifications_needs_service">On this phone it needs the accessibility service below, which is off</string>
+    <string name="settings_swipe_down_search">Search</string>
+    <string name="settings_swipe_down_search_summary">Opens search, as chosen in Settings › Search</string>
+    <string name="settings_group_double_tap">Double tap</string>
+    <string name="settings_double_tap">Double tap on home</string>
+    <string name="settings_double_tap_summary">What a double tap on an empty part of the home screen does</string>
+    <string name="settings_double_tap_off">Nothing</string>
+    <string name="settings_double_tap_off_summary">A double tap does nothing</string>
+    <string name="settings_double_tap_lock">Lock the screen</string>
+    <string name="settings_double_tap_lock_summary">Turns the screen off and locks the phone, like the power button</string>
+    <string name="settings_double_tap_lock_needs_service">Won’t work yet: it needs the accessibility service below, which is off</string>
+    <string name="settings_service">Accessibility service</string>
+    <string name="settings_service_summary">“PocketLauncher gestures” in the accessibility settings lets gestures lock the screen and open the notifications. It reads nothing on the screen.</string>
+    <string name="settings_state_on">On</string>
+    <string name="settings_state_off">Off</string>
+    <string name="settings_service_explain_title">Lock with a double tap</string>
+    <string name="settings_service_explain_text">Locking needs PocketLauncher’s accessibility service, which is off. The service only locks the screen, and opens the notifications, when a home gesture asks. It receives no events and can’t read what is on the screen.\n\nIn the accessibility settings, open PocketLauncher gestures and turn it on.</string>
+    <string name="settings_service_explain_confirm">Open settings</string>
 
     <string name="settings_section_hidden">Hidden apps</string>
     <string name="settings_section_hidden_summary">Apps kept out of the drawer</string>
