@@ -27,6 +27,14 @@
         <item name="android:navigationBarColor">@android:color/transparent</item>
     </style>
 
+    <!-- PinRequestActivity: a transparent window over whatever asked; Compose draws the scrim and the card. -->
+    <style name="Theme.PocketLauncher.PinRequest" parent="@android:style/Theme.Translucent.NoTitleBar">
+        <item name="android:windowBackground">@android:color/transparent</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
+        <item name="android:windowAnimationStyle">@android:style/Animation.Dialog</item>
+    </style>
+
     <!-- SettingsActivity: the same opaque window as setup; Compose draws everything on top. -->
     <style name="Theme.PocketLauncher.Settings" parent="Theme.PocketLauncher.Setup" />
 </resources>
