@@ -72,6 +72,9 @@ const val ONBOARDING_ROLE_TAG = "onboarding_role"
 const val ONBOARDING_USAGE_TAG = "onboarding_usage"
 const val ONBOARDING_FINISH_TAG = "onboarding_finish"
 
+/** Test tag of the page a step shows: this prefix plus the step's name. */
+const val ONBOARDING_STEP_TAG_PREFIX = "onboarding_step:"
+
 /**
  * The first-run flow (spec §5.1), the same in home's window (as an in-tree layer) and in the setup screen: a welcome,
  * the home-app step (the system's role request; it reads as done when PocketLauncher already is the default home),
@@ -134,7 +137,7 @@ fun OnboardingFlow(
 @Composable
 private fun StepPage(step: OnboardingStep, roleHeld: Boolean, usageAccess: Boolean?) {
     Column(
-        Modifier.fillMaxSize().verticalScroll(rememberScrollState()),
+        Modifier.fillMaxSize().testTag(ONBOARDING_STEP_TAG_PREFIX + step.name).verticalScroll(rememberScrollState()),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
     ) {

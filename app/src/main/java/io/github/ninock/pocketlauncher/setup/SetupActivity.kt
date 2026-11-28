@@ -34,7 +34,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -48,6 +47,8 @@ import io.github.ninock.pocketlauncher.PocketLauncherApp
 import io.github.ninock.pocketlauncher.R
 import io.github.ninock.pocketlauncher.core.onboarding.OnboardingStep
 import io.github.ninock.pocketlauncher.core.onboarding.declinesHomeRole
+import io.github.ninock.pocketlauncher.core.onboarding.resumeStep
+import io.github.ninock.pocketlauncher.core.onboarding.setupHandsOver
 import io.github.ninock.pocketlauncher.home.HomeRole
 import io.github.ninock.pocketlauncher.onboarding.OnboardingFlow
 import io.github.ninock.pocketlauncher.onboarding.onboardingSurface
@@ -63,12 +64,17 @@ const val SETUP_SETTINGS_TAG = "setup_settings"
 
 /**
  * The only entry in other launchers' app lists. Until the first-run flow has been finished or skipped it shows that
- * flow (spec §5.1, the same one home shows), ending on the home screen when PocketLauncher has become the default home
- * app; after that, a short screen that requests the home role or goes home, and leads to the settings.
+ * flow (spec §5.1, the same one home shows, at the same stored step); after that, a short screen that requests the
+ * home role or goes home, and leads to the settings.
+ *
+ * Once PocketLauncher holds the home role, an unfinished flow is handed over to home: its step is stored (moved past
+ * the home-app step, which is done), home is brought up, and this screen finishes. So becoming the home app never
+ * leaves two copies of the flow, and home goes on from where the user was instead of the welcome.
  */
 class SetupActivity : ComponentActivity() {
     private var held by mutableStateOf(false)
     private var usageAccess by mutableStateOf<Boolean?>(null)
+    private var handedOver = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -81,17 +87,34 @@ class SetupActivity : ComponentActivity() {
             PocketLauncherTheme(darkTheme = theme.dark, dynamicColor = theme.dynamicColor) {
                 val doneFlow = remember(graph) { graph.settings.flow(Prefs.OnboardingDone) }
                 val done by doneFlow.collectAsState(initial = null)
-                when (done) {
-                    null -> Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surface) {}
-                    false -> SetupFlow(graph, held, usageAccess, onRoleResult = { held = HomeRole.isHeld(this) }, onDone = ::afterFlow)
-                    true -> SetupScreen(
+                val stored by graph.onboarding.step.collectAsState()
+                val step = stored
+                val handsOver = setupHandsOver(done, held)
+                LaunchedEffect(handsOver, step) {
+                    if (handsOver && step != null) handOver(graph, step)
+                }
+                when {
+                    done == true -> SetupScreen(
                         held = held,
                         onFinish = { finish() },
                         onSettings = { startActivity(SettingsActivity.intent(this)) },
                     )
+                    done == false && step != null && !handsOver ->
+                        SetupFlow(graph, step, held, usageAccess, onRoleResult = { held = HomeRole.isHeld(this) }, onDone = ::afterFlow)
+                    // Loading, or on its way home.
+                    else -> Surface(Modifier.fillMaxSize(), color = onboardingSurface()) {}
                 }
             }
         }
+    }
+
+    /** The flow goes on in home, at [stored] (past the home-app step, now done); this screen's part is over. */
+    private fun handOver(graph: AppGraph, stored: OnboardingStep) {
+        if (handedOver) return
+        handedOver = true
+        graph.onboarding.moveTo(resumeStep(stored, roleHeld = true))
+        HomeRole.goHome(this)
+        finish()
     }
 
     /** The flow ended: with the home role, straight to the home screen; without it, the setup screen offers it. */
@@ -113,16 +136,25 @@ class SetupActivity : ComponentActivity() {
     }
 }
 
-/** The first-run flow in the setup screen's own window; Back goes a step back, and leaves from the first. */
+/**
+ * The first-run flow in the setup screen's own window, at [step], the stored step home shares: every move is stored.
+ * Back goes a step back, and leaves from the first.
+ */
 @Composable
-private fun SetupFlow(graph: AppGraph, held: Boolean, usageAccess: Boolean?, onRoleResult: () -> Unit, onDone: () -> Unit) {
+private fun SetupFlow(
+    graph: AppGraph,
+    step: OnboardingStep,
+    held: Boolean,
+    usageAccess: Boolean?,
+    onRoleResult: () -> Unit,
+    onDone: () -> Unit,
+) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    var step by rememberSaveable { mutableStateOf(OnboardingStep.WELCOME) }
     val request = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { onRoleResult() }
     val failed = stringResource(R.string.home_save_failed)
     val noApp = stringResource(R.string.settings_no_app)
-    BackHandler(enabled = step.previous != null) { step.previous?.let { step = it } }
+    BackHandler(enabled = step.previous != null) { step.previous?.let(graph.onboarding::moveTo) }
     // Leaving the home-app step without the role: the in-home prompt won't ask again at once.
     val leaving = {
         if (declinesHomeRole(step, held)) scope.launch { graph.settings.set(Prefs.HomeRoleAsked, true) }
@@ -134,7 +166,7 @@ private fun SetupFlow(graph: AppGraph, held: Boolean, usageAccess: Boolean?, onR
             usageAccess = usageAccess,
             onNext = {
                 leaving()
-                step.next?.let { step = it }
+                step.next?.let(graph.onboarding::moveTo)
             },
             onFinish = {
                 leaving()
