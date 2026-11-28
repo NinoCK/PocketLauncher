@@ -26,6 +26,7 @@ import io.github.ninock.pocketlauncher.apps.AppShortcut
 import io.github.ninock.pocketlauncher.core.apps.AppEntry
 import io.github.ninock.pocketlauncher.core.apps.AppKey
 import io.github.ninock.pocketlauncher.core.layout.Container
+import io.github.ninock.pocketlauncher.core.layout.FolderStyle
 import io.github.ninock.pocketlauncher.core.layout.HomeGeometry
 import io.github.ninock.pocketlauncher.core.layout.ItemKind
 import io.github.ninock.pocketlauncher.core.layout.ItemTarget
@@ -38,6 +39,7 @@ import io.github.ninock.pocketlauncher.core.layout.placeOnPage
 import io.github.ninock.pocketlauncher.core.layout.removeEmptyPages
 import io.github.ninock.pocketlauncher.core.layout.removeItem
 import io.github.ninock.pocketlauncher.core.layout.renameItem
+import io.github.ninock.pocketlauncher.core.layout.resizeFolder
 import io.github.ninock.pocketlauncher.core.layout.undoRemoval
 import io.github.ninock.pocketlauncher.core.drag.Drop
 import io.github.ninock.pocketlauncher.core.widgets.CellBounds
@@ -304,6 +306,17 @@ class HomeController(
         scope.launch { report(vm.editor.edit { layout, _ -> renameItem(layout, id, label, original) }) {} }
     }
 
+    /**
+     * Makes folder [id] small, Large · 4 or Large · 9 (its menu's size choice), through `:core`'s fit and push logic.
+     * When its page has no room for a large folder nothing changes, and the snackbar says so.
+     */
+    fun setFolderStyle(id: String, style: FolderStyle) {
+        scope.launch {
+            val result = vm.editor.edit { layout, geometry -> resizeFolder(layout, id, style, geometry.grid) }
+            if (result is EditResult.NotPossible) vm.say(R.string.folder_size_no_room) else report(result) {}
+        }
+    }
+
     /** Sets the drawer label of [key]'s app; blank restores its own label. */
     fun renameApp(key: AppKey, label: String) {
         scope.launch { if (!vm.editor.setAppLabel(key, label, vm.originalLabel(key))) vm.say(R.string.home_save_failed) }
@@ -487,7 +500,7 @@ class HomeController(
             if (pageIndex != null) actions += action(R.string.a11y_move_next_page) { move(tile.id, pageIndex + 1) }
             if (item.container == Container.Dock) {
                 actions += action(R.string.a11y_move_to_page) { move(tile.id, currentRealPage()) }
-            } else if (item.kind != ItemKind.WIDGET) {
+            } else if (item.kind != ItemKind.WIDGET && !item.folderStyle.isLarge) {
                 actions += action(R.string.a11y_move_to_dock) { moveToDock(tile.id) }
             }
         } else {

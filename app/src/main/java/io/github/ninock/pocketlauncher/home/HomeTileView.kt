@@ -9,6 +9,8 @@ import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -66,6 +68,7 @@ import io.github.ninock.pocketlauncher.core.apps.AppKey
 import io.github.ninock.pocketlauncher.core.layout.ItemKind
 import io.github.ninock.pocketlauncher.home.drag.dragIcon
 import io.github.ninock.pocketlauncher.home.drag.itemGestures
+import io.github.ninock.pocketlauncher.home.folder.LargeFolderCard
 import io.github.ninock.pocketlauncher.home.widget.WidgetPlaceholder
 import io.github.ninock.pocketlauncher.home.widget.WidgetTileView
 import io.github.ninock.pocketlauncher.icons.rememberAppIcon
@@ -130,10 +133,12 @@ fun HomeTileView(
         return
     }
     val controller = LocalHomeController.current
+    // A large folder (2×2) is a card of its apps with the label under it; everything else is an icon.
+    val large = tile.kind == ItemKind.FOLDER && tile.folderStyle.isLarge
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
     val scale by animateFloatAsState(
-        targetValue = if (pressed) PRESSED_SCALE else 1f,
+        targetValue = if (pressed) (if (large) LARGE_PRESSED_SCALE else PRESSED_SCALE) else 1f,
         animationSpec = MaterialTheme.motionScheme.fastSpatialSpec(),
         label = "press",
     )
@@ -142,13 +147,14 @@ fun HomeTileView(
     val description = tileDescription(tile)
     val openLabel = stringResource(R.string.a11y_open)
     val menuLabel = stringResource(R.string.a11y_show_menu)
+    val picture: @Composable () -> Unit = { ItemIcon(tile, Modifier.fillMaxSize()) }
+    val longPress: ((Offset) -> Unit)? = controller?.let { c -> { at -> icon[0]?.let { c.onTileLongPress(tile, it, at, picture) } } }
     val interactions = if (controller != null) {
-        val picture: @Composable () -> Unit = { ItemIcon(tile, Modifier.fillMaxSize()) }
         Modifier
             .itemGestures(
                 interactionSource = interaction,
                 onTap = { controller.onTileTap(tile, icon[0]) },
-                onLongPress = { at -> icon[0]?.let { controller.onTileLongPress(tile, it, at, picture) } },
+                onLongPress = longPress,
             )
             .semantics(mergeDescendants = true) {
                 contentDescription = description
@@ -180,14 +186,32 @@ fun HomeTileView(
         verticalArrangement = Arrangement.Center,
     ) {
         val iconModifier = Modifier
-            .size(iconSize)
+            .then(if (large) largeFolderCardSize() else Modifier.size(iconSize))
             .onPlaced { icon[0] = it }
             .then(if (controller != null) Modifier.dragIcon(controller.drag, tile.id) else Modifier)
             .graphicsLayer {
                 scaleX = scale
                 scaleY = scale
             }
-        ItemIcon(tile, iconModifier)
+        if (large) {
+            LargeFolderCard(
+                tile,
+                iconModifier,
+                labelStyle = labelStyle,
+                iconCap = iconSize,
+                interactive = true,
+                onLongPress = longPress,
+                onExpand = {
+                    if (controller != null) {
+                        controller.onTileTap(tile, icon[0])
+                    } else {
+                        onClick(tile, coordinates[0]?.takeIf { it.isAttached }?.boundsInRoot()?.roundToIntRect() ?: IntRect.Zero)
+                    }
+                },
+            )
+        } else {
+            ItemIcon(tile, iconModifier)
+        }
         if (showLabel) {
             Spacer(Modifier.height(LabelGap))
             FadingLabel(
@@ -225,7 +249,7 @@ fun ItemIcon(tile: HomeTile, modifier: Modifier) {
             modifier,
             tile.shortcut?.userSerial?.takeIf { tile.work },
         )
-        ItemKind.FOLDER -> FolderIcon(tile.folderPreview, modifier)
+        ItemKind.FOLDER -> if (tile.folderStyle.isLarge) LargeFolderCard(tile, modifier) else FolderIcon(tile.folderPreview, modifier)
         ItemKind.WIDGET -> WidgetPlaceholder(tile.label, unavailable = false, modifier = modifier)
     }
 }
@@ -273,6 +297,13 @@ fun Modifier.workBadge(badge: ImageBitmap, colorFilter: ColorFilter? = null): Mo
         filterQuality = FilterQuality.Medium,
     )
 }
+
+/**
+ * A large folder's card in its 2×2 cells: as much of the space above the label as a square allows, a little in from
+ * the cells' edges.
+ */
+private fun ColumnScope.largeFolderCardSize(): Modifier =
+    Modifier.weight(1f, fill = false).padding(horizontal = 6.dp, vertical = 4.dp).aspectRatio(1f, matchHeightConstraintsFirst = true)
 
 /** A 2×2 preview of the folder's first apps on a rounded plate. */
 @Composable
@@ -334,6 +365,7 @@ internal fun FadingLabel(text: String, style: TextStyle, greyed: Boolean, modifi
 }
 
 private const val PRESSED_SCALE = 0.88f
+private const val LARGE_PRESSED_SCALE = 0.96f
 private const val GREY_ALPHA = 0.5f
 private const val GREY_LABEL_ALPHA = 0.6f
 private const val FADE_START = 0.2f

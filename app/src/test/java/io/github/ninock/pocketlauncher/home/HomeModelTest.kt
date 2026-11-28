@@ -8,6 +8,7 @@ import io.github.ninock.pocketlauncher.core.apps.ProfileKind
 import io.github.ninock.pocketlauncher.core.layout.Cell
 import io.github.ninock.pocketlauncher.core.layout.Container
 import io.github.ninock.pocketlauncher.core.layout.DockSpec
+import io.github.ninock.pocketlauncher.core.layout.FolderStyle
 import io.github.ninock.pocketlauncher.core.layout.Grid
 import io.github.ninock.pocketlauncher.core.layout.ItemKind
 import io.github.ninock.pocketlauncher.core.layout.ItemTarget
@@ -81,6 +82,29 @@ class HomeModelTest {
         assertEquals("Work", open.title)
         assertEquals(listOf("m5", "m4", "m3", "m2", "m1", "m0"), open.members.map { it.id })
         assertEquals(Container.Folder("f"), m.tileOf("m0").container)
+    }
+
+    @Test fun aLargeFolder_isTwoByTwo_andCarriesItsMembersAsTiles() {
+        val folder = LayoutItem("f", ItemKind.FOLDER, Container.Page("p1"), Cell(1, 1), Span(2, 2), label = "Everyday", folderStyle = FolderStyle.LARGE_9)
+        val members = (0 until 14).map { i ->
+            LayoutItem("m$i", ItemKind.APP, Container.Folder("f"), rank = i, target = ItemTarget.app(AppKey("p$i", "p$i.M", 0)))
+        }
+        val tile = model(folder, *members.toTypedArray()).tileOf("f")
+        assertEquals(FolderStyle.LARGE_9, tile.folderStyle)
+        assertEquals(Span(2, 2), tile.span)
+        assertEquals((0 until 14).map { "m$it" }, tile.folderMembers.map { it.id })
+        assertEquals(Container.Folder("f"), tile.folderMembers.first().container)
+        // Warmed with the page: the eight apps it shows and the four its expand button previews.
+        assertEquals((0 until 12).map { "p$it" }, tile.folderPreview.map { it.packageName })
+    }
+
+    @Test fun aFolderInTheDock_isAlwaysDrawnSmall() {
+        val folder = LayoutItem("f", ItemKind.FOLDER, Container.Dock, Cell(0, 0), folderStyle = FolderStyle.LARGE_4)
+        val members = (0 until 2).map { i -> LayoutItem("m$i", ItemKind.APP, Container.Folder("f"), rank = i, target = ItemTarget.app(AppKey("p$i", "p$i.M", 0))) }
+        val tile = model(folder, *members.toTypedArray()).tileOf("f")
+        assertEquals(FolderStyle.SMALL, tile.folderStyle)
+        assertEquals(Span.ONE, tile.span)
+        assertTrue(tile.folderMembers.isEmpty())
     }
 
     @Test fun drawerLabelOverrides_applyUnlessTheItemHasItsOwn() {

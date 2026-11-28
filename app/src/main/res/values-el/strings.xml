@@ -405,4 +405,16 @@
         <item quantity="one">%d ημ.</item>
         <item quantity="other">%d ημ.</item>
     </plurals>
+
+    <!-- H3: big folders (a folder's size, and a large folder's expand button) -->
+    <string name="folder_size">Μέγεθος φακέλου</string>
+    <string name="folder_size_small">Μικρός</string>
+    <string name="folder_size_large_4">Μεγάλος · 4</string>
+    <string name="folder_size_large_9">Μεγάλος · 9</string>
+    <string name="folder_size_no_room">Δεν υπάρχει χώρος σε αυτή τη σελίδα για μεγάλο φάκελο</string>
+    <string name="folder_expand">Άνοιγμα φακέλου %1$s</string>
+    <plurals name="folder_expand_more">
+        <item quantity="one">Άνοιγμα φακέλου %1$s, ακόμη %2$d εφαρμογή</item>
+        <item quantity="other">Άνοιγμα φακέλου %1$s, ακόμη %2$d εφαρμογές</item>
+    </plurals>
 </resources>
