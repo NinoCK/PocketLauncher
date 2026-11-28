@@ -12,26 +12,33 @@ object PocketSearch {
     /** The action PocketSearch's overlay answers; declared in the manifest's `<queries>`. */
     const val ACTION_SEARCH = "com.fastsearch.action.SEARCH"
 
-    /** PocketSearch's package: preferred when another app also answers [ACTION_SEARCH]. */
-    const val PACKAGE = "com.bestassistant.app"
+    /**
+     * PocketSearch's packages: its application id. It has no debug suffix (its build sets only `applicationId`), so
+     * release and debug builds share it.
+     */
+    val PACKAGES: List<String> = listOf("com.bestassistant.app")
 
     /**
-     * The activity that answers [ACTION_SEARCH] (PocketSearch's own first), or null when none does. PocketSearch can
-     * be installed or removed at any time, so callers check again on resume. A package-manager call: run it off the
-     * main thread.
+     * PocketSearch's activity that answers [ACTION_SEARCH], or null when PocketSearch isn't installed. Only PocketSearch's
+     * own [PACKAGES] count: another app declaring the action never gets the user's typed text, and never shows as
+     * PocketSearch in settings. PocketSearch can be installed or removed at any time, so callers check again on resume.
+     * A package-manager call: run it off the main thread.
      */
     @WorkerThread
     fun resolve(context: Context): ComponentName? = try {
         val pm = context.packageManager
-        val own = pm.queryIntentActivities(Intent(ACTION_SEARCH).setPackage(PACKAGE), PackageManager.MATCH_DEFAULT_ONLY)
-        val any = own.ifEmpty { pm.queryIntentActivities(Intent(ACTION_SEARCH), PackageManager.MATCH_DEFAULT_ONLY) }
-        any.firstOrNull()?.activityInfo?.let { ComponentName(it.packageName, it.name) }
+        PACKAGES.firstNotNullOfOrNull { pkg ->
+            pm.queryIntentActivities(Intent(ACTION_SEARCH).setPackage(pkg), PackageManager.MATCH_DEFAULT_ONLY)
+                .firstOrNull { it.activityInfo?.packageName == pkg }
+                ?.activityInfo
+                ?.let { ComponentName(it.packageName, it.name) }
+        }
     } catch (_: RuntimeException) {
         // A package-manager failure (a dead system server) reads as "not installed"; the next resume checks again.
         null
     }
 
-    /** Whether an activity answers [ACTION_SEARCH]; see [resolve]. */
+    /** Whether PocketSearch's overlay is installed; see [resolve]. */
     @WorkerThread
     fun isInstalled(context: Context): Boolean = resolve(context) != null
 

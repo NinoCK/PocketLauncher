@@ -35,6 +35,8 @@
 
     <!-- Gestures that need the accessibility service -->
     <string name="gesture_needs_service_notifications">To open notifications with a swipe, turn on PocketLauncher gestures in the accessibility settings (Settings › Gestures)</string>
+    <string name="gesture_notifications_failed">The notifications couldn’t be opened</string>
+    <string name="gesture_lock_failed">The screen couldn’t be locked</string>
     <string name="gesture_needs_service_lock">To lock with a double tap, turn on PocketLauncher gestures in the accessibility settings (Settings › Gestures)</string>
     <string name="service_hint_title_notifications">Open notifications with a swipe</string>
     <string name="service_hint_title_lock">Lock with a double tap</string>

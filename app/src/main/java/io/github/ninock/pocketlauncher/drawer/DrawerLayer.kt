@@ -145,6 +145,11 @@ fun DrawerLayer(state: HomeState, vm: HomeViewModel) {
     // PocketSearch took over (installed, or chosen): the field turns into its button, so nothing stays typed in it.
     LaunchedEffect(filtering) { if (!filtering) field.clearText() }
     val searching = filtering && field.text.isNotBlank()
+    // The filter's results arrive a moment behind the field; until they are for its text, no stale tiles show.
+    val current = results.forText(field.text.toString())
+    val onSearchWeb: (String) -> Unit = { query ->
+        if (!runner.run(Action.SearchWeb(query))) scope.launch { snackbar.showSnackbar(webFailedMessage) }
+    }
 
     Box(Modifier.fillMaxSize().onSizeChanged { heightPx = it.height.coerceAtLeast(1) }) {
         Box(
@@ -180,7 +185,7 @@ fun DrawerLayer(state: HomeState, vm: HomeViewModel) {
                             onSearch = {
                                 when (val action = vm.enterFor(field.text.toString(), tab ?: DrawerTab.ALL)) {
                                     is EnterAction.Launch -> if (!runner.run(Action.LaunchApp(action.item.key))) onLaunchFailed()
-                                    is EnterAction.Web -> runner.run(Action.SearchWeb(action.query))
+                                    is EnterAction.Web -> onSearchWeb(action.query)
                                     null -> Unit
                                 }
                             },
@@ -216,17 +221,14 @@ fun DrawerLayer(state: HomeState, vm: HomeViewModel) {
                 model?.let { m ->
                     Box(Modifier.weight(1f).imePadding()) {
                         when {
+                            searching && current == null -> Unit
                             searching -> FilteredTab(
-                                results = results,
+                                results = current ?: results,
                                 columns = columns,
                                 gridState = resultsGrid,
                                 vm = vm,
                                 webAvailable = web,
-                                onSearchWeb = { query ->
-                                    if (!runner.run(Action.SearchWeb(query))) {
-                                        scope.launch { snackbar.showSnackbar(webFailedMessage) }
-                                    }
-                                },
+                                onSearchWeb = onSearchWeb,
                                 onCopied = { scope.launch { snackbar.showSnackbar(copiedMessage) } },
                                 onLaunchFailed = onLaunchFailed,
                                 closeDrag = closeResults,

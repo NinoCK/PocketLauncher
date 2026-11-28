@@ -106,8 +106,10 @@ private fun SearchSurface(state: HomeState, vm: HomeViewModel) {
             null -> Unit
         }
     }
-    val query = results.query
-    val showing = query == field.text.toString()
+    val text = field.text.toString()
+    // Results are worked out off the main thread, a moment behind the field. Until they are for its text, none are
+    // shown, so a reopened search never flashes the last query's rows.
+    val current = results.forText(text)
     val recents = remember(recentKeys, drawer) {
         val byKey = drawer?.let { (it.all + it.work.orEmpty()).associateBy { app -> app.key } }.orEmpty()
         recentKeys.mapNotNull { byKey[it] }
@@ -148,32 +150,32 @@ private fun SearchSurface(state: HomeState, vm: HomeViewModel) {
                 contentPadding = PaddingValues(start = 8.dp, end = 8.dp, bottom = 16.dp),
                 verticalArrangement = Arrangement.spacedBy(2.dp),
             ) {
-                if (results.blank) {
+                if (text.isBlank()) {
                     if (recents.isNotEmpty()) {
                         item(key = "recent_title") { SectionTitle(stringResource(R.string.search_recent)) }
                         items(recents, key = { "recent:" + it.key.flatten() }) { app ->
                             AppRow(app, emptyList(), top = false, onClick = { launch(app.key) }, onPlaced = { rows[app.key] = it })
                         }
                     }
-                } else {
-                    results.calculation?.let { calculation ->
+                } else if (current != null) {
+                    current.calculation?.let { calculation ->
                         item(key = "calc") {
-                            CalculationRow(query, calculation, onCopied = { vm.say(R.string.search_calc_copied) }, modifier = Modifier.clip(MaterialTheme.shapes.large))
+                            CalculationRow(current.query, calculation, onCopied = { vm.say(R.string.search_calc_copied) }, modifier = Modifier.clip(MaterialTheme.shapes.large))
                         }
                     }
-                    items(results.apps, key = { it.item.key.flatten() }) { match ->
+                    items(current.apps, key = { it.item.key.flatten() }) { match ->
                         AppRow(
                             match.item,
                             match.ranges,
-                            top = showing && match === results.apps.first(),
+                            top = match === current.apps.first(),
                             onClick = { launch(match.item.key) },
                             onPlaced = { rows[match.item.key] = it },
                         )
                     }
-                    if (results.apps.isEmpty() && results.calculation == null) {
+                    if (current.apps.isEmpty() && current.calculation == null) {
                         item(key = "none") {
                             Text(
-                                stringResource(R.string.search_no_apps, results.webQuery),
+                                stringResource(R.string.search_no_apps, current.webQuery),
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
@@ -181,7 +183,7 @@ private fun SearchSurface(state: HomeState, vm: HomeViewModel) {
                         }
                     }
                     if (web) {
-                        item(key = "web") { WebSearchRow(results.webQuery, onClick = { searchWeb(results.webQuery) }, modifier = Modifier.clip(MaterialTheme.shapes.large)) }
+                        item(key = "web") { WebSearchRow(current.webQuery, onClick = { searchWeb(current.webQuery) }, modifier = Modifier.clip(MaterialTheme.shapes.large)) }
                     }
                 }
             }

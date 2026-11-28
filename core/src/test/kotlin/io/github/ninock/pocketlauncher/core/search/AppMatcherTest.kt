@@ -148,4 +148,13 @@ class AppMatcherTest {
         assertNull(enterAction(searchApps("  ", apps), webAvailable = true))
         assertEquals(4.0, searchApps("2+2", apps).calculation?.value)
     }
+
+    @Test fun results_areShownOnlyForTheTextTheyWereWorkedOutFor() {
+        val maps = searchApps("ma", index("Maps", "Mail"))
+        assertEquals(maps, maps.forText("ma"))
+        // Reopened with an empty field, or typed on: the last query's rows aren't the field's.
+        assertNull(maps.forText(""))
+        assertNull(maps.forText("map"))
+        assertNull(SearchResults.empty<String>().forText("m"))
+    }
 }

@@ -71,10 +71,13 @@ data class HomeLook(
 /** A short in-tree message: a string resource and its format arguments. */
 data class HomeMessage(val text: Int, val args: List<Any> = emptyList())
 
-/** A gesture that needs the launcher's accessibility service, which is off; [message] names the setting. */
-enum class ServiceNeed(val message: Int) {
-    NOTIFICATIONS(R.string.gesture_needs_service_notifications),
-    LOCK(R.string.gesture_needs_service_lock),
+/**
+ * A gesture that may need the launcher's accessibility service: [message] names the setting, for when the service is
+ * off; [failed] says the action didn't happen, for when the service is on but the system refused it.
+ */
+enum class ServiceNeed(val message: Int, val failed: Int) {
+    NOTIFICATIONS(R.string.gesture_needs_service_notifications, R.string.gesture_notifications_failed),
+    LOCK(R.string.gesture_needs_service_lock, R.string.gesture_lock_failed),
 }
 
 /**
@@ -384,7 +387,8 @@ class HomeViewModel(private val graph: AppGraph, savedState: SavedStateHandle) :
     }
 
     private fun carryOut(route: SystemRoute, need: ServiceNeed, withService: () -> Boolean): Boolean = when (route) {
-        SystemRoute.SERVICE -> withService().also { if (!it) say(need.message) }
+        // The service is on: a refusal is the system's, not a setting to change.
+        SystemRoute.SERVICE -> withService().also { if (!it) say(need.failed) }
         SystemRoute.HINT -> {
             _serviceHint.value = need
             false

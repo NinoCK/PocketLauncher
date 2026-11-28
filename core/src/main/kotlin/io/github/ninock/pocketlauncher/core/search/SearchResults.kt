@@ -10,6 +10,12 @@ data class SearchResults<T>(val query: String, val apps: List<Match<T>>, val cal
 
     val blank: Boolean get() = webQuery.isEmpty()
 
+    /**
+     * These results when they are for [text], what the field shows now; null while they still belong to an earlier
+     * query (they are worked out a moment behind the field), so nothing stale is drawn.
+     */
+    fun forText(text: String): SearchResults<T>? = takeIf { query == text }
+
     companion object {
         fun <T> empty(): SearchResults<T> = SearchResults("", emptyList(), null)
     }
