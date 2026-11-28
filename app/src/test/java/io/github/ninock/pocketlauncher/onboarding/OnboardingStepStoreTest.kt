@@ -7,6 +7,7 @@ import androidx.datastore.preferences.core.emptyPreferences
 import io.github.ninock.pocketlauncher.core.onboarding.OnboardingStep
 import io.github.ninock.pocketlauncher.prefs.Prefs
 import io.github.ninock.pocketlauncher.prefs.SettingsStore
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -72,8 +73,7 @@ class OnboardingStepStoreTest {
         store.moveTo(OnboardingStep.USAGE_ACCESS)
         store.moveTo(OnboardingStep.DONE)
         withTimeout(5_000) { settings.flow(Prefs.OnboardingStep).first { it == OnboardingStep.DONE } }
-        // Every write has landed and been read back; the stored step and the shown one agree.
-        Thread.sleep(200)
+        // Every write has landed; the stored step and the shown one agree.
         assertEquals(OnboardingStep.DONE, store.step.value)
         assertEquals(OnboardingStep.DONE, stored())
         watcher.cancel()
@@ -92,31 +92,39 @@ class OnboardingStepStoreTest {
     }
 
     @Test fun movingToTheStepShowing_writesNothing() = runBlocking {
-        var writes = 0
+        val written = Collections.synchronizedList(mutableListOf<Int>())
+        val second = CompletableDeferred<Unit>()
         val counting = object : DataStore<Preferences> {
             override val data = flowOf(emptyPreferences())
             override suspend fun updateData(transform: suspend (t: Preferences) -> Preferences): Preferences {
-                writes++
+                written += written.size
+                second.complete(Unit)
                 return transform(emptyPreferences())
             }
         }
         val store = OnboardingStepStore(SettingsStore(counting), scope)
         store.loaded()
+        // The step showing is a no-op; the next, real move is the first write. Writes are in order, so once it has
+        // been attempted, any write for the first move would already be counted.
         store.moveTo(OnboardingStep.WELCOME)
-        Thread.sleep(100)
-        assertEquals(0, writes)
+        store.moveTo(OnboardingStep.HOME_APP)
+        withTimeout(5_000) { second.await() }
+        assertEquals(1, written.size)
     }
 
     @Test fun anUnreadableStore_startsAtTheWelcome_andAFailedWriteKeepsTheMove() = runBlocking {
+        val attempted = CompletableDeferred<Unit>()
         val broken = object : DataStore<Preferences> {
             override val data = flow<Preferences> { throw IOException("unreadable") }
-            override suspend fun updateData(transform: suspend (t: Preferences) -> Preferences): Preferences =
+            override suspend fun updateData(transform: suspend (t: Preferences) -> Preferences): Preferences {
+                attempted.complete(Unit)
                 throw IOException("No space left on device")
+            }
         }
         val store = OnboardingStepStore(SettingsStore(broken), scope)
         assertEquals(OnboardingStep.WELCOME, store.loaded())
         store.moveTo(OnboardingStep.HOME_APP)
-        Thread.sleep(100)
+        withTimeout(5_000) { attempted.await() }
         // Not stored, but the flow goes on in this process; nothing threw.
         assertEquals(OnboardingStep.HOME_APP, store.step.value)
         assertFalse(scope.coroutineContext[kotlinx.coroutines.Job]!!.isCancelled)

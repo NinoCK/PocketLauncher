@@ -48,7 +48,10 @@ class OnboardingStepStore(private val settings: SettingsStore, private val scope
         scope.launch {
             stored.collect {
                 // The emission may be older than a write that has landed since: read what is stored now.
-                val seen = synchronized(lock) { moves }
+                // Only when none of this store's moves is being written at the start either: a write that lands during
+                // the read would otherwise let the older value through.
+                val (seen, idle) = synchronized(lock) { moves to (pending == 0) }
+                if (!idle) return@collect
                 val latest = stored.first()
                 synchronized(lock) { if (pending == 0 && moves == seen) _step.value = latest }
             }
