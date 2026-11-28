@@ -251,7 +251,7 @@ private fun TileIcon(icon: ImageBitmap?, greyed: Boolean, modifier: Modifier, ba
             contentDescription = null,
             modifier = modifier
                 .graphicsLayer { alpha = if (greyed) GREY_ALPHA else 1f }
-                .then(if (badge != null) Modifier.workBadge(badge) else Modifier),
+                .then(if (badge != null) Modifier.workBadge(badge, if (greyed) GreyFilter else null) else Modifier),
             colorFilter = if (greyed) GreyFilter else null,
         )
     } else {
@@ -260,10 +260,18 @@ private fun TileIcon(icon: ImageBitmap?, greyed: Boolean, modifier: Modifier, ba
     }
 }
 
-/** Draws [badge] (an icon-sized picture with the badge in its corner) over the icon. */
-fun Modifier.workBadge(badge: ImageBitmap): Modifier = drawWithContent {
+/**
+ * Draws [badge] (an icon-sized picture with the badge in its corner) over the icon, through [colorFilter]: the icon's
+ * own grey filter when it is greyed, so a paused or suspended work app's badge is grey too.
+ */
+fun Modifier.workBadge(badge: ImageBitmap, colorFilter: ColorFilter? = null): Modifier = drawWithContent {
     drawContent()
-    drawImage(badge, dstSize = IntSize(size.width.roundToInt(), size.height.roundToInt()), filterQuality = FilterQuality.Medium)
+    drawImage(
+        badge,
+        dstSize = IntSize(size.width.roundToInt(), size.height.roundToInt()),
+        colorFilter = colorFilter,
+        filterQuality = FilterQuality.Medium,
+    )
 }
 
 /** A 2×2 preview of the folder's first apps on a rounded plate. */

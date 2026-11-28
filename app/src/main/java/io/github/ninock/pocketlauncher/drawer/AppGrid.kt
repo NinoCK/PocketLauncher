@@ -259,7 +259,7 @@ private fun AppTile(
             Image(
                 bitmap = icon,
                 contentDescription = null,
-                modifier = if (workBadge != null) iconModifier.workBadge(workBadge) else iconModifier,
+                modifier = if (workBadge != null) iconModifier.workBadge(workBadge, if (grey) GreyFilter else null) else iconModifier,
                 colorFilter = if (grey) GreyFilter else null,
             )
         } else {
