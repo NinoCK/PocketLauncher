@@ -4,6 +4,7 @@ import android.graphics.Bitmap
 import android.graphics.BitmapShader
 import android.graphics.Canvas
 import android.graphics.Paint
+import android.graphics.Path
 import android.graphics.PorterDuff
 import android.graphics.PorterDuffColorFilter
 import android.graphics.Rect
@@ -14,7 +15,9 @@ import android.graphics.drawable.Drawable
 import android.os.Build
 import androidx.annotation.WorkerThread
 import androidx.core.graphics.createBitmap
+import io.github.ninock.pocketlauncher.core.icons.IconShape
 import io.github.ninock.pocketlauncher.core.icons.IconStyle
+import io.github.ninock.pocketlauncher.core.icons.legacyBounds
 import io.github.ninock.pocketlauncher.core.icons.legacyContentRect
 import io.github.ninock.pocketlauncher.core.icons.opaqueBounds
 
@@ -36,10 +39,14 @@ class IconRenderer {
     private val platePaint = Paint(Paint.ANTI_ALIAS_FLAG)
     private val bitmapPaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
 
+    /** The outline every icon of a style shares, and what it was made for (shape, size, the device's mask). */
+    private var outlineKey: Triple<IconShape, Int, Int>? = null
+    private var outlinePath: Path? = null
+
     @WorkerThread
     fun render(drawable: Drawable, style: IconStyle): Bitmap {
         val size = style.sizePx
-        val outline = IconShapes.path(style.shape, size)
+        val outline = outlineOf(style)
         val out = createBitmap(size, size)
         val canvas = Canvas(out)
         if (drawable is AdaptiveIconDrawable) {
@@ -83,10 +90,24 @@ class IconRenderer {
         return layers
     }
 
-    /** Draws [drawable]'s visible part (its transparent margins trimmed) centred on the plate. */
+    /** The shape's outline at the style's size: made once per style, not once per icon. */
+    private fun outlineOf(style: IconStyle): Path {
+        val key = Triple(style.shape, style.sizePx, style.maskFingerprint)
+        outlinePath?.takeIf { outlineKey == key }?.let { return it }
+        return IconShapes.path(style.shape, style.sizePx).also {
+            outlineKey = key
+            outlinePath = it
+        }
+    }
+
+    /**
+     * Draws [drawable]'s visible part (its transparent margins trimmed) centred on the plate. A drawable that isn't
+     * square is first drawn at its own aspect, fitted into the square, so it is never stretched.
+     */
     private fun drawLegacy(canvas: Canvas, drawable: Drawable, size: Int) {
         val content = createBitmap(size, size)
-        drawable.setBounds(0, 0, size, size)
+        val (left, top, right, bottom) = legacyBounds(drawable.intrinsicWidth, drawable.intrinsicHeight, size)
+        drawable.setBounds(left, top, right, bottom)
         drawable.draw(Canvas(content))
         val pixels = IntArray(size * size)
         content.getPixels(pixels, 0, size, 0, 0, size, size)

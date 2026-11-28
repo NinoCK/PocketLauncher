@@ -9,6 +9,7 @@ import androidx.graphics.shapes.RoundedPolygon
 import androidx.graphics.shapes.circle
 import androidx.graphics.shapes.rectangle
 import io.github.ninock.pocketlauncher.core.icons.IconShape
+import io.github.ninock.pocketlauncher.core.icons.pathFingerprint
 import java.util.concurrent.ConcurrentHashMap
 
 /**
@@ -74,4 +75,14 @@ object IconShapes {
         probe.setBounds(0, 0, sizePx, sizePx)
         return Path(probe.iconMask)
     }
+
+    /**
+     * A fingerprint of the device's adaptive-icon mask as it is now (core pathFingerprint of its outline at a fixed
+     * size): a system icon-shape overlay changes it, so the System shape's icons are rendered again.
+     */
+    fun systemMaskFingerprint(): Int = pathFingerprint(systemMask(MASK_PROBE_PX).approximate(MASK_ERROR_PX))
+
+    /** The size the mask is fingerprinted at, and how closely its outline is followed there, in pixels. */
+    private const val MASK_PROBE_PX = 100
+    private const val MASK_ERROR_PX = 0.5f
 }

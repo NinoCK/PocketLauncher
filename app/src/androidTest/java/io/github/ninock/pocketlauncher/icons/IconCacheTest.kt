@@ -23,18 +23,23 @@ import org.junit.Assert.assertNotSame
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
+import org.junit.Rule
 import org.junit.Test
+import org.junit.rules.TemporaryFolder
+import androidx.compose.ui.graphics.asAndroidBitmap
 import org.junit.runner.RunWith
 import kotlin.coroutines.coroutineContext
 
 /**
  * The icon pipeline on a real device: the cache renders once and keeps the icon until its package or the style
  * changes, and every shape renders a bitmap of the requested size, shaped (transparent where the shape isn't). It uses
- * its own icon settings, not the owner's, and an icon cache of its own (whose disk folder is the app's, which only
- * ever holds a cache).
+ * its own icon settings, not the owner's, and an icon cache of its own on a temporary disk folder, so the owner's
+ * cached icons are never touched.
  */
 @RunWith(AndroidJUnit4::class)
 class IconCacheTest {
+    @get:Rule val tmp = TemporaryFolder()
+
     private val context = InstrumentationRegistry.getInstrumentation().targetContext
 
     @Test fun rendersOnceThenCaches_andAStyleChangeRendersAgain() = runBlocking {
@@ -42,7 +47,8 @@ class IconCacheTest {
         val key = withTimeout(10_000) { catalog.state.first { it.loaded } }
             .apps.first { it.key.packageName == "com.android.settings" }.key
         val settings = MutableStateFlow(IconSettings(shape = IconShape.SYSTEM))
-        val icons = IconCache(context, catalog, this + Dispatchers.Default, settings)
+        val root = tmp.newFolder("icons")
+        val icons = IconCache(context, catalog, this + Dispatchers.Default, settings, diskRoot = { root })
         assertNull(icons.cached(key))
         val bmp = withTimeout(10_000) { icons.load(key) }!!
         assertEquals(icons.sizePx, bmp.width)
@@ -61,6 +67,11 @@ class IconCacheTest {
         assertNull(icons.cached(key))
         val shaped = icons.load(key)!!
         assertEquals(icons.sizePx, shaped.width)
+        // The new shape reached the pixels: the scalloped outline leaves the corner empty.
+        assertEquals("COOKIE_9's corner", 0, Color.alpha(shaped.asAndroidBitmap().getPixel(0, 0)))
+        // Both styles were written to the test's own folder, one signature folder each.
+        withTimeout(5_000) { while ((root.listFiles()?.size ?: 0) < 2) kotlinx.coroutines.delay(50) }
+        assertEquals(2, root.listFiles()!!.count { it.isDirectory })
         coroutineContext.cancelChildren()
     }
 

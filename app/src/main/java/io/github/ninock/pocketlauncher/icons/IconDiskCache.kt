@@ -12,8 +12,9 @@ import java.io.BufferedInputStream
 import java.io.BufferedOutputStream
 import java.io.DataInputStream
 import java.io.DataOutputStream
+import androidx.core.util.AtomicFile
+import java.io.ByteArrayOutputStream
 import java.io.File
-import java.io.FileInputStream
 import java.io.FileOutputStream
 import java.io.IOException
 
@@ -25,8 +26,8 @@ import java.io.IOException
  * - inside, a folder per package, so an update evicts that package alone, in every kept style;
  * - each entry is its [IconStamp] (the APK path and the package's last update time) and a PNG; one whose stamp no
  *   longer matches the app is rendered again;
- * - entries are written to a temporary file and renamed into place, so a crash never leaves half an entry under the
- *   real name.
+ * - entries are written to a new file, synced and renamed into place (AtomicFile), and carry their image's length,
+ *   so neither a crash nor a power loss leaves half an entry that would be read.
  *
  * Not thread-safe: the icon cache uses it from its one icon dispatcher only. Every failure is logged and treated as
  * a miss; the cache never breaks an icon.
@@ -52,9 +53,11 @@ class IconDiskCache(private val root: File) {
         val file = entry(signature, packageName, activityName, userSerial)
         if (!file.isFile) return null
         return try {
-            DataInputStream(BufferedInputStream(FileInputStream(file))).use { input ->
-                if (IconEntryHeader.read(input) != stamp) return null
-                BitmapFactory.decodeStream(input)?.takeIf { it.width == sizePx && it.height == sizePx }
+            DataInputStream(BufferedInputStream(AtomicFile(file).openRead())).use { input ->
+                val entry = IconEntryHeader.read(input)?.takeIf { it.stamp == stamp } ?: return null
+                // Exactly the image's length, or nothing: an entry cut short is never decoded halfway.
+                val image = IconEntryHeader.readImage(input, entry) ?: return null
+                BitmapFactory.decodeByteArray(image, 0, image.size)?.takeIf { it.width == sizePx && it.height == sizePx }
             }
         } catch (e: IOException) {
             Log.w(TAG, "Couldn't read the icon of $packageName", e)
@@ -65,22 +68,30 @@ class IconDiskCache(private val root: File) {
         }
     }
 
-    /** Stores [bitmap] as this app's icon in [signature]'s folder, rendered from [stamp]. */
+    /**
+     * Stores [bitmap] as this app's icon in [signature]'s folder, rendered from [stamp]: written to a new file, synced
+     * to the disk, then renamed over the old entry (AtomicFile), so neither a crash nor a power loss leaves half an
+     * entry under the real name.
+     */
     @WorkerThread
     fun write(signature: String, packageName: String, activityName: String, userSerial: Long, stamp: IconStamp, bitmap: Bitmap) {
         val file = entry(signature, packageName, activityName, userSerial)
         val parent = file.parentFile ?: return
-        val temporary = File(parent, file.name + ".tmp")
+        val atomic = AtomicFile(file)
+        var stream: FileOutputStream? = null
         try {
             if (!parent.isDirectory && !parent.mkdirs()) return
-            DataOutputStream(BufferedOutputStream(FileOutputStream(temporary))).use { out ->
-                IconEntryHeader.write(out, stamp)
-                if (!bitmap.compress(Bitmap.CompressFormat.PNG, 100, out)) throw IOException("PNG compression failed")
-            }
-            if (!temporary.renameTo(file)) throw IOException("Couldn't rename ${temporary.name}")
+            val image = ByteArrayOutputStream()
+            if (!bitmap.compress(Bitmap.CompressFormat.PNG, 100, image)) throw IOException("PNG compression failed")
+            stream = atomic.startWrite()
+            val out = DataOutputStream(BufferedOutputStream(stream))
+            IconEntryHeader.write(out, stamp, image.size())
+            image.writeTo(out)
+            out.flush()
+            atomic.finishWrite(stream)
         } catch (e: Exception) {
             Log.w(TAG, "Couldn't store the icon of $packageName", e)
-            temporary.delete()
+            if (stream != null) atomic.failWrite(stream)
         }
     }
 

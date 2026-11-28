@@ -75,6 +75,11 @@ android {
         resources.excludes += setOf("/META-INF/{AL2.0,LGPL2.1}")
     }
 
+    lint {
+        // Warnings kept on purpose are recorded there, each with its reason.
+        lintConfig = file("lint.xml")
+    }
+
     testOptions {
         // JVM tests run code that logs through android.util.Log.
         unitTests.isReturnDefaultValues = true

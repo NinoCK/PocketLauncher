@@ -2,14 +2,10 @@ package io.github.ninock.pocketlauncher.icons
 
 import android.appwidget.AppWidgetProviderInfo
 import android.content.Context
-import android.content.pm.ApplicationInfo
 import android.content.pm.LauncherApps
-import android.content.pm.PackageManager
 import android.content.pm.ShortcutInfo
-import android.content.res.Configuration
 import android.graphics.Canvas
 import android.graphics.drawable.Drawable
-import android.os.Build
 import android.os.Process
 import android.os.UserManager
 import android.util.Log
@@ -23,7 +19,6 @@ import androidx.compose.runtime.produceState
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.graphics.asImageBitmap
-import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
 import androidx.core.graphics.createBitmap
 import androidx.core.graphics.drawable.toDrawable
@@ -31,12 +26,10 @@ import io.github.ninock.pocketlauncher.PocketLauncherApp
 import io.github.ninock.pocketlauncher.apps.AppCatalog
 import io.github.ninock.pocketlauncher.core.apps.AppKey
 import io.github.ninock.pocketlauncher.core.icons.IconShape
-import io.github.ninock.pocketlauncher.core.icons.IconStamp
 import io.github.ninock.pocketlauncher.core.icons.IconStyle
 import io.github.ninock.pocketlauncher.core.icons.opaqueBounds
 import io.github.ninock.pocketlauncher.prefs.Prefs
 import io.github.ninock.pocketlauncher.ui.theme.ThemeSettings
-import io.github.ninock.pocketlauncher.ui.theme.colorSchemeFor
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -57,8 +50,6 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.util.concurrent.ConcurrentHashMap
-import kotlin.math.ceil
-import kotlin.math.max
 
 /** The icon settings the cache follows: the shape and themed icons, and the theme their colours come from. */
 @Immutable
@@ -84,12 +75,17 @@ class IconCache(
     private val catalog: AppCatalog,
     private val scope: CoroutineScope,
     settings: Flow<IconSettings>,
+    diskRoot: () -> File = { File(context.applicationContext.cacheDir, DISK_FOLDER) },
 ) {
     private val app = context.applicationContext
     private val launcherApps = app.getSystemService(LauncherApps::class.java)
     private val userManager = app.getSystemService(UserManager::class.java)
     private val renderer = IconRenderer()
-    private val disk = IconDiskCache(File(app.cacheDir, DISK_FOLDER))
+    private val resolver = IconStyleResolver(app)
+    private val stamps = IconStamps(app)
+
+    /** Made, and its folder looked up (a disk access), on the icon dispatcher only, which is the only user. */
+    private val disk by lazy { IconDiskCache(diskRoot()) }
 
     @OptIn(ExperimentalCoroutinesApi::class)
     private val renderDispatcher = Dispatchers.IO.limitedParallelism(1)
@@ -120,9 +116,6 @@ class IconCache(
     /** The work badge of each profile serial, at the current size; an empty bitmap means none. */
     private val badges = ConcurrentHashMap<Long, ImageBitmap>()
 
-    /** Each app's [IconStamp], by package and APK path; dropped for a package when it changes. */
-    private val stamps = ConcurrentHashMap<String, IconStamp>()
-
     @Volatile private var settingsNow: IconSettings? = null
 
     @Volatile private var wantedSizeDp: Float = BASE_DP
@@ -133,7 +126,7 @@ class IconCache(
     val style: StateFlow<IconStyle?> = _style.asStateFlow()
 
     /** Side of every rendered icon in pixels: the largest icon size on screen (see [ensureSizeDp]). */
-    val sizePx: Int get() = _style.value?.sizePx ?: basePx()
+    val sizePx: Int get() = _style.value?.sizePx ?: resolver.basePx()
 
     init {
         scope.launch {
@@ -199,10 +192,10 @@ class IconCache(
 
     /** The icon a widget provider shows in the picker when it has no preview, in the icon shape; memory only. */
     suspend fun loadWidgetIcon(info: AppWidgetProviderInfo): ImageBitmap? {
-        val key = widgetKey(info)
-        cache.get(key)?.let { return it }
         _style.first { it != null }
+        // The key needs the profile's serial, a binder call: worked out on the icon dispatcher, never on the caller's.
         return withContext(renderDispatcher) {
+            val key = widgetKey(info)
             cache.get(key) ?: renderAndCache(key, info.provider.packageName) { style ->
                 info.loadIcon(app, style.densityDpi)?.let { renderer.render(it, style).asImageBitmap() }
             }
@@ -256,7 +249,7 @@ class IconCache(
             val prefix = "$packageName/"
             cache.snapshot().keys.filter { it.startsWith(prefix) }.forEach { cache.remove(it) }
             samples.snapshot().keys.filter { it.startsWith(prefix) }.forEach { samples.remove(it) }
-            stamps.keys.filter { it.startsWith(prefix) }.forEach { stamps.remove(it) }
+            stamps.forget(packageName)
         }
         scope.launch(renderDispatcher) { disk.evict(packageName) }
         _evictions.tryEmit(packageName)
@@ -280,7 +273,7 @@ class IconCache(
     fun refreshStyle() {
         val next = synchronized(lock) {
             // Worked out under the lock, so two refreshes racing (a new size, a new setting) can't apply out of order.
-            val style = currentStyle() ?: return
+            val style = resolver.resolve(settingsNow ?: return, wantedSizeDp)
             val now = _style.value
             if (now != null && now.signature == style.signature) {
                 _style.value = style
@@ -296,29 +289,6 @@ class IconCache(
         scope.launch(renderDispatcher) { disk.use(next.signature) }
         _evictions.tryEmit(ALL_PACKAGES)
     }
-
-    /** The style the settings and the configuration call for now; null until the settings have loaded. */
-    private fun currentStyle(): IconStyle? {
-        val settings = settingsNow ?: return null
-        val resources = app.resources
-        val metrics = resources.displayMetrics
-        val systemDark = resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK == Configuration.UI_MODE_NIGHT_YES
-        val dark = settings.theme.mode.isDark(systemDark)
-        val scheme = colorSchemeFor(app, dark, settings.theme.dynamicColor)
-        return IconStyle(
-            shape = settings.shape,
-            themed = settings.themed && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU,
-            sizePx = max(basePx(), ceil(wantedSizeDp * metrics.density).toInt()),
-            densityDpi = metrics.densityDpi,
-            night = dark,
-            plateColor = scheme.surfaceContainerHighest.toArgb(),
-            themedBackground = scheme.primaryContainer.toArgb(),
-            themedForeground = scheme.onPrimaryContainer.toArgb(),
-        )
-    }
-
-    /** 56dp at the current density: the drawer's icon size and the smallest size icons are rendered at. */
-    private fun basePx(): Int = (BASE_DP * app.resources.displayMetrics.density).toInt().coerceAtLeast(1)
 
     private inline fun renderAndCache(cacheKey: String, packageName: String, render: (IconStyle) -> ImageBitmap?): ImageBitmap? {
         val (generation, styleGen, style) = synchronized(lock) { Triple(generations[packageName] ?: 0, styleGeneration, _style.value) }
@@ -340,46 +310,13 @@ class IconCache(
     @WorkerThread
     private fun renderApp(key: AppKey, style: IconStyle): ImageBitmap? {
         val info = catalog.activityInfo(key) ?: return null
-        val stamp = stampOf(info.applicationInfo)
+        val stamp = stamps.of(info.applicationInfo)
         if (stamp != null) {
             disk.read(style.signature, key.packageName, key.activityName, key.userSerial, stamp, style.sizePx)?.let { return it.asImageBitmap() }
         }
         val bitmap = renderer.render(info.getIcon(style.densityDpi), style)
         if (stamp != null) disk.write(style.signature, key.packageName, key.activityName, key.userSerial, stamp, bitmap)
         return bitmap.asImageBitmap()
-    }
-
-    /**
-     * What [info]'s icon is rendered from: its APK path and its package's last update time (the APK's modified time
-     * when the package can't be looked up from this profile). Null when there is no APK to check against (an archived
-     * app); such icons aren't kept on disk.
-     */
-    @WorkerThread
-    private fun stampOf(info: ApplicationInfo): IconStamp? {
-        val apk = info.sourceDir ?: return null
-        val memo = "${info.packageName}/$apk"
-        stamps[memo]?.let { return it }
-        val updated = try {
-            lastUpdateTime(info.packageName)
-        } catch (_: PackageManager.NameNotFoundException) {
-            File(apk).lastModified().takeIf { it > 0L }
-        } catch (e: RuntimeException) {
-            Log.w(TAG, "No update time for ${info.packageName}", e)
-            null
-        } ?: return null
-        return IconStamp(apk, updated).also { stamps[memo] = it }
-    }
-
-    private fun lastUpdateTime(packageName: String): Long {
-        val pm = app.packageManager
-        // Matches the package when it is installed in another profile only (the APK is shared).
-        val flags = PackageManager.MATCH_UNINSTALLED_PACKAGES
-        return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            pm.getPackageInfo(packageName, PackageManager.PackageInfoFlags.of(flags.toLong())).lastUpdateTime
-        } else {
-            @Suppress("DEPRECATION")
-            pm.getPackageInfo(packageName, flags).lastUpdateTime
-        }
     }
 
     @WorkerThread
@@ -426,6 +363,7 @@ class IconCache(
     private fun shortcutKey(packageName: String, shortcutId: String, userSerial: Long) =
         "$packageName/shortcut:$shortcutId#$userSerial"
 
+    @WorkerThread
     private fun widgetKey(info: AppWidgetProviderInfo): String {
         val serial = try {
             userManager.getSerialNumberForUser(info.profile)

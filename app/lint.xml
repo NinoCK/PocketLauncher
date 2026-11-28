@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<lint>
+    <!--
+        graphics-shapes stays at 1.0.1 on purpose: it is the version Compose Material 3 (whose MaterialShapes the icon
+        shapes use) resolves itself, and moving it ahead would change the polygons underneath Material 3. Revisit it
+        with the next Compose BOM. Other dependencies still get the warning.
+    -->
+    <issue id="GradleDependency">
+        <ignore regexp="androidx\.graphics:graphics-shapes" />
+    </issue>
+</lint>
