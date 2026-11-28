@@ -3,7 +3,7 @@ package io.github.ninock.pocketlauncher.widgets
 import androidx.annotation.MainThread
 import io.github.ninock.pocketlauncher.core.gestures.SwipeDirection
 import io.github.ninock.pocketlauncher.core.gestures.SwipeOwner
-import io.github.ninock.pocketlauncher.core.gestures.contentScrollFor
+import io.github.ninock.pocketlauncher.core.gestures.keepingScrolls
 import io.github.ninock.pocketlauncher.core.gestures.swipeOwnerOverWidget
 import java.lang.ref.WeakReference
 
@@ -51,13 +51,15 @@ class WidgetTouch {
 
     /**
      * Who takes a swipe in [direction] in the current gesture: home, unless it started on a widget that scrolls. A
-     * widget whose content is blocked (edit mode) never takes it: its content couldn't scroll.
+     * widget whose content under the finger scrolls vertically at all keeps every vertical swipe, either way; sideways
+     * it keeps the swipe only when it can scroll that way ([keepingScrolls]). A widget whose content is blocked (edit
+     * mode) never takes it: its content couldn't scroll.
      */
     fun owner(direction: SwipeDirection): SwipeOwner {
         val widget = view?.get() ?: return SwipeOwner.HOME
         if (widget.blockContent) return swipeOwnerOverWidget(scrolled, canScroll = false, contentBlocked = true)
-        val scroll = contentScrollFor(direction)
-        return swipeOwnerOverWidget(scrolled, widget.canScrollAt(x, y, scroll.vertical, scroll.direction))
+        val canScroll = keepingScrolls(direction).any { widget.canScrollAt(x, y, it.vertical, it.direction) }
+        return swipeOwnerOverWidget(scrolled, canScroll)
     }
 
     /**

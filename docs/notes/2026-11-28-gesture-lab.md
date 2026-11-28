@@ -55,9 +55,11 @@ view does (an `AndroidView` dispatches moves to its view only in the Final pass,
 intercept), so the root can't wait for the widget to report scrolling. The rule is decided once, when the root
 classifies the swipe at touch slop (`core swipeOwnerOverWidget`, `WidgetTouch`):
 
-- the widget keeps the swipe when a view under the down point can scroll the way the finger moves
-  (`canScrollVertically` / `canScrollHorizontally`; a `StackView` counts as vertical both ways), or a child already
-  called `requestDisallowInterceptTouchEvent(true)` in this gesture. The root then declines and calls
+- the widget keeps the swipe when a view under the down point can scroll for it (`core keepingScrolls`): for a
+  vertical swipe, `canScrollVertically` either way at all, so a list keeps every vertical swipe, at its top and its
+  end too (ruled in Milestone E's fix round); for a sideways swipe, `canScrollHorizontally` the way the finger moves.
+  A `StackView` counts as vertical. Or a child already called `requestDisallowInterceptTouchEvent(true)` in this
+  gesture. The root then declines and calls
   `requestDisallowInterceptTouchEvent(true)` on the host view, so the interop dispatches first and consumes for real,
   and the pager can't page on that gesture;
 - otherwise the root claims the vertical swipes it wants, and sideways swipes page;
@@ -66,8 +68,8 @@ classifies the swipe at touch slop (`core swipeOwnerOverWidget`, `WidgetTouch`):
   widget's content gets a cancel;
 - in edit mode the widget's content is blocked, and it never keeps a swipe.
 
-What the protocol should confirm: answers 1 to 4 below, with question 1 now "does a list widget keep vertical swipes
-while it can scroll, and give them back at its end?", and question 4 "does the reported long press open the menu, and
+What the protocol should confirm: answers 1 to 4 below, with question 1 now "does a list widget keep every vertical swipe,
+at its top and its end too, and a horizontal list give sideways swipes back at its end?", and question 4 "does the reported long press open the menu, and
 does moving on start the drag?".
 
 Questions that need a recorded answer:

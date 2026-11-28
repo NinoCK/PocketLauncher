@@ -77,9 +77,10 @@ const val HOME_ROOT_TAG = "home_root"
  * press on), then the swipes (`:core`'s resolveHomeSwipe, spec §5.5): up opens the drawer, which follows the finger;
  * down opens the notifications or search, as set, once the finger has gone [downSwipeFires]'s distance; right on the
  * first page or from the left edge opens the panel; sideways otherwise stays with the pager. A swipe that starts on a
- * widget goes to the widget when its content scrolls, or can scroll, the way the finger moves (`:core`'s
- * swipeOwnerOverWidget): the root then declines, and the widget takes the rest of the gesture, so the pager doesn't
- * page on it either. A double tap on empty space locks the screen when set (in the workspace).
+ * widget goes to the widget when its content scrolled, or can scroll for it (`:core`'s keepingScrolls and
+ * swipeOwnerOverWidget: any vertical scroll keeps up and down swipes, sideways the way the finger moves): the root
+ * then declines, and the widget takes the rest of the gesture, so the pager doesn't page on it either. A double tap on
+ * empty space locks the screen when set (in the workspace).
  */
 @Composable
 fun HomeScreen(
