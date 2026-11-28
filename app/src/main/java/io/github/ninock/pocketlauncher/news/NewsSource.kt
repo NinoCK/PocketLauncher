@@ -1,0 +1,296 @@
+package io.github.ninock.pocketlauncher.news
+
+import android.annotation.SuppressLint
+import android.content.ContentProviderClient
+import android.content.Context
+import android.database.ContentObserver
+import android.os.Handler
+import android.os.Looper
+import android.util.Log
+import androidx.annotation.MainThread
+import androidx.compose.runtime.Immutable
+import io.github.ninock.pocketlauncher.core.news.FeedContract
+import io.github.ninock.pocketlauncher.core.news.Headline
+import io.github.ninock.pocketlauncher.core.news.Topic
+import io.github.ninock.pocketlauncher.core.news.needsRefresh
+import io.github.ninock.pocketlauncher.core.panel.FeedStatus
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+
+/**
+ * What the News tab shows: PocketNews's [status] (null until checked) and build ([packageName]), its [topics], the
+ * chosen [topic] (null: All), the [headlines] of that topic (null while they load), and whether a refresh is running.
+ */
+@Immutable
+data class NewsState(
+    val status: FeedStatus? = null,
+    val packageName: String? = null,
+    val topics: List<Topic> = emptyList(),
+    val topic: String? = null,
+    val headlines: List<Headline>? = null,
+    val refreshing: Boolean = false,
+    val lastRefreshedAt: Long = 0L,
+)
+
+/**
+ * The News tab's source (spec §5.4, §6.9), over [PocketNews]:
+ * - **Presence** is checked on every home resume ([checkPresence]: `resolveContentProvider`, release first, then
+ *   debug, and the build's permission), without calling the provider, so PocketNews isn't started for it.
+ * - **While the tab is shown** ([connect] … [disconnect]) it holds an unstable client of the provider (which keeps
+ *   PocketNews's process at the launcher's priority while a refresh runs, as the contract suggests), checks `info`'s
+ *   contract version, loads the topics and the chosen topic's headlines, watches the headlines URI with a
+ *   `ContentObserver` and loads again on each change notice, and asks for a refresh when the headlines are older than
+ *   15 minutes (opening the tab).
+ * - Every call is caught: a provider that throws reads as missing, one that refuses the launcher as the permission
+ *   missing. Nothing here throws.
+ *
+ * Dormant while hidden: nothing is held, observed or read between a [disconnect] and the next [connect].
+ */
+@OptIn(ExperimentalCoroutinesApi::class)
+class NewsSource(context: Context, private val scope: CoroutineScope) {
+    private val app = context.applicationContext
+    private val main = Handler(Looper.getMainLooper())
+
+    /** One provider call at a time, in order, off the main thread. */
+    private val io = Dispatchers.IO.limitedParallelism(1)
+
+    private val _state = MutableStateFlow(NewsState())
+    val state: StateFlow<NewsState> = _state.asStateFlow()
+
+    val thumbnails = Thumbnails(app)
+
+    private var users = 0
+    private var session: Job? = null
+    private var refreshWatch: Job? = null
+
+    /** Change notices from PocketNews, merged: the session loads again for each burst. */
+    private val notices = Channel<Unit>(Channel.CONFLATED)
+
+    private val observer = object : ContentObserver(main) {
+        override fun onChange(selfChange: Boolean) {
+            notices.trySend(Unit)
+        }
+    }
+
+    /** Checks again whether PocketNews is there and permitted (home's resume); the provider isn't called. */
+    @MainThread
+    fun checkPresence() {
+        scope.launch {
+            val found = withContext(Dispatchers.IO) { PocketNews.presence(app) }
+            _state.update { current ->
+                // Found and permitted, the same build: what its last `info` said (ready, or too old) still holds; the
+                // tab checks the version again whenever it connects.
+                val keep = found.status == FeedStatus.READY && current.packageName == found.packageName &&
+                    (current.status == FeedStatus.READY || current.status == FeedStatus.TOO_OLD)
+                when {
+                    keep -> current
+                    // Found and permitted, version not known yet.
+                    found.status == FeedStatus.READY -> current.copy(status = null, packageName = found.packageName)
+                    else -> current.copy(status = found.status, packageName = found.packageName, headlines = null, topics = emptyList(), refreshing = false)
+                }
+            }
+        }
+    }
+
+    /** The tab is shown: connect to PocketNews and load (refreshing when stale). */
+    @MainThread
+    fun connect() {
+        if (users++ == 0) session = scope.launch { runSession() }
+    }
+
+    /** The tab is gone or hidden: let PocketNews go. */
+    @MainThread
+    fun disconnect() {
+        if (users == 0) return
+        if (--users == 0) {
+            session?.cancel()
+            session = null
+            refreshWatch?.cancel()
+            refreshWatch = null
+        }
+    }
+
+    /** Shows the headlines of topic [id] (All when null). */
+    @MainThread
+    fun selectTopic(id: String?) {
+        if (_state.value.topic == id) return
+        _state.update { it.copy(topic = id, headlines = null) }
+        notices.trySend(Unit)
+    }
+
+    /**
+     * Pull to refresh: asks PocketNews to refresh (it does when its headlines are stale). False when nothing was
+     * started (they are fresh, or PocketNews couldn't be asked).
+     */
+    suspend fun pullToRefresh(): Boolean {
+        val pkg = _state.value.packageName ?: return false
+        if (_state.value.status != FeedStatus.READY) return false
+        val answer = withContext(io) { PocketNews.refresh(app, pkg) } ?: return false
+        _state.update { it.copy(refreshing = answer.refreshing, lastRefreshedAt = answer.lastRefreshedAt) }
+        if (answer.refreshing) watchRefresh(pkg)
+        return answer.refreshing
+    }
+
+    /** Saves [headline] for later in PocketNews; true when it is saved. */
+    suspend fun save(headline: Headline): Boolean {
+        val pkg = _state.value.packageName ?: return false
+        return withContext(Dispatchers.IO) { PocketNews.save(app, pkg, headline.id) }
+    }
+
+    // The keep-alive client is closed in the session's finally, off the main thread; lint can't follow it there.
+    @SuppressLint("Recycle")
+    private suspend fun runSession() {
+        val found = withContext(io) { PocketNews.check(app) }
+        _state.update {
+            it.copy(
+                status = found.status,
+                packageName = found.packageName,
+                refreshing = found.refreshing,
+                lastRefreshedAt = found.lastRefreshedAt,
+                headlines = if (found.status == FeedStatus.READY && it.packageName == found.packageName) it.headlines else null,
+            )
+        }
+        val pkg = found.packageName
+        if (found.status != FeedStatus.READY || pkg == null) return
+        // Held while the tab is shown: PocketNews keeps the launcher's priority while a refresh runs.
+        val keepAlive: ContentProviderClient? = withContext(Dispatchers.IO) {
+            try {
+                app.contentResolver.acquireUnstableContentProviderClient(FeedContract.authority(pkg))
+            } catch (e: RuntimeException) {
+                Log.w(TAG, "PocketNews's provider can't be held", e)
+                null
+            }
+        }
+        var observing = false
+        try {
+            try {
+                app.contentResolver.registerContentObserver(PocketNews.uri(pkg, FeedContract.PATH_HEADLINES), true, observer)
+                observing = true
+            } catch (e: RuntimeException) {
+                Log.w(TAG, "PocketNews's change notices can't be watched", e)
+            }
+            // Notices from before this session are covered by the first load; any that come during it load again.
+            notices.tryReceive()
+            if (!load(pkg)) return
+            // Opening the tab: refresh when the last refresh is older than 15 minutes.
+            if (needsRefresh(found.lastRefreshedAt, System.currentTimeMillis()) && !found.refreshing) {
+                withContext(io) { PocketNews.refresh(app, pkg) }?.let { answer ->
+                    _state.update { it.copy(refreshing = answer.refreshing, lastRefreshedAt = answer.lastRefreshedAt) }
+                    if (answer.refreshing) watchRefresh(pkg)
+                }
+            } else if (found.refreshing) {
+                watchRefresh(pkg)
+            }
+            // Load again for every burst of change notices (and a topic chosen meanwhile).
+            while (true) {
+                notices.receive()
+                delay(NOTICE_DEBOUNCE_MS)
+                notices.tryReceive()
+                if (!load(pkg)) return
+            }
+        } finally {
+            if (observing) app.contentResolver.unregisterContentObserver(observer)
+            withContext(NonCancellable + Dispatchers.IO) { keepAlive?.close() }
+        }
+    }
+
+    /**
+     * Loads the topics, the chosen topic's headlines and the refresh state. False, with the state set to what went
+     * wrong, when PocketNews couldn't be read.
+     */
+    private suspend fun load(pkg: String): Boolean {
+        val topic = _state.value.topic
+        val result = withContext(io) {
+            try {
+                PocketNews.withClient(app, pkg) { client ->
+                    val topics = client.query(PocketNews.uri(pkg, FeedContract.PATH_TOPICS), null, null, null, null)?.use(::readTopics).orEmpty()
+                    // A topic switched off in PocketNews meanwhile: back to All.
+                    val shown = topic?.takeIf { id -> topics.any { it.id == id } }
+                    val headlines = client.query(PocketNews.headlinesUri(pkg, shown), null, null, null, null)?.use { readHeadlines(it) }.orEmpty()
+                    val info = client.call(FeedContract.METHOD_INFO, null, null)
+                    Loaded(
+                        topics,
+                        shown,
+                        headlines,
+                        refreshing = info?.getBoolean(FeedContract.KEY_REFRESHING, false) ?: false,
+                        lastRefreshedAt = info?.getLong(FeedContract.KEY_LAST_REFRESHED_AT, 0L) ?: 0L,
+                    )
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: SecurityException) {
+                Log.i(TAG, "PocketNews refused the launcher", e)
+                FeedStatus.NO_PERMISSION
+            } catch (e: Exception) {
+                Log.w(TAG, "PocketNews's feed couldn't be read", e)
+                FeedStatus.MISSING
+            }
+        }
+        return when (result) {
+            is Loaded -> {
+                _state.update {
+                    // The chosen topic may have changed while this loaded: its headlines come with the next notice.
+                    if (it.topic != topic) {
+                        it.copy(topics = result.topics, refreshing = result.refreshing, lastRefreshedAt = result.lastRefreshedAt)
+                    } else {
+                        it.copy(
+                            status = FeedStatus.READY,
+                            topics = result.topics,
+                            topic = result.topic,
+                            headlines = result.headlines,
+                            refreshing = result.refreshing,
+                            lastRefreshedAt = result.lastRefreshedAt,
+                        )
+                    }
+                }
+                if (!result.refreshing) refreshWatch?.cancel()
+                true
+            }
+            is FeedStatus -> {
+                _state.update { it.copy(status = result, headlines = null, topics = emptyList(), refreshing = false) }
+                false
+            }
+            else -> false
+        }
+    }
+
+    /**
+     * A refresh is running: its end comes as a change notice. If none comes (PocketNews was frozen, say), the
+     * indicator stops after [REFRESH_WATCH_MS] all the same, with the state `info` gives then.
+     */
+    private fun watchRefresh(pkg: String) {
+        refreshWatch?.cancel()
+        refreshWatch = scope.launch {
+            delay(REFRESH_WATCH_MS)
+            val answer = withContext(io) { PocketNews.info(app, pkg) }
+            _state.update { it.copy(refreshing = false, lastRefreshedAt = maxOf(it.lastRefreshedAt, answer.lastRefreshedAt)) }
+            notices.trySend(Unit)
+        }
+    }
+
+    private class Loaded(
+        val topics: List<Topic>,
+        val topic: String?,
+        val headlines: List<Headline>,
+        val refreshing: Boolean,
+        val lastRefreshedAt: Long,
+    )
+
+    private companion object {
+        const val TAG = "NewsSource"
+        const val NOTICE_DEBOUNCE_MS = 250L
+        const val REFRESH_WATCH_MS = 45_000L
+    }
+}
