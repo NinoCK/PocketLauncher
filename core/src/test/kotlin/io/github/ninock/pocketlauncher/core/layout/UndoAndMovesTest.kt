@@ -48,6 +48,32 @@ class UndoAndMovesTest {
         assertEquals(listOf("m1", "m2", "m3"), out.folderMembers("f").map { it.id })
     }
 
+    /** The review's scenario: a two-app folder dissolved by the removal, then another edit, then Undo. */
+    @Test fun undo_aRemovalThatDissolvedAFolder_makesTheFolderAgain() {
+        val before = layout(folder("f", x = 1), member("x", "f", 0), member("m", "f", 1), app("b"))
+        val after = removeItem(before, "x")
+        assertNull("the folder dissolved", after.item("f"))
+        assertEquals(Cell(1, 0), after.cellOf("m"))
+        val current = after.copy(items = after.items + app("c", x = 3))
+        val out = undoRemoval(before, after, current, G4x4, dock, Ids())!!
+        assertEquals(Cell(1, 0), out.cellOf("f"))
+        assertEquals(listOf("x", "m"), out.folderMembers("f").map { it.id })
+        assertEquals(Cell(3, 0), out.cellOf("c"))
+        out.assertValidOn(G4x4)
+    }
+
+    @Test fun undo_neverLeavesAOneAppFolder() {
+        val before = layout(folder("f", x = 1), member("x", "f", 0), member("m", "f", 1))
+        val after = removeItem(before, "x")
+        // Meanwhile the app left behind was moved: it stays where it went, and the folder can't be made again.
+        val current = after.copy(items = after.items.map { if (it.id == "m") it.copy(cell = Cell(2, 2)) else it })
+        val out = undoRemoval(before, after, current, G4x4, dock, Ids())!!
+        assertNull(out.items.firstOrNull { it.kind == ItemKind.FOLDER })
+        assertEquals(Container.Page("p1"), out.item("x")!!.container)
+        assertEquals(Cell(1, 0), out.cellOf("x"))
+        assertEquals(Cell(2, 2), out.cellOf("m"))
+    }
+
     @Test fun undo_aDockItem_takesItsSlotOrTheFirstFree() {
         val before = layout(docked("d", 2), app("a"))
         val after = removeItem(before, "d")

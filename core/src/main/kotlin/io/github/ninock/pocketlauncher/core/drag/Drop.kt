@@ -112,6 +112,9 @@ private fun mergeWith(dragged: LayoutItem, occupant: LayoutItem?): Drop? = when 
  * passes to the layout store. Empty pages are removed afterwards, except those in [keepPages] (pages added in edit
  * mode) and never the last one. Null when the drop changes nothing or can't be done any more (the layout moved on);
  * the item then goes back where it came from. [newId] names a new folder or page.
+ *
+ * [isNew] says [dragged] is a new item (an app from the drawer). A placed item that is no longer in [layout] (its app
+ * was uninstalled while it was being dragged, say) is not written back: the drop is refused.
  */
 fun applyDrop(
     layout: Layout,
@@ -120,7 +123,9 @@ fun applyDrop(
     geometry: HomeGeometry,
     newId: () -> String,
     keepPages: Set<String> = emptySet(),
+    isNew: Boolean = false,
 ): Layout? {
+    if (!isNew && layout.item(dragged.id) == null) return null
     val next = when (drop) {
         is Drop.Merge -> createFolder(layout, drop.targetId, dragged, newId())
         is Drop.Join -> addToFolder(layout, drop.folderId, dragged)
@@ -149,7 +154,7 @@ data class DropPreview(val cells: Map<String, Cell>, val ranks: Map<String, Int>
     }
 }
 
-fun previewDrop(layout: Layout, dragged: LayoutItem, drop: Drop, geometry: HomeGeometry): DropPreview {
+fun previewDrop(layout: Layout, dragged: LayoutItem, drop: Drop, geometry: HomeGeometry, isNew: Boolean = false): DropPreview {
     val highlight = when (drop) {
         is Drop.Merge -> drop.targetId
         is Drop.Join -> drop.folderId
@@ -157,7 +162,7 @@ fun previewDrop(layout: Layout, dragged: LayoutItem, drop: Drop, geometry: HomeG
     }
     if (highlight != null) return DropPreview(emptyMap(), emptyMap(), highlight)
     val after = when (drop) {
-        is Drop.OnPage, is Drop.InDock, is Drop.InFolder -> applyDrop(layout, dragged, drop, geometry, { PREVIEW_ID }, keepAll(layout))
+        is Drop.OnPage, is Drop.InDock, is Drop.InFolder -> applyDrop(layout, dragged, drop, geometry, { PREVIEW_ID }, keepAll(layout), isNew)
         else -> null
     } ?: return DropPreview.NONE
     val cells = HashMap<String, Cell>()

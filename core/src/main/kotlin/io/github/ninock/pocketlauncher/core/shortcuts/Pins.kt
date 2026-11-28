@@ -29,6 +29,20 @@ fun pinChanges(before: Layout, after: Layout): List<PinChange> {
     }
 }
 
+/**
+ * [changes] brought up to date with [latest], the layout stored now: every id an edit added or removed is to be pinned
+ * when some item on home shows it now, and unpinned when none does. Pin syncs for edits made close together may then
+ * run in any order and still leave the pins matching home.
+ */
+fun settlePinChanges(changes: List<PinChange>, latest: Layout): List<PinChange> {
+    val placed = placedShortcuts(latest)
+    return changes.map { change ->
+        val ids = change.added + change.removed
+        val shown = placed[change.packageName to change.userSerial].orEmpty()
+        PinChange(change.packageName, change.userSerial, ids intersect shown, ids - shown)
+    }
+}
+
 /** The pinned list to hand `pinShortcuts`: [existing] (the system's current list, order kept) with [change] merged in. */
 fun mergePinned(existing: List<String>, change: PinChange): List<String> {
     val out = LinkedHashSet<String>(existing)

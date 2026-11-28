@@ -34,6 +34,18 @@ class PinsTest {
         assertEquals(listOf(PinChange("pkg.mail", 10, setOf("x"), emptySet())), pinChanges(before, after))
     }
 
+    @Test fun settling_againstTheLatestLayout_makesOutOfOrderSyncsEndRight() {
+        val none = layout()
+        val placed = layout(shortcut("a", "x"))
+        val add = pinChanges(none, placed)
+        val remove = pinChanges(placed, none)
+        // The removal's sync runs first, then the (older) placement's: home has no "x" now, so both unpin it.
+        assertEquals(listOf(PinChange("pkg.mail", 0, emptySet(), setOf("x"))), settlePinChanges(remove, none))
+        assertEquals(listOf(PinChange("pkg.mail", 0, emptySet(), setOf("x"))), settlePinChanges(add, none))
+        // In order, the placement's sync against a layout that still shows it pins it.
+        assertEquals(listOf(PinChange("pkg.mail", 0, setOf("x"), emptySet())), settlePinChanges(add, placed))
+    }
+
     @Test fun mergingKeepsWhatTheSystemHas_neverPinsTheNewIdAlone() {
         val existing = listOf("compose", "drafts")
         assertEquals(listOf("compose", "drafts", "inbox"), mergePinned(existing, PinChange("p", 0, setOf("inbox"), emptySet())))

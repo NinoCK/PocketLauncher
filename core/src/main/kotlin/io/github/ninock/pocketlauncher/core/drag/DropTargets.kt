@@ -51,23 +51,47 @@ sealed interface DropTarget {
     data class NewPage(val grid: Grid) : DropTarget
 }
 
-/** A [target] and where it is on screen. */
-data class TargetArea(val target: DropTarget, val bounds: Box)
+/**
+ * A [target] and where it is on screen: [bounds] is its whole area (what cells are worked out from), [visible] the
+ * part that can be seen and so take a drop. A page sliding in, or a neighbour peeking past edit mode's zoom, is
+ * partly or wholly outside the pager: only what the pager shows of it counts.
+ */
+data class TargetArea(val target: DropTarget, val bounds: Box, val visible: Box = bounds)
+
+/** [this] cut to [clip]; an empty box at [clip]'s corner when they don't meet. */
+fun Box.clippedTo(clip: Box): Box {
+    val l = maxOf(left, clip.left)
+    val t = maxOf(top, clip.top)
+    val r = minOf(right, clip.right)
+    val b = minOf(bottom, clip.bottom)
+    return if (r <= l || b <= t) Box(clip.left, clip.top, clip.left, clip.top) else Box(l, t, r, b)
+}
 
 /**
- * The target a drop at this moment would use, or null. Remove and Uninstall are tested with the [finger] (the targets
- * sit at the top edge, where the picture's centre may never reach), and take everything above their bottom edge too,
- * up to the screen's top; the rest are tested with the dragged picture's [centre], so an icon lands where its picture
- * is, not where it was grabbed. Priority when areas overlap: the top targets, the open folder, the dock, then pages.
+ * The target a drop at this moment would use, or null.
+ * - Remove and Uninstall take a drop only with the [finger] on the pill itself: a deliberate drop. They are tested
+ *   with the finger because they sit at the top edge, where the picture's centre may never reach.
+ * - The rest are tested with the dragged picture's [centre], so an icon lands where its picture is, not where it was
+ *   grabbed, and only within their [TargetArea.visible] part.
+ *
+ * Priority when areas overlap: the top targets, the open folder, the dock, then pages. The home screen keeps the
+ * pages out from under the top targets while dragging, so a drop aimed at the first row always reaches the page.
  */
 fun hitTest(areas: List<TargetArea>, finger: Point, centre: Point): TargetArea? {
-    areas.firstOrNull { area ->
-        (area.target == DropTarget.Remove || area.target == DropTarget.Uninstall) &&
-            finger.x >= area.bounds.left && finger.x < area.bounds.right && finger.y < area.bounds.bottom
-    }?.let { return it }
-    areas.firstOrNull { it.target is DropTarget.FolderGrid && centre in it.bounds }?.let { return it }
-    areas.firstOrNull { it.target is DropTarget.Dock && centre in it.bounds }?.let { return it }
-    return areas.firstOrNull { (it.target is DropTarget.Page || it.target is DropTarget.NewPage) && centre in it.bounds }
+    areas.firstOrNull { (it.target == DropTarget.Remove || it.target == DropTarget.Uninstall) && finger in it.visible }?.let { return it }
+    areas.firstOrNull { it.target is DropTarget.FolderGrid && centre in it.visible }?.let { return it }
+    areas.firstOrNull { it.target is DropTarget.Dock && centre in it.visible }?.let { return it }
+    return areas.firstOrNull { (it.target is DropTarget.Page || it.target is DropTarget.NewPage) && centre in it.visible }
+}
+
+/**
+ * The page flip a finger asks for: -1 or 1 while [finger] is within [edge] of the screen's left or right side (the
+ * screen is [width] wide) and level with the pager's visible area [pager]; else 0. Taken from the finger alone, so
+ * pressing the picture against the very edge flips, whatever lies under it.
+ */
+fun edgeFlip(finger: Point, width: Float, pager: Box?, edge: Float): Int {
+    if (pager == null || finger.y < pager.top || finger.y >= pager.bottom) return 0
+    return edgeSide(finger.x, width, edge)
 }
 
 /** The cell of [grid], laid over [bounds], that contains [p] (clamped to the grid). */

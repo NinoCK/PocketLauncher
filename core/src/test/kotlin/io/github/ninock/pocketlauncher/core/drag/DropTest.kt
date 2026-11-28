@@ -57,13 +57,75 @@ class DropTest {
     @Test fun hitTest_topTargetsUseTheFinger_theRestThePicturesCentre() {
         val areas = listOf(page, dock, remove, uninstall)
         assertEquals(remove, hitTest(areas, Point(50f, 40f), Point(50f, 120f)))
-        // The top targets reach up to the screen's edge, above their own bounds.
+        // Only a finger on the pill itself: above it (the status bar) is not a drop on Remove.
         val lowered = TargetArea(DropTarget.Remove, Box(0f, 30f, 200f, 80f))
-        assertEquals(lowered, hitTest(listOf(page, lowered), Point(50f, 5f), Point(50f, 120f)))
+        assertNull(hitTest(listOf(page, lowered), Point(50f, 5f), Point(50f, 20f)))
         assertEquals(uninstall, hitTest(areas, Point(300f, 40f), Point(300f, 120f)))
         assertEquals(page, hitTest(areas, Point(50f, 90f), Point(50f, 150f)))
         assertEquals(dock, hitTest(areas, Point(50f, 450f), Point(50f, 550f)))
         assertNull(hitTest(areas, Point(50f, 650f), Point(50f, 700f)))
+    }
+
+    /**
+     * The real geometry of the review's scenario (status bar 32 px, pills at 36..88, density 1): while dragging, home
+     * shrinks the pages so their top edge clears the pills. A drag over a first-row icon then reaches the page and
+     * makes a folder; only a finger on the pill itself removes.
+     */
+    @Test fun firstRowDrops_reachThePage_onceThePagesClearTheTargets() {
+        val pill = TargetArea(DropTarget.Remove, Box(16f, 36f, 196f, 88f))
+        val bin = TargetArea(DropTarget.Uninstall, Box(204f, 36f, 384f, 88f))
+        val height = 600f
+        val clearance = 52f
+        val shift = pageScale(height, edit = 0f, drag = 1f, clearance = clearance).topShift(height)
+        assertTrue("the pages' top moves down by the clearance", shift >= clearance - 0.01f)
+        // Unshrunk, the grid would start at 40, under the pills; shrunk, at 40 + shift, below them.
+        val gridTop = 40f + shift
+        assertTrue(gridTop >= pill.bounds.bottom)
+        val shrunk = TargetArea(DropTarget.Page("p1", grid), Box(8f, gridTop, 392f, gridTop + 400f))
+        val l = layout(app("a", 1, 0), app("b", 3, 3))
+        val areas = listOf(pill, bin, shrunk)
+        // The picture over the first-row icon "a"; the finger, holding the icon's top half, is just above it.
+        val iconCentre = Point(8f + 96f * 1.5f, gridTop + 40f)
+        val finger = Point(iconCentre.x, iconCentre.y - 20f)
+        val hit = hitTest(areas, finger, iconCentre)
+        assertEquals(shrunk, hit)
+        assertEquals(Drop.Merge("a"), resolveDrop(l, l.item("b")!!, hit, iconCentre))
+        // A deliberate drop: the finger on the pill.
+        assertEquals(pill, hitTest(areas, Point(100f, 60f), Point(100f, 80f)))
+        assertEquals(bin, hitTest(areas, Point(300f, 60f), Point(300f, 80f)))
+    }
+
+    @Test fun hitTest_usesOnlyTheVisiblePartOfAPage() {
+        // In edit mode the next page's whole area starts at 370, but the pager shows nothing past 370.
+        val next = TargetArea(DropTarget.Page("p2", grid), Box(370f, 100f, 770f, 500f), Box(370f, 100f, 770f, 500f).clippedTo(Box(30f, 100f, 370f, 500f)))
+        assertNull(hitTest(listOf(next), Point(380f, 200f), Point(380f, 200f)))
+        val partly = TargetArea(DropTarget.Page("p2", grid), Box(300f, 100f, 700f, 500f), Box(300f, 100f, 700f, 500f).clippedTo(Box(0f, 100f, 400f, 500f)))
+        assertEquals(partly, hitTest(listOf(partly), Point(350f, 200f), Point(350f, 200f)))
+        assertNull(hitTest(listOf(partly), Point(450f, 200f), Point(450f, 200f)))
+    }
+
+    @Test fun edgeFlip_takesTheSideFromTheFingerAlone_levelWithThePager() {
+        val pager = Box(0f, 100f, 400f, 500f)
+        assertEquals(-1, edgeFlip(Point(3f, 300f), 400f, pager, 24f))
+        assertEquals(1, edgeFlip(Point(398f, 300f), 400f, pager, 24f))
+        assertEquals(0, edgeFlip(Point(200f, 300f), 400f, pager, 24f))
+        assertEquals("over the dock", 0, edgeFlip(Point(3f, 550f), 400f, pager, 24f))
+        assertEquals(0, edgeFlip(Point(3f, 300f), 400f, null, 24f))
+    }
+
+    @Test fun pageScale_editModeAlone_dragAlone_andBoth() {
+        val h = 600f
+        assertEquals(PageScale(1f, EDIT_PAGE_PIVOT_Y), pageScale(h, 0f, 0f, 52f))
+        assertEquals(PageScale(EDIT_PAGE_SCALE, EDIT_PAGE_PIVOT_Y), pageScale(h, 1f, 0f, 52f))
+        val drag = pageScale(h, 0f, 1f, 52f)
+        assertEquals(52f, drag.topShift(h), 0.01f)
+        assertEquals("the bottom stays put", 0f, drag.bottomShift(h), 0.01f)
+        val both = pageScale(h, 1f, 1f, 52f)
+        assertEquals(EDIT_PAGE_SCALE, both.scale, 0.0001f)
+        assertTrue(both.topShift(h) >= 52f - 0.01f)
+        // Halfway through the drag's spring the top has moved half the way.
+        assertEquals(26f, pageScale(h, 0f, 0.5f, 52f).topShift(h), 0.01f)
+        assertEquals("never more than 30 % of tiny pages", 30f, pageScale(100f, 0f, 1f, 52f).topShift(100f), 0.01f)
     }
 
     @Test fun hitTest_anOpenFolderComesBeforeThePageUnderIt() {
@@ -240,7 +302,21 @@ class DropTest {
 
     @Test fun aDropThatNoLongerFits_isRefused() {
         val l = layout(docked("d0", 0), docked("d1", 1), docked("d2", 2), docked("d3", 3))
-        assertNull(applyDrop(l, app("new"), Drop.InDock(1), geometry, newId))
+        assertNull(applyDrop(l, app("new"), Drop.InDock(1), geometry, newId, isNew = true))
+    }
+
+    @Test fun aPlacedItemRemovedDuringTheDrag_isNotWrittenBack() {
+        val before = layout(app("a", 0, 0), app("b", 1, 0))
+        val dragged = before.item("a")!!
+        // Its app was uninstalled meanwhile.
+        val now = layout(app("b", 1, 0))
+        for (drop in listOf(Drop.OnPage("p1", Cell(2, 2)), Drop.InDock(0), Drop.Merge("b"), Drop.OnNewPage(Cell(0, 0)))) {
+            assertNull("$drop", applyDrop(now, dragged, drop, geometry, newId))
+        }
+        // A new item from the drawer isn't in the layout by nature, and is placed.
+        assertEquals(Cell(2, 2), applyDrop(now, app("new"), Drop.OnPage("p1", Cell(2, 2)), geometry, newId, isNew = true)!!.item("new")!!.cell)
+        // And its push preview still shows: "b" moves aside for it.
+        assertEquals(setOf("b"), previewDrop(now, app("new"), Drop.OnPage("p1", Cell(1, 0)), geometry, isNew = true).cells.keys)
     }
 
     // The folder card's grid.
