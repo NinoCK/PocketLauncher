@@ -6,6 +6,12 @@
         android:name="android.permission.PACKAGE_USAGE_STATS"
         tools:ignore="ProtectedPermissions" />
 
+    <queries>
+        <intent>
+            <action android:name="com.fastsearch.action.SEARCH" />
+        </intent>
+    </queries>
+
     <application
         android:name=".PocketLauncherApp"
         android:allowBackup="false"
