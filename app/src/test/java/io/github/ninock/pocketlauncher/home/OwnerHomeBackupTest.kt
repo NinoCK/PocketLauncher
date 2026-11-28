@@ -18,6 +18,7 @@ import org.junit.Rule
 import org.junit.Test
 import io.github.ninock.pocketlauncher.widgets.WidgetHost
 import org.junit.rules.TemporaryFolder
+import org.junit.runners.model.MultipleFailureException
 import java.io.File
 
 /** OwnerHomeGuard's backup logic: above all, a leftover backup that can't be put back is never replaced or pruned. */
@@ -27,6 +28,7 @@ class OwnerHomeBackupTest {
     private class FakeHome(var layout: Layout, var hidden: Set<String>) : OwnerHome {
         var layoutStores = true
         var hiddenStores = true
+        var putThrows: Throwable? = null
         val putLayouts = ArrayList<Layout>()
         val putHiddens = ArrayList<Set<String>>()
 
@@ -35,6 +37,7 @@ class OwnerHomeBackupTest {
         override suspend fun hidden() = hidden
 
         override suspend fun putLayout(layout: Layout): Boolean {
+            putThrows?.let { throw it }
             putLayouts += layout
             if (layoutStores) this.layout = layout
             return layoutStores
@@ -214,5 +217,86 @@ class OwnerHomeBackupTest {
         assertFalse(backup.restore(owner))
         assertEquals(1, backupFiles(dir).size)
         assertTrue(File(dir, "test-owner-hidden.txt").exists())
+    }
+    /** Runs the guard's steps without a timeout. */
+    private object Direct : Blocking {
+        override fun <T> run(block: suspend () -> T): T = runBlocking { block() }
+    }
+
+    private fun backupKept(dir: File) {
+        assertEquals("the backup is kept", 1, backupFiles(dir).size)
+        assertTrue("the hidden apps' backup is kept", File(dir, "test-owner-hidden.txt").exists())
+        assertTrue("the sweep stays held", hold(dir).exists())
+    }
+
+    @Test fun guard_aPassingTest_putsTheHomeBack_andLeavesNothingBehind() {
+        val dir = tmp.newFolder()
+        val home = FakeHome(owners, setOf("hidden.owner"))
+        OwnerHomeBackup(dir, home).guard("test", Direct) { home.layout = testLayout }
+        assertEquals(owners, home.layout)
+        assertTrue(backupFiles(dir).isEmpty())
+        assertFalse(hold(dir).exists())
+    }
+
+    @Test fun guard_aPassingTestWhoseRestoreIsRefused_failsTheRun_andKeepsTheBackupAndTheHold() {
+        val dir = tmp.newFolder()
+        val home = FakeHome(owners, setOf("hidden.owner"))
+        try {
+            OwnerHomeBackup(dir, home).guard("test", Direct) {
+                home.layout = testLayout
+                home.layoutStores = false
+            }
+            fail("a run whose restore failed must not pass")
+        } catch (_: OwnerHomeNotRestoredException) {
+        }
+        backupKept(dir)
+    }
+
+    @Test fun guard_aRestoreThatThrows_failsTheRun_andKeepsTheBackup() {
+        val dir = tmp.newFolder()
+        val home = FakeHome(owners, setOf("hidden.owner"))
+        val timeout = IllegalStateException("timed out")
+        try {
+            OwnerHomeBackup(dir, home).guard("test", Direct) { home.putThrows = timeout }
+            fail("a run whose restore threw must not pass")
+        } catch (e: OwnerHomeNotRestoredException) {
+            assertTrue(e.cause === timeout)
+        }
+        backupKept(dir)
+    }
+
+    @Test fun guard_aFailingTestWhoseRestoreFails_reportsBoth_theTestFirst() {
+        val dir = tmp.newFolder()
+        val home = FakeHome(owners, setOf("hidden.owner"))
+        val testFailure = AssertionError("the test's own failure")
+        try {
+            OwnerHomeBackup(dir, home).guard("test", Direct) {
+                home.hiddenStores = false
+                throw testFailure
+            }
+            fail("both failures must be reported")
+        } catch (e: MultipleFailureException) {
+            assertTrue(e.failures[0] === testFailure)
+            assertTrue(e.failures[1] is OwnerHomeNotRestoredException)
+        }
+        backupKept(dir)
+    }
+
+    @Test fun guard_aFailingTest_stillPutsTheHomeBack_andReportsOnlyItsFailure() {
+        val dir = tmp.newFolder()
+        val home = FakeHome(owners, setOf("hidden.owner"))
+        val testFailure = AssertionError("the test's own failure")
+        try {
+            OwnerHomeBackup(dir, home).guard("test", Direct) {
+                home.layout = testLayout
+                throw testFailure
+            }
+            fail()
+        } catch (e: AssertionError) {
+            assertTrue(e === testFailure)
+        }
+        assertEquals(owners, home.layout)
+        assertTrue(backupFiles(dir).isEmpty())
+        assertFalse(hold(dir).exists())
     }
 }

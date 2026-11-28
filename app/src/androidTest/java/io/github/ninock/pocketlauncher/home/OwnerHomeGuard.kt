@@ -15,10 +15,12 @@ import org.junit.runners.model.Statement
 /**
  * Keeps the phone owner's home safe from tests that replace it (the tests run on a daily-driver phone):
  * - before the test, the owner's layout and hidden apps are written to a backup in the app's files;
- * - after it, in a `finally`, whatever happened, they are put back and the backup is deleted;
+ * - after it, whatever happened, they are put back and the backup is deleted;
  * - if a backup is still there when a test starts, an earlier run died before restoring (a crash, a timeout, a
  *   killed process), so it is restored first. If that fails, the test setup fails and the backup is kept untouched:
- *   it is never replaced by a fresh one (which would hold the dead run's test layout) or pruned.
+ *   it is never replaced by a fresh one (which would hold the dead run's test layout) or pruned;
+ * - if putting the owner's home back fails at the end (refused, or timed out), the test fails loudly, even when its
+ *   own body passed, and the backup and the widget-sweep hold stay for the next run.
  *
  * The logic is [OwnerHomeBackup]'s (JVM-tested). Put this rule outside the activity rule (`RuleChain` or a lower
  * `order`), so it wraps the whole test.
@@ -28,14 +30,11 @@ class OwnerHomeGuard : TestRule {
     private val backup = OwnerHomeBackup(app.filesDir, GraphOwnerHome(app.graph))
 
     override fun apply(base: Statement, description: Description): Statement = object : Statement() {
-        override fun evaluate() {
-            val owner = runBlocking { withTimeout(TIMEOUT_MS) { backup.backUp() } }
-            try {
-                base.evaluate()
-            } finally {
-                runBlocking { withTimeout(TIMEOUT_MS) { backup.restore(owner) } }
-            }
-        }
+        override fun evaluate() = backup.guard(description.displayName, Timed) { base.evaluate() }
+    }
+
+    private object Timed : Blocking {
+        override fun <T> run(block: suspend () -> T): T = runBlocking { withTimeout(TIMEOUT_MS) { block() } }
     }
 
     private class GraphOwnerHome(private val graph: AppGraph) : OwnerHome {

@@ -4,6 +4,7 @@ import android.util.Log
 import io.github.ninock.pocketlauncher.core.layout.Layout
 import io.github.ninock.pocketlauncher.data.LayoutSnapshots
 import io.github.ninock.pocketlauncher.widgets.WidgetHost
+import org.junit.runners.model.MultipleFailureException
 import java.io.File
 
 /** The phone owner's home as [OwnerHomeBackup] sees it: read it, and put it back. */
@@ -19,11 +20,22 @@ interface OwnerHome {
     suspend fun putHidden(hidden: Set<String>): Boolean
 }
 
+/** Runs a suspending block to its end from a test thread: the guard's `runBlocking`, with a timeout. */
+interface Blocking {
+    fun <T> run(block: suspend () -> T): T
+}
+
 /** What the owner's home was before a test: put back afterwards. */
 class OwnerHomeState(val layout: Layout, val hidden: Set<String>)
 
 /** A backup left by an earlier run could not be put back. It is kept, untouched, for the next run to retry. */
 class LeftOverBackupException(message: String) : IllegalStateException(message)
+
+/**
+ * The owner's home could not be put back after a test (a store refused it, or the restore threw or timed out). The run
+ * must fail: the backup and the widget-sweep hold stay in place, and the next guarded run retries.
+ */
+class OwnerHomeNotRestoredException(message: String, cause: Throwable? = null) : IllegalStateException(message, cause)
 
 /**
  * The backup logic of `OwnerHomeGuard` (androidTest), kept apart so the JVM tests cover it too: the owner's layout and
@@ -71,6 +83,37 @@ class OwnerHomeBackup(dir: File, private val home: OwnerHome, private val hold: 
         hold.delete()
         return true
     }
+
+    /**
+     * Runs [test] between [backUp] and [restore], each run through [blocking] (the guard's `runBlocking` with a
+     * timeout), and puts the owner's home back whatever the test did. A restore that fails, by returning false or by
+     * throwing (a timeout, say), fails the run with [OwnerHomeNotRestoredException]: a green run must mean the owner's
+     * home is back. The backup and the hold then stay for the next run. When the test failed too, both failures are
+     * reported, the test's first.
+     */
+    fun guard(test: String, blocking: Blocking, body: () -> Unit) {
+        val owner = blocking.run { backUp() }
+        val failures = ArrayList<Throwable>()
+        try {
+            body()
+        } catch (t: Throwable) {
+            failures += t
+        }
+        val notBack = try {
+            if (blocking.run { restore(owner) }) null else OwnerHomeNotRestoredException(notRestored(test))
+        } catch (t: Throwable) {
+            OwnerHomeNotRestoredException(notRestored(test), t)
+        }
+        if (notBack != null) {
+            Log.e(TAG, notBack.message, notBack.cause)
+            failures += notBack
+        }
+        MultipleFailureException.assertEmpty(failures)
+    }
+
+    private fun notRestored(test: String) =
+        "$test: the owner's home could not be put back. Its backup (${layoutBackup.files().firstOrNull()?.parent}) and the " +
+            "widget-sweep hold are kept; the next guarded run puts it back"
 
     private suspend fun restoreLeftOver(): OwnerHomeState {
         Log.w(TAG, "Restoring the owner's home left behind by an interrupted test run")
