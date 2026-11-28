@@ -180,6 +180,9 @@ private fun FolderCard(
             }
             val iconInCard = anchor.translate(-bounds.topLeft)
             val cornerPx = with(density) { CardCorner.toPx() }
+            // The plate it grows from: a small folder's icon, or a large folder's card, both with the large shape's
+            // corners (a fraction of a small icon, capped for a large card).
+            val fromCornerPx = minOf(anchor.width * ICON_CORNER_FRACTION, with(density) { PlateCorner.toPx() })
             Box(
                 Modifier
                     .offset { IntOffset(bounds.left.roundToInt(), bounds.top.roundToInt()) }
@@ -187,7 +190,7 @@ private fun FolderCard(
                     .testTag(FOLDER_CARD_TAG)
                     .onGloballyPositioned { controller.drag.trackFolderCard(it) }
                     .graphicsLayer {
-                        shape = GrowShape(iconInCard, cornerPx, progress.value)
+                        shape = GrowShape(iconInCard, fromCornerPx, cornerPx, progress.value)
                         clip = true
                         shadowElevation = CardElevation.toPx() * progress.value.coerceIn(0f, 1f)
                     }
@@ -318,8 +321,11 @@ private fun FolderGrid(
     }
 }
 
-/** The card's outline while it grows: a rounded rectangle from the folder icon's ([from]) to the whole card's. */
-private class GrowShape(private val from: Rect, private val corner: Float, private val progress: Float) : Shape {
+/**
+ * The card's outline while it grows: a rounded rectangle from the folder icon's ([from], with [fromCorner]) to the
+ * whole card's ([corner]).
+ */
+private class GrowShape(private val from: Rect, private val fromCorner: Float, private val corner: Float, private val progress: Float) : Shape {
     override fun createOutline(size: Size, layoutDirection: LayoutDirection, density: Density): Outline {
         val p = progress.coerceIn(0f, 1f)
         val rect = Rect(
@@ -329,7 +335,7 @@ private class GrowShape(private val from: Rect, private val corner: Float, priva
             lerp(from.bottom, size.height, p),
         )
         // The icon's plate is a large rounded square; the card ends with its own corner.
-        val r = lerp(from.width * ICON_CORNER_FRACTION, corner, p)
+        val r = lerp(fromCorner, corner, p)
         return Outline.Rounded(RoundRect(rect, CornerRadius(r)))
     }
 }
@@ -343,5 +349,6 @@ private val SlotPadding = 12.dp
 private val CardPadding = 16.dp
 private val CardMargin = 16.dp
 private val CardCorner = 28.dp
+private val PlateCorner = 16.dp
 private val TitleHeight = 56.dp
 private val CardElevation = 8.dp
