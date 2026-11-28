@@ -2,6 +2,7 @@ package io.github.ninock.pocketlauncher.data
 
 import io.github.ninock.pocketlauncher.core.layout.Cell
 import io.github.ninock.pocketlauncher.core.layout.Container
+import io.github.ninock.pocketlauncher.core.layout.FolderStyle
 import io.github.ninock.pocketlauncher.core.layout.ItemKind
 import io.github.ninock.pocketlauncher.core.layout.ItemTarget
 import io.github.ninock.pocketlauncher.core.layout.Layout
@@ -53,6 +54,7 @@ fun LayoutItem.toEntity(): ItemEntity {
         minSpanW = target.minSpan?.w,
         minSpanH = target.minSpan?.h,
         label = label,
+        folderStyle = folderStyle.takeIf { kind == ItemKind.FOLDER && it.isLarge }?.name,
     )
 }
 
@@ -86,10 +88,18 @@ fun ItemEntity.toModel(): LayoutItem = try {
             minSpan = minSpan,
         ),
         label = label,
+        folderStyle = folderStyleOf(folderStyle),
     )
 } catch (e: IllegalArgumentException) {
     throw LayoutDecodeException("Can't decode item $id: ${e.message}", e)
 }
+
+/**
+ * A stored folder style: null (rows and snapshots from before large folders, and small folders) and a name this
+ * version doesn't know read as [FolderStyle.SMALL], never as a damaged row.
+ */
+internal fun folderStyleOf(stored: String?): FolderStyle =
+    stored?.let { name -> FolderStyle.entries.firstOrNull { it.name == name } } ?: FolderStyle.SMALL
 
 /** A panel card's row. */
 fun PanelCard.toEntity() = PanelCardEntity(

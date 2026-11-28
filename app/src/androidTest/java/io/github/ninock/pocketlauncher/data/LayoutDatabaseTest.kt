@@ -6,6 +6,7 @@ import androidx.test.platform.app.InstrumentationRegistry
 import io.github.ninock.pocketlauncher.core.apps.AppKey
 import io.github.ninock.pocketlauncher.core.layout.Cell
 import io.github.ninock.pocketlauncher.core.layout.Container
+import io.github.ninock.pocketlauncher.core.layout.FolderStyle
 import io.github.ninock.pocketlauncher.core.layout.ItemKind
 import io.github.ninock.pocketlauncher.core.layout.ItemTarget
 import io.github.ninock.pocketlauncher.core.layout.Layout
@@ -41,6 +42,8 @@ class LayoutDatabaseTest {
             LayoutItem("m", ItemKind.APP, Container.Folder("f"), rank = 1, target = ItemTarget.app(AppKey("com.b", "com.b.Main", 10))),
             LayoutItem("s", ItemKind.SHORTCUT, Container.Page("p2"), Cell(0, 0), target = ItemTarget.shortcut("com.a", "compose@new", 0)),
             LayoutItem("w", ItemKind.WIDGET, Container.Page("p2"), Cell(0, 1), Span(4, 2), z = 1, target = ItemTarget.widget(12, "com.c/com.c.Clock", 0, Span(2, 1))),
+            LayoutItem("g", ItemKind.FOLDER, Container.Page("p1"), Cell(2, 0), Span(2, 2), label = "Big", folderStyle = FolderStyle.LARGE_9),
+            LayoutItem("n", ItemKind.APP, Container.Folder("g"), rank = 0, target = ItemTarget.app(AppKey("com.n", "com.n.Main", 0))),
         ),
     )
 
@@ -59,7 +62,7 @@ class LayoutDatabaseTest {
             assertEquals(layout.items.toSet(), dao.items().map { it.toModel() }.toSet())
             dao.deleteItems(listOf("a", "w"))
             dao.deletePages(listOf("p2"))
-            assertEquals(setOf("f", "m", "s"), dao.items().map { it.id }.toSet())
+            assertEquals(setOf("f", "m", "s", "g", "n"), dao.items().map { it.id }.toSet())
             assertEquals(listOf("p1"), dao.pages().map { it.id })
 
             val cards = db.panelCardDao()

@@ -23,6 +23,8 @@ data class PageEntity(
 /**
  * One placed item: every field of `LayoutItem`, flattened. [containerType] is PAGE, DOCK or FOLDER and [containerId]
  * the page or folder id (null for the dock). Profiles are stored as user serial numbers, never `UserHandle`s.
+ * [folderStyle] (schema 2) is a large folder's style, LARGE_4 or LARGE_9; null for a small folder and everything else,
+ * so rows and snapshots from before it read as small folders.
  */
 @Serializable
 @Entity(tableName = "items", indices = [Index(value = ["container_type", "container_id"])])
@@ -46,6 +48,7 @@ data class ItemEntity(
     @ColumnInfo(name = "min_span_w") @SerialName("min_span_w") val minSpanW: Int? = null,
     @ColumnInfo(name = "min_span_h") @SerialName("min_span_h") val minSpanH: Int? = null,
     val label: String? = null,
+    @ColumnInfo(name = "folder_style") @SerialName("folder_style") val folderStyle: String? = null,
 )
 
 /**
