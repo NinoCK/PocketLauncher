@@ -1,11 +1,6 @@
 package io.github.ninock.pocketlauncher.home
 
-import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.togetherWith
-import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -22,24 +17,39 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.PagerState
 import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.foundation.shape.CornerBasedShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.MutableFloatState
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onPlaced
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntRect
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import io.github.ninock.pocketlauncher.actions.Action
 import io.github.ninock.pocketlauncher.actions.LocalActionRunner
@@ -47,6 +57,12 @@ import io.github.ninock.pocketlauncher.core.drag.DropTarget
 import io.github.ninock.pocketlauncher.core.drag.pageScale
 import io.github.ninock.pocketlauncher.core.gestures.DoubleTapAction
 import io.github.ninock.pocketlauncher.core.gestures.doubleTapLocks as locksOnDoubleTap
+import io.github.ninock.pocketlauncher.core.home.EDIT_DIM
+import io.github.ninock.pocketlauncher.core.home.Layer
+import io.github.ninock.pocketlauncher.core.home.PagePoint
+import io.github.ninock.pocketlauncher.core.home.editFade
+import io.github.ninock.pocketlauncher.core.home.pageOrigin
+import io.github.ninock.pocketlauncher.core.home.pagesRaise
 import io.github.ninock.pocketlauncher.core.layout.Grid
 import io.github.ninock.pocketlauncher.core.layout.ItemKind
 import io.github.ninock.pocketlauncher.home.drag.DragPageClearance
@@ -137,6 +153,11 @@ fun HomeWorkspace(
     Box(
         modifier
             .fillMaxSize()
+            // Edit mode dims the wallpaper slightly, with the one progress.
+            .drawBehind {
+                val dim = EDIT_DIM * editFade(state.editProgress)
+                if (dim > 0f) drawRect(Color.Black, alpha = dim)
+            }
             .layout { measurable, constraints ->
                 val placeable = measurable.measure(constraints)
                 // Insets are read here, in the layout pass: a change re-runs layout only, never composition.
@@ -150,6 +171,13 @@ fun HomeWorkspace(
     ) {
         model ?: return@Box
         val editMode = state.editMode
+        // Edit mode's parts are here from the moment it starts coming in until it has gone; this changes only then, so
+        // the transition itself, read from state.editProgress while drawing, never recomposes.
+        val editShown = Layer.EDIT in state.layers.layers
+        // How far the edit bar stands above the search pill's slot, in px: the dock and the indicator rise by it.
+        val barRise = remember { mutableFloatStateOf(0f) }
+        val haptics = LocalHapticFeedback.current
+        val slideDirection = if (LocalLayoutDirection.current == LayoutDirection.Rtl) -1f else 1f
         // The page after the last: something to drop onto while dragging, the add-page slot in edit mode. It is shown
         // under the key the page made from it will have, so that page takes its place without the pager moving.
         val newPageKey = controller?.newPageKey ?: NEW_PAGE_KEY
@@ -189,8 +217,7 @@ fun HomeWorkspace(
         }
         val iconDp = look.iconSizeDp.dp
         val grid = model.geometry.grid
-        // Read only in graphics layers: the edit-mode transition never recomposes the pages.
-        val editProgress = animateFloatAsState(if (editMode) 1f else 0f, MaterialTheme.motionScheme.defaultSpatialSpec(), label = "edit")
+        // Read only in graphics layers, like edit mode's progress: neither transition recomposes the pages.
         val dragProgress = animateFloatAsState(
             if (controller?.drag?.session != null) 1f else 0f,
             MaterialTheme.motionScheme.fastSpatialSpec(),
@@ -214,7 +241,14 @@ fun HomeWorkspace(
                                 } else {
                                     null
                                 },
-                                onLongPress = { if (!state.editMode) state.enterEditMode() },
+                                // Felt at once; edit mode grows out of the pressed point (in the pages' own pixels:
+                                // the pager starts where this area does).
+                                onLongPress = { at ->
+                                    if (!state.editMode) {
+                                        haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                                        state.enterEditMode(at)
+                                    }
+                                },
                                 onTap = { if (state.editMode) state.exitEditMode() },
                             )
                         }
@@ -230,12 +264,19 @@ fun HomeWorkspace(
                     .fillMaxWidth()
                     .testTag(HOME_PAGER_TAG)
                     .graphicsLayer {
-                        // Edit mode shrinks the pages to 85 %; a drag shrinks them from the top just enough that the
-                        // first row clears the Remove and Uninstall targets (spring-loaded, as in Launcher3).
-                        val scale = pageScale(size.height, editProgress.value, dragProgress.value, DragPageClearance.toPx())
+                        // Edit mode shrinks the pages to 85 %, growing out of the long press and settling in its own
+                        // place; a drag shrinks them from the top just enough that the first row clears the Remove
+                        // and Uninstall targets (spring-loaded, as in Launcher3).
+                        val edit = state.editProgress
+                        val drag = dragProgress.value
+                        val scale = pageScale(size.height, edit, drag, DragPageClearance.toPx())
+                        val pressed = state.editPressedAt?.takeIf { size.width > 0f && size.height > 0f }?.let { PagePoint(it.x / size.width, it.y / size.height) }
+                        val origin = pageOrigin(scale, edit, drag, pressed)
                         scaleX = scale.scale
                         scaleY = scale.scale
-                        transformOrigin = TransformOrigin(0.5f, scale.pivotY)
+                        transformOrigin = TransformOrigin(origin.x, origin.y)
+                        // Clear of the indicator, should the edit bar lift it further than the pages shrink.
+                        translationY = -pagesRaise(scale.scale, origin, size.height, barRise.floatValue * edit.coerceAtLeast(0f))
                     }
                     // After the layer: the drag controller sees the pager as drawn, zoom included.
                     .then(if (controller != null) Modifier.onPlaced { controller.drag.trackPager(it) } else Modifier),
@@ -243,11 +284,10 @@ fun HomeWorkspace(
                 val page = pages.getOrNull(index)
                 BoxWithConstraints(Modifier.fillMaxSize().padding(start = PageSidePadding, end = PageSidePadding, top = PageTopPadding)) {
                     val iconSize = fittedIconSize(iconDp, maxWidth / grid.columns, maxHeight / grid.rows, look.showLabels, look.labelScale)
-                    val outline = Modifier.graphicsLayer { alpha = editProgress.value }.border(1.5.dp, labelStyle.color.copy(alpha = 0.45f), MaterialTheme.shapes.extraLarge)
                     when {
                         page != null -> {
-                            // Each page's outline, shown as edit mode comes in.
-                            if (controller != null) Box(Modifier.fillMaxSize().then(outline))
+                            // Each page's outline, fading in and rounding its corners as edit mode comes in.
+                            if (controller != null) EditOutline(labelStyle.color, MaterialTheme.shapes.extraLarge, state)
                             CellPage(
                                 page.tiles,
                                 grid,
@@ -263,7 +303,14 @@ fun HomeWorkspace(
                         controller != null -> {
                             val target = Modifier.dropTarget(controller.drag, "page:new", DropTarget.NewPage(grid))
                             if (editMode) {
-                                AddPageSlot(onAdd = controller::addPage, color = labelStyle.color, modifier = target)
+                                // Fading and sliding in with edit mode, from the side the pages go on to. After the
+                                // drop target, which keeps the slot's place.
+                                val slide = target.graphicsLayer {
+                                    val shown = editFade(state.editProgress)
+                                    alpha = shown
+                                    translationX = (1f - shown) * SlotSlide.toPx() * slideDirection
+                                }
+                                AddPageSlot(onAdd = controller::addPage, color = labelStyle.color, modifier = slide)
                             } else {
                                 NewPageOutline(color = labelStyle.color, modifier = target)
                             }
@@ -271,9 +318,25 @@ fun HomeWorkspace(
                     }
                 }
             }
-            PageIndicator(pagerState, model.pages.size + extra, labelStyle.color)
+            // The indicator and the dock rise over a tall edit bar, with edit mode's progress.
+            val lift = Modifier.graphicsLayer { translationY = -barRise.floatValue * state.editProgress.coerceAtLeast(0f) }
+            // The page after the last has its dot: there at once while dragging, fading and sliding in with edit mode.
+            val ghost = controller != null && !madeReal
+            PageIndicator(
+                pagerState,
+                model.pages.size,
+                labelStyle.color,
+                modifier = lift,
+                extra = {
+                    when {
+                        !ghost -> 0f
+                        controller.drag.session != null -> 1f
+                        else -> editFade(state.editProgress)
+                    }
+                },
+            )
             val slots = model.geometry.dock.slots
-            BoxWithConstraints(Modifier.fillMaxWidth().height(DockHeight).padding(horizontal = PageSidePadding)) {
+            BoxWithConstraints(Modifier.then(lift).fillMaxWidth().height(DockHeight).padding(horizontal = PageSidePadding)) {
                 val iconSize = fittedIconSize(iconDp, maxWidth / slots, maxHeight, showLabel = false)
                 DockRow(
                     model.dock,
@@ -287,26 +350,82 @@ fun HomeWorkspace(
                     HomeTileView(tile, iconSize, showLabel = false, labelStyle = labelStyle, onClick = onTileClick)
                 }
             }
-            val barIn = MaterialTheme.motionScheme.defaultEffectsSpec<Float>()
-            val barOut = MaterialTheme.motionScheme.fastEffectsSpec<Float>()
-            AnimatedContent(
-                targetState = editMode && controller != null,
-                transitionSpec = { fadeIn(barIn) togetherWith fadeOut(barOut) },
-                label = "bottomBar",
-            ) { editing ->
-                val padding = Modifier.padding(start = PillSidePadding, end = PillSidePadding, top = PillTopPadding, bottom = PillBottomPadding)
-                when {
-                    editing -> EditModeBar(runner, onFailed = onLaunchFailed, modifier = padding.height(SearchPillHeight))
-                    look.searchPillVisible -> SearchPill(
-                        onClick = { runner.run(Action.OpenSearch()) },
-                        onLongClick = { runner.run(Action.OpenSettings()) },
-                        modifier = padding,
+            // The search pill's slot, its height fixed whatever shows in it, so the pages never change size: the pill,
+            // and over it in edit mode the edit bar, which rises as the pill sinks and fades. The bar stands as tall as
+            // its labels need, above the slot if it must; the indicator and the dock rise by that much.
+            val padding = Modifier.padding(start = PillSidePadding, end = PillSidePadding, top = PillTopPadding, bottom = PillBottomPadding)
+            val slot = if (look.searchPillVisible) PillTopPadding + SearchPillHeight + PillBottomPadding else 0.dp
+            Box(Modifier.fillMaxWidth().height(slot)) {
+                if (look.searchPillVisible) {
+                    SearchPill(
+                        // In edit mode (the bar's gaps reach it) it is empty space: a tap leaves edit mode.
+                        onClick = { if (state.editMode) state.exitEditMode() else runner.run(Action.OpenSearch()) },
+                        onLongClick = { if (!state.editMode) runner.run(Action.OpenSettings()) },
+                        modifier = padding
+                            .graphicsLayer {
+                                val gone = editFade(state.editProgress)
+                                alpha = 1f - gone
+                                translationY = gone * PillSink.toPx()
+                            }
+                            .then(if (editShown) Modifier.clearAndSetSemantics {} else Modifier),
                     )
-                    else -> Box(Modifier.fillMaxWidth())
+                }
+                if (editShown && controller != null) {
+                    EditModeBar(
+                        runner,
+                        onFailed = onLaunchFailed,
+                        modifier = Modifier.standingIn(barRise).then(padding),
+                        progress = { state.editProgress },
+                    )
                 }
             }
         }
     }
+}
+
+/** How far the search pill sinks as edit mode's bar takes its place. */
+private val PillSink = 16.dp
+
+/** How far the add-page slot slides in from as edit mode comes in. */
+private val SlotSlide = 48.dp
+
+/** The width of a page's edit-mode outline. */
+private val OutlineWidth = 1.5.dp
+
+/**
+ * Lays the edit bar out at its own height in the pill's slot, its bottom on the slot's: what it stands above the slot,
+ * in px, goes to [rise]. The slot itself keeps its height, so nothing else is laid out again.
+ */
+private fun Modifier.standingIn(rise: MutableFloatState): Modifier = layout { measurable, constraints ->
+    val bar = measurable.measure(constraints.copy(minHeight = 0, maxHeight = Constraints.Infinity))
+    val slot = if (constraints.hasBoundedHeight) constraints.maxHeight else bar.height
+    rise.floatValue = (bar.height - slot).coerceAtLeast(0).toFloat()
+    layout(bar.width, slot) { bar.place(0, slot - bar.height) }
+}
+
+/**
+ * A page's outline in edit mode, drawn from the one progress: it fades in, and its corners round from the screen's
+ * square ones to [shape]'s as the page shrinks.
+ */
+@Composable
+private fun EditOutline(color: Color, shape: CornerBasedShape, state: HomeState) {
+    val stroke = color.copy(alpha = 0.45f)
+    Box(
+        Modifier.fillMaxSize().drawBehind {
+            val shown = editFade(state.editProgress)
+            if (shown <= 0f) return@drawBehind
+            val width = OutlineWidth.toPx()
+            val radius = shape.topStart.toPx(size, this) * shown
+            drawRoundRect(
+                color = stroke,
+                topLeft = Offset(width / 2f, width / 2f),
+                size = Size(size.width - width, size.height - width),
+                cornerRadius = CornerRadius(radius),
+                alpha = shown,
+                style = Stroke(width),
+            )
+        },
+    )
 }
 
 /** Tells the controller which page is in view once paging settles, so a pin request lands on it. */

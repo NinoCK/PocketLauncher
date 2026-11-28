@@ -2,6 +2,8 @@ package io.github.ninock.pocketlauncher.home
 
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.AnimationSpec
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.SpringSpec
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.text.input.clearText
@@ -16,6 +18,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import io.github.ninock.pocketlauncher.core.home.HomeEvent
 import io.github.ninock.pocketlauncher.core.home.Layer
@@ -59,6 +62,8 @@ data class WidgetResize(val itemId: String, val pageId: String)
 class HomeState(
     private val scope: CoroutineScope,
     private val settleSpec: AnimationSpec<Float> = spring(),
+    private val editEnterSpec: AnimationSpec<Float> = settleSpec,
+    private val editExitSpec: AnimationSpec<Float> = settleSpec,
 ) {
     var layers: LayerStack by mutableStateOf(LayerStack())
         private set
@@ -156,15 +161,30 @@ class HomeState(
         if (Layer.FOLDER in layers.layers) layers = layers.close(Layer.FOLDER)
     }
 
-    /** Edit mode: pages shrink, with the add-page slot and the Widgets, Wallpaper and Home settings bar. */
-    val editMode: Boolean get() = Layer.EDIT in layers.layers
+    private val edit = EditProgress()
 
-    fun enterEditMode() {
-        if (!editMode) layers = layers.push(Layer.EDIT)
-    }
+    /**
+     * Edit mode: pages shrink, with the add-page slot and the Widgets, Wallpaper and Home settings bar. True while it
+     * comes in or is in, false from the moment it starts to leave; [Layer.EDIT] itself stays in the stack until it has
+     * gone ([editProgress] back at 0), like every layer.
+     */
+    val editMode: Boolean get() = Layer.EDIT in layers.layers && edit.target > 0f
 
+    /**
+     * How far edit mode is in: 0 = home, 1 = edit mode (a little past 1 while its spring bounces). This one value drives
+     * the whole transition; read it while drawing, never in composition.
+     */
+    val editProgress: Float get() = edit.progress
+
+    /** Where the long press that entered edit mode was, in the workspace's own pixels; null when none was. */
+    val editPressedAt: Offset? get() = edit.pressedAt
+
+    /** Enters edit mode, growing out of [at] (where the long press was), or turns a leave around from where it is. */
+    fun enterEditMode(at: Offset? = null) = edit.enter(at)
+
+    /** Leaves edit mode, the way it came but a little faster, from wherever it is. */
     fun exitEditMode() {
-        if (editMode) layers = layers.close(Layer.EDIT)
+        if (editMode) edit.leave()
     }
 
     /** The widget picker's target; it is open while [Layer.WIDGET_PICKER] is in [layers]. */
@@ -398,6 +418,7 @@ class HomeState(
                 folder = null
                 resize = null
                 layers = if (Layer.ONBOARDING in layers.layers) LayerStack(listOf(Layer.ONBOARDING)) else LayerStack()
+                edit.snapClosed()
                 snapClosed()
                 panel.snapClosed()
                 picker.snapClosed()
@@ -416,10 +437,11 @@ class HomeState(
             Layer.WIDGET_PICKER -> closeWidgetPicker()
             Layer.WIDGET_RESIZE -> stopResize()
             Layer.SEARCH -> closeSearch()
+            // Back leaves edit mode; while it is already leaving, there is nothing more to do.
+            Layer.EDIT -> exitEditMode()
             // Back goes a step back in the flow; it never leaves it (Skip does).
             Layer.ONBOARDING -> onboardingBack()
             null -> Unit
-            else -> layers = layers.back()
         }
     }
 
@@ -533,6 +555,62 @@ class HomeState(
         }
     }
 
+    /**
+     * Edit mode's one progress value, with the layer contract: [Layer.EDIT] is pushed as it leaves 0 and removed once
+     * it is back at 0. It has no upper bound, so the entering spring's little bounce shows. Every enter or leave
+     * animates on from the current value and velocity, so a quick leave while it is still coming in turns around
+     * smoothly. It runs in the composition's scope, under the window's animator duration scale: with animations
+     * removed it lands at once.
+     */
+    private inner class EditProgress {
+        private val anim = Animatable(0f)
+        private var editJob: Job? = null
+
+        /** 1 while entering or in, 0 while leaving or gone. Snapshot state. */
+        var target by mutableFloatStateOf(0f)
+            private set
+
+        var pressedAt: Offset? by mutableStateOf(null)
+            private set
+
+        val progress: Float get() = anim.value
+
+        fun enter(at: Offset?) {
+            if (Layer.EDIT !in layers.layers) {
+                pressedAt = at
+                layers = layers.push(Layer.EDIT)
+            } else if (target > 0f) {
+                return
+            }
+            target = 1f
+            run { anim.animateTo(1f, editEnterSpec) }
+        }
+
+        fun leave() {
+            target = 0f
+            run {
+                anim.animateTo(0f, editExitSpec)
+                close()
+            }
+        }
+
+        fun snapClosed() {
+            target = 0f
+            run { anim.snapTo(0f) }
+            close()
+        }
+
+        private fun close() {
+            pressedAt = null
+            if (Layer.EDIT in layers.layers) layers = layers.close(Layer.EDIT)
+        }
+
+        private fun run(block: suspend () -> Unit) {
+            editJob?.cancel()
+            editJob = scope.launch(start = CoroutineStart.UNDISPATCHED) { block() }
+        }
+    }
+
     private companion object {
         const val FLING = 1f
     }
@@ -541,6 +619,15 @@ class HomeState(
 @Composable
 fun rememberHomeState(): HomeState {
     val scope = rememberCoroutineScope()
-    val spec = MaterialTheme.motionScheme.defaultSpatialSpec<Float>()
-    return remember(scope) { HomeState(scope, spec) }
+    val motion = MaterialTheme.motionScheme
+    val spec = motion.defaultSpatialSpec<Float>()
+    // Edit mode comes in on the Expressive spatial spring, with its little bounce, and leaves the same way, a little
+    // faster and without the bounce.
+    val leave: AnimationSpec<Float> = (spec as? SpringSpec<Float>)
+        ?.let { spring<Float>(Spring.DampingRatioNoBouncy, it.stiffness * EDIT_LEAVE_SPEEDUP) }
+        ?: motion.fastSpatialSpec<Float>()
+    return remember(scope) { HomeState(scope, spec, editEnterSpec = spec, editExitSpec = leave) }
 }
+
+/** How much stiffer edit mode's leaving spring is than its entering one. */
+private const val EDIT_LEAVE_SPEEDUP = 1.6f
