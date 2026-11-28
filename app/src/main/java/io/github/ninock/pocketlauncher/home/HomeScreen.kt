@@ -67,7 +67,7 @@ fun HomeScreen(
         // Home content: empty in plan 1. It fades out as the drawer rises.
         Box(Modifier.fillMaxSize().graphicsLayer { alpha = 1f - state.drawerProgress })
         DrawerLayer(state, viewModel)
-        if (!roleHeld && !asked) {
+        if (!roleHeld && !asked && state.layers.top == null) {
             RolePromptCard(
                 onMakeDefault = {
                     markAsked()

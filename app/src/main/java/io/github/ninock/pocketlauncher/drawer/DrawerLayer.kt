@@ -45,6 +45,7 @@ import io.github.ninock.pocketlauncher.core.drawer.resolveTab
 import io.github.ninock.pocketlauncher.home.HomeState
 import io.github.ninock.pocketlauncher.home.HomeViewModel
 import kotlinx.coroutines.launch
+import kotlin.math.max
 
 const val DRAWER_TAG = "drawer"
 
@@ -138,7 +139,7 @@ private fun AllTab(
     onLaunchFailed: () -> Unit,
     closeDrag: NestedScrollConnection,
 ) {
-    val byKey = remember(model) { model.all.associateBy { it.key } }
+    val byKey = remember(model) { (model.all + model.work.orEmpty()).associateBy { it.key } }
     val recents = remember(recentKeys, byKey) { recentKeys.mapNotNull { byKey[it] } }
     val headers = remember(recents, showHint) { GridHeaders(recents = recents, showUsageHint = showHint) }
     AppGrid(
@@ -167,17 +168,28 @@ private class CloseDragConnection(
 
     override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
         if (source != NestedScrollSource.UserInput) return Offset.Zero
+        val dy = available.y
         val current = token
-        val pullingDown = available.y > 0f
-        val retracting = current != null && available.y < 0f && state.drawerProgress < 1f
-        if (current == null && !pullingDown) return Offset.Zero
-        if (current == null && !(grid.firstVisibleItemIndex == 0 && grid.firstVisibleItemScrollOffset == 0)) return Offset.Zero
-        val gesture = current ?: state.beginDrag().also { token = it }
-        if (pullingDown || retracting) {
-            state.dragDrawerBy(-available.y / heightPx(), gesture)
-            return Offset(0f, available.y)
+        val height = heightPx()
+        if (current != null) {
+            // A live close drag: follow down-moves, and up-moves only until the drawer is fully open again.
+            if (dy < 0f) {
+                if (state.drawerProgress >= 1f) {
+                    token = null
+                    return Offset.Zero
+                }
+                val consumed = max(dy, -(1f - state.drawerProgress) * height)
+                state.dragDrawerBy(-consumed / height, current)
+                return Offset(0f, consumed)
+            }
+            if (dy > 0f) state.dragDrawerBy(-dy / height, current)
+            return Offset(0f, dy.coerceAtLeast(0f))
         }
-        return Offset.Zero
+        val atTop = grid.firstVisibleItemIndex == 0 && grid.firstVisibleItemScrollOffset == 0
+        if (dy <= 0f || !atTop) return Offset.Zero
+        val gesture = state.beginDrag().also { token = it }
+        state.dragDrawerBy(-dy / height, gesture)
+        return Offset(0f, dy)
     }
 
     override suspend fun onPreFling(available: Velocity): Velocity {
