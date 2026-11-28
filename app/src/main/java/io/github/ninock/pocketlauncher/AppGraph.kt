@@ -21,6 +21,7 @@ import io.github.ninock.pocketlauncher.home.HomeEditor
 import io.github.ninock.pocketlauncher.home.PageSidePadding
 import io.github.ninock.pocketlauncher.icons.IconCache
 import io.github.ninock.pocketlauncher.icons.IconSettings
+import io.github.ninock.pocketlauncher.onboarding.OnboardingStepStore
 import io.github.ninock.pocketlauncher.prefs.Prefs
 import io.github.ninock.pocketlauncher.prefs.SettingsStore
 import io.github.ninock.pocketlauncher.search.PocketSearch
@@ -70,6 +71,9 @@ class AppGraph(val app: Application) {
     }
     val icons: IconCache by iconsHolder
     val settings: SettingsStore by lazy { SettingsStore(app.settingsDataStore) }
+
+    /** The first-run flow's step, the one place home's layer and the setup screen both read and write. */
+    val onboarding: OnboardingStepStore by lazy { OnboardingStepStore(settings, scope) }
 
     /**
      * The configuration changed (density, night mode, the language, the wallpaper's colours): icons are rendered again

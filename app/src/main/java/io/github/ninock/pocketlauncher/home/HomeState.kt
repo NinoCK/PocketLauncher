@@ -257,6 +257,12 @@ class HomeState(
         private set
 
     /**
+     * Told of every step the flow moves to in this window (Next, Back, opening, [onboardingGoTo]), so it can be kept
+     * in the one stored place the setup screen reads too.
+     */
+    var onOnboardingStep: ((OnboardingStep) -> Unit)? = null
+
+    /**
      * True once the flow was finished or skipped in this window, so it never shows again while its stored flag is
      * still being written.
      */
@@ -264,23 +270,35 @@ class HomeState(
         private set
 
     /**
-     * Shows the first-run flow (spec §5.1) at once, over everything, at step [from] (its first, or the one a recreated
-     * window had reached): it is in the stack before the splash screen goes, so home never flashes first.
+     * Shows the first-run flow (spec §5.1) at once, over everything, at step [from] (its first, or the stored one it
+     * had reached, in this window or the setup screen): it is in the stack before the splash screen goes, so home never
+     * flashes first.
      */
     fun showOnboarding(from: OnboardingStep = OnboardingStep.WELCOME) {
         if (onboardingDismissed || Layer.ONBOARDING in layers.layers) return
         onboardingStep = from
+        onOnboardingStep?.invoke(from)
         onboarding.snapOpen()
     }
 
     /** The next step of the flow; nothing after the last (finishing is [dismissOnboarding]). */
     fun onboardingNext() {
-        onboardingStep.next?.let { onboardingStep = it }
+        onboardingStep.next?.let(::onboardingGoTo)
+    }
+
+    /**
+     * Shows step [step] of the flow while it is up: the one the setup screen moved to, or the next one by itself once
+     * the home role is granted on the home-app step.
+     */
+    fun onboardingGoTo(step: OnboardingStep) {
+        if (step == onboardingStep || Layer.ONBOARDING !in layers.layers || onboardingDismissed) return
+        onboardingStep = step
+        onOnboardingStep?.invoke(step)
     }
 
     /** Back in the flow: the step before, or nothing on the first (Skip leaves it). */
     private fun onboardingBack() {
-        onboardingStep.previous?.let { onboardingStep = it }
+        onboardingStep.previous?.let(::onboardingGoTo)
     }
 
     /** The flow was finished or skipped: it fades away, and doesn't come back in this window. */

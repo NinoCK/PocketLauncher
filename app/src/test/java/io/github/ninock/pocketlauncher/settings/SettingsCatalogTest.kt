@@ -66,6 +66,8 @@ class SettingsCatalogTest {
             Prefs.PanelCardsSeeded.key,
             // The first-run flow was finished or skipped.
             Prefs.OnboardingDone.key,
+            // H2: the step the first-run flow has reached.
+            Prefs.OnboardingStep.key,
         )
         val shown = catalog.sections.flatMap { it.rows }.flatMap { row ->
             when (row) {

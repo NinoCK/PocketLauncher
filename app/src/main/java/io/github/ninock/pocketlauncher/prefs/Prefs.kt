@@ -183,6 +183,15 @@ object Prefs {
      * later stays removed (Add card brings it back).
      */
     val PanelCardsSeeded = BoolSetting("panel_cards_seeded", false)
+
+    // H2: the first-run flow's step
+
+    /**
+     * Internal: the step the first-run flow (spec §5.1) has reached, written on every change. Home's layer and the
+     * setup screen both open the flow at it, so the flow survives the new task, window or process that granting the
+     * home role can bring, and never starts over at the welcome.
+     */
+    val OnboardingStep = enumSetting("onboarding_step", io.github.ninock.pocketlauncher.core.onboarding.OnboardingStep.WELCOME)
 }
 
 class SettingsStore(private val dataStore: DataStore<Preferences>) {

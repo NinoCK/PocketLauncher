@@ -24,6 +24,7 @@ import io.github.ninock.pocketlauncher.core.gestures.SystemRoute
 import io.github.ninock.pocketlauncher.core.gestures.lockRoute
 import io.github.ninock.pocketlauncher.core.gestures.notificationsRoute
 import io.github.ninock.pocketlauncher.core.layout.resolveGeometry
+import io.github.ninock.pocketlauncher.core.onboarding.OnboardingStep
 import io.github.ninock.pocketlauncher.core.search.AppIndex
 import io.github.ninock.pocketlauncher.core.search.EnterAction
 import io.github.ninock.pocketlauncher.core.search.SearchResults
@@ -215,6 +216,12 @@ class HomeViewModel(private val graph: AppGraph, savedState: SavedStateHandle) :
      */
     val onboardingDone: StateFlow<Boolean?> = graph.settings.flow(Prefs.OnboardingDone)
         .stateIn(viewModelScope, SharingStarted.Eagerly, null)
+
+    /** The step the first-run flow has reached, shared with the setup screen; null until it has been read. */
+    val onboardingStep: StateFlow<OnboardingStep?> get() = graph.onboarding.step
+
+    /** The first-run flow moved to [step] on home: stored, and shown by the setup screen too. */
+    fun onboardingStepChanged(step: OnboardingStep) = graph.onboarding.moveTo(step)
 
     /** The first-run flow was finished or skipped: it never shows again. */
     fun finishOnboarding() {

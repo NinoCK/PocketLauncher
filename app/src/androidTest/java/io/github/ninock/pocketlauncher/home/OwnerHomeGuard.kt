@@ -4,9 +4,11 @@ import androidx.test.core.app.ApplicationProvider
 import io.github.ninock.pocketlauncher.AppGraph
 import io.github.ninock.pocketlauncher.PocketLauncherApp
 import io.github.ninock.pocketlauncher.core.layout.Layout
+import io.github.ninock.pocketlauncher.core.onboarding.OnboardingStep
 import io.github.ninock.pocketlauncher.core.panel.PanelCard
 import io.github.ninock.pocketlauncher.data.PanelEditResult
 import io.github.ninock.pocketlauncher.prefs.Prefs
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import org.junit.rules.TestRule
@@ -27,18 +29,25 @@ import org.junit.runners.model.Statement
  *
  * The first-run flow (spec §5.1) would cover home in every test that launches it, so once the owner's home is backed
  * up the guard marks the flow as finished ([onboarded], the default) before the test starts; the onboarding test asks
- * for it unfinished instead. Either way the owner's own flag comes back with the rest of the settings.
+ * for it unfinished instead, at [onboardingStep] (the welcome unless a test resumes it elsewhere). Either way the
+ * owner's own flag and step come back with the rest of the settings.
  *
  * The logic is [OwnerHomeBackup]'s (JVM-tested). Put this rule outside the activity rule (`RuleChain` or a lower
  * `order`), so it wraps the whole test, the activity's launch included.
  */
-class OwnerHomeGuard(private val onboarded: Boolean = true) : TestRule {
+class OwnerHomeGuard(
+    private val onboarded: Boolean = true,
+    private val onboardingStep: OnboardingStep = OnboardingStep.WELCOME,
+) : TestRule {
     private val app = ApplicationProvider.getApplicationContext<PocketLauncherApp>()
     private val backup = OwnerHomeBackup(app.filesDir, GraphOwnerHome(app.graph))
 
     override fun apply(base: Statement, description: Description): Statement = object : Statement() {
         override fun evaluate() = backup.guard(description.displayName, Timed) {
             check(Timed.run { app.graph.settings.set(Prefs.OnboardingDone, onboarded) }) { "the first-run flag couldn't be set" }
+            check(Timed.run { app.graph.settings.set(Prefs.OnboardingStep, onboardingStep) }) { "the first-run step couldn't be set" }
+            // The process's one copy of the step follows the store; wait until it has, so the test opens there.
+            Timed.run { app.graph.onboarding.step.first { it == onboardingStep } }
             base.evaluate()
         }
     }
