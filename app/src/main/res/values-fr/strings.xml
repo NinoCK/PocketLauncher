@@ -221,7 +221,7 @@
     <string name="settings_section_search">Recherche</string>
     <string name="settings_section_search_summary">PocketSearch ou recherche intégrée</string>
     <string name="settings_search_with">Rechercher avec</string>
-    <string name="settings_search_with_summary">Ce qu’ouvrent la barre de recherche, la recherche du tiroir et le geste de recherche</string>
+    <string name="settings_search_with_summary">Ce qu’ouvrent la barre de recherche et le geste de recherche. La recherche du tiroir filtre toujours vos applis.</string>
     <string name="settings_search_pocketsearch">PocketSearch</string>
     <string name="settings_search_pocketsearch_summary">Utilisé s’il est installé, sinon la recherche intégrée</string>
     <string name="settings_search_pocketsearch_missing">Non installé : la recherche intégrée est utilisée en attendant</string>
@@ -422,4 +422,14 @@
         <item quantity="many">Ouvrir le dossier %1$s, %2$d autres applis</item>
         <item quantity="other">Ouvrir le dossier %1$s, %2$d autres applis</item>
     </plurals>
+
+    <!-- H1: themed icons for every app, the drawer's own search, the keyboard when the drawer opens -->
+    <string name="settings_themed_icons_choice_summary">Dessiner les icônes d’applis aux couleurs du thème</string>
+    <string name="settings_themed_icons_off">Désactivées</string>
+    <string name="settings_themed_icons_supported">Applis compatibles</string>
+    <string name="settings_themed_icons_all">Toutes les applis</string>
+    <string name="settings_themed_icons_all_summary">Les applis sans icône à thème en reçoivent une, créée à partir de leur propre icône</string>
+    <string name="settings_drawer_keyboard">Afficher le clavier à l’ouverture du tiroir</string>
+    <string name="settings_drawer_keyboard_summary">Prêt à saisir le nom de l’appli que vous cherchez</string>
+    <string name="drawer_search_pocketsearch">Rechercher « %1$s » avec PocketSearch</string>
 </resources>

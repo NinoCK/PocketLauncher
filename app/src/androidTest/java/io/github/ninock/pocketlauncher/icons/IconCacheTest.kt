@@ -10,6 +10,9 @@ import androidx.test.platform.app.InstrumentationRegistry
 import io.github.ninock.pocketlauncher.apps.AppCatalog
 import io.github.ninock.pocketlauncher.core.icons.IconShape
 import io.github.ninock.pocketlauncher.core.icons.IconStyle
+import io.github.ninock.pocketlauncher.core.icons.ThemedIconMode
+import androidx.core.graphics.createBitmap
+import androidx.core.graphics.drawable.toDrawable
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.cancelChildren
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -99,7 +102,7 @@ class IconCacheTest {
         if (android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.TIRAMISU) return
         val renderer = IconRenderer()
         val size = 96
-        val themed = style(IconShape.CIRCLE, size).copy(themed = true, themedBackground = Color.BLACK, themedForeground = Color.WHITE)
+        val themed = style(IconShape.CIRCLE, size).copy(themed = ThemedIconMode.SUPPORTED, themedBackground = Color.BLACK, themedForeground = Color.WHITE)
         val withMonochrome = AdaptiveIconDrawable(ColorDrawable(Color.RED), ColorDrawable(Color.RED), ColorDrawable(Color.WHITE))
         val centre = renderer.render(withMonochrome, themed).getPixel(size / 2, size / 2)
         assertEquals("the monochrome layer, tinted", Color.WHITE, centre)
@@ -107,9 +110,44 @@ class IconCacheTest {
         assertEquals("its own colours", Color.RED, renderer.render(without, themed).getPixel(size / 2, size / 2))
     }
 
+    @Test fun allApps_givesIconsWithoutAMonochromeLayer_aGeneratedOne_andNeverAnEmptyPlate() {
+        if (android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.TIRAMISU) return
+        val renderer = IconRenderer()
+        val size = 96
+        val all = style(IconShape.CIRCLE, size).copy(themed = ThemedIconMode.ALL)
+        val ink = all.themedForeground
+        val plate = all.themedBackground
+        // A real monochrome layer still wins.
+        val withMonochrome = AdaptiveIconDrawable(ColorDrawable(Color.RED), ColorDrawable(Color.RED), ColorDrawable(Color.WHITE))
+        assertEquals(ink, renderer.render(withMonochrome, all).getPixel(size / 2, size / 2))
+        // A white mark on red, with no monochrome layer: the mark in the ink, the red as the plate.
+        val adaptive = AdaptiveIconDrawable(ColorDrawable(Color.RED), InsetDrawable(ColorDrawable(Color.WHITE), 0.4f))
+        val generated = renderer.render(adaptive, all)
+        assertEquals("the mark", ink, generated.getPixel(size / 2, size / 2))
+        assertEquals("the plate", plate, generated.getPixel(size / 2, size / 8))
+        // A legacy icon with a white plus on blue: the plus alone, in the ink, on the plate.
+        val plus = createBitmap(48, 48).apply {
+            eraseColor(Color.BLUE)
+            val paint = android.graphics.Paint().apply { color = Color.WHITE }
+            android.graphics.Canvas(this).apply {
+                drawRect(20f, 6f, 28f, 42f, paint)
+                drawRect(6f, 20f, 42f, 28f, paint)
+            }
+        }.toDrawable(context.resources)
+        val legacy = renderer.render(plus, all)
+        assertEquals("the plus", ink, legacy.getPixel(size / 2, size / 2))
+        assertEquals("beside its arms", plate, legacy.getPixel(size * 3 / 10, size * 3 / 10))
+        // A flat legacy icon has no contrast at all: a duotone, which is never an empty plate.
+        val flat = ColorDrawable(Color.GREEN).apply { setBounds(0, 0, 10, 10) }
+        assertEquals(ink, renderer.render(flat, all).getPixel(size / 2, size / 2))
+        // Apps that support it leaves the same icons alone.
+        val supported = all.copy(themed = ThemedIconMode.SUPPORTED)
+        assertEquals(Color.WHITE, renderer.render(adaptive, supported).getPixel(size / 2, size / 2))
+    }
+
     private fun style(shape: IconShape, size: Int) = IconStyle(
         shape = shape,
-        themed = false,
+        themed = ThemedIconMode.OFF,
         sizePx = size,
         densityDpi = context.resources.displayMetrics.densityDpi,
         night = false,

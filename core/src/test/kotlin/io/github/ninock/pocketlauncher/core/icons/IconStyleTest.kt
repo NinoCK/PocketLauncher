@@ -14,7 +14,7 @@ import java.io.DataOutputStream
 class IconStyleTest {
     private val base = IconStyle(
         shape = IconShape.SYSTEM,
-        themed = false,
+        themed = ThemedIconMode.OFF,
         sizePx = 168,
         densityDpi = 440,
         night = false,
@@ -33,7 +33,8 @@ class IconStyleTest {
         val variants = listOf(
             base.copy(shape = IconShape.CIRCLE),
             base.copy(shape = IconShape.COOKIE_9),
-            base.copy(themed = true),
+            base.copy(themed = ThemedIconMode.SUPPORTED),
+            base.copy(themed = ThemedIconMode.ALL),
             base.copy(sizePx = 200),
             base.copy(densityDpi = 480),
             base.copy(night = true),
@@ -66,7 +67,17 @@ class IconStyleTest {
     @Test fun themedColours_countOnlyWhileThemedIconsAreOn() {
         val otherTint = base.copy(themedBackground = 0xFF3040B1.toInt(), themedForeground = 0xFFE0E0FF.toInt())
         assertEquals(base.signature, otherTint.signature)
-        assertNotEquals(base.copy(themed = true).signature, otherTint.copy(themed = true).signature)
+        for (mode in listOf(ThemedIconMode.SUPPORTED, ThemedIconMode.ALL)) {
+            assertNotEquals("$mode", base.copy(themed = mode).signature, otherTint.copy(themed = mode).signature)
+        }
+    }
+
+    @Test fun appsThatSupportIt_keepTheFolderThemedIconsAlwaysHad() {
+        // Before "All apps" the setting was on or off; its folders stay valid, so nothing renders again after updating.
+        val supported = base.copy(themed = ThemedIconMode.SUPPORTED).signature
+        assertEquals("v2_system_m00000000_s168_d440_l_pffe4e1e9_tffe0e0ffff000c8f", supported)
+        assertEquals("v2_system_m00000000_s168_d440_l_pffe4e1e9", base.signature)
+        assertEquals(supported + "_all", base.copy(themed = ThemedIconMode.ALL).signature)
     }
 
     @Test fun entryHeader_roundTrips_andRejectsAnythingElse() {

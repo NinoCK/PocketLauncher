@@ -7,6 +7,7 @@ import androidx.annotation.AnyThread
 import androidx.compose.ui.graphics.toArgb
 import io.github.ninock.pocketlauncher.core.icons.IconShape
 import io.github.ninock.pocketlauncher.core.icons.IconStyle
+import io.github.ninock.pocketlauncher.core.icons.ThemedIconMode
 import io.github.ninock.pocketlauncher.ui.theme.colorSchemeFor
 import kotlin.math.ceil
 import kotlin.math.max
@@ -38,7 +39,8 @@ internal class IconStyleResolver(context: Context) {
         val scheme = colorSchemeFor(app, dark, settings.theme.dynamicColor)
         return IconStyle(
             shape = settings.shape,
-            themed = settings.themed && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU,
+            // Monochrome layers exist from Android 13; generated themed icons follow them there, and only there.
+            themed = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) settings.themed else ThemedIconMode.OFF,
             sizePx = max(basePx(), ceil(wantedSizeDp * metrics.density).toInt()),
             densityDpi = metrics.densityDpi,
             night = dark,

@@ -5,6 +5,7 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.Rect
 import android.os.Bundle
+import androidx.annotation.VisibleForTesting
 import androidx.compose.runtime.Immutable
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
@@ -359,6 +360,12 @@ class HomeViewModel(private val graph: AppGraph, savedState: SavedStateHandle) :
         _pocketSearch.value = null
     }
 
+    /** As a resume check finding PocketSearch's overlay at [target]: for tests, whose view model never resumes. */
+    @VisibleForTesting
+    internal fun pocketSearchFound(target: ComponentName) {
+        _pocketSearch.value = target
+    }
+
     /** The drawer's apps, indexed for search; null until the catalog has loaded. */
     val searchIndex: StateFlow<SearchIndex?> = drawer.map { model -> model?.let(::SearchIndex) }
         .flowOn(Dispatchers.Default)
@@ -382,6 +389,10 @@ class HomeViewModel(private val graph: AppGraph, savedState: SavedStateHandle) :
     val drawerResults: StateFlow<SearchResults<AppEntry>> = combine(searchIndex, drawerQuery, drawerTab) { index, query, tab ->
         if (index == null) SearchResults.empty() else searchApps(query, index.forTab(tab), scope = tab)
     }.flowOn(Dispatchers.Default).stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), SearchResults.empty())
+
+    /** Whether the keyboard comes up on the drawer's field once the drawer has settled open (Settings › Drawer). */
+    val drawerKeyboard: StateFlow<Boolean> = graph.settings.flow(Prefs.DrawerKeyboard)
+        .stateIn(viewModelScope, SharingStarted.Eagerly, Prefs.DrawerKeyboard.default)
 
     /**
      * What Enter does for [query], worked out now (not from results that may lag a fast typist): the top hit among

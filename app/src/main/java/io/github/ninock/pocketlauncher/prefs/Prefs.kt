@@ -14,6 +14,7 @@ import androidx.datastore.preferences.core.stringSetPreferencesKey
 import android.util.Log
 import io.github.ninock.pocketlauncher.core.gestures.DoubleTapAction
 import io.github.ninock.pocketlauncher.core.gestures.SwipeDownAction
+import io.github.ninock.pocketlauncher.core.icons.ThemedIconMode
 import io.github.ninock.pocketlauncher.core.layout.AUTO
 import io.github.ninock.pocketlauncher.core.layout.GridLimits
 import io.github.ninock.pocketlauncher.core.panel.PanelTab
@@ -83,7 +84,10 @@ enum class ThemeMode {
     }
 }
 
-/** What every search entry point opens (spec §5.3), read each time search opens, so a change applies at once. */
+/**
+ * What home's search entry points open (spec §5.3), read each time search opens, so a change applies at once. The
+ * drawer's field always filters the drawer itself; with PocketSearch, its results end in a row that hands the text on.
+ */
 enum class SearchProvider {
     /** PocketSearch's overlay when it is installed; the built-in search when it is not. */
     POCKET_SEARCH,
@@ -121,12 +125,6 @@ object Prefs {
      * Material shape. Adaptive icons are reshaped from their layers; legacy ones sit on a plate of the shape.
      */
     val IconShape = enumSetting("icon_shape", io.github.ninock.pocketlauncher.core.icons.IconShape.SYSTEM)
-
-    /**
-     * Themed icons (Android 13+): apps that ship a monochrome icon are drawn in the theme's colours; the others keep
-     * their own icon.
-     */
-    val ThemedIcons = BoolSetting("themed_icons", false)
 
     /**
      * Internal: the first-run flow (spec §5.1) was finished or skipped. It shows on home, once, until then; when the
@@ -183,6 +181,18 @@ object Prefs {
      * later stays removed (Add card brings it back).
      */
     val PanelCardsSeeded = BoolSetting("panel_cards_seeded", false)
+
+    // H1: themed icons for every app, the drawer's own search, the keyboard when the drawer opens
+
+    /**
+     * Themed icons (Android 13+): off; apps that ship a monochrome icon drawn in the theme's colours, the others keeping
+     * their own; or every app, those without one given an icon generated from their own artwork. Replaces the on/off
+     * `themed_icons` of 1.0.0, which [SettingsMigrations.ThemedIconsChoice] moves here (on is Apps that support it).
+     */
+    val ThemedIcons = enumSetting("themed_icons_mode", ThemedIconMode.OFF)
+
+    /** The keyboard comes up, on the drawer's search field, once the drawer has settled open (off by default). */
+    val DrawerKeyboard = BoolSetting("drawer_keyboard", false)
 }
 
 class SettingsStore(private val dataStore: DataStore<Preferences>) {

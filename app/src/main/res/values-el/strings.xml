@@ -220,7 +220,7 @@
     <string name="settings_section_search">Αναζήτηση</string>
     <string name="settings_section_search_summary">PocketSearch ή ενσωματωμένη αναζήτηση</string>
     <string name="settings_search_with">Αναζήτηση με</string>
-    <string name="settings_search_with_summary">Τι ανοίγουν η γραμμή αναζήτησης, η αναζήτηση του συρταριού και η χειρονομία αναζήτησης</string>
+    <string name="settings_search_with_summary">Τι ανοίγουν η γραμμή αναζήτησης και η χειρονομία αναζήτησης. Η αναζήτηση του συρταριού φιλτράρει πάντα τις εφαρμογές σας.</string>
     <string name="settings_search_pocketsearch">PocketSearch</string>
     <string name="settings_search_pocketsearch_summary">Χρησιμοποιείται όταν είναι εγκατεστημένο, αλλιώς χρησιμοποιείται η ενσωματωμένη αναζήτηση</string>
     <string name="settings_search_pocketsearch_missing">Δεν είναι εγκατεστημένο, οπότε χρησιμοποιείται η ενσωματωμένη αναζήτηση μέχρι να εγκατασταθεί</string>
@@ -417,4 +417,14 @@
         <item quantity="one">Άνοιγμα φακέλου %1$s, ακόμη %2$d εφαρμογή</item>
         <item quantity="other">Άνοιγμα φακέλου %1$s, ακόμη %2$d εφαρμογές</item>
     </plurals>
+
+    <!-- H1: themed icons for every app, the drawer's own search, the keyboard when the drawer opens -->
+    <string name="settings_themed_icons_choice_summary">Σχεδίαση των εικονιδίων εφαρμογών με τα χρώματα του θέματος</string>
+    <string name="settings_themed_icons_off">Ανενεργά</string>
+    <string name="settings_themed_icons_supported">Εφαρμογές που το υποστηρίζουν</string>
+    <string name="settings_themed_icons_all">Όλες οι εφαρμογές</string>
+    <string name="settings_themed_icons_all_summary">Οι εφαρμογές χωρίς εικονίδιο με θέμα παίρνουν ένα, φτιαγμένο από το δικό τους εικονίδιο</string>
+    <string name="settings_drawer_keyboard">Εμφάνιση πληκτρολογίου όταν ανοίγει το συρτάρι</string>
+    <string name="settings_drawer_keyboard_summary">Έτοιμο για να πληκτρολογήσετε το όνομα της εφαρμογής που θέλετε</string>
+    <string name="drawer_search_pocketsearch">Αναζήτηση για «%1$s» με το PocketSearch</string>
 </resources>
