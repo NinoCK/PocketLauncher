@@ -36,6 +36,22 @@ class HomeGestureRulesTest {
         assertEquals(HomeSwipe.NONE, resolveHomeSwipe(SwipeDirection.RIGHT, down, SwipeContext(onFirstPage = true, fromLeftEdge = true)))
     }
 
+    @Test fun theLeftEdgeSwipeRight_isAlwaysThePanels_evenOverAWidget() {
+        assertFalse(widgetMayKeepSwipe(SwipeDirection.RIGHT, fromLeftEdge = true, panelAvailable = true))
+        // Away from the edge, or any other way, a widget that scrolls keeps the swipe (D's rule).
+        assertTrue(widgetMayKeepSwipe(SwipeDirection.RIGHT, fromLeftEdge = false, panelAvailable = true))
+        assertTrue(widgetMayKeepSwipe(SwipeDirection.LEFT, fromLeftEdge = true, panelAvailable = true))
+        assertTrue(widgetMayKeepSwipe(SwipeDirection.UP, fromLeftEdge = true, panelAvailable = true))
+        assertTrue(widgetMayKeepSwipe(SwipeDirection.DOWN, fromLeftEdge = true, panelAvailable = true))
+        // Without a panel the edge is nothing special.
+        assertTrue(widgetMayKeepSwipe(SwipeDirection.RIGHT, fromLeftEdge = true, panelAvailable = false))
+    }
+
+    @Test fun theOpenPanel_closesWithASwipeLeft_only() {
+        assertTrue(panelCloseSwipe(SwipeDirection.LEFT))
+        listOf(SwipeDirection.RIGHT, SwipeDirection.UP, SwipeDirection.DOWN).forEach { assertFalse(panelCloseSwipe(it)) }
+    }
+
     @Test fun aClaimedSwipeDown_firesAfterThreeSlops() {
         assertFalse(downSwipeFires(20f, touchSlop = 8f))
         assertTrue(downSwipeFires(24f, touchSlop = 8f))

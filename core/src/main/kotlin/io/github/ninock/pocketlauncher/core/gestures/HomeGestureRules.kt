@@ -70,6 +70,24 @@ fun downSwipeFires(dy: Float, touchSlop: Float): Boolean = dy >= DOWN_TRIGGER_SL
 /** The width of the left edge strip, in dp, from which a swipe right opens the panel on any page. */
 const val LEFT_EDGE_DP = 20f
 
+/**
+ * How tall the stretch of the left edge is that home asks the system to keep its back gesture off, in dp: Android
+ * honours at most 200 dp of exclusion per edge (spec §5.4: "exclude the left edge from system gestures where
+ * allowed").
+ */
+const val LEFT_EDGE_EXCLUSION_DP = 200f
+
+/**
+ * Whether a widget under a swipe in [direction] may keep it by D's rule (it scrolls that way): not a swipe right that
+ * began in the left edge strip ([fromLeftEdge]) while the panel can open, which is always the panel's. Only an armed
+ * drag or an open layer stops that one ([resolveHomeSwipe]).
+ */
+fun widgetMayKeepSwipe(direction: SwipeDirection, fromLeftEdge: Boolean, panelAvailable: Boolean): Boolean =
+    !(panelAvailable && fromLeftEdge && direction == SwipeDirection.RIGHT)
+
+/** Whether a swipe on the open panel closes it, following the finger: left. Up and down scroll its lists. */
+fun panelCloseSwipe(direction: SwipeDirection): Boolean = direction == SwipeDirection.LEFT
+
 /** How a system action that may need the launcher's accessibility service gets carried out. */
 enum class SystemRoute {
     /** The platform's own call (the status bar's expand, for notifications). */
