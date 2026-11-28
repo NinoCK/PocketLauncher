@@ -1,0 +1,20 @@
+package io.github.ninock.pocketlauncher.core.home
+
+enum class Layer { DRAWER, PANEL, FOLDER, MENU, WIDGET_PICKER, EDIT, SEARCH }
+
+data class LayerStack(val layers: List<Layer> = emptyList()) {
+    val top: Layer? get() = layers.lastOrNull()
+
+    /** Moves an already-open layer to the top. */
+    fun push(layer: Layer): LayerStack = LayerStack(layers.filter { it != layer } + layer)
+
+    fun close(layer: Layer): LayerStack = LayerStack(layers.filter { it != layer })
+
+    /** Closes the top layer; an empty stack stays empty. */
+    fun back(): LayerStack = LayerStack(layers.dropLast(1))
+
+    fun home(event: HomeEvent): LayerStack = when (event) {
+        HomeEvent.PRESSED_ON_HOME -> back()
+        HomeEvent.RETURNED_TO_HOME -> LayerStack()
+    }
+}
