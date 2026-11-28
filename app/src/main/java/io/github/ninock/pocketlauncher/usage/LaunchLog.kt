@@ -1,11 +1,13 @@
 package io.github.ninock.pocketlauncher.usage
 
+import android.util.Log
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
 import io.github.ninock.pocketlauncher.core.apps.AppKey
 import io.github.ninock.pocketlauncher.core.usage.LaunchRecord
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 
@@ -16,11 +18,21 @@ class LaunchLog(private val dataStore: DataStore<Preferences>) {
     /** Newest last, at most [MAX_RECORDS]. */
     val records: Flow<List<LaunchRecord>> = dataStore.data.map { decode(it[launches]) }
 
-    suspend fun record(key: AppKey, atMillis: Long) {
+    /**
+     * Records a launch. A failed write (a full disk, say) is logged and dropped, never thrown: it runs after every
+     * launch, in the process home and settings share, and losing one record is harmless. False when it failed.
+     */
+    suspend fun record(key: AppKey, atMillis: Long): Boolean = try {
         dataStore.edit { prefs ->
             val updated = (decode(prefs[launches]) + LaunchRecord(key, atMillis)).takeLast(MAX_RECORDS)
             prefs[launches] = updated.joinToString("\n") { "${it.key.flatten()}\t${it.atMillis}" }
         }
+        true
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        Log.w(TAG, "Launch not recorded", e)
+        false
     }
 
     private fun decode(raw: String?): List<LaunchRecord> {
@@ -35,6 +47,7 @@ class LaunchLog(private val dataStore: DataStore<Preferences>) {
     }
 
     private companion object {
+        const val TAG = "LaunchLog"
         const val MAX_RECORDS = 50
     }
 }
