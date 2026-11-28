@@ -10,6 +10,7 @@ import kotlinx.coroutines.plus
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotSame
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertSame
 import org.junit.Test
@@ -31,6 +32,9 @@ class IconCacheTest {
         assertSame(bmp, icons.cached(key))
         icons.evict("com.android.settings")
         assertNull(icons.cached(key))
+        val fresh = icons.load(key)!!
+        assertNotSame(bmp, fresh)
+        assertSame(fresh, icons.cached(key))
         coroutineContext.cancelChildren()
     }
 }

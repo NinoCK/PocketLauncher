@@ -21,6 +21,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.withContext
+import java.util.concurrent.ConcurrentHashMap
 
 /** Renders app icons off the main thread into a memory LRU. */
 class IconCache(context: Context, private val catalog: AppCatalog) {
@@ -39,6 +40,9 @@ class IconCache(context: Context, private val catalog: AppCatalog) {
             (value.asAndroidBitmap().byteCount / 1024).coerceAtLeast(1)
     }
 
+    /** Bumped by evict so a render that raced an eviction is not cached. */
+    private val generations = ConcurrentHashMap<String, Int>()
+
     /** Memory only; safe on the main thread. */
     fun cached(key: AppKey): ImageBitmap? = cache.get(key.flatten())
 
@@ -46,7 +50,12 @@ class IconCache(context: Context, private val catalog: AppCatalog) {
     suspend fun load(key: AppKey): ImageBitmap? {
         cached(key)?.let { return it }
         return withContext(renderDispatcher) {
-            cached(key) ?: render(key)?.also { cache.put(key.flatten(), it) }
+            cached(key) ?: run {
+                val generation = generations[key.packageName] ?: 0
+                render(key)?.also {
+                    if ((generations[key.packageName] ?: 0) == generation) cache.put(key.flatten(), it)
+                }
+            }
         }
     }
 
@@ -55,6 +64,7 @@ class IconCache(context: Context, private val catalog: AppCatalog) {
     }
 
     fun evict(packageName: String) {
+        generations.merge(packageName, 1, Int::plus)
         val prefix = "$packageName/"
         cache.snapshot().keys.filter { it.startsWith(prefix) }.forEach { cache.remove(it) }
     }
