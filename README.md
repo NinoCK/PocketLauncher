@@ -45,16 +45,19 @@ system's per-app language settings.
   Work apps outside the Work tab carry the system's work badge.
 - **Hidden apps** are left out of the drawer, its letters, the Work tab, recents and the built-in search. Settings
   lists them, each with Unhide.
+- Its search field always filters the drawer in place, with the built-in search's matching, whatever search is used
+  elsewhere; Enter opens the top match. With PocketSearch installed and chosen, a last row passes the text on to it.
+- Optionally (Settings › Drawer), the keyboard comes up as soon as the drawer has opened.
 - A drawer column setting (3–7).
 
 ### Search
-- Every way into search (the search bar, the drawer's search field, a swipe down when set to search, and typing on a
-  hardware keyboard on home) opens one search, with any typed text filled in.
+- Every way into search on home (the search bar, a swipe down when set to search, and typing on a hardware keyboard)
+  opens one search, with any typed text filled in.
 - With [PocketSearch](#pocketsearch) installed, that is PocketSearch's overlay.
-- Without it, or when chosen in Settings, the built-in search takes over: it opens over home, and the drawer's field
-  filters the drawer in place. It matches app names by prefix, word start, substring and initials, then allows one
-  typo, and ignores case and accents (Greek included). Enter opens the top result. It also has a small calculator, and
-  a "Search the web" row when an app on the phone handles web searches.
+- Without it, or when chosen in Settings, the built-in search takes over and opens over home. It matches app names by
+  prefix, word start, substring and initials, then allows one typo, and ignores case and accents (Greek included).
+  Enter opens the top result. It also has a small calculator, and a "Search the web" row when an app on the phone
+  handles web searches.
 
 ### Left panel
 - Swipe right on the first page, or from the left edge of any page. Back, Home or a swipe left closes it.
@@ -84,7 +87,8 @@ launcher's own accessibility service. It is explained when one of those gestures
   theme.
 - Icon shapes: Device (the phone's own mask), Circle, Squircle, Rounded square, Cookie, Scallop, Clover and Sunny.
   Adaptive icons are reshaped from their layers; older icons sit on a plate.
-- Themed icons on Android 13 and later, for apps that provide a monochrome icon. Other apps keep their own.
+- Themed icons on Android 13 and later: off, for the apps that provide a monochrome icon (the others keep their own),
+  or for all apps, where those without one get a themed icon made from their own artwork.
 
 ### Settings
 - Its own screen, opened by a long press on the search bar, from the drawer, from edit mode, or from the system's
