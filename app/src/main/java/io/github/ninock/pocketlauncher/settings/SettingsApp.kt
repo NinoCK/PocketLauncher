@@ -120,6 +120,7 @@ fun SettingsApp(vm: SettingsViewModel, startSection: SettingsSection?, onExit: (
                 is SettingsTarget.Page -> nav.navigate(PageRoute(target.id)) { launchSingleTop = true }
                 is SettingsTarget.External -> if (!startExternal(context, target.intent(context, vm))) vm.say(R.string.settings_no_app)
                 is SettingsTarget.Run -> vm.ask(target)
+                is SettingsTarget.Explain -> vm.explain(target)
             }
         }
     }
@@ -184,7 +185,7 @@ fun SettingsApp(vm: SettingsViewModel, startSection: SettingsSection?, onExit: (
                 }
             }
         }
-        ConfirmDialog(vm)
+        ConfirmDialog(vm, host)
     }
 }
 
@@ -213,18 +214,32 @@ private fun startExternal(context: Context, intent: Intent): Boolean {
     return false
 }
 
+/** The dialog of a [SettingsTarget.Run] (confirm, then run it) or a [SettingsTarget.Explain] (read, then go on). */
 @Composable
-private fun ConfirmDialog(vm: SettingsViewModel) {
+private fun ConfirmDialog(vm: SettingsViewModel, host: SettingsHost) {
     val pending by vm.pending.collectAsStateWithLifecycle()
     val running by vm.running.collectAsStateWithLifecycle()
-    val target = pending ?: return
+    val confirmation = when (val target = pending) {
+        is SettingsTarget.Run -> target.confirmation
+        is SettingsTarget.Explain -> target.confirmation
+        else -> return
+    }
+    val onConfirm: () -> Unit = {
+        when (val target = pending) {
+            is SettingsTarget.Explain -> {
+                vm.dismissPending()
+                host.open(target.then)
+            }
+            else -> vm.confirmPending()
+        }
+    }
     AlertDialog(
         onDismissRequest = vm::dismissPending,
-        title = { Text(stringResource(target.confirmation.title)) },
-        text = { Text(stringResource(target.confirmation.text)) },
+        title = { Text(stringResource(confirmation.title)) },
+        text = { Text(stringResource(confirmation.text)) },
         confirmButton = {
-            TextButton(onClick = vm::confirmPending, enabled = !running) {
-                if (running) LoadingIndicator(Modifier.size(24.dp)) else Text(stringResource(target.confirmation.confirm))
+            TextButton(onClick = onConfirm, enabled = !running) {
+                if (running) LoadingIndicator(Modifier.size(24.dp)) else Text(stringResource(confirmation.confirm))
             }
         },
         dismissButton = {

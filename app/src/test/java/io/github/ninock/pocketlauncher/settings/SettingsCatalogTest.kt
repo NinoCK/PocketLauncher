@@ -25,7 +25,7 @@ class SettingsCatalogTest {
 
     @Test fun sectionsWithoutRows_stayOffTheRoot_untilTheirMilestones() {
         val hidden = catalog.sections.filterNot { it.isShown }.map { it.section }.toSet()
-        assertEquals(setOf(SettingsSection.PANEL, SettingsSection.GESTURES), hidden)
+        assertEquals(setOf(SettingsSection.PANEL), hidden)
     }
 
     @Test fun rowIds_areUniqueAcrossTheCatalogue() {
@@ -56,7 +56,7 @@ class SettingsCatalogTest {
 
     @Test fun everyUserSetting_hasARow() {
         // Label overrides are edited in place, from an app's long-press menu.
-        val internal = setOf(Prefs.HomeRoleAsked.key, Prefs.UsageHintShown.key, Prefs.AppLabels.key)
+        val internal = setOf(Prefs.HomeRoleAsked.key, Prefs.UsageHintShown.key, Prefs.AppLabels.key, Prefs.ServiceHintShown.key)
         val shown = catalog.sections.flatMap { it.rows }.flatMap { row ->
             when (row) {
                 is SwitchRow -> listOf(row.setting.key)
@@ -81,6 +81,9 @@ class SettingsCatalogTest {
         assertTrue("usage access", "usage_access" in rows("anywhere"))
         assertTrue("search provider via its summary", "search_provider" in rows("gesture"))
         assertTrue("hidden apps", "hidden_apps" in rows("unhide"))
+        assertTrue("swipe down", "swipe_down" in rows("swipe down"))
+        assertTrue("double tap", "double_tap" in rows("double tap"))
+        assertTrue("the accessibility service", "accessibility_service" in rows("accessibility"))
         // Sections without rows, and rows unavailable here (wallpaper colours needs API 31), are not found.
         assertTrue(rows("panel").none { it == "PANEL" })
         assertFalse("dynamic_color" in rows("wallpaper"))

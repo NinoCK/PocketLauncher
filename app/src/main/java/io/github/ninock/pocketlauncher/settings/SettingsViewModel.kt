@@ -157,10 +157,13 @@ class SettingsViewModel(private val graph: AppGraph) : ViewModel() {
 
     fun usageAccessIntent(): Intent = graph.systemUsage.accessSettingsIntent()
 
-    private val _pending = MutableStateFlow<SettingsTarget.Run?>(null)
+    private val _pending = MutableStateFlow<SettingsTarget?>(null)
 
-    /** An action waiting for the user to confirm it; kept here so the dialog survives a rotation. */
-    val pending: StateFlow<SettingsTarget.Run?> = _pending.asStateFlow()
+    /**
+     * An action waiting for the user to confirm it (a [SettingsTarget.Run]), or an explanation waiting to be read (a
+     * [SettingsTarget.Explain]); kept here so the dialog survives a rotation.
+     */
+    val pending: StateFlow<SettingsTarget?> = _pending.asStateFlow()
 
     private val _running = MutableStateFlow(false)
 
@@ -177,13 +180,18 @@ class SettingsViewModel(private val graph: AppGraph) : ViewModel() {
         if (!_running.value) _pending.value = target
     }
 
+    /** Shows [target]'s explanation. */
+    fun explain(target: SettingsTarget.Explain) {
+        if (!_running.value) _pending.value = target
+    }
+
     fun dismissPending() {
         if (!_running.value) _pending.value = null
     }
 
     /** Runs the confirmed action in the view model's scope, so a rotation can't cut it short, then reports it. */
     fun confirmPending() {
-        val target = _pending.value ?: return
+        val target = _pending.value as? SettingsTarget.Run ?: return
         if (_running.value) return
         _running.value = true
         viewModelScope.launch {

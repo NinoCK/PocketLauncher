@@ -157,6 +157,7 @@ private fun choiceCells(row: ChoiceRow<*>, highlighted: Boolean): List<RowCell> 
 @Composable
 private fun <T> typedChoiceCells(row: ChoiceRow<T>, highlighted: Boolean): List<RowCell> {
     val vm = LocalSettingsViewModel.current
+    val host = LocalSettingsHost.current
     val options = row.options()
     val stored = rememberStored(row.setting)
     val selected = stored?.let { row.shownAs(it, options) }
@@ -176,7 +177,10 @@ private fun <T> typedChoiceCells(row: ChoiceRow<T>, highlighted: Boolean): List<
             val supporting = if (option.enabled) option.summary else option.disabledReason ?: option.summary
             SegmentedListItem(
                 selected = isSelected,
-                onClick = { vm.set(row.setting, option.value) },
+                onClick = {
+                    vm.set(row.setting, option.value)
+                    row.onChosen(option.value)?.let(host.open)
+                },
                 shapes = shapes,
                 enabled = enabled,
                 modifier = Modifier.testTag("$SETTING_TAG_PREFIX${row.id}:$index"),
@@ -205,7 +209,7 @@ private fun NavCell(row: NavRow, shapes: ListItemShapes, highlighted: Boolean) {
                 when (row.target) {
                     is SettingsTarget.Page -> Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, contentDescription = null)
                     is SettingsTarget.External -> Icon(painterResource(R.drawable.ic_open_in_new), contentDescription = null)
-                    is SettingsTarget.Run -> Unit
+                    is SettingsTarget.Run, is SettingsTarget.Explain -> Unit
                 }
             }
         },

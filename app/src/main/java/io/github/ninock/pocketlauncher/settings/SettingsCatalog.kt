@@ -10,12 +10,15 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.ninock.pocketlauncher.BuildConfig
 import io.github.ninock.pocketlauncher.R
 import io.github.ninock.pocketlauncher.actions.SettingsSection
+import io.github.ninock.pocketlauncher.core.gestures.DoubleTapAction
+import io.github.ninock.pocketlauncher.core.gestures.SwipeDownAction
 import io.github.ninock.pocketlauncher.core.layout.GridLimits
 import io.github.ninock.pocketlauncher.core.settings.IntScale
 import io.github.ninock.pocketlauncher.prefs.Prefs
 import io.github.ninock.pocketlauncher.prefs.SearchProvider
 import io.github.ninock.pocketlauncher.prefs.ThemeMode
 import io.github.ninock.pocketlauncher.search.PocketSearch
+import io.github.ninock.pocketlauncher.system.SystemActions
 
 /**
  * Every settings section, row and page, declared once (spec §5.7). The root list, each section's screen, the search
@@ -27,6 +30,23 @@ import io.github.ninock.pocketlauncher.search.PocketSearch
  */
 object SettingsCatalog {
     const val SOURCE_URL = "https://github.com/NinoCK/PocketLauncher"
+
+    /** Whether the launcher's accessibility service is on (null until the first check); checked on every resume. */
+    private val serviceOn = ResumedCheck<Boolean?>(null) { graph -> graph.system.serviceEnabled() }
+
+    /**
+     * Whether the status bar's own expand can still open the notifications in this process: it turns itself off
+     * after its first failure, and swipe down then needs the accessibility service.
+     */
+    private val shadeWorks = ResumedCheck(true) { graph -> graph.system.shadeUsable }
+
+    private val accessibilitySettings = SettingsTarget.External { _, _ -> SystemActions.accessibilitySettingsIntent() }
+
+    /** What Lock screen needs, shown when it is chosen while the service is off; going on opens its settings. */
+    private val explainService = SettingsTarget.Explain(
+        Confirmation(R.string.settings_service_explain_title, R.string.settings_service_explain_text, R.string.settings_service_explain_confirm),
+        accessibilitySettings,
+    )
 
     private val home = SectionSpec(
         section = SettingsSection.HOME,
@@ -179,11 +199,15 @@ object SettingsCatalog {
                         summary = R.string.settings_search_with_summary,
                         setting = Prefs.SearchProvider,
                         options = {
+                            val installed = rememberResumedCheck<Boolean?>(null) { graph -> PocketSearch.isInstalled(graph.app) }
                             listOf(
+                                // Still selectable while missing: it applies as soon as PocketSearch is installed.
                                 ChoiceOption(
                                     SearchProvider.POCKET_SEARCH,
                                     stringResource(R.string.settings_search_pocketsearch),
-                                    stringResource(R.string.settings_search_pocketsearch_summary),
+                                    stringResource(
+                                        if (installed == false) R.string.settings_search_pocketsearch_missing else R.string.settings_search_pocketsearch_summary,
+                                    ),
                                 ),
                                 ChoiceOption(
                                     SearchProvider.BUILT_IN,
@@ -245,12 +269,85 @@ object SettingsCatalog {
         ),
     )
 
-    /** Milestone E gives the gestures their rows. */
+    /**
+     * Swipe down and double tap (spec §5.5), and the accessibility service they may need. Swipe up (the drawer) and
+     * swipe right (the panel) aren't settings. An option whose gesture needs the service while it is off stays
+     * selectable, and says so; choosing Lock screen then explains the service and offers its settings.
+     */
     private val gestures = SectionSpec(
         section = SettingsSection.GESTURES,
         title = R.string.settings_section_gestures,
         summary = R.string.settings_section_gestures_summary,
-        groups = emptyList(),
+        groups = listOf(
+            RowGroup(
+                R.string.settings_group_swipe_down,
+                listOf(
+                    ChoiceRow(
+                        id = "swipe_down",
+                        title = R.string.settings_swipe_down,
+                        summary = R.string.settings_swipe_down_summary,
+                        setting = Prefs.SwipeDown,
+                        options = {
+                            val needsService = !shadeWorks.value && serviceOn.value == false
+                            listOf(
+                                ChoiceOption(
+                                    SwipeDownAction.NOTIFICATIONS,
+                                    stringResource(R.string.settings_swipe_down_notifications),
+                                    stringResource(
+                                        if (needsService) R.string.settings_swipe_down_notifications_needs_service else R.string.settings_swipe_down_notifications_summary,
+                                    ),
+                                ),
+                                ChoiceOption(
+                                    SwipeDownAction.SEARCH,
+                                    stringResource(R.string.settings_swipe_down_search),
+                                    stringResource(R.string.settings_swipe_down_search_summary),
+                                ),
+                            )
+                        },
+                    ),
+                ),
+            ),
+            RowGroup(
+                R.string.settings_group_double_tap,
+                listOf(
+                    ChoiceRow(
+                        id = "double_tap",
+                        title = R.string.settings_double_tap,
+                        summary = R.string.settings_double_tap_summary,
+                        setting = Prefs.DoubleTap,
+                        options = {
+                            listOf(
+                                ChoiceOption(
+                                    DoubleTapAction.OFF,
+                                    stringResource(R.string.settings_double_tap_off),
+                                    stringResource(R.string.settings_double_tap_off_summary),
+                                ),
+                                ChoiceOption(
+                                    DoubleTapAction.LOCK_SCREEN,
+                                    stringResource(R.string.settings_double_tap_lock),
+                                    stringResource(
+                                        if (serviceOn.value == false) R.string.settings_double_tap_lock_needs_service else R.string.settings_double_tap_lock_summary,
+                                    ),
+                                ),
+                            )
+                        },
+                        onChosen = { choice -> if (choice == DoubleTapAction.LOCK_SCREEN && serviceOn.value == false) explainService else null },
+                    ),
+                ),
+            ),
+            RowGroup(
+                null,
+                listOf(
+                    NavRow(
+                        id = "accessibility_service",
+                        title = R.string.settings_service,
+                        summary = R.string.settings_service_summary,
+                        target = accessibilitySettings,
+                        state = { serviceState(serviceOn.value) },
+                    ),
+                ),
+            ),
+        ),
     )
 
     /** The apps hidden from the drawer (hidden from an app's long-press menu), each with Unhide. */
@@ -318,7 +415,7 @@ object SettingsCatalog {
      * The [ResumedCheck]s that rows' `available` reads; the settings screen refreshes each one on every resume. A row
      * whose availability depends on something outside the app (a permission, another app) declares its check here.
      */
-    val resumedChecks: List<ResumedCheck<*>> = emptyList()
+    val resumedChecks: List<ResumedCheck<*>> = listOf(serviceOn, shadeWorks)
 
     /** Every section, in root order. Each [SettingsSection] has exactly one. */
     val sections: List<SectionSpec> = listOf(home, dock, drawer, search, panel, iconsAndLook, gestures, hiddenApps, about)
@@ -372,6 +469,13 @@ private fun usageAccessState(): String? {
         false -> stringResource(R.string.settings_state_not_allowed)
         null -> null
     }
+}
+
+@Composable
+private fun serviceState(on: Boolean?): String? = when (on) {
+    true -> stringResource(R.string.settings_state_on)
+    false -> stringResource(R.string.settings_state_off)
+    null -> null
 }
 
 @Composable

@@ -74,7 +74,9 @@ class ChoiceOption<T>(
 
 /**
  * Exactly one of [options], as a radio list. [options] is composable so it can depend on state (pages, say).
- * [shownAs] maps the stored value to the option that is in effect, for settings clamped when used.
+ * [shownAs] maps the stored value to the option that is in effect, for settings clamped when used. [onChosen] runs
+ * after the user picks an option (once it is being stored); a target it returns is opened, such as an explanation of
+ * what the choice needs.
  */
 class ChoiceRow<T>(
     id: String,
@@ -84,6 +86,7 @@ class ChoiceRow<T>(
     val options: @Composable () -> List<ChoiceOption<T>>,
     val shownAs: (stored: T, options: List<ChoiceOption<T>>) -> T = { stored, _ -> stored },
     available: () -> Boolean = Always,
+    val onChosen: (T) -> SettingsTarget? = { null },
 ) : SettingRow(id, title, summary, available)
 
 /**
@@ -150,6 +153,9 @@ sealed interface SettingsTarget {
      * a string resource.
      */
     class Run(val confirmation: Confirmation, val action: suspend (SettingsViewModel) -> Int) : SettingsTarget
+
+    /** Explains something in [confirmation]'s dialog; going ahead opens [then] (another app's screen). */
+    class Explain(val confirmation: Confirmation, val then: External) : SettingsTarget
 }
 
 /** A confirmation dialog: [title], [text], and the label of the button that goes ahead. */
