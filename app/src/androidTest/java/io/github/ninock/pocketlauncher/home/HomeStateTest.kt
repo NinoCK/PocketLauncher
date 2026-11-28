@@ -2,6 +2,7 @@ package io.github.ninock.pocketlauncher.home
 
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import io.github.ninock.pocketlauncher.core.home.HomeEvent
+import io.github.ninock.pocketlauncher.core.home.Layer
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
@@ -95,6 +96,63 @@ class HomeStateTest {
         rule.runOnIdle { s.dragDrawerBy(0.2f, gesture); s.settleDrawer(5f, gesture) }
         rule.waitForIdle()
         assertEquals(0f, s.drawerProgress)
+        assertNull(s.layers.top)
+    }
+
+    // The widget picker sheet and the resize frame (Milestone D).
+
+    @Test fun widgetPicker_isInTheStackExactlyWhileUp_andBackClosesIt() {
+        lateinit var s: HomeState
+        rule.setContent { s = rememberHomeState() }
+        rule.runOnIdle { s.openWidgetPicker() }
+        rule.waitForIdle()
+        assertEquals(1f, s.pickerProgress)
+        assertEquals(Layer.WIDGET_PICKER, s.layers.top)
+        rule.runOnIdle { s.onBack() }
+        rule.waitForIdle()
+        assertEquals(0f, s.pickerProgress)
+        assertTrue(Layer.WIDGET_PICKER !in s.layers.layers)
+    }
+
+    @Test fun widgetPicker_followsADrag_andAStaleOneCantReopenIt() {
+        lateinit var s: HomeState
+        rule.setContent { s = rememberHomeState() }
+        rule.runOnIdle { s.openWidgetPicker(PickerTarget.PanelCard(position = 2)) }
+        rule.waitForIdle()
+        assertEquals(PickerTarget.PanelCard(2), s.pickerTarget)
+        var gesture = 0
+        rule.runOnIdle { gesture = s.beginDrag(); s.dragPickerBy(-0.4f, gesture) }
+        rule.waitForIdle()
+        assertEquals(0.6f, s.pickerProgress, 0.001f)
+        rule.runOnIdle { s.onHome(HomeEvent.PRESSED_ON_HOME) }
+        rule.runOnIdle { s.dragPickerBy(0.4f, gesture); s.settlePicker(5f, gesture) }
+        rule.waitForIdle()
+        assertEquals(0f, s.pickerProgress)
+        assertNull(s.layers.top)
+    }
+
+    @Test fun returnedToHome_closesThePickerAndTheResizeFrame() {
+        lateinit var s: HomeState
+        rule.setContent { s = rememberHomeState() }
+        rule.runOnIdle {
+            s.startResize(WidgetResize("w", "p1"))
+            s.openWidgetPicker()
+        }
+        rule.waitForIdle()
+        rule.runOnIdle { s.onHome(HomeEvent.RETURNED_TO_HOME) }
+        rule.waitForIdle()
+        assertNull(s.resize)
+        assertEquals(0f, s.pickerProgress)
+        assertNull(s.layers.top)
+    }
+
+    @Test fun backClosesTheResizeFrame() {
+        lateinit var s: HomeState
+        rule.setContent { s = rememberHomeState() }
+        rule.runOnIdle { s.startResize(WidgetResize("w", "p1")) }
+        assertEquals(Layer.WIDGET_RESIZE, s.layers.top)
+        rule.runOnIdle { s.onBack() }
+        assertNull(s.resize)
         assertNull(s.layers.top)
     }
 }

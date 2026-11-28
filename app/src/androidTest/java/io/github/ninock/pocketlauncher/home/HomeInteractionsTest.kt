@@ -27,8 +27,11 @@ import io.github.ninock.pocketlauncher.drawer.APP_TILE_TAG_PREFIX
 import io.github.ninock.pocketlauncher.drawer.DRAWER_GRID_TAG
 import io.github.ninock.pocketlauncher.home.drag.DRAG_PICTURE_TAG
 import io.github.ninock.pocketlauncher.home.edit.EDIT_BAR_TAG
+import io.github.ninock.pocketlauncher.home.edit.EDIT_BUTTON_TAG_PREFIX
 import io.github.ninock.pocketlauncher.home.menu.MENU_ITEM_TAG_PREFIX
 import io.github.ninock.pocketlauncher.home.menu.MENU_TAG
+import io.github.ninock.pocketlauncher.home.widget.WIDGET_PICKER_SEARCH_TAG
+import io.github.ninock.pocketlauncher.home.widget.WIDGET_PICKER_TAG
 import io.github.ninock.pocketlauncher.prefs.Prefs
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
@@ -142,6 +145,17 @@ class HomeInteractionsTest {
         rule.onNodeWithTag(EDIT_BAR_TAG).assertIsDisplayed()
         rule.runOnUiThread { rule.activity.onBackPressedDispatcher.onBackPressed() }
         rule.waitUntil(5_000) { rule.onAllNodesWithTag(EDIT_BAR_TAG).fetchSemanticsNodes().isEmpty() }
+    }
+
+    @Test fun editModesWidgetsButton_opensThePicker_andBackClosesIt() {
+        rule.onNodeWithTag(HOME_PAGE_TAG_PREFIX + "test-page").performTouchInput { longClick(Offset(width * 0.9f, height * 0.8f)) }
+        rule.onNodeWithTag(EDIT_BUTTON_TAG_PREFIX + "widgets").assertIsDisplayed().performClick()
+        rule.waitUntil(5_000) { rule.onAllNodesWithTag(WIDGET_PICKER_TAG).fetchSemanticsNodes().isNotEmpty() }
+        rule.onNodeWithTag(WIDGET_PICKER_SEARCH_TAG).assertIsDisplayed()
+        rule.runOnUiThread { rule.activity.onBackPressedDispatcher.onBackPressed() }
+        rule.waitUntil(5_000) { rule.onAllNodesWithTag(WIDGET_PICKER_TAG).fetchSemanticsNodes().isEmpty() }
+        // Edit mode is still up under it; Back again leaves it.
+        rule.onNodeWithTag(EDIT_BAR_TAG).assertIsDisplayed()
     }
 
     private fun Float.dp(): Float = this * rule.activity.resources.displayMetrics.density
