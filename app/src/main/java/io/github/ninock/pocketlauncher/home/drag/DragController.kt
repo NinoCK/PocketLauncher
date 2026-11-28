@@ -206,6 +206,9 @@ class DragController(
     private var highlighted by mutableStateOf<String?>(null)
     private val highlight = Animatable(0f)
 
+    /** The drop the push preview shows now, if any. */
+    private var previewed: Drop? = null
+
     private var dwellJob: Job? = null
     private var edgeJob: Job? = null
     private var leaveJob: Job? = null
@@ -380,6 +383,7 @@ class DragController(
                 dwellJob = scope.launch {
                     delay(DWELL_MS)
                     applyShifts(model, previewDrop(model.layout, item, drop, model.geometry))
+                    previewed = drop
                 }
             }
             else -> {
@@ -424,6 +428,7 @@ class DragController(
     }
 
     private fun clearShifts() {
+        previewed = null
         for (shift in shifts.values) scope.launch { shift.shift.animateTo(Offset.Zero, flightSpec) }
     }
 
@@ -478,6 +483,8 @@ class DragController(
         dwellJob?.cancel()
         edgeJob?.cancel()
         leaveJob?.cancel()
+        // A preview for another spot than the one dropped on (the finger moved on before the dwell): items go back.
+        if (previewed != s.drop) clearShifts()
         s.phase = DragPhase.SETTLING
         when (val drop = s.drop) {
             Drop.Nowhere -> springBack(reject = true)
@@ -526,6 +533,9 @@ class DragController(
     /** Sends the picture back to where it came from (or fades it, for a new item whose source is gone), then ends. */
     private fun springBack(reject: Boolean = false) {
         val s = session ?: return
+        // Nothing was written: whatever moved aside goes back while the picture does.
+        clearShifts()
+        setHighlight(null)
         dwellJob?.cancel()
         edgeJob?.cancel()
         leaveJob?.cancel()
@@ -559,6 +569,7 @@ class DragController(
         setHighlight(null)
         // The tiles stand at their new cells now (or never moved): their shifts no longer apply.
         shifts.clear()
+        previewed = null
     }
 
     // Geometry.
