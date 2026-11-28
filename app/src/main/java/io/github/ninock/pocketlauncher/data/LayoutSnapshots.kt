@@ -18,15 +18,21 @@ internal data class SnapshotFile(
 private const val SNAPSHOT_VERSION = 1
 
 /**
- * Rolling JSON exports of the layout in [dir] (spec §6.3): `layout-<millis>.json`, newest [keep] kept. Each file is
- * written to a `.part` file first and renamed, so a crash never leaves a half-written snapshot. The file just written
- * always carries the newest stamp, so it is never pruned, even if the clock went back. Calls block on disk.
+ * Rolling JSON exports of the layout in a folder (spec §6.3): `layout-<millis>.json`, newest [keep] kept. Each file
+ * is written to a `.part` file first and renamed, so a crash never leaves a half-written snapshot. The file just
+ * written always carries the newest stamp, so it is never pruned, even if the clock went back. Calls block on disk.
+ *
+ * [folder] is asked for on first use, from a worker thread, since resolving app storage can touch the disk.
  */
 class LayoutSnapshots(
-    private val dir: File,
+    folder: () -> File,
     private val keep: Int = 5,
     private val clock: () -> Long = System::currentTimeMillis,
 ) {
+    constructor(dir: File, keep: Int = 5, clock: () -> Long = System::currentTimeMillis) : this({ dir }, keep, clock)
+
+    private val dir: File by lazy(folder)
+
     private val json = Json {
         ignoreUnknownKeys = true
         encodeDefaults = true

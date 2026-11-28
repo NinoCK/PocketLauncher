@@ -13,7 +13,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.CornerSize
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialShapes
@@ -34,6 +33,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import io.github.ninock.pocketlauncher.R
+import kotlin.math.roundToInt
 
 const val SEARCH_PILL_TAG = "search_pill"
 
@@ -62,7 +62,7 @@ fun SearchPill(onClick: () -> Unit, onLongClick: () -> Unit, modifier: Modifier 
             .graphicsLayer {
                 scaleX = squash
                 scaleY = squash
-                shape = RoundedCornerShape(CornerSize(corner))
+                shape = RoundedCornerShape(percent = corner.roundToInt().coerceIn(0, 50))
                 clip = true
             }
             .background(MaterialTheme.colorScheme.surfaceContainerHigh)

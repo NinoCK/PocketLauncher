@@ -67,10 +67,11 @@ class HomeActivity : ComponentActivity() {
         // Before super.onCreate: switches to the post-splash theme. Home is revealed once its first page and dock icons
         // are warm, or after WARM_CAP_MS at most, so icons never pop in (spec §6.5).
         val createdAt = SystemClock.uptimeMillis()
-        installSplashScreen().setKeepOnScreenCondition {
+        val splash = installSplashScreen()
+        super.onCreate(savedInstanceState)
+        splash.setKeepOnScreenCondition {
             !viewModel.ready.value && SystemClock.uptimeMillis() - createdAt < WARM_CAP_MS
         }
-        super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         window.isNavigationBarContrastEnforced = false
         roleHeld = HomeRole.isHeld(this)

@@ -54,7 +54,7 @@ class AppGraph(val app: Application) {
 
     /** The home layout and its single writer. */
     val layout: LayoutRepository by lazy {
-        LayoutRepository(RoomLayoutStore(app), LayoutSnapshots(File(app.filesDir, "layout-snapshots")), scope)
+        LayoutRepository(RoomLayoutStore(app), LayoutSnapshots({ File(app.filesDir, "layout-snapshots") }), scope)
     }
 
     /** Builds the first-run layout; also what a "reset home layout" rebuilds. */
