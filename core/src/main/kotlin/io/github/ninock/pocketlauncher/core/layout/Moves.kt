@@ -17,7 +17,10 @@ fun moveToPage(layout: Layout, itemId: String, pageIndex: Int, grid: Grid, newPa
     return removeEmptyPages(moved, keep = setOfNotNull(moved.item(itemId)?.let { (it.container as? Container.Page)?.pageId }))
 }
 
-/** Moves the item [itemId] into the first free dock slot. Null when it is missing, a widget, or the dock is full. */
+/**
+ * Moves the item [itemId] into the first free dock slot. Null when it is missing, a widget or a large folder, or the
+ * dock is full.
+ */
 fun moveToDock(layout: Layout, itemId: String, dock: DockSpec): Layout? {
     val item = layout.item(itemId) ?: return null
     if (item.container == Container.Dock) return null

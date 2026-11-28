@@ -23,6 +23,12 @@ import kotlin.math.floor
 /** How close to an icon's centre (in cells) a drop makes a folder instead of pushing the icon aside. */
 const val MERGE_RADIUS = 0.35f
 
+/**
+ * How close to a large folder's centre, as a fraction of its width and height, an icon dropped on it joins it instead
+ * of pushing it aside: most of its card, all but the rim and the corners.
+ */
+const val LARGE_FOLDER_JOIN_RADIUS = 0.4f
+
 /** What dropping the dragged item right now would do (spec §5.1). */
 sealed interface Drop {
     /** Make a folder of the icon [targetId] and the dragged one, where the icon stands. */
@@ -57,7 +63,8 @@ sealed interface Drop {
  * Decides what dropping [dragged] (an item of [layout], or a new one, say from the drawer) at [centre] over [area]
  * would do:
  * - over an icon, within [mergeRadius] of its centre: make a folder ([Drop.Merge]), or over a folder, join it
- *   ([Drop.Join]); only apps and shortcuts merge, and only into 1×1 icons and folders;
+ *   ([Drop.Join]); only apps and shortcuts merge, and only into 1×1 icons and folders; a large folder (2×2) is
+ *   joined anywhere within [LARGE_FOLDER_JOIN_RADIUS] of its centre;
  * - elsewhere on a page: move there, pushing ([Drop.OnPage]), when the page has room for it;
  * - in the dock: merge or join likewise, else take the slot ([Drop.InDock]) when the dock has room;
  * - in an open folder: the slot under the point ([Drop.InFolder]);
@@ -88,6 +95,10 @@ fun resolveDrop(layout: Layout, dragged: LayoutItem, area: TargetArea?, centre: 
             if (dragged.span == Span.ONE) {
                 val occupant = layout.itemsOnPage(target.pageId).firstOrNull { it.id != dragged.id && it.cell == under && it.span == Span.ONE }
                 mergeWith(dragged, occupant)?.takeIf { nearCentre(bounds, target.grid, under, centre, mergeRadius) }?.let { return it }
+                val large = layout.itemsOnPage(target.pageId).firstOrNull { it.id != dragged.id && it.kind == ItemKind.FOLDER && it.span != Span.ONE && it.covers(under) }
+                if (large != null && dragged.isIcon && nearCentre(bounds, target.grid, large.cell, centre, LARGE_FOLDER_JOIN_RADIUS, large.span)) {
+                    return Drop.Join(large.id)
+                }
             }
             val cell = cellForSpan(bounds, target.grid, dragged.span, centre)
             if (planMove(layout, dragged, target.pageId, cell, target.grid) != null) Drop.OnPage(target.pageId, cell) else Drop.Nowhere
@@ -98,6 +109,8 @@ fun resolveDrop(layout: Layout, dragged: LayoutItem, area: TargetArea?, centre: 
         }
     }
 }
+
+private fun LayoutItem.covers(c: Cell): Boolean = c.x in cell.x until cell.x + span.w && c.y in cell.y until cell.y + span.h
 
 /** Merge into [occupant] when both are icons, join it when it is a folder and the dragged item an icon; else null. */
 private fun mergeWith(dragged: LayoutItem, occupant: LayoutItem?): Drop? = when {

@@ -86,6 +86,8 @@ data class ItemTarget(
  * @property rank the order inside a folder; 0 elsewhere.
  * @property z stacking order on a page; higher draws on top. Only overlapping widgets need it.
  * @property label the user's label override, or a folder's name; null shows the app's own label.
+ * @property folderStyle how a folder is drawn on a page: [FolderStyle.SMALL] (1×1) or a large one (2×2, its span).
+ *   Always SMALL for everything else.
  */
 data class LayoutItem(
     val id: String,
@@ -97,6 +99,7 @@ data class LayoutItem(
     val z: Int = 0,
     val target: ItemTarget = ItemTarget.NONE,
     val label: String? = null,
+    val folderStyle: FolderStyle = FolderStyle.SMALL,
 ) {
     /** Apps and shortcuts can go into folders; folders and widgets can't. */
     val isIcon: Boolean get() = kind == ItemKind.APP || kind == ItemKind.SHORTCUT

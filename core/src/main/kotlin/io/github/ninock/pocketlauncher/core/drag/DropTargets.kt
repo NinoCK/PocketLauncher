@@ -127,10 +127,11 @@ fun cellBox(bounds: Box, grid: Grid, cell: Cell, span: Span = Span.ONE): Box {
 
 /**
  * True when [p] is within [radius] cells (a fraction of the cell's width and height) of the centre of [cell]: close
- * enough to an icon that a drop means "make a folder" rather than "push it aside".
+ * enough to an icon that a drop means "make a folder" rather than "push it aside". For an item of [span] (a large
+ * folder), [radius] is a fraction of the item's whole width and height instead, about its centre.
  */
-fun nearCentre(bounds: Box, grid: Grid, cell: Cell, p: Point, radius: Float): Boolean {
-    val box = cellBox(bounds, grid, cell)
+fun nearCentre(bounds: Box, grid: Grid, cell: Cell, p: Point, radius: Float, span: Span = Span.ONE): Boolean {
+    val box = cellBox(bounds, grid, cell, span)
     if (box.width <= 0f || box.height <= 0f) return false
     val dx = (p.x - box.center.x) / box.width
     val dy = (p.y - box.center.y) / box.height
