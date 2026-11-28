@@ -8,7 +8,6 @@ import android.content.pm.PackageManager
 import android.content.pm.ShortcutInfo
 import android.content.res.Configuration
 import android.graphics.Canvas
-import android.graphics.drawable.BitmapDrawable
 import android.graphics.drawable.Drawable
 import android.os.Build
 import android.os.Process
@@ -27,6 +26,7 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
 import androidx.core.graphics.createBitmap
+import androidx.core.graphics.drawable.toDrawable
 import io.github.ninock.pocketlauncher.PocketLauncherApp
 import io.github.ninock.pocketlauncher.apps.AppCatalog
 import io.github.ninock.pocketlauncher.core.apps.AppKey
@@ -278,18 +278,20 @@ class IconCache(
      */
     @AnyThread
     fun refreshStyle() {
-        val next = currentStyle() ?: return
-        synchronized(lock) {
+        val next = synchronized(lock) {
+            // Worked out under the lock, so two refreshes racing (a new size, a new setting) can't apply out of order.
+            val style = currentStyle() ?: return
             val now = _style.value
-            if (now != null && now.signature == next.signature) {
-                _style.value = next
+            if (now != null && now.signature == style.signature) {
+                _style.value = style
                 return
             }
             styleGeneration++
             cache.evictAll()
             samples.evictAll()
             badges.clear()
-            _style.value = next
+            _style.value = style
+            style
         }
         scope.launch(renderDispatcher) { disk.use(next.signature) }
         _evictions.tryEmit(ALL_PACKAGES)
@@ -407,7 +409,7 @@ class IconCache(
             null
         } else {
             val size = sizePx
-            val blank: Drawable = BitmapDrawable(app.resources, createBitmap(size, size))
+            val blank: Drawable = createBitmap(size, size).toDrawable(app.resources)
             val badged = app.packageManager.getUserBadgedIcon(blank, user)
             val out = createBitmap(size, size)
             badged.setBounds(0, 0, size, size)

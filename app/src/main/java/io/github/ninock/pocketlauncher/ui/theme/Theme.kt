@@ -1,7 +1,6 @@
 package io.github.ninock.pocketlauncher.ui.theme
 
 import android.content.Context
-import android.graphics.drawable.ColorDrawable
 import android.os.Build
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
@@ -21,6 +20,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
+import androidx.core.graphics.drawable.toDrawable
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -206,7 +206,7 @@ fun rememberUserTheme(): ResolvedTheme {
  * Compose draws the first frame, and behind it. Safe to call again on every change.
  */
 fun ComponentActivity.applyWindowBackground(dark: Boolean, dynamicColor: Boolean) {
-    window.setBackgroundDrawable(ColorDrawable(colorSchemeFor(this, dark, dynamicColor).surfaceContainer.toArgb()))
+    window.setBackgroundDrawable(colorSchemeFor(this, dark, dynamicColor).surfaceContainer.toArgb().toDrawable())
 }
 
 /**
