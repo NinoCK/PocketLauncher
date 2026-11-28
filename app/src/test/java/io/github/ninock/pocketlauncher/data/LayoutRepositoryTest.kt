@@ -219,6 +219,41 @@ class LayoutRepositoryTest {
         assertEquals(listOf("b"), r.layout.value!!.items.map { it.id })
     }
 
+    @Test fun aReadOnlySessionReopened_readsThePanelsCards_beforeAnySnapshot() = runTest {
+        val snapshots = LayoutSnapshots(tmp.newFolder(), clock = { testScheduler.currentTime })
+        val store = FakeStore(stored).apply {
+            passingFailures = 2
+            panel = listOf(widgetCard)
+        }
+        val r = repo(store, snapshots, retryDelaysMs = listOf(60_000L))
+        r.awaitLoaded()
+        assertFalse(r.writable)
+        assertNull("unknown while read-only", r.panel.value)
+        assertTrue(r.retryIfReadOnly())
+        assertEquals("read again from the database now open", listOf(widgetCard), r.panel.value)
+        // A snapshot after an edit (or one taken now) knows the cards, not "unknown".
+        assertTrue(r.edit { removeItem(it, "a") } is EditResult.Saved)
+        runCurrent()
+        assertEquals(listOf(widgetCard), snapshots.newestSnapshot()!!.panelCards)
+        assertEquals(setOf(9), r.snapshotWidgetIds())
+    }
+
+    @Test fun aReadOnlySessionReopenedByARecovery_keepsTheRestoredCards() = runTest {
+        val snapshots = LayoutSnapshots(tmp.newFolder(), clock = { 1_000 })
+        snapshots.write(stored, listOf(widgetCard))
+        val store = FakeStore(Layout.EMPTY).apply {
+            failRead = true
+            failQuarantine = true
+        }
+        val r = repo(store, snapshots, retryDelaysMs = listOf(60_000L))
+        r.awaitLoaded()
+        assertFalse(r.writable)
+        store.failQuarantine = false
+        assertTrue(r.retryIfReadOnly())
+        assertEquals(listOf(widgetCard), store.panel)
+        assertEquals(listOf(widgetCard), r.panel.value)
+    }
+
     @Test fun retryIfReadOnly_movesAsideADatabaseThatCouldNotBeMovedBefore() = runTest {
         val snapshots = LayoutSnapshots(tmp.newFolder(), clock = { 1_000 })
         snapshots.write(stored)

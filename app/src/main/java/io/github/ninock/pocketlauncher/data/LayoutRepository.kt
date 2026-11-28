@@ -298,12 +298,15 @@ class LayoutRepository(
             withContext(io + NonCancellable) {
                 if (writable) return@withContext true
                 writable = true
+                // Nothing read while read-only may survive: a recovery below sets the restored cards itself.
+                _panel.value = null
                 val loaded = load(retries = 0)
                 if (!writable) return@withContext false
                 Log.i(TAG, "Layout database writable again")
+                // The cards are read from the database now open (it may have been moved aside and restored) before
+                // the layout is published, so no snapshot taken from here on carries unknown cards.
+                if (_panel.value == null) _panel.value = readPanelOrNull()
                 _layout.value = loaded
-                // The cards are read again from the database now open (it may have been moved aside and restored).
-                _panel.value = null
                 // Uninstalls confirmed while read-only.
                 val queued = queuedRemovals.toList()
                 queuedRemovals.clear()
@@ -375,18 +378,19 @@ class LayoutRepository(
             }
         }
         // The panel's cards come from the same database, so a snapshot holds both from the first one on.
-        if (writable && _panel.value == null) {
-            _panel.value = try {
-                store.readPanelCards()
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                Log.w(TAG, "Panel cards unreadable", e)
-                null
-            }
-        }
+        if (writable && _panel.value == null) _panel.value = readPanelOrNull()
         _layout.value = loaded
         return loaded
+    }
+
+    /** The panel's cards as the database holds them, or null when they can't be read. Call only on [io]. */
+    private suspend fun readPanelOrNull(): List<PanelCard>? = try {
+        store.readPanelCards()
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        Log.w(TAG, "Panel cards unreadable", e)
+        null
     }
 
     /** Reads the database (or recovers it); sets [writable] to false, and returns the newest snapshot, when it can't. */

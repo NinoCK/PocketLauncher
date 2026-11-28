@@ -92,7 +92,8 @@ import java.util.UUID
 
 /**
  * "Add to home screen" from other apps (spec §6.4): a small transparent activity for `CONFIRM_PIN_SHORTCUT` and
- * `CONFIRM_PIN_APPWIDGET`. It is its own window (not home's), so it may draw a normal Compose card.
+ * `CONFIRM_PIN_APPWIDGET`. It is its own window (not home's), so it may draw a normal Compose card. A request from a
+ * profile the launcher doesn't show (private space) is refused before any card shows.
  * - A shortcut request shows the shortcut; Add places it on the home page in view (its first free cell, else a later
  *   or new page), through the single layout writer, and only then accepts the request, which pins the shortcut. If
  *   accepting fails, the placed item is taken back off.
@@ -147,32 +148,35 @@ class PinRequestActivity : ComponentActivity() {
             finish()
             return
         }
-        enableEdgeToEdge()
-        setContent {
-            val theme = rememberUserTheme()
-            PocketLauncherTheme(darkTheme = theme.dark, dynamicColor = theme.dynamicColor) {
-                var adding by remember { mutableStateOf(false) }
-                ShortcutCard(
-                    shortcut = shortcut,
-                    adding = adding,
-                    onAdd = {
-                        adding = true
-                        lifecycleScope.launch { addShortcut(request, shortcut) }
-                    },
-                    onCancel = ::finish,
-                )
+        lifecycleScope.launch {
+            // Only the personal and work profiles: a request from private space is refused before anything shows,
+            // and never stored.
+            val serial = withContext(Dispatchers.IO) { graph.catalog.shownSerialOf(shortcut.userHandle ?: Process.myUserHandle()) }
+            if (serial == null) {
+                done(getString(R.string.pin_failed))
+                return@launch
+            }
+            enableEdgeToEdge()
+            setContent {
+                val theme = rememberUserTheme()
+                PocketLauncherTheme(darkTheme = theme.dark, dynamicColor = theme.dynamicColor) {
+                    var adding by remember { mutableStateOf(false) }
+                    ShortcutCard(
+                        shortcut = shortcut,
+                        adding = adding,
+                        onAdd = {
+                            adding = true
+                            lifecycleScope.launch { addShortcut(request, shortcut, serial) }
+                        },
+                        onCancel = ::finish,
+                    )
+                }
             }
         }
     }
 
-    /** Places [shortcut] on home, then accepts [request]; reports the outcome and closes. */
-    private suspend fun addShortcut(request: LauncherApps.PinItemRequest, shortcut: ShortcutInfo) {
-        // Only the personal and work profiles: a request from private space is never stored.
-        val serial = withContext(Dispatchers.IO) { graph.catalog.shownSerialOf(shortcut.userHandle ?: Process.myUserHandle()) }
-        if (serial == null) {
-            done(getString(R.string.pin_failed))
-            return
-        }
+    /** Places [shortcut] (of the profile [serial]) on home, then accepts [request]; reports the outcome and closes. */
+    private suspend fun addShortcut(request: LauncherApps.PinItemRequest, shortcut: ShortcutInfo, serial: Long) {
         awaitGeometry()
         val item = LayoutItem(
             id = UUID.randomUUID().toString(),
@@ -210,20 +214,29 @@ class PinRequestActivity : ComponentActivity() {
             finish()
             return
         }
-        enableEdgeToEdge()
-        setContent {
-            val theme = rememberUserTheme()
-            PocketLauncherTheme(darkTheme = theme.dark, dynamicColor = theme.dynamicColor) {
-                var adding by remember { mutableStateOf(false) }
-                WidgetCard(
-                    info = info,
-                    adding = adding,
-                    onAdd = {
-                        adding = true
-                        lifecycleScope.launch { addWidget(request, info) }
-                    },
-                    onCancel = ::finish,
-                )
+        lifecycleScope.launch {
+            // Only the personal and work profiles: a widget from private space is refused before anything shows, and
+            // never bound or stored.
+            val serial = withContext(Dispatchers.IO) { graph.catalog.shownSerialOf(info.profile) }
+            if (serial == null) {
+                done(getString(R.string.pin_failed))
+                return@launch
+            }
+            enableEdgeToEdge()
+            setContent {
+                val theme = rememberUserTheme()
+                PocketLauncherTheme(darkTheme = theme.dark, dynamicColor = theme.dynamicColor) {
+                    var adding by remember { mutableStateOf(false) }
+                    WidgetCard(
+                        info = info,
+                        adding = adding,
+                        onAdd = {
+                            adding = true
+                            lifecycleScope.launch { addWidget(request, info, serial) }
+                        },
+                        onCancel = ::finish,
+                    )
+                }
             }
         }
     }
@@ -232,17 +245,12 @@ class PinRequestActivity : ComponentActivity() {
     private fun spansOf(info: AppWidgetProviderInfo): WidgetSpans = graph.widgets.spansFor(graph.widgets.sizeSpecOf(info))
 
     /**
-     * Binds [info]'s widget under the launcher's host id, places it on the page home shows (its first fitting spot,
-     * else a later or new page), then accepts [request] with the widget id; reports the outcome and closes.
+     * Binds [info]'s widget (of the profile [serial]) under the launcher's host id, places it on the page home shows
+     * (its first fitting spot, else a later or new page), then accepts [request] with the widget id; reports the
+     * outcome and closes.
      */
-    private suspend fun addWidget(request: LauncherApps.PinItemRequest, info: AppWidgetProviderInfo) {
+    private suspend fun addWidget(request: LauncherApps.PinItemRequest, info: AppWidgetProviderInfo, serial: Long) {
         val widgets = graph.widgets
-        // Only the personal and work profiles: a widget from private space is never bound or stored.
-        val serial = withContext(Dispatchers.IO) { graph.catalog.shownSerialOf(info.profile) }
-        if (serial == null) {
-            done(getString(R.string.pin_failed))
-            return
-        }
         awaitGeometry()
         val grid = graph.layout.geometry.value?.grid
         if (grid == null) {
