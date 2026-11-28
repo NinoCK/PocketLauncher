@@ -1,0 +1,119 @@
+package io.github.ninock.pocketlauncher.core.layout
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class PushTest {
+    @Test fun freeTarget_displacesNothing() {
+        val plan = planMove(layout(app("a")), app("n"), "p1", Cell(2, 2), G4x4)!!
+        assertEquals(MovePlan("p1", Cell(2, 2), emptyMap()), plan)
+    }
+
+    @Test fun singleBlocker_isPushedRight() {
+        val out = moveTo(layout(app("a"), app("b", x = 1)), app("n"), "p1", Cell(1, 0), G4x4)!!
+        assertEquals(Cell(1, 0), out.cellOf("n"))
+        assertEquals(Cell(2, 0), out.cellOf("b"))
+        assertEquals(Cell(0, 0), out.cellOf("a"))
+    }
+
+    @Test fun pushChain_cascadesThroughTheRow() {
+        val l = layout(app("a"), app("b", x = 1), app("c", x = 2))
+        val plan = planMove(l, app("n"), "p1", Cell(0, 0), G4x4)!!
+        assertEquals(mapOf("a" to Cell(1, 0), "b" to Cell(2, 0), "c" to Cell(3, 0)), plan.displaced)
+        moveTo(l, app("n"), "p1", Cell(0, 0), G4x4)!!.assertValidOn(G4x4)
+    }
+
+    @Test fun chainThatWouldLeaveTheGrid_triesTheOtherWay() {
+        val l = layout(app("a", x = 1), app("b", x = 2), app("c", x = 3))
+        val out = moveTo(l, app("n"), "p1", Cell(1, 0), G4x4)!!
+        assertEquals(Cell(0, 0), out.cellOf("a"))
+        assertEquals(Cell(2, 0), out.cellOf("b"))
+        assertEquals(Cell(3, 0), out.cellOf("c"))
+    }
+
+    @Test fun widgetPushesTheIconsItLandsOn() {
+        val l = layout(app("a"), app("b", x = 1, y = 1))
+        val out = moveTo(l, widget("w", page = "x", w = 2, h = 2), "p1", Cell(0, 0), G4x4)!!
+        assertEquals(Cell(2, 0), out.cellOf("a"))
+        assertEquals(Cell(2, 1), out.cellOf("b"))
+        out.assertValidOn(G4x4)
+    }
+
+    @Test fun iconPushesAWidgetTheWayThatFits() {
+        val l = layout(widget("w", w = 2, h = 2))
+        val out = moveTo(l, app("n"), "p1", Cell(1, 1), G4x4)!!
+        assertEquals(Cell(2, 0), out.cellOf("w"))
+        out.assertValidOn(G4x4)
+    }
+
+    @Test fun noPushWorks_blockerTakesItsNearestFreeCell() {
+        val cross = listOf(
+            app("l", x = 0, y = 1), app("r1", x = 2, y = 1), app("r2", x = 3, y = 1),
+            app("u", x = 1, y = 0), app("d1", x = 1, y = 2), app("d2", x = 1, y = 3),
+            app("b", x = 1, y = 1),
+        )
+        val out = moveTo(Layout(pages("p1"), cross), app("n"), "p1", Cell(1, 1), G4x4)!!
+        assertEquals(Cell(1, 1), out.cellOf("n"))
+        assertEquals(Cell(0, 0), out.cellOf("b"))
+        out.assertValidOn(G4x4)
+    }
+
+    @Test fun nearlyFullPage_blockerMovesToTheLastFreeCell() {
+        val items = fullPage(G4x4).filter { it.id != "f3,3" }
+        val out = moveTo(Layout(pages("p1"), items), app("n"), "p1", Cell(0, 0), G4x4)!!
+        assertEquals(Cell(0, 0), out.cellOf("n"))
+        assertEquals(Cell(3, 3), out.cellOf("f0,0"))
+        out.assertValidOn(G4x4)
+    }
+
+    @Test fun blockerWithNowhereToGo_movedItemTakesNearestFreeCell() {
+        val items = listOf(widget("w", w = 2, h = 2)) +
+            fullPage(G4x4).filter { it.cell.x >= 2 || it.cell.y >= 2 }.filter { it.id != "f3,3" }
+        val plan = planMove(Layout(pages("p1"), items), app("n"), "p1", Cell(0, 0), G4x4)!!
+        assertEquals(MovePlan("p1", Cell(3, 3), emptyMap()), plan)
+    }
+
+    @Test fun fullPage_refusesANewItem() {
+        assertNull(moveTo(Layout(pages("p1"), fullPage(G4x4)), app("n"), "p1", Cell(1, 1), G4x4))
+    }
+
+    @Test fun fullPage_movingAnItemOntoItsNeighbourSwapsThem() {
+        val l = Layout(pages("p1"), fullPage(G4x4))
+        val out = moveTo(l, l.item("f0,0")!!, "p1", Cell(1, 0), G4x4)!!
+        assertEquals(Cell(1, 0), out.cellOf("f0,0"))
+        assertEquals(Cell(0, 0), out.cellOf("f1,0"))
+        out.assertValidOn(G4x4)
+    }
+
+    @Test fun movingOntoItsOwnCell_changesNothing() {
+        val l = layout(app("a"), app("b", x = 1))
+        assertEquals(l.items.toSet(), moveTo(l, l.item("a")!!, "p1", Cell(0, 0), G4x4)!!.items.toSet())
+    }
+
+    @Test fun targetOutsideGridIsPulledIn() {
+        val plan = planMove(layout(), widget("w", page = "x", w = 2, h = 2), "p1", Cell(3, 3), G4x4)!!
+        assertEquals(Cell(2, 2), plan.cell)
+    }
+
+    @Test fun itemBiggerThanGrid_orMissingPage_isNull() {
+        assertNull(planMove(layout(), widget("w", w = 5, h = 1), "p1", Cell(0, 0), G4x4))
+        assertNull(planMove(layout(), app("a"), "zz", Cell(0, 0), G4x4))
+    }
+
+    @Test fun moveAcrossPages_pushesOnlyTheTargetPage() {
+        val l = layout(app("a", page = "p1"), app("b", page = "p2"), app("c", page = "p2", x = 1), pageIds = listOf("p1", "p2"))
+        val out = moveTo(l, l.item("a")!!, "p2", Cell(0, 0), G4x4)!!
+        assertEquals("p2", out.pageOf("a"))
+        assertEquals(Cell(1, 0), out.cellOf("b"))
+        assertEquals(Cell(2, 0), out.cellOf("c"))
+        assertTrue(out.itemsOnPage("p1").isEmpty())
+    }
+
+    @Test fun applyMove_matchesMoveTo() {
+        val l = layout(app("a"), app("b", x = 1), app("c", x = 2))
+        val plan = planMove(l, app("n"), "p1", Cell(0, 0), G4x4)!!
+        assertEquals(moveTo(l, app("n"), "p1", Cell(0, 0), G4x4), applyMove(l, app("n"), plan))
+    }
+}
