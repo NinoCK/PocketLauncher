@@ -9,6 +9,14 @@
     <uses-permission android:name="android.permission.REQUEST_DELETE_PACKAGES" />
     <!-- Swipe down on home: the notification shade, through the status bar's expand (spec 5.5). -->
     <uses-permission android:name="android.permission.EXPAND_STATUS_BAR" />
+    <!-- The panel's calendar card (spec 6.7): asked for from the card itself. -->
+    <uses-permission android:name="android.permission.READ_CALENDAR" />
+    <!--
+        The panel's News tab (spec 6.9): PocketNews's feed. Each PocketNews build declares its own normal-level name
+        (release, and debug), so both can be installed side by side; the launcher checks the one of the build it finds.
+    -->
+    <uses-permission android:name="com.pocketnews.permission.READ_FEED" />
+    <uses-permission android:name="com.pocketnews.debug.permission.READ_FEED" />
 
     <queries>
         <intent>
@@ -81,6 +89,11 @@
             <action android:name="android.intent.action.DELETE" />
             <data android:scheme="package" />
         </intent>
+        <!-- The panel's News tab: PocketNews's feed provider (release, then debug), found with resolveContentProvider. -->
+        <package android:name="com.pocketnews.app" />
+        <package android:name="com.pocketnews.app.debug" />
+        <!-- The panel's calendar card: the calendar provider's instances. -->
+        <provider android:authorities="com.android.calendar" />
     </queries>
 
     <application
@@ -179,6 +192,21 @@
             <meta-data
                 android:name="android.accessibilityservice"
                 android:resource="@xml/accessibility_service" />
+        </service>
+
+        <!--
+            The media card's permission gate (spec 6.7): reading the active media sessions needs an enabled
+            notification listener of the launcher's own. It reads no notifications; the user turns it on in the
+            system's notification access settings, from the card.
+        -->
+        <service
+            android:name=".system.PocketNotificationListener"
+            android:exported="true"
+            android:label="@string/notification_listener_label"
+            android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">
+            <intent-filter>
+                <action android:name="android.service.notification.NotificationListenerService" />
+            </intent-filter>
         </service>
 
         <activity

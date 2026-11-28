@@ -30,6 +30,7 @@ import io.github.ninock.pocketlauncher.core.search.SearchResults
 import io.github.ninock.pocketlauncher.core.search.enterAction
 import io.github.ninock.pocketlauncher.core.search.searchApps
 import io.github.ninock.pocketlauncher.icons.IconCache
+import io.github.ninock.pocketlauncher.panel.PanelSources
 import io.github.ninock.pocketlauncher.prefs.Prefs
 import io.github.ninock.pocketlauncher.prefs.SearchProvider
 import io.github.ninock.pocketlauncher.search.PocketSearch
@@ -168,6 +169,12 @@ class HomeViewModel(private val graph: AppGraph, savedState: SavedStateHandle) :
         viewModelScope,
     ) { message, args -> say(message, *args) }
 
+    /**
+     * The left panel (spec §5.4): its mode and last tab, its cards, and the media, calendar and news sources, each
+     * dormant until the panel shows what it feeds.
+     */
+    val panel: PanelSources = PanelSources(graph, viewModelScope)
+
     /** The drawer label override of [key], or null. */
     fun appLabel(key: AppKey): String? = appLabels.value[key.flatten()]
 
@@ -294,8 +301,12 @@ class HomeViewModel(private val graph: AppGraph, savedState: SavedStateHandle) :
     /** Whether an app handles `ACTION_WEB_SEARCH`, so built-in search can offer "Search the web". */
     val webSearchAvailable: StateFlow<Boolean> = _webSearch.asStateFlow()
 
-    /** Checks again what can change while home is away: PocketSearch installed or removed, a web-search app. */
+    /**
+     * Checks again what can change while home is away: PocketSearch installed or removed, a web-search app, and
+     * PocketNews installed, updated or removed (presence only).
+     */
     fun refreshOnResume() {
+        panel.refreshOnResume()
         viewModelScope.launch(Dispatchers.IO) {
             _pocketSearch.value = PocketSearch.resolve(graph.app)
             _webSearch.value = try {

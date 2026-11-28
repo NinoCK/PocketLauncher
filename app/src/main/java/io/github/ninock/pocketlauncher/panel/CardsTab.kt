@@ -1,0 +1,444 @@
+package io.github.ninock.pocketlauncher.panel
+
+import androidx.compose.animation.core.animate
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.scrollBy
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.Icon
+import androidx.compose.material3.LoadingIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.Stable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.layout.findRootCoordinates
+import androidx.compose.ui.layout.onPlaced
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.customActions
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.zIndex
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import io.github.ninock.pocketlauncher.R
+import io.github.ninock.pocketlauncher.core.panel.CardSlot
+import io.github.ninock.pocketlauncher.core.panel.PanelCard
+import io.github.ninock.pocketlauncher.core.panel.PanelCardKind
+import io.github.ninock.pocketlauncher.core.panel.reorderStep
+import io.github.ninock.pocketlauncher.home.menu.MenuRequest
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.launch
+import kotlin.math.abs
+
+const val PANEL_CARDS_TAG = "panel_cards"
+
+/** Test tag of a panel card: this prefix plus the card's id. */
+const val PANEL_CARD_TAG_PREFIX = "panel_card:"
+
+const val PANEL_ADD_CARD_TAG = "panel_add_card"
+
+/** The list key of "Add card", after the cards (whose keys are their ids). */
+private const val ADD_KEY = "\u0000add-card"
+
+/**
+ * The Cards tab (spec §5.4, §6.7): the panel's cards in their stored order (media, calendar and widget cards), then
+ * "Add card". A long press on a card opens its menu (Remove, with Undo); moving on in the same gesture closes the menu
+ * and drags the card through the list, the others making room, and the drop is written once. The cards are read (and
+ * a new panel given its built-in cards) when the tab first shows. Each card's source connects only while [active].
+ *
+ * The drag is a simple in-list one, not B's drag controller: that one moves layout items between home's pages and
+ * folders, while this only reorders one list (logged in the decisions).
+ */
+@Composable
+fun CardsTab(controller: PanelController, active: Boolean) {
+    val sources = controller.sources
+    val stored by sources.cards.collectAsStateWithLifecycle()
+    var unreadable by remember { mutableStateOf(false) }
+    // Read (and a new panel seeded with its built-in cards) when the tab shows, and again once readable cards appear.
+    LaunchedEffect(sources, stored == null) { unreadable = sources.loadCards() == null }
+    val cards = stored
+    if (cards == null) {
+        Box(Modifier.fillMaxSize().testTag(PANEL_CARDS_TAG), contentAlignment = Alignment.Center) {
+            if (unreadable) PanelMessage(R.string.panel_cards_unavailable, null) else LoadingIndicator()
+        }
+        return
+    }
+    val listState = rememberLazyListState()
+    val drag = remember { CardDrag() }
+    val scope = rememberCoroutineScope()
+    val haptics = LocalHapticFeedback.current
+    val density = LocalDensity.current
+    val spatial = MaterialTheme.motionScheme.fastSpatialSpec<Float>()
+    val order = drag.order ?: cards.map { it.id }
+    val byId = remember(cards) { cards.associateBy { it.id } }
+    val shown = order.mapNotNull { byId[it] }
+    val latestOrder by rememberUpdatedState(shown.map { it.id })
+
+    val onLongPress: (PanelCard, LayoutCoordinates) -> Unit = { card, coordinates ->
+        rootBounds(coordinates)?.let { anchor ->
+            val menu = controller.cardMenu(card, anchor)
+            controller.state.openMenu(menu)
+            drag.arm(card.id, menu)
+            haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+        }
+    }
+    val onDrop: () -> Unit = drop@{
+        val id = drag.draggingId ?: return@drop
+        val to = (drag.order ?: return@drop).indexOf(id)
+        scope.launch {
+            animate(drag.offset, 0f, animationSpec = spatial) { value, _ -> drag.offset = value }
+            controller.move(id, to)
+            drag.finish()
+        }
+    }
+    val dragging = drag.draggingId != null
+    // While a card is held near the list's top or bottom edge, the list scrolls under it.
+    LaunchedEffect(dragging) {
+        if (!dragging) return@LaunchedEffect
+        val edge = with(density) { AutoScrollEdge.toPx() }
+        while (drag.draggingId != null) {
+            withFrameNanos { }
+            val height = listState.layoutInfo.viewportSize.height.toFloat()
+            val speed = when {
+                drag.fingerY < edge -> -(edge - drag.fingerY) / edge
+                drag.fingerY > height - edge -> (drag.fingerY - (height - edge)) / edge
+                else -> 0f
+            }.coerceIn(-1f, 1f) * with(density) { AutoScrollSpeed.toPx() }
+            if (abs(speed) > 0.5f) {
+                val moved = listState.scrollBy(speed)
+                drag.offset += moved
+                drag.step(listState)
+            }
+        }
+    }
+
+    val bottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+    LazyColumn(
+        state = listState,
+        modifier = Modifier
+            .fillMaxSize()
+            .testTag(PANEL_CARDS_TAG)
+            .cardDragInput(
+                drag,
+                listState,
+                currentOrder = { latestOrder },
+                onStart = {
+                    drag.menu?.let { controller.state.closeMenu(it) }
+                    haptics.performHapticFeedback(HapticFeedbackType.GestureThresholdActivate)
+                },
+                onDrop = onDrop,
+            ) { with(density) { DragSlop.toPx() } },
+        contentPadding = PaddingValues(start = PanelSidePadding, end = PanelSidePadding, top = 4.dp, bottom = bottom + 24.dp),
+        verticalArrangement = Arrangement.spacedBy(CardGap),
+    ) {
+        items(shown, key = { it.id }) { card ->
+            val held = drag.draggingId == card.id
+            val index = shown.indexOf(card)
+            Box(
+                if (held) {
+                    Modifier
+                        .zIndex(1f)
+                        .graphicsLayer {
+                            translationY = drag.offset
+                            scaleX = HELD_SCALE
+                            scaleY = HELD_SCALE
+                            shadowElevation = 12.dp.toPx()
+                            shape = CardShape
+                            clip = false
+                        }
+                } else {
+                    Modifier.animateItem(fadeInSpec = null, fadeOutSpec = null)
+                },
+            ) {
+                val moves = cardMoves(controller, card, index, shown.size)
+                when (card.kind) {
+                    PanelCardKind.MEDIA -> MediaCard(controller, card, active, onLongPress, moves)
+                    PanelCardKind.CALENDAR -> CalendarCard(controller, card, active, onLongPress, moves)
+                    PanelCardKind.WIDGET -> WidgetCard(controller, card, onLongPress, moves)
+                }
+            }
+        }
+        item(key = ADD_KEY) {
+            val coordinates = remember { arrayOfNulls<LayoutCoordinates>(1) }
+            Box(Modifier.fillMaxWidth().padding(vertical = 8.dp), contentAlignment = Alignment.Center) {
+                FilledTonalButton(
+                    onClick = { controller.addCard(coordinates[0]?.let(::rootBounds)) },
+                    modifier = Modifier.testTag(PANEL_ADD_CARD_TAG).onPlaced { coordinates[0] = it },
+                ) {
+                    Icon(Icons.Rounded.Add, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(Modifier.width(8.dp))
+                    Text(stringResource(R.string.panel_add_card))
+                }
+            }
+        }
+    }
+}
+
+/** A card's accessible alternatives to dragging: move up, move down. */
+@Composable
+private fun cardMoves(controller: PanelController, card: PanelCard, index: Int, count: Int): List<CustomAccessibilityAction> {
+    val up = stringResource(R.string.a11y_card_move_up)
+    val down = stringResource(R.string.a11y_card_move_down)
+    val scope = rememberCoroutineScope()
+    return buildList {
+        if (index > 0) add(CustomAccessibilityAction(up) { scope.launch { controller.move(card.id, index - 1) }; true })
+        if (index < count - 1) add(CustomAccessibilityAction(down) { scope.launch { controller.move(card.id, index + 1) }; true })
+    }
+}
+
+/**
+ * The state of a long-press drag in the card list. [armedId] is set by a card's long press (its menu is [menu]); the
+ * list's input then owns the rest of that gesture, and moving past the slop starts the drag: [draggingId] is held,
+ * drawn [offset] px from its slot, the list shown in the live [order]. Fast-changing values are read while drawing.
+ */
+@Stable
+internal class CardDrag {
+    var armedId: String? = null
+        private set
+    var menu: MenuRequest? = null
+        private set
+    var draggingId: String? by mutableStateOf(null)
+        private set
+    var offset: Float by mutableFloatStateOf(0f)
+    var order: List<String>? by mutableStateOf(null)
+        private set
+
+    /** Where the finger is, along the list (px from its top), for the edge scroll. */
+    var fingerY = 0f
+
+    fun arm(id: String, menu: MenuRequest) {
+        armedId = id
+        this.menu = menu
+    }
+
+    /** A new gesture began: nothing is armed until a long press in it. */
+    fun disarm() {
+        if (draggingId == null) {
+            armedId = null
+            menu = null
+        }
+    }
+
+    fun start(order: List<String>) {
+        val id = armedId ?: return
+        this.order = order
+        offset = 0f
+        draggingId = id
+    }
+
+    fun finish() {
+        draggingId = null
+        order = null
+        offset = 0f
+        armedId = null
+        menu = null
+    }
+
+    /**
+     * Trades the held card's place with its neighbour once it has been dragged past that one's middle (`:core`'s
+     * [reorderStep]), keeping it under the finger. Waits for the list to lay out the last swap first.
+     */
+    fun step(list: LazyListState) {
+        val id = draggingId ?: return
+        val live = order ?: return
+        val infos = list.layoutInfo.visibleItemsInfo
+        val held = infos.firstOrNull { it.key == id } ?: return
+        // The list hasn't laid out the previous swap yet.
+        if (held.index != live.indexOf(id)) return
+        val others = infos.filter { it.key != id && it.key != ADD_KEY && it.key is String }.map { CardSlot(it.key as String, it.offset, it.size) }
+        val step = reorderStep(CardSlot(id, held.offset, held.size), offset, others) ?: return
+        val from = live.indexOf(id)
+        val to = live.indexOf(step.with)
+        if (from < 0 || to < 0) return
+        // The first card shown stays put while the held one passes it (the list anchors its scroll to the first key).
+        if (list.firstVisibleItemIndex == from || list.firstVisibleItemIndex == to) {
+            list.requestScrollToItem(list.firstVisibleItemIndex, list.firstVisibleItemScrollOffset)
+        }
+        order = live.toMutableList().apply {
+            this[from] = step.with
+            this[to] = id
+        }
+        offset = step.offset
+    }
+}
+
+/**
+ * The card list's input for [drag]: it sees every pointer first (the Initial pass) but takes nothing until a card's
+ * long press armed a drag in this gesture; from then on it owns the stream (the card's content, a widget's included,
+ * gets a cancel, never a click), and once the finger has moved [slop] px it starts the drag over the cards in
+ * [currentOrder] and closes the menu ([onStart]). Letting go drops ([onDrop]); with no drag, the menu stays open. A
+ * stream cancelled mid-drag puts the cards back as they were.
+ */
+private fun Modifier.cardDragInput(
+    drag: CardDrag,
+    list: LazyListState,
+    currentOrder: () -> List<String>,
+    onStart: () -> Unit,
+    onDrop: () -> Unit,
+    slop: () -> Float,
+): Modifier = pointerInput(drag, list) {
+    awaitEachGesture {
+        val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+        drag.disarm()
+        var from: Offset? = null
+        try {
+            while (true) {
+                val event = awaitPointerEvent(PointerEventPass.Initial)
+                val change = event.changes.firstOrNull { it.id == down.id } ?: break
+                if (drag.armedId == null) {
+                    if (!change.pressed) break
+                    continue
+                }
+                event.changes.forEach { it.consume() }
+                if (!change.pressed) {
+                    if (drag.draggingId != null) onDrop() else drag.disarm()
+                    break
+                }
+                val start = from ?: change.position.also { from = it }
+                drag.fingerY = change.position.y
+                if (drag.draggingId == null) {
+                    if ((change.position - start).getDistance() > slop()) {
+                        drag.start(currentOrder())
+                        onStart()
+                    }
+                } else {
+                    drag.offset += change.position.y - change.previousPosition.y
+                    drag.step(list)
+                }
+            }
+        } catch (e: CancellationException) {
+            if (drag.draggingId != null) drag.finish()
+            throw e
+        }
+    }
+}
+
+private fun rootBounds(coordinates: LayoutCoordinates): Rect? =
+    coordinates.takeIf { it.isAttached }?.let { it.findRootCoordinates().localBoundingBoxOf(it, clipBounds = false) }
+
+/**
+ * The frame every card sits in: a rounded surface. With [longPress], a long press anywhere on it (its buttons too)
+ * opens the card's menu and arms a drag; a widget card passes false, since its widget's own view reports long presses.
+ * [moves] are the accessible ways to reorder it; its menu is one more accessible action.
+ */
+@Composable
+internal fun PanelCardFrame(
+    card: PanelCard,
+    onLongPress: (PanelCard, LayoutCoordinates) -> Unit,
+    moves: List<CustomAccessibilityAction>,
+    modifier: Modifier = Modifier,
+    longPress: Boolean = true,
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    val coordinates = remember { arrayOfNulls<LayoutCoordinates>(1) }
+    val optionsLabel = stringResource(R.string.a11y_card_options)
+    Surface(
+        shape = CardShape,
+        color = MaterialTheme.colorScheme.surfaceBright,
+        modifier = modifier
+            .fillMaxWidth()
+            .testTag(PANEL_CARD_TAG_PREFIX + card.id)
+            .onPlaced { coordinates[0] = it }
+            .then(if (longPress) Modifier.cardLongPress { coordinates[0]?.let { onLongPress(card, it) } } else Modifier)
+            .semantics {
+                customActions = listOf(
+                    CustomAccessibilityAction(optionsLabel) {
+                        coordinates[0]?.let { onLongPress(card, it) }
+                        true
+                    },
+                ) + moves
+            },
+    ) {
+        Column(content = content)
+    }
+}
+
+/**
+ * A long press anywhere on a card, its buttons included: watched in the Initial pass (before the card's own
+ * clickables), taking nothing until it fires. After it fires the rest of the gesture is consumed here, so no button
+ * under the finger clicks when it lifts.
+ */
+private fun Modifier.cardLongPress(onLongPress: () -> Unit): Modifier = pointerInput(Unit) {
+    awaitEachGesture {
+        val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+        // Non-null when the gesture lifted, moved, or was taken before the long-press timeout: no long press.
+        val endedEarly = withTimeoutOrNull(viewConfiguration.longPressTimeoutMillis) {
+            var ended = false
+            while (!ended) {
+                val event = awaitPointerEvent(PointerEventPass.Initial)
+                val change = event.changes.firstOrNull { it.id == down.id }
+                ended = change == null || !change.pressed || change.isConsumed || event.changes.size > 1 ||
+                    (change.position - down.position).getDistance() > viewConfiguration.touchSlop
+            }
+        }
+        if (endedEarly != null) return@awaitEachGesture
+        onLongPress()
+        while (true) {
+            val event = awaitPointerEvent(PointerEventPass.Initial)
+            event.changes.forEach { it.consume() }
+            if (event.changes.none { it.pressed }) break
+        }
+    }
+}
+
+/** A short message in a card or a tab, with an optional detail below. */
+@Composable
+internal fun PanelMessage(title: Int, detail: Int?, modifier: Modifier = Modifier) {
+    Column(modifier.padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+        Text(stringResource(title), style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface)
+        if (detail != null) {
+            Spacer(Modifier.size(8.dp))
+            Text(stringResource(detail), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+    }
+}
+
+internal val CardShape = RoundedCornerShape(28.dp)
+private val CardGap = 12.dp
+private val DragSlop = 12.dp
+private val AutoScrollEdge = 64.dp
+private val AutoScrollSpeed = 14.dp
+private const val HELD_SCALE = 1.03f

@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.systemGestureExclusion
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -23,6 +24,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
@@ -45,10 +47,12 @@ import io.github.ninock.pocketlauncher.actions.LocalActionRunner
 import io.github.ninock.pocketlauncher.core.gestures.DoubleTapAction
 import io.github.ninock.pocketlauncher.core.gestures.HomeSwipe
 import io.github.ninock.pocketlauncher.core.gestures.LEFT_EDGE_DP
+import io.github.ninock.pocketlauncher.core.gestures.LEFT_EDGE_EXCLUSION_DP
 import io.github.ninock.pocketlauncher.core.gestures.SwipeContext
 import io.github.ninock.pocketlauncher.core.gestures.SwipeOwner
 import io.github.ninock.pocketlauncher.core.gestures.downSwipeFires
 import io.github.ninock.pocketlauncher.core.gestures.resolveHomeSwipe
+import io.github.ninock.pocketlauncher.core.gestures.widgetMayKeepSwipe
 import io.github.ninock.pocketlauncher.core.home.Layer
 import io.github.ninock.pocketlauncher.drawer.DrawerLayer
 import io.github.ninock.pocketlauncher.home.drag.DragController
@@ -59,6 +63,9 @@ import io.github.ninock.pocketlauncher.home.menu.MenuLayer
 import io.github.ninock.pocketlauncher.home.search.SearchLayer
 import io.github.ninock.pocketlauncher.home.widget.WidgetPickerLayer
 import io.github.ninock.pocketlauncher.home.widget.WidgetResizeLayer
+import io.github.ninock.pocketlauncher.panel.PANEL_HOME_SHIFT
+import io.github.ninock.pocketlauncher.panel.PanelController
+import io.github.ninock.pocketlauncher.panel.PanelLayer
 import io.github.ninock.pocketlauncher.prefs.Prefs
 import io.github.ninock.pocketlauncher.prefs.SettingsStore
 import kotlinx.coroutines.flow.drop
@@ -76,7 +83,9 @@ const val HOME_ROOT_TAG = "home_root"
  * The root's gesture arbiter observes the Initial pass: the drag controller first (it owns the stream only from a long
  * press on), then the swipes (`:core`'s resolveHomeSwipe, spec §5.5): up opens the drawer, which follows the finger;
  * down opens the notifications or search, as set, once the finger has gone [downSwipeFires]'s distance; right on the
- * first page or from the left edge opens the panel; sideways otherwise stays with the pager. A swipe that starts on a
+ * first page or from the left edge pulls the left panel in, following the finger (spec §5.4; home fades and the
+ * wallpaper dims as it comes); sideways otherwise stays with the pager. The left edge is kept from the system's back
+ * gesture where Android allows it, while nothing is open over home. A swipe that starts on a
  * widget goes to the widget when its content scrolled, or can scroll for it (`:core`'s keepingScrolls and
  * swipeOwnerOverWidget: any vertical scroll keeps up and down swipes, sideways the way the finger moves): the root
  * then declines, and the widget takes the rest of the gesture, so the pager doesn't page on it either. A double tap on
@@ -102,6 +111,7 @@ fun HomeScreen(
         onRoleHeldChanged(it.resultCode == Activity.RESULT_OK || HomeRole.isHeld(context))
     }
     var heightPx by remember { mutableIntStateOf(1) }
+    var widthPx by remember { mutableIntStateOf(1) }
     val gesture = remember { IntArray(1) }
     // The swipe the arbiter claimed, how far down it has gone, and whether its action has run.
     val claimed = remember { arrayOfNulls<HomeSwipe>(1) }
@@ -124,6 +134,7 @@ fun HomeScreen(
             it.drag = DragController(scope, state, density, haptics, it, flight, lift)
         }
     }
+    val panel = remember(state, viewModel, controller, actions) { PanelController(state, viewModel, controller, actions, scope) }
 
     LaunchedEffect(drawerOpen) { if (drawerOpen) viewModel.onDrawerOpened() }
     LaunchedEffect(viewModel, snackbar, resources) {
@@ -134,8 +145,10 @@ fun HomeScreen(
         snapshotFlow { state.editMode }.drop(1).filter { !it }.collect { controller.onEditModeClosed() }
     }
     val appsLabel = stringResource(R.string.a11y_apps)
+    val panelLabel = stringResource(R.string.a11y_panel)
     val widgetTouch = viewModel.widgets.host.touch
     val leftEdgePx = with(density) { LEFT_EDGE_DP.dp.toPx() }
+    val exclusionPx = with(density) { LEFT_EDGE_EXCLUSION_DP.dp.toPx() }
     val doubleTap by viewModel.doubleTap.collectAsStateWithLifecycle()
     val serviceHint by viewModel.serviceHint.collectAsStateWithLifecycle()
 
@@ -143,17 +156,37 @@ fun HomeScreen(
         Box(
             Modifier
                 .fillMaxSize()
-                .onSizeChanged { heightPx = it.height.coerceAtLeast(1) }
-                .semantics {
-                    // The drawer without the swipe: a screen reader's way in.
-                    customActions = listOf(CustomAccessibilityAction(appsLabel) { actions.run(Action.OpenDrawer) })
+                .onSizeChanged {
+                    heightPx = it.height.coerceAtLeast(1)
+                    widthPx = it.width.coerceAtLeast(1)
                 }
+                .semantics {
+                    // The drawer and the panel without the swipes: a screen reader's ways in.
+                    customActions = listOf(
+                        CustomAccessibilityAction(appsLabel) { actions.run(Action.OpenDrawer) },
+                        CustomAccessibilityAction(panelLabel) { actions.run(Action.OpenPanel) },
+                    )
+                }
+                // The left edge's swipe opens the panel: keep the system's back gesture off a stretch of it (Android
+                // allows 200 dp per edge), while nothing is open over home.
+                .then(
+                    if (state.layers.top == null) {
+                        Modifier.systemGestureExclusion { coordinates ->
+                            val middle = coordinates.size.height / 2f
+                            Rect(0f, middle - exclusionPx / 2f, leftEdgePx, middle + exclusionPx / 2f)
+                        }
+                    } else {
+                        Modifier
+                    },
+                )
                 // First the drag controller: from a long press on it owns the stream, so nothing below sees a drag.
                 .dragInput(controller.drag)
                 .homeGestures(
                     onClaim = { direction, start ->
-                        // A widget that scrolls that way keeps the gesture.
-                        if (widgetTouch.owner(direction) == SwipeOwner.WIDGET) {
+                        val fromLeftEdge = start.x <= leftEdgePx
+                        val panelAvailable = actions.supports(Action.OpenPanel)
+                        // A widget that scrolls that way keeps the gesture; not the left edge's swipe right (the panel's).
+                        if (widgetMayKeepSwipe(direction, fromLeftEdge, panelAvailable) && widgetTouch.owner(direction) == SwipeOwner.WIDGET) {
                             widgetTouch.handOver()
                             return@homeGestures false
                         }
@@ -164,8 +197,8 @@ fun HomeScreen(
                                 layerOpen = state.layers.top != null,
                                 dragging = controller.drag.ownsPointer,
                                 onFirstPage = controller.pager?.canScrollBackward == false,
-                                fromLeftEdge = start.x <= leftEdgePx,
-                                panelAvailable = actions.supports(Action.OpenPanel),
+                                fromLeftEdge = fromLeftEdge,
+                                panelAvailable = panelAvailable,
                             ),
                         )
                         if (swipe == HomeSwipe.NONE) return@homeGestures false
@@ -173,12 +206,13 @@ fun HomeScreen(
                         gesture[0] = state.beginDrag()
                         travel[0] = 0f
                         fired[0] = false
-                        if (swipe == HomeSwipe.PANEL) actions.run(Action.OpenPanel)
                         true
                     },
                     onDrag = { delta ->
                         when (val swipe = claimed[0]) {
                             HomeSwipe.DRAWER -> state.dragDrawerBy(-delta.y / heightPx, gesture[0])
+                            // The panel follows the finger in from the left.
+                            HomeSwipe.PANEL -> state.dragPanelBy(delta.x / widthPx, gesture[0])
                             HomeSwipe.NOTIFICATIONS, HomeSwipe.SEARCH -> {
                                 travel[0] += delta.y
                                 if (!fired[0] && downSwipeFires(travel[0], touchSlop) && state.isCurrent(gesture[0])) {
@@ -189,11 +223,17 @@ fun HomeScreen(
                             else -> Unit
                         }
                     },
-                    onRelease = { if (claimed[0] == HomeSwipe.DRAWER) state.settleDrawer(-it.y / heightPx, gesture[0]) },
+                    onRelease = {
+                        when (claimed[0]) {
+                            HomeSwipe.DRAWER -> state.settleDrawer(-it.y / heightPx, gesture[0])
+                            HomeSwipe.PANEL -> state.settlePanel(it.x / widthPx, gesture[0])
+                            else -> Unit
+                        }
+                    },
                     onStart = widgetTouch::onGestureStart,
                 ),
         ) {
-            // The home content fades out as the drawer rises.
+            // The home content fades out as the drawer rises, or as the panel comes in (giving way to the right).
             HomeWorkspace(
                 // Nothing is laid out until the real settings are in, so the first page shown is the default page.
                 model = model.takeIf { look != null },
@@ -203,8 +243,14 @@ fun HomeScreen(
                 onGridArea = viewModel::onGridArea,
                 onLaunchFailed = { viewModel.say(R.string.launch_failed) },
                 doubleTapLocks = doubleTap == DoubleTapAction.LOCK_SCREEN,
-                modifier = Modifier.graphicsLayer { alpha = 1f - state.drawerProgress },
+                modifier = Modifier.graphicsLayer {
+                    val panelIn = state.panelProgress
+                    alpha = (1f - state.drawerProgress) * (1f - panelIn)
+                    translationX = panelIn * PANEL_HOME_SHIFT * size.width
+                },
             )
+            // A layer of its own over home, never a page of the pager; below the drawer and everything opened over it.
+            PanelLayer(state, panel, widgetTouch)
             DrawerLayer(state, viewModel)
             FolderLayer(controller, model, iconSize = (look ?: HomeLook()).iconSizeDp.dp, showLabels = (look ?: HomeLook()).showLabels)
             WidgetPickerLayer(controller)

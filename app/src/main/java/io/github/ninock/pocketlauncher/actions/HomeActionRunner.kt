@@ -6,6 +6,7 @@ import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
 import android.graphics.Rect
+import android.net.Uri
 import android.os.Bundle
 import android.util.Log
 import android.view.View
@@ -13,8 +14,11 @@ import androidx.compose.ui.unit.IntRect
 import io.github.ninock.pocketlauncher.R
 import io.github.ninock.pocketlauncher.home.HomeState
 import io.github.ninock.pocketlauncher.home.HomeViewModel
+import io.github.ninock.pocketlauncher.news.PocketNews
+import io.github.ninock.pocketlauncher.panel.CalendarSource
 import io.github.ninock.pocketlauncher.search.PocketSearch
 import io.github.ninock.pocketlauncher.settings.SettingsActivity
+import io.github.ninock.pocketlauncher.system.PocketNotificationListener
 import io.github.ninock.pocketlauncher.system.SystemActions
 
 /**
@@ -33,7 +37,10 @@ class HomeActionRunner(
             true
         }
         is Action.OpenSearch -> openSearch(action.text)
-        Action.OpenPanel -> false // Milestone F
+        Action.OpenPanel -> {
+            state.openPanel()
+            true
+        }
         Action.OpenNotifications -> vm.openNotifications()
         Action.LockScreen -> vm.lockScreen()
         is Action.SearchWeb -> searchWeb(action.query)
@@ -61,11 +68,34 @@ class HomeActionRunner(
             state.openWidgetPicker()
             true
         }
+        is Action.OpenArticle -> start(PocketNews.articleIntent(action.packageName, action.articleId, action.link))
+        is Action.Share -> share(action)
+        is Action.OpenCalendarEvent -> start(CalendarSource.eventIntent(action.event))
+        is Action.OpenCalendar -> start(CalendarSource.calendarIntent(action.at))
+        Action.OpenNotificationAccess -> start(PocketNotificationListener.settingsIntent())
+        Action.OpenLauncherAppInfo -> start(
+            Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", context.packageName, null))
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+        )
+        Action.OpenMediaSession -> {
+            // The session's own activity, else its app; worked out on the media thread.
+            vm.panel.media.open { packageName ->
+                view.post {
+                    val launch = context.packageManager.getLaunchIntentForPackage(packageName)?.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                    if (launch == null || !start(launch)) vm.say(R.string.launch_failed)
+                }
+            }
+            true
+        }
     }
 
-    override fun supports(action: Action): Boolean = when (action) {
-        Action.OpenPanel -> false
-        else -> true
+    /** The system's share sheet for [action]'s text (a chooser, so the user picks the app every time). */
+    private fun share(action: Action.Share): Boolean {
+        val send = Intent(Intent.ACTION_SEND)
+            .setType("text/plain")
+            .putExtra(Intent.EXTRA_TEXT, action.text)
+            .apply { action.subject?.let { putExtra(Intent.EXTRA_SUBJECT, it) } }
+        return start(Intent.createChooser(send, null).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
     }
 
     /**

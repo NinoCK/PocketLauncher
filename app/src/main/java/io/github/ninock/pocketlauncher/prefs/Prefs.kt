@@ -16,6 +16,7 @@ import io.github.ninock.pocketlauncher.core.gestures.DoubleTapAction
 import io.github.ninock.pocketlauncher.core.gestures.SwipeDownAction
 import io.github.ninock.pocketlauncher.core.layout.AUTO
 import io.github.ninock.pocketlauncher.core.layout.GridLimits
+import io.github.ninock.pocketlauncher.core.panel.PanelTab
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -146,6 +147,21 @@ object Prefs {
      * It shows once; later a short message names the setting instead.
      */
     val ServiceHintShown = BoolSetting("service_hint_shown", false)
+
+    /**
+     * What the left panel shows (spec §5.4): its cards, PocketNews's headlines, or both as tabs (the default). The News
+     * modes can be chosen only while PocketNews works; Both shows the cards alone while PocketNews isn't installed.
+     */
+    val PanelMode = enumSetting("panel_mode", io.github.ninock.pocketlauncher.core.panel.PanelMode.BOTH)
+
+    /** Internal: the panel tab last shown in Both mode; the panel opens on it again. */
+    val PanelLastTab = enumSetting("panel_last_tab", PanelTab.CARDS)
+
+    /**
+     * Internal: the panel's built-in cards (media and calendar) were added to a new panel, once; one the user removed
+     * later stays removed (Add card brings it back).
+     */
+    val PanelCardsSeeded = BoolSetting("panel_cards_seeded", false)
 }
 
 class SettingsStore(private val dataStore: DataStore<Preferences>) {

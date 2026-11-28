@@ -207,6 +207,31 @@
 
     <string name="settings_section_panel">Panel</string>
     <string name="settings_section_panel_summary">Cards and news to the left of home</string>
+    <string name="settings_panel_mode">Show in the panel</string>
+    <string name="settings_panel_mode_summary">Cards, PocketNews’s headlines, or both as tabs</string>
+    <string name="settings_panel_mode_cards">Cards only</string>
+    <string name="settings_panel_mode_cards_summary">Media, calendar and widget cards</string>
+    <string name="settings_panel_mode_news">News only</string>
+    <string name="settings_panel_mode_news_summary">PocketNews’s headlines</string>
+    <string name="settings_panel_mode_both">Cards and news</string>
+    <string name="settings_panel_mode_both_summary">Both, as two tabs</string>
+    <string name="settings_panel_install_pocketnews">Install PocketNews</string>
+    <string name="settings_panel_update_pocketnews">Update PocketNews</string>
+    <string name="settings_panel_reinstall_launcher">Reinstall PocketLauncher to connect to PocketNews</string>
+    <string name="settings_panel_checking">Checking PocketNews…</string>
+    <string name="settings_pocketnews">PocketNews</string>
+    <string name="settings_pocketnews_summary">The app the News tab’s headlines come from</string>
+    <string name="settings_pocketnews_ready">Connected</string>
+    <string name="settings_pocketnews_ready_debug">Connected (debug build)</string>
+    <string name="settings_pocketnews_missing">Not installed</string>
+    <string name="settings_pocketnews_too_old">Too old: update PocketNews</string>
+    <string name="settings_pocketnews_no_permission">Reinstall PocketLauncher to connect to PocketNews</string>
+    <string name="settings_pocketnews_checking">Checking…</string>
+    <string name="settings_group_panel_cards">Cards</string>
+    <string name="settings_notification_access">Notification access</string>
+    <string name="settings_notification_access_summary">Lets the media card show and control what’s playing. PocketLauncher reads no notifications.</string>
+    <string name="settings_calendar_access">Calendar access</string>
+    <string name="settings_calendar_access_summary">Lets the calendar card show your next events</string>
 
     <string name="settings_section_look">Icons &amp; look</string>
     <string name="settings_section_look_summary">Theme and colours</string>
@@ -266,4 +291,73 @@
     <string name="settings_source_code_url" translatable="false">github.com/NinoCK/PocketLauncher</string>
     <string name="license_mit">MIT License</string>
     <string name="license_apache_2_0" translatable="false">Apache License 2.0</string>
+    <!-- The left panel (spec 5.4) -->
+    <string name="a11y_panel">Panel</string>
+    <string name="notification_listener_label">PocketLauncher media card</string>
+    <string name="panel_tab_cards">Cards</string>
+    <string name="panel_tab_news">News</string>
+    <string name="panel_card_media">Media</string>
+    <string name="panel_card_calendar">Calendar</string>
+    <string name="panel_card_widget">Widget</string>
+    <string name="panel_add_card">Add card</string>
+    <string name="panel_card_removed">Card removed</string>
+    <string name="panel_action_failed">That couldn’t be opened</string>
+    <string name="panel_cards_unavailable">The cards can’t be shown right now</string>
+    <string name="panel_media_access_text">Allow notification access to see and control what’s playing. PocketLauncher reads no notifications.</string>
+    <string name="panel_media_access_button">Allow access</string>
+    <string name="panel_media_idle">Nothing playing</string>
+    <string name="panel_media_open">Open the player</string>
+    <string name="panel_media_unknown_title">Playing</string>
+    <string name="panel_media_previous">Previous</string>
+    <string name="panel_media_next">Next</string>
+    <string name="panel_media_play">Play</string>
+    <string name="panel_media_pause">Pause</string>
+    <string name="panel_calendar_open">Open the calendar</string>
+    <string name="panel_calendar_access_text">Allow calendar access to see your next events here.</string>
+    <string name="panel_calendar_access_button">Allow calendar access</string>
+    <string name="panel_calendar_access_settings">Open App info</string>
+    <string name="panel_calendar_empty">Nothing in the next 7 days</string>
+    <string name="panel_calendar_today">Today</string>
+    <string name="panel_calendar_tomorrow">Tomorrow</string>
+    <string name="panel_calendar_all_day">All day</string>
+    <string name="panel_calendar_no_title">(No title)</string>
+    <string name="a11y_card_options">Card options</string>
+    <string name="a11y_card_move_up">Move up</string>
+    <string name="a11y_card_move_down">Move down</string>
+    <string name="a11y_card_height">Card height. Drag to resize.</string>
+    <string name="a11y_card_taller">Make taller</string>
+    <string name="a11y_card_shorter">Make shorter</string>
+    <string name="a11y_headline_options">Headline options</string>
+
+    <!-- The panel's News tab (spec 5.4, 6.9) -->
+    <string name="news_topic_all">All</string>
+    <string name="news_open">Open</string>
+    <string name="news_save">Save for later</string>
+    <string name="news_share">Share</string>
+    <string name="news_saved">Saved for later in PocketNews</string>
+    <string name="news_save_failed">Couldn’t save it</string>
+    <string name="news_open_failed">PocketNews couldn’t open the story</string>
+    <string name="news_share_failed">No app can share this</string>
+    <string name="news_up_to_date">Headlines are up to date</string>
+    <string name="news_missing_title">PocketNews isn’t installed</string>
+    <string name="news_missing_text">Install PocketNews to see its headlines here.</string>
+    <string name="news_too_old_title">Update PocketNews</string>
+    <string name="news_too_old_text">This version of PocketNews can’t share its headlines. Update PocketNews to see them here.</string>
+    <string name="news_no_permission_title">Reinstall PocketLauncher to connect to PocketNews</string>
+    <string name="news_no_permission_text">PocketNews was installed after PocketLauncher, so Android hasn’t let PocketLauncher read its headlines yet. Reinstall or update PocketLauncher to connect.</string>
+    <string name="news_empty_title">No headlines yet</string>
+    <string name="news_empty_text">Pull down to refresh, or open PocketNews.</string>
+    <string name="news_just_now">Now</string>
+    <plurals name="news_minutes_ago">
+        <item quantity="one">%d min</item>
+        <item quantity="other">%d min</item>
+    </plurals>
+    <plurals name="news_hours_ago">
+        <item quantity="one">%d h</item>
+        <item quantity="other">%d h</item>
+    </plurals>
+    <plurals name="news_days_ago">
+        <item quantity="one">%d d</item>
+        <item quantity="other">%d d</item>
+    </plurals>
 </resources>

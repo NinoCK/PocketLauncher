@@ -23,9 +23,9 @@ class SettingsCatalogTest {
         }
     }
 
-    @Test fun sectionsWithoutRows_stayOffTheRoot_untilTheirMilestones() {
+    @Test fun everySection_hasRows_andShowsOnTheRoot() {
         val hidden = catalog.sections.filterNot { it.isShown }.map { it.section }.toSet()
-        assertEquals(setOf(SettingsSection.PANEL), hidden)
+        assertEquals(emptySet<SettingsSection>(), hidden)
     }
 
     @Test fun rowIds_areUniqueAcrossTheCatalogue() {
@@ -56,7 +56,15 @@ class SettingsCatalogTest {
 
     @Test fun everyUserSetting_hasARow() {
         // Label overrides are edited in place, from an app's long-press menu.
-        val internal = setOf(Prefs.HomeRoleAsked.key, Prefs.UsageHintShown.key, Prefs.AppLabels.key, Prefs.ServiceHintShown.key)
+        val internal = setOf(
+            Prefs.HomeRoleAsked.key,
+            Prefs.UsageHintShown.key,
+            Prefs.AppLabels.key,
+            Prefs.ServiceHintShown.key,
+            // The panel remembers its last tab, and that its built-in cards were added once.
+            Prefs.PanelLastTab.key,
+            Prefs.PanelCardsSeeded.key,
+        )
         val shown = catalog.sections.flatMap { it.rows }.flatMap { row ->
             when (row) {
                 is SwitchRow -> listOf(row.setting.key)
@@ -84,8 +92,12 @@ class SettingsCatalogTest {
         assertTrue("swipe down", "swipe_down" in rows("swipe down"))
         assertTrue("double tap", "double_tap" in rows("double tap"))
         assertTrue("the accessibility service", "accessibility_service" in rows("accessibility"))
-        // Sections without rows, and rows unavailable here (wallpaper colours needs API 31), are not found.
-        assertTrue(rows("panel").none { it == "PANEL" })
+        assertTrue("the panel section", "PANEL" in rows("panel"))
+        assertTrue("the panel mode, by its summary", "panel_mode" in rows("headlines"))
+        assertTrue("PocketNews's state", "pocketnews_state" in rows("pocketnews"))
+        assertTrue("notification access", "notification_access" in rows("notification"))
+        assertTrue("calendar access", "calendar_access" in rows("calendar"))
+        // Rows unavailable here (wallpaper colours needs API 31) are not found.
         assertFalse("dynamic_color" in rows("wallpaper"))
     }
 

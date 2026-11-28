@@ -48,9 +48,9 @@ sealed interface PickerTarget {
 data class WidgetResize(val itemId: String, val pageId: String)
 
 /**
- * The one holder of home-screen UI state: which layers are open (drawer, menu, folder, edit mode, the widget picker,
- * a widget's resize frame and the built-in search), how far the drawer, the picker and search are up, and requests to
- * change the home page. Every drag, settle, open, close or HOME cancels the running drawer animation first, so the
+ * The one holder of home-screen UI state: which layers are open (drawer, the left panel, menu, folder, edit mode, the
+ * widget picker, a widget's resize frame and the built-in search), how far the drawer, the panel, the picker and
+ * search are in, and requests to change the home page. Every drag, settle, open, close or HOME cancels the running drawer animation first, so the
  * last request always wins. The current page itself lives in the pager, so paging never recomposes this holder's
  * readers.
  */
@@ -208,6 +208,40 @@ class HomeState(
         if (Layer.WIDGET_RESIZE in layers.layers) layers = layers.close(Layer.WIDGET_RESIZE)
     }
 
+    private val panel = SheetProgress(Layer.PANEL)
+
+    /**
+     * How far the left panel is in (spec §5.4): 0 = closed, 1 = open. It is a layer with its own progress, never a page
+     * of the pager; [Layer.PANEL] is in [layers] exactly while this is above 0. Read it while drawing.
+     */
+    val panelProgress: Float get() = panel.progress
+
+    /** True while the panel is in the stack: shown, or sliding in or out. Snapshot state. */
+    val panelShown: Boolean get() = Layer.PANEL in layers.layers
+
+    /** Opens the panel, sliding in from the left; a menu, a folder or a widget's resize frame closes first. */
+    fun openPanel() {
+        closeForSearch()
+        panel.animateTo(1f, 0f)
+    }
+
+    fun closePanel(animate: Boolean = true) {
+        if (animate) panel.animateTo(0f, 0f) else panel.snapClosed()
+    }
+
+    /**
+     * The panel follows a swipe: [deltaFraction] of the window's width, right positive. A [gesture] (from [beginDrag])
+     * that began before the last Back or HOME can no longer move it.
+     */
+    fun dragPanelBy(deltaFraction: Float, gesture: Int = generation) {
+        if (gesture == generation) panel.dragBy(deltaFraction)
+    }
+
+    /** Ends a panel swipe: open if past halfway or flung right, closed if flung left. Velocity in widths per second. */
+    fun settlePanel(velocityFractionPerSec: Float, gesture: Int = generation) {
+        if (gesture == generation) panel.settle(velocityFractionPerSec)
+    }
+
     private val search = SheetProgress(Layer.SEARCH)
 
     /** How far the built-in search layer is in: 0 = closed, 1 = open. Read it while drawing. */
@@ -295,6 +329,7 @@ class HomeState(
                 resize = null
                 layers = LayerStack()
                 snapClosed()
+                panel.snapClosed()
                 picker.snapClosed()
                 snapSearchClosed()
                 goToPage(defaultPage, animate = false)
@@ -305,6 +340,7 @@ class HomeState(
     private fun closeTop() {
         when (layers.top) {
             Layer.DRAWER -> closeDrawer()
+            Layer.PANEL -> closePanel()
             Layer.MENU -> closeMenu()
             Layer.FOLDER -> closeFolder()
             Layer.WIDGET_PICKER -> closeWidgetPicker()

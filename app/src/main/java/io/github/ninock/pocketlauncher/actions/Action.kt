@@ -3,6 +3,7 @@ package io.github.ninock.pocketlauncher.actions
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.unit.IntRect
 import io.github.ninock.pocketlauncher.core.apps.AppKey
+import io.github.ninock.pocketlauncher.core.panel.UpcomingEvent
 
 /**
  * Everything a gesture, button, menu item or card can do (spec §6.2). Home, the drawer and later the gestures,
@@ -20,7 +21,10 @@ sealed interface Action {
      */
     data class OpenSearch(val text: String? = null) : Action
 
-    /** The left panel (Milestone F). */
+    /**
+     * Opens the left panel (spec §5.4), sliding in. Home's swipe right on the first page, or from the left edge, doesn't
+     * run this: the panel follows that finger itself; this is for everything else (a screen reader's action, say).
+     */
     data object OpenPanel : Action
 
     /** The notification shade: the status bar's expand, else the accessibility service, else the hint to turn it on. */
@@ -70,6 +74,30 @@ sealed interface Action {
 
     /** The in-tree widget picker, adding to home (edit mode's Widgets button). */
     data object OpenWidgetPicker : Action
+
+    /**
+     * Opens headline [articleId] in the reader of the PocketNews build [packageName] (spec §6.9: an explicit
+     * `OPEN_ARTICLE` intent); [link] is the headline's own link, which PocketNews opens when the story left its cache.
+     */
+    data class OpenArticle(val packageName: String, val articleId: String, val link: String) : Action
+
+    /** Shares [text] (a headline's link) through the system's share sheet, with [subject] (its title) when given. */
+    data class Share(val text: String, val subject: String? = null) : Action
+
+    /** Opens [event] in the calendar app, at the instance the calendar card shows. */
+    data class OpenCalendarEvent(val event: UpcomingEvent) : Action
+
+    /** Opens the calendar app at [at] (epoch ms). */
+    data class OpenCalendar(val at: Long) : Action
+
+    /** The system's notification access settings, where the media card's access is given. */
+    data object OpenNotificationAccess : Action
+
+    /** The launcher's own App info screen, where a permission refused for good can still be given. */
+    data object OpenLauncherAppInfo : Action
+
+    /** Opens what the media card shows: its session's own activity, else its app. */
+    data object OpenMediaSession : Action
 }
 
 /** The sections of the settings screen (spec §5.7), for [Action.OpenSettings]. */

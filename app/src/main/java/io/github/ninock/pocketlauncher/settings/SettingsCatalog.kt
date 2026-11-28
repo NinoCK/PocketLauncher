@@ -1,7 +1,11 @@
 package io.github.ninock.pocketlauncher.settings
 
+import android.Manifest
 import android.content.Intent
+import android.content.pm.PackageManager
+import android.net.Uri
 import android.os.Build
+import android.provider.Settings
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.res.stringResource
@@ -13,19 +17,26 @@ import io.github.ninock.pocketlauncher.actions.SettingsSection
 import io.github.ninock.pocketlauncher.core.gestures.DoubleTapAction
 import io.github.ninock.pocketlauncher.core.gestures.SwipeDownAction
 import io.github.ninock.pocketlauncher.core.layout.GridLimits
+import io.github.ninock.pocketlauncher.core.news.FeedContract
+import io.github.ninock.pocketlauncher.core.panel.FeedStatus
+import io.github.ninock.pocketlauncher.core.panel.ModeBlock
+import io.github.ninock.pocketlauncher.core.panel.PanelMode
+import io.github.ninock.pocketlauncher.core.panel.panelModeChoices
+import io.github.ninock.pocketlauncher.news.FeedCheck
+import io.github.ninock.pocketlauncher.news.PocketNews
 import io.github.ninock.pocketlauncher.core.settings.IntScale
 import io.github.ninock.pocketlauncher.prefs.Prefs
 import io.github.ninock.pocketlauncher.prefs.SearchProvider
 import io.github.ninock.pocketlauncher.prefs.ThemeMode
 import io.github.ninock.pocketlauncher.search.PocketSearch
+import io.github.ninock.pocketlauncher.system.PocketNotificationListener
 import io.github.ninock.pocketlauncher.system.SystemActions
 
 /**
  * Every settings section, row and page, declared once (spec §5.7). The root list, each section's screen, the search
  * and `Action.OpenSettings(section)` all read from here:
  * - a new setting is a `Prefs` entry plus one row entry in its section's groups;
- * - a section appears on the root as soon as it has an available row, so Panel, Gestures and Hidden apps stay out
- *   until their milestones give them rows;
+ * - a section appears on the root as soon as it has an available row (every section has rows now);
  * - a sub-screen is a [PageSpec] in [pages] plus a [NavRow] pointing at it.
  */
 object SettingsCatalog {
@@ -228,12 +239,63 @@ object SettingsCatalog {
         ),
     )
 
-    /** Milestone F gives the panel its mode and cards rows. */
+    /**
+     * The left panel (spec §5.4, §5.7): what it shows (the News modes can be chosen only while PocketNews works, and
+     * say what is missing otherwise), PocketNews's state, and the access its media and calendar cards need. All of it
+     * is checked again on every resume.
+     */
     private val panel = SectionSpec(
         section = SettingsSection.PANEL,
         title = R.string.settings_section_panel,
         summary = R.string.settings_section_panel_summary,
-        groups = emptyList(),
+        groups = listOf(
+            RowGroup(
+                null,
+                listOf(
+                    ChoiceRow(
+                        id = "panel_mode",
+                        title = R.string.settings_panel_mode,
+                        summary = R.string.settings_panel_mode_summary,
+                        setting = Prefs.PanelMode,
+                        options = { panelModeOptions() },
+                    ),
+                    InfoRow(
+                        id = "pocketnews_state",
+                        title = R.string.settings_pocketnews,
+                        summary = R.string.settings_pocketnews_summary,
+                        value = { pocketNewsState() },
+                    ),
+                ),
+            ),
+            RowGroup(
+                R.string.settings_group_panel_cards,
+                listOf(
+                    NavRow(
+                        id = "notification_access",
+                        title = R.string.settings_notification_access,
+                        summary = R.string.settings_notification_access_summary,
+                        target = SettingsTarget.External { _, _ -> PocketNotificationListener.settingsIntent() },
+                        state = { allowedState(rememberResumedCheck<Boolean?>(null) { graph -> PocketNotificationListener.accessGranted(graph.app) }) },
+                    ),
+                    NavRow(
+                        id = "calendar_access",
+                        title = R.string.settings_calendar_access,
+                        summary = R.string.settings_calendar_access_summary,
+                        // Asked for from the calendar card; here, the launcher's App info, where it can be given or taken back.
+                        target = SettingsTarget.External { context, _ ->
+                            Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", context.packageName, null))
+                        },
+                        state = {
+                            allowedState(
+                                rememberResumedCheck<Boolean?>(null) { graph ->
+                                    graph.app.checkSelfPermission(Manifest.permission.READ_CALENDAR) == PackageManager.PERMISSION_GRANTED
+                                },
+                            )
+                        },
+                    ),
+                ),
+            ),
+        ),
     )
 
     private val iconsAndLook = SectionSpec(
@@ -469,6 +531,49 @@ private fun usageAccessState(): String? {
         false -> stringResource(R.string.settings_state_not_allowed)
         null -> null
     }
+}
+
+/** The panel-mode options: Cards always; News and Both only while PocketNews works, saying what is missing otherwise. */
+@Composable
+private fun panelModeOptions(): List<ChoiceOption<PanelMode>> {
+    val feed = rememberResumedCheck<FeedCheck?>(null) { graph -> PocketNews.check(graph.app) }
+    val blocks = mapOf(
+        ModeBlock.INSTALL_POCKETNEWS to stringResource(R.string.settings_panel_install_pocketnews),
+        ModeBlock.UPDATE_POCKETNEWS to stringResource(R.string.settings_panel_update_pocketnews),
+        ModeBlock.REINSTALL_LAUNCHER to stringResource(R.string.settings_panel_reinstall_launcher),
+        ModeBlock.CHECKING to stringResource(R.string.settings_panel_checking),
+    )
+    val labels = mapOf(
+        PanelMode.CARDS to (stringResource(R.string.settings_panel_mode_cards) to stringResource(R.string.settings_panel_mode_cards_summary)),
+        PanelMode.NEWS to (stringResource(R.string.settings_panel_mode_news) to stringResource(R.string.settings_panel_mode_news_summary)),
+        PanelMode.BOTH to (stringResource(R.string.settings_panel_mode_both) to stringResource(R.string.settings_panel_mode_both_summary)),
+    )
+    return panelModeChoices(feed?.status).map { choice ->
+        val (label, summary) = labels.getValue(choice.mode)
+        ChoiceOption(choice.mode, label, summary, enabled = choice.enabled, disabledReason = choice.blockedBy?.let(blocks::getValue))
+    }
+}
+
+/** PocketNews as the News tab sees it: connected, missing, too old, or not letting the launcher in. */
+@Composable
+private fun pocketNewsState(): String {
+    val feed = rememberResumedCheck<FeedCheck?>(null) { graph -> PocketNews.check(graph.app) }
+    return when (feed?.status) {
+        null -> stringResource(R.string.settings_pocketnews_checking)
+        FeedStatus.READY -> stringResource(
+            if (feed.packageName == FeedContract.DEBUG_PACKAGE) R.string.settings_pocketnews_ready_debug else R.string.settings_pocketnews_ready,
+        )
+        FeedStatus.MISSING -> stringResource(R.string.settings_pocketnews_missing)
+        FeedStatus.TOO_OLD -> stringResource(R.string.settings_pocketnews_too_old)
+        FeedStatus.NO_PERMISSION -> stringResource(R.string.settings_pocketnews_no_permission)
+    }
+}
+
+@Composable
+private fun allowedState(allowed: Boolean?): String? = when (allowed) {
+    true -> stringResource(R.string.settings_state_allowed)
+    false -> stringResource(R.string.settings_state_not_allowed)
+    null -> null
 }
 
 @Composable

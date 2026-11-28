@@ -60,8 +60,11 @@ class HomeActivity : ComponentActivity(), WidgetScreens {
 
     /** The wallpaper supports dark text (API 31+ colour hints): dark bar icons and dark home labels. */
     private var wallpaperDarkText by mutableStateOf(false)
-    /** Non-null while the opaque drawer covers the wallpaper: dark icons (true) for a light theme, light for dark. */
-    private var drawerDarkIcons: Boolean? = null
+    /**
+     * Non-null while an opaque surface (the drawer, or the left panel) covers the wallpaper: dark icons (true) for a
+     * light theme, light for dark.
+     */
+    private var surfaceDarkIcons: Boolean? = null
 
     private var stoppedSinceResume = false
     private var focusGainedAt: Long? = null
@@ -127,10 +130,10 @@ class HomeActivity : ComponentActivity(), WidgetScreens {
             PocketLauncherTheme(darkTheme = theme.dark, dynamicColor = theme.dynamicColor) {
                 val state = rememberHomeState()
                 val darkTheme = theme.dark
-                // Changes only when the drawer crosses half open, not every frame.
-                val drawerCovers by remember(state) { derivedStateOf { state.drawerProgress > 0.5f } }
-                LaunchedEffect(drawerCovers, darkTheme) {
-                    drawerDarkIcons = if (drawerCovers) !darkTheme else null
+                // Changes only when the drawer or the panel crosses half open, not every frame.
+                val surfaceCovers by remember(state) { derivedStateOf { state.drawerProgress > 0.5f || state.panelProgress > 0.5f } }
+                LaunchedEffect(surfaceCovers, darkTheme) {
+                    surfaceDarkIcons = if (surfaceCovers) !darkTheme else null
                     updateStatusBarIcons()
                 }
                 // The window's one action runner, made here so hardware keys typed on home reach search through it.
@@ -176,7 +179,7 @@ class HomeActivity : ComponentActivity(), WidgetScreens {
 
     /** Status-bar and navigation-bar icons always share one appearance, so 3-button navigation stays readable. */
     private fun updateStatusBarIcons() {
-        val dark = drawerDarkIcons ?: wallpaperDarkText
+        val dark = surfaceDarkIcons ?: wallpaperDarkText
         WindowCompat.getInsetsController(window, window.decorView).apply {
             isAppearanceLightStatusBars = dark
             isAppearanceLightNavigationBars = dark
