@@ -110,6 +110,16 @@ class AppMatcherTest {
         assertEquals(MatchKind.PREFIX, matchLabel("  google   cal ", "Google Calendar")?.kind)
     }
 
+    @Test(timeout = 5_000)
+    fun aLongPastedQuery_againstALabelOfManyWords_staysQuick() {
+        // Initials backtrack across words; without remembering its failures this took 2^40 steps.
+        val label = List(40) { "a" }.joinToString(" ")
+        assertNull(matchLabel("a".repeat(39) + "b", label))
+        assertNull(matchLabel("a".repeat(5_000), label))
+        assertEquals("one letter from each of the 40 words", MatchKind.INITIALS, matchLabel("a".repeat(40), label)?.kind)
+        assertTrue(index(label, "Calendar").search("a".repeat(20_000)).isEmpty())
+    }
+
     @Test fun theLimit_keepsTheBest() {
         assertEquals(listOf("Calendar", "Calculator"), index("Pascal", "Calculator", "Calendar").search("cal", limit = 2).map { it.item })
     }

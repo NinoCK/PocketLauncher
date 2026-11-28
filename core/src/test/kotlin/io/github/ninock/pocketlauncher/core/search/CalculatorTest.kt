@@ -83,6 +83,30 @@ class CalculatorTest {
         assertNull("mixed with text", calculate("2+2 apples"))
     }
 
+    @Test fun nesting_isBoundedAtSixtyFourLevels() {
+        assertEquals(1.0, value("1*" + "(".repeat(MAX_NESTING) + "1" + ")".repeat(MAX_NESTING)))
+        assertNull(calculate("1*" + "(".repeat(MAX_NESTING + 1) + "1" + ")".repeat(MAX_NESTING + 1)))
+        assertEquals(6.0, value("1+" + "-".repeat(MAX_NESTING) + "5"))
+        assertNull(calculate("1+" + "-".repeat(MAX_NESTING + 1) + "5"))
+        assertNull(calculate("2" + "^2".repeat(MAX_NESTING + 1)))
+    }
+
+    @Test fun aPastedFlood_isNotAnExpression_andNeverOverflowsTheStack() {
+        // A few thousand open parentheses used to recurse once each.
+        assertNull(calculate("1+" + "(".repeat(5_000)))
+        assertNull(calculate("1+" + "-".repeat(50_000) + "1"))
+        assertNull(calculate("(".repeat(100_000) + "1" + ")".repeat(100_000)))
+    }
+
+    @Test fun tokens_areBoundedAtTwoHundredFiftySix() {
+        // "1" and 127 "+1"s: 255 tokens.
+        assertEquals(128.0, value("1" + "+1".repeat(127)))
+        // "-1" and 127 "+1"s: 256 tokens, the most there may be.
+        assertEquals(126.0, value("-1" + "+1".repeat(127)))
+        assertNull("257 tokens", calculate("1" + "+1".repeat(128)))
+        assertNull(calculate("1" + "+1".repeat(100_000)))
+    }
+
     @Test fun nonFiniteResults_giveNoResult() {
         assertNull(calculate("1/0"))
         assertNull(calculate("0/0"))

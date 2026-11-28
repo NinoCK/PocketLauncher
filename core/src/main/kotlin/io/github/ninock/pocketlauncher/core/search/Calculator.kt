@@ -26,6 +26,9 @@ data class Calculation(val value: Double, val decimalComma: Boolean) {
  * associative, binding tighter than a leading minus, so -2^2 is -4), parentheses, and `%`. A percentage added to or
  * taken from something is a share of it, as on a calculator: 200 + 10% is 220; anywhere else 10% is 0.1. Spaces are
  * ignored; there are no thousands separators.
+ *
+ * It is bounded, since anything can be pasted into search: more than [MAX_TOKENS] tokens, or more than [MAX_NESTING]
+ * levels of parentheses, signs and powers inside one another, isn't taken as an expression.
  */
 fun calculate(text: String): Calculation? {
     val tokens = tokenize(text) ?: return null
@@ -57,6 +60,8 @@ private sealed interface Token {
 private fun tokenize(text: String): List<Token>? {
     val out = ArrayList<Token>()
     var i = 0
+    // Too long to be a sum someone typed: stop before building it.
+    fun full() = out.size > MAX_TOKENS
     // Whether the token before could end an operand (a number, a closing parenthesis, a percent sign).
     fun afterOperand() = out.lastOrNull().let { it is Token.Number || it == Token.Close || it == Token.Percent }
     while (i < text.length) {
@@ -77,6 +82,7 @@ private fun tokenize(text: String): List<Token>? {
                 if (number.last() == '.' || number.last() == ',') return null
                 val value = number.replace(',', '.').toDoubleOrNull() ?: return null
                 out += Token.Number(value, separator == ',')
+                if (full()) return null
             }
             else -> {
                 val symbol = when (c) {
@@ -98,6 +104,7 @@ private fun tokenize(text: String): List<Token>? {
                     c == '%' -> out += Token.Percent
                     else -> return null
                 }
+                if (full()) return null
                 i++
             }
         }
@@ -112,6 +119,9 @@ private class Value(val value: Double, val percentage: Boolean = false)
 
 private class Parser(private val tokens: List<Token>) {
     private var at = 0
+
+    // How many unary() calls are running, one inside another: one per level of parentheses, signs and powers.
+    private var depth = 0
 
     fun atEnd() = at == tokens.size
 
@@ -146,13 +156,20 @@ private class Parser(private val tokens: List<Token>) {
     }
 
     private fun unary(): Value {
-        val op = peek() as? Token.Op
-        if (op != null && (op.symbol == '-' || op.symbol == '+')) {
-            at++
-            val inner = unary()
-            return Value(if (op.symbol == '-') -inner.value else inner.value)
+        // The outermost level, plus at most MAX_NESTING inside it.
+        if (depth > MAX_NESTING) throw ParseError()
+        depth++
+        try {
+            val op = peek() as? Token.Op
+            if (op != null && (op.symbol == '-' || op.symbol == '+')) {
+                at++
+                val inner = unary()
+                return Value(if (op.symbol == '-') -inner.value else inner.value)
+            }
+            return power()
+        } finally {
+            depth--
         }
-        return power()
     }
 
     private fun power(): Value {
@@ -182,3 +199,9 @@ private class Parser(private val tokens: List<Token>) {
 }
 
 private const val SIGNIFICANT_DIGITS = 12
+
+/** The most tokens (numbers, operators, parentheses) an expression may have. */
+const val MAX_TOKENS = 256
+
+/** The most levels of parentheses, signs and powers an expression may nest. */
+const val MAX_NESTING = 64

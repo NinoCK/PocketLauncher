@@ -199,13 +199,22 @@ internal class FoldedLabel(val original: String) {
         return LabelMatch(MatchKind.SUBSTRING, ranges)
     }
 
-    /** The query, without its spaces, as runs taken from the starts of successive words (skipping words allowed). */
+    /**
+     * The query, without its spaces, as runs taken from the starts of successive words (skipping words allowed). The
+     * search remembers where it already failed, so a long pasted query against a label of many words stays quick, and
+     * it recurses at most once per word of the label.
+     */
     private fun initials(q: Query): LabelMatch? {
         val compact = q.compact
         if (compact.length < 2 || words.size < 2) return null
+        // More letters than the label's words hold can't be taken from them.
+        if (compact.length > words.sumOf { it.last - it.first + 1 }) return null
         val pieces = ArrayList<IntRange>()
+        val failed = HashSet<Long>()
         fun from(queryAt: Int, wordAt: Int): Boolean {
             if (queryAt == compact.length) return pieces.size >= 2
+            val state = queryAt.toLong() shl 32 or wordAt.toLong()
+            if (state in failed) return false
             for (k in wordAt until words.size) {
                 val word = words[k]
                 var length = minOf(word.last - word.first + 1, compact.length - queryAt)
@@ -219,6 +228,7 @@ internal class FoldedLabel(val original: String) {
                     length--
                 }
             }
+            failed += state
             return false
         }
         return if (from(0, 0)) LabelMatch(MatchKind.INITIALS, pieces.toList()) else null
