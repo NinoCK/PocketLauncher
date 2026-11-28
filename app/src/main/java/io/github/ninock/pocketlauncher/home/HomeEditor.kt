@@ -7,13 +7,16 @@ import io.github.ninock.pocketlauncher.core.apps.setHidden
 import io.github.ninock.pocketlauncher.core.apps.setLabelOverride
 import io.github.ninock.pocketlauncher.core.layout.HomeGeometry
 import io.github.ninock.pocketlauncher.core.layout.Layout
+import io.github.ninock.pocketlauncher.core.panel.PanelCard
 import io.github.ninock.pocketlauncher.core.panel.panelWidgetIds
+import io.github.ninock.pocketlauncher.core.panel.panelWidgetIdsRemoved
 import io.github.ninock.pocketlauncher.core.shortcuts.pinChanges
 import io.github.ninock.pocketlauncher.core.shortcuts.settlePinChanges
 import io.github.ninock.pocketlauncher.core.widgets.widgetIds
 import io.github.ninock.pocketlauncher.core.widgets.widgetIdsRemoved
 import io.github.ninock.pocketlauncher.data.EditResult
 import io.github.ninock.pocketlauncher.data.LayoutRepository
+import io.github.ninock.pocketlauncher.data.PanelEditResult
 import io.github.ninock.pocketlauncher.prefs.Prefs
 import io.github.ninock.pocketlauncher.prefs.SettingsStore
 import io.github.ninock.pocketlauncher.widgets.WidgetIdReleaser
@@ -27,10 +30,11 @@ import java.util.concurrent.ConcurrentHashMap
 
 /**
  * Every change the home screen makes: layout edits (drops, menu actions, folders, edit mode, accessibility moves, pin
- * requests, a reset), hiding apps and renaming them in the drawer. Layout edits go through the single writer, written
- * once, and report an [EditResult] the caller shows when it is refused. After each saved edit the launcher's pinned
- * shortcuts are kept in step with the shortcut items it added or removed (spec §6.4), and the widget ids of widgets it
- * removed are freed once nothing shows them ([widgets]; spec §6.6).
+ * requests, a reset), the left panel's cards ([editPanel]), hiding apps and renaming them in the drawer. Layout and
+ * panel edits go through the single writer, written once, and report a result the caller shows when it is refused.
+ * After each saved edit the launcher's pinned shortcuts are kept in step with the shortcut items it added or removed
+ * (spec §6.4), and the widget ids of widgets it removed (from home or from a panel card) are freed once nothing shows
+ * them ([widgets]; spec §6.6), or, for a removal offered with Undo, once the offer is decided.
  */
 class HomeEditor(
     private val layout: LayoutRepository,
@@ -73,12 +77,36 @@ class HomeEditor(
      * item of the stored layout (an Undo may have put one back) nor a panel card. When the panel's cards can't be
      * read, nothing is freed here; the next start's orphan sweep frees them.
      */
-    suspend fun releaseWidgets(before: Layout, after: Layout) {
-        val gone = widgetIdsRemoved(before, after)
+    suspend fun releaseWidgets(before: Layout, after: Layout) = releaseIds(widgetIdsRemoved(before, after), fallback = after)
+
+    /**
+     * Applies [transform] to the left panel's cards through the single writer. A widget card it removed has its id
+     * freed at once, unless [undoable]: then the id stays bound (and the orphan sweep spares it) until the caller
+     * calls [releasePanelWidgets] when the Undo offer lapses, exactly as [edit] does for home.
+     */
+    suspend fun editPanel(undoable: Boolean = false, transform: (List<PanelCard>) -> List<PanelCard>?): PanelEditResult {
+        val result = layout.editPanel(transform)
+        if (result is PanelEditResult.Saved) {
+            val gone = panelWidgetIdsRemoved(result.before, result.cards)
+            if (undoable) heldForUndo += gone else releaseIds(gone, fallback = null)
+        }
+        return result
+    }
+
+    /** Like [releaseWidgets], for a panel edit from [before] to [after]: frees the removed cards' ids nothing shows now. */
+    suspend fun releasePanelWidgets(before: List<PanelCard>, after: List<PanelCard>) =
+        releaseIds(panelWidgetIdsRemoved(before, after), fallback = null)
+
+    /**
+     * Frees [gone] (ids an edit removed, decided now: no longer held for Undo) less those a home item or a panel card
+     * still shows. Nothing is freed while the panel's cards can't be read. [fallback] is the layout to check when the
+     * stored one isn't known yet.
+     */
+    private suspend fun releaseIds(gone: Set<Int>, fallback: Layout?) {
         if (gone.isEmpty()) return
         heldForUndo -= gone
         val panel = layout.panelCards() ?: return
-        val stored = layout.layout.value ?: after
+        val stored = layout.layout.value ?: fallback ?: layout.awaitLoaded()
         widgets.release(gone - widgetIds(stored) - panelWidgetIds(panel))
     }
 

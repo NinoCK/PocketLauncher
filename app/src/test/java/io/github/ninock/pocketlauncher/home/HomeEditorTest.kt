@@ -17,6 +17,9 @@ import io.github.ninock.pocketlauncher.core.layout.Span
 import io.github.ninock.pocketlauncher.core.layout.removeItem
 import io.github.ninock.pocketlauncher.core.panel.PanelCard
 import io.github.ninock.pocketlauncher.core.panel.PanelCardKind
+import io.github.ninock.pocketlauncher.core.panel.removePanelCard
+import io.github.ninock.pocketlauncher.core.panel.undoPanelRemoval
+import io.github.ninock.pocketlauncher.data.PanelEditResult
 import io.github.ninock.pocketlauncher.widgets.WidgetIdReleaser
 import io.github.ninock.pocketlauncher.core.shortcuts.PinChange
 import io.github.ninock.pocketlauncher.data.EditResult
@@ -167,6 +170,37 @@ class HomeEditorTest {
         val editor = editor(Layout(listOf(Page("p1", 0)), listOf(widget("w", 41, 0))), RecordingPinner(), widgets, panel = listOf(card))
         assertTrue(editor.edit { layout, _ -> removeItem(layout, "w") } is EditResult.Saved)
         assertTrue(widgets.released.isEmpty())
+    }
+
+    @Test fun aPanelWidgetCardRemovedWithUndo_holdsItsId_untilTheOfferLapses() = runBlocking {
+        val widgets = RecordingReleaser()
+        val media = PanelCard("m", PanelCardKind.MEDIA, position = 0)
+        val card = PanelCard("c", PanelCardKind.WIDGET, widgetId = 51, widgetProvider = "pkg.w/pkg.w.W", position = 1)
+        val editor = editor(Layout(listOf(Page("p1", 0)), emptyList()), RecordingPinner(), widgets, panel = listOf(media, card))
+        val removed = editor.editPanel(undoable = true) { removePanelCard(it, "c") } as PanelEditResult.Saved
+        assertTrue("held while Undo is offered", widgets.released.isEmpty())
+        assertEquals("the sweep sees it held", setOf(51), editor.widgetsHeldForUndo)
+        // Undo puts the very card back: the offer then frees nothing.
+        val undone = editor.editPanel { current -> undoPanelRemoval(removed.before, removed.cards, current) }
+        assertTrue(undone is PanelEditResult.Saved)
+        editor.releasePanelWidgets(removed.before, removed.cards)
+        assertTrue(widgets.released.isEmpty())
+        assertTrue("decided: no longer held", editor.widgetsHeldForUndo.isEmpty())
+        // Removed again, and the offer lapses: now its id goes.
+        val again = editor.editPanel(undoable = true) { removePanelCard(it, "c") } as PanelEditResult.Saved
+        editor.releasePanelWidgets(again.before, again.cards)
+        assertEquals(listOf(51), widgets.released)
+    }
+
+    @Test fun aPanelCardRemovedWithoutUndo_freesItsIdAtOnce_unlessHomeStillShowsIt() = runBlocking {
+        val widgets = RecordingReleaser()
+        val card = PanelCard("c", PanelCardKind.WIDGET, widgetId = 52, widgetProvider = "pkg.w/pkg.w.W")
+        val shared = PanelCard("d", PanelCardKind.WIDGET, widgetId = 41, widgetProvider = "pkg.w/pkg.w.W", position = 1)
+        val editor = editor(Layout(listOf(Page("p1", 0)), listOf(widget("w", 41, 0))), RecordingPinner(), widgets, panel = listOf(card, shared))
+        assertTrue(editor.editPanel { removePanelCard(it, "c") } is PanelEditResult.Saved)
+        assertEquals(listOf(52), widgets.released)
+        assertTrue(editor.editPanel { removePanelCard(it, "d") } is PanelEditResult.Saved)
+        assertEquals("a home widget with the same id is kept", listOf(52), widgets.released)
     }
 
     @Test fun reset_freesTheWidgetsThatWent() = runBlocking {

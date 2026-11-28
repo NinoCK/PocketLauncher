@@ -546,13 +546,21 @@ class HomeController(
      * Offers Undo for the removal from [before] to [after]. Widgets it removed keep their ids until the offer is
      * decided; then the ids of those that didn't come back are freed.
      */
-    private fun offerUndo(message: Int, before: Layout, after: Layout) {
+    private fun offerUndo(message: Int, before: Layout, after: Layout) =
+        offerUndo(message, undo = { undo(before, after) }, decided = { vm.editor.releaseWidgets(before, after) })
+
+    /**
+     * Shows [message] with Undo in home's snackbar: [undo] runs when it is tapped, and [decided] runs once the offer is
+     * over either way (tapped, lapsed or dismissed, even if the window goes meanwhile), which is where a removal frees
+     * the widget ids it held. Home's removals and the panel's cards share it.
+     */
+    fun offerUndo(message: Int, undo: suspend () -> Unit, decided: suspend () -> Unit) {
         scope.launch {
             try {
                 val choice = snackbar.showSnackbar(resources.getString(message), actionLabel = resources.getString(R.string.home_undo), duration = SnackbarDuration.Short)
-                if (choice == SnackbarResult.ActionPerformed) undo(before, after)
+                if (choice == SnackbarResult.ActionPerformed) undo()
             } finally {
-                withContext(NonCancellable) { vm.editor.releaseWidgets(before, after) }
+                withContext(NonCancellable) { decided() }
             }
         }
     }
