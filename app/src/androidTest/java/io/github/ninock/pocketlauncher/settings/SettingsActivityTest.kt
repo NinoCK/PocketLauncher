@@ -12,19 +12,26 @@ import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTouchInput
 import androidx.test.core.app.ApplicationProvider
 import io.github.ninock.pocketlauncher.PocketLauncherApp
+import io.github.ninock.pocketlauncher.home.OwnerHomeGuard
 import io.github.ninock.pocketlauncher.prefs.Prefs
 import io.github.ninock.pocketlauncher.prefs.Setting
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
-import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
+import org.junit.rules.RuleChain
 
-/** Drives the real settings activity against the app's own DataStore, restoring every touched value afterwards. */
+/**
+ * Drives the real settings activity against the app's own DataStore. [OwnerHomeGuard] wraps every test, so the
+ * owner's settings come back whatever happens, even after a run that died midway.
+ */
 class SettingsActivityTest {
-    @get:Rule val rule = createAndroidComposeRule<SettingsActivity>()
+    private val guard = OwnerHomeGuard()
+    private val rule = createAndroidComposeRule<SettingsActivity>()
+
+    @get:Rule val rules: RuleChain = RuleChain.outerRule(guard).around(rule)
 
     private val settings = ApplicationProvider.getApplicationContext<PocketLauncherApp>().graph.settings
     private var labels: Boolean = Prefs.ShowLabels.default
@@ -35,13 +42,6 @@ class SettingsActivityTest {
     @Before fun rememberValues() {
         labels = stored(Prefs.ShowLabels)
         drawerColumns = stored(Prefs.DrawerColumns)
-    }
-
-    @After fun restoreValues() {
-        runBlocking {
-            settings.set(Prefs.ShowLabels, labels)
-            settings.set(Prefs.DrawerColumns, drawerColumns)
-        }
     }
 
     @Test fun homeSection_labelsSwitch_writesThePref() {

@@ -10,16 +10,17 @@ import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
 import io.github.ninock.pocketlauncher.PocketLauncherApp
 import io.github.ninock.pocketlauncher.actions.SettingsSection
+import io.github.ninock.pocketlauncher.home.OwnerHomeGuard
 import io.github.ninock.pocketlauncher.prefs.Prefs
 import io.github.ninock.pocketlauncher.prefs.ThemeMode
 import io.github.ninock.pocketlauncher.ui.theme.PocketLauncherTheme
 import io.github.ninock.pocketlauncher.ui.theme.rememberUserTheme
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Rule
 import org.junit.Test
+import org.junit.rules.RuleChain
 
 /** How settings is reached (`Action.OpenSettings(section)`'s intent) and how its theme settings apply live. */
 class SettingsEntryTest {
@@ -50,14 +51,19 @@ class SettingsEntryTest {
     }
 }
 
-/** Theme mode switches the theme in place: the composition follows the setting, nothing is recreated. */
+/**
+ * Theme mode switches the theme in place: the composition follows the setting, nothing is recreated. It changes the
+ * owner's real theme setting, so [OwnerHomeGuard] wraps it and puts the owner's settings back whatever happens.
+ */
 class ThemeSettingsTest {
-    @get:Rule val rule = createComposeRule()
+    private val guard = OwnerHomeGuard()
+    private val rule = createComposeRule()
+
+    @get:Rule val rules: RuleChain = RuleChain.outerRule(guard).around(rule)
 
     private val settings = ApplicationProvider.getApplicationContext<PocketLauncherApp>().graph.settings
 
     @Test fun themeMode_switchesTheThemeLive() {
-        val original = runBlocking { settings.flow(Prefs.ThemeMode).first() }
         var darkSurface: Boolean? = null
         rule.setContent {
             val theme = rememberUserTheme()
@@ -65,13 +71,9 @@ class ThemeSettingsTest {
                 darkSurface = MaterialTheme.colorScheme.surface.luminance() < 0.5f
             }
         }
-        try {
-            runBlocking { settings.set(Prefs.ThemeMode, ThemeMode.DARK) }
-            rule.waitUntil(5_000) { darkSurface == true }
-            runBlocking { settings.set(Prefs.ThemeMode, ThemeMode.LIGHT) }
-            rule.waitUntil(5_000) { darkSurface == false }
-        } finally {
-            runBlocking { settings.set(Prefs.ThemeMode, original) }
-        }
+        runBlocking { settings.set(Prefs.ThemeMode, ThemeMode.DARK) }
+        rule.waitUntil(5_000) { darkSurface == true }
+        runBlocking { settings.set(Prefs.ThemeMode, ThemeMode.LIGHT) }
+        rule.waitUntil(5_000) { darkSurface == false }
     }
 }
