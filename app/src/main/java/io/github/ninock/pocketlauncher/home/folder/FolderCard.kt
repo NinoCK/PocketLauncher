@@ -131,8 +131,6 @@ private fun FolderCard(
     val count = folder.members.size.coerceAtLeast(1)
     val columns = folderColumns(count)
     val rows = folderRows(count)
-    val slotWidth = iconSize + SlotPadding * 2
-    val slotHeight = iconSize + SlotPadding * 2 + (if (showLabels) LabelHeight else 0.dp)
     var renaming by remember(open) { mutableStateOf(false) }
     Box(
         Modifier
@@ -148,7 +146,11 @@ private fun FolderCard(
         )
         BoxWithConstraints(Modifier.fillMaxSize().imePadding()) {
             val margin = CardMargin
-            val cardWidth = min(slotWidth * columns + CardPadding * 2, maxWidth - margin * 2)
+            // Slots fit the screen's width: with large icons and four columns, the icons shrink to fit.
+            val slotWidth = min(iconSize + SlotPadding * 2, (maxWidth - margin * 2 - CardPadding * 2) / columns)
+            val icon = (slotWidth - SlotPadding * 2).coerceAtLeast(24.dp)
+            val slotHeight = icon + SlotPadding * 2 + (if (showLabels) LabelHeight else 0.dp)
+            val cardWidth = slotWidth * columns + CardPadding * 2
             val gridHeight = slotHeight * rows
             val maxGrid = (maxHeight * MAX_HEIGHT_FRACTION - TitleHeight - CardPadding * 2).coerceAtLeast(slotHeight)
             val shownGrid = min(gridHeight, maxGrid)
@@ -172,6 +174,7 @@ private fun FolderCard(
                     .graphicsLayer {
                         shape = GrowShape(iconInCard, cornerPx, progress.value)
                         clip = true
+                        shadowElevation = CardElevation.toPx() * progress.value.coerceIn(0f, 1f)
                     }
                     .background(scheme.surfaceContainerHigh)
                     // Taps inside the card are the card's, never the scrim's.
@@ -184,7 +187,7 @@ private fun FolderCard(
                         .graphicsLayer { alpha = ((progress.value - CONTENT_FADE_START) / (1f - CONTENT_FADE_START)).coerceIn(0f, 1f) },
                 ) {
                     FolderTitle(controller, folder, renaming, onRenaming = { renaming = it })
-                    FolderGrid(controller, folder, columns, rows, slotWidth, slotHeight, iconSize, showLabels, Modifier.heightIn(max = shownGrid))
+                    FolderGrid(controller, folder, columns, rows, slotWidth, slotHeight, icon, showLabels, Modifier.heightIn(max = shownGrid))
                 }
             }
         }
@@ -326,3 +329,4 @@ private val CardPadding = 16.dp
 private val CardMargin = 16.dp
 private val CardCorner = 28.dp
 private val TitleHeight = 56.dp
+private val CardElevation = 8.dp
