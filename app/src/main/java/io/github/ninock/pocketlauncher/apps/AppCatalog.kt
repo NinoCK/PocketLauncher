@@ -9,6 +9,7 @@ import android.content.IntentFilter
 import android.content.pm.ApplicationInfo
 import android.content.pm.LauncherActivityInfo
 import android.content.pm.LauncherApps
+import android.content.pm.PackageManager
 import android.graphics.Rect
 import android.os.Build
 import android.os.Bundle
@@ -18,19 +19,25 @@ import android.os.Process
 import android.os.UserHandle
 import android.os.UserManager
 import android.util.Log
+import androidx.annotation.AnyThread
+import androidx.annotation.RequiresApi
+import androidx.annotation.WorkerThread
 import androidx.core.content.ContextCompat
 import io.github.ninock.pocketlauncher.core.apps.AppEntry
 import io.github.ninock.pocketlauncher.core.apps.AppKey
 import io.github.ninock.pocketlauncher.core.apps.ProfileKind
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.launch
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicReference
@@ -54,8 +61,16 @@ enum class WorkToggleResult {
     GONE,
 }
 
-/** Launchable apps across profiles, kept current by one coalescing rescan loop. */
-class AppCatalog(context: Context, scope: CoroutineScope) {
+/** [packageName] was really uninstalled for the profile with serial [userSerial] (not updated, disabled or paused). */
+data class PackageRemoval(val packageName: String, val userSerial: Long)
+
+/**
+ * Launchable apps across profiles, kept current by one coalescing rescan loop.
+ *
+ * Every public member is safe to call from any thread: state lives in atomic holders and flows, and the system
+ * services it calls are thread-safe. Calls marked [WorkerThread] make binder calls and belong off the main thread.
+ */
+class AppCatalog(context: Context, private val scope: CoroutineScope) {
     private val appContext = context.applicationContext
     private val launcherApps = appContext.getSystemService(LauncherApps::class.java)
     private val userManager = appContext.getSystemService(UserManager::class.java)
@@ -64,7 +79,18 @@ class AppCatalog(context: Context, scope: CoroutineScope) {
     val state: StateFlow<CatalogState> = _state.asStateFlow()
 
     private val _packageChanges = MutableSharedFlow<String>(extraBufferCapacity = 64)
+
+    /** Package names whose apps changed, announced once a scan has published the change. */
     val packageChanges: SharedFlow<String> = _packageChanges.asSharedFlow()
+
+    private val removals = Channel<PackageRemoval>(Channel.UNLIMITED)
+
+    /**
+     * Confirmed uninstalls (spec §6.4): an `onPackageRemoved` callback, then a check that the package is no longer
+     * installed for that profile. Updates, disabling, suspending, archiving and paused profiles never appear here.
+     * Single consumer: events are buffered until collected, so none is lost before the layout store subscribes.
+     */
+    val packageRemovals: Flow<PackageRemoval> = removals.receiveAsFlow()
 
     private val infos = AtomicReference<Map<AppKey, LauncherActivityInfo>>(emptyMap())
     /** Package names changed but not yet announced; announced only once a scan has published them. */
@@ -86,11 +112,15 @@ class AppCatalog(context: Context, scope: CoroutineScope) {
                     Log.w(TAG, "Rescan failed; keeping previous state", e)
                     if (!_state.value.loaded) _state.value = _state.value.copy(loaded = true)
                 }
-                covered.forEach { _packageChanges.tryEmit(it) }
+                // Suspends while a slow collector catches up, so no change is dropped.
+                for (name in covered) _packageChanges.emit(name)
             }
         }
         launcherApps.registerCallback(object : LauncherApps.Callback() {
-            override fun onPackageRemoved(packageName: String, user: UserHandle) = changed(packageName)
+            override fun onPackageRemoved(packageName: String, user: UserHandle) {
+                changed(packageName)
+                confirmRemoval(packageName, user)
+            }
             override fun onPackageAdded(packageName: String, user: UserHandle) = changed(packageName)
             override fun onPackageChanged(packageName: String, user: UserHandle) = changed(packageName)
             override fun onPackagesAvailable(packageNames: Array<out String>, user: UserHandle, replacing: Boolean) =
@@ -114,12 +144,16 @@ class AppCatalog(context: Context, scope: CoroutineScope) {
         requestRescan()
     }
 
+    @AnyThread
     fun activityInfo(key: AppKey): LauncherActivityInfo? = infos.get()[key]
 
+    @AnyThread
     fun requestRescan() {
         rescanRequests.trySend(Unit)
     }
 
+    /** Starts [key]'s activity in its profile; false when it is gone, disabled, or the profile is unavailable. */
+    @AnyThread
     fun launch(key: AppKey, sourceBounds: Rect?, options: Bundle?): Boolean {
         val user = userManager.getUserForSerialNumber(key.userSerial) ?: return false
         return try {
@@ -139,7 +173,27 @@ class AppCatalog(context: Context, scope: CoroutineScope) {
         }
     }
 
-    /** Pauses or resumes the work profile. Safe to call from any thread. */
+    /**
+     * Starts a pinned or published app shortcut. False when it is gone or disabled, the profile is locked, or this app
+     * is not the default home app (only it may start shortcuts).
+     */
+    @AnyThread
+    fun launchShortcut(packageName: String, shortcutId: String, userSerial: Long, sourceBounds: Rect?, options: Bundle?): Boolean {
+        val user = userManager.getUserForSerialNumber(userSerial) ?: return false
+        return try {
+            launcherApps.startShortcut(packageName, shortcutId, sourceBounds, options, user)
+            true
+        } catch (_: ActivityNotFoundException) {
+            false
+        } catch (_: SecurityException) {
+            false
+        } catch (_: IllegalStateException) {
+            false
+        }
+    }
+
+    /** Pauses or resumes the work profile. */
+    @AnyThread
     fun setWorkPaused(paused: Boolean): WorkToggleResult {
         val serial = _state.value.work?.userSerial ?: return WorkToggleResult.GONE
         val user = userManager.getUserForSerialNumber(serial) ?: return WorkToggleResult.GONE
@@ -156,6 +210,46 @@ class AppCatalog(context: Context, scope: CoroutineScope) {
     private fun changed(vararg packageNames: String) {
         pendingChanges.addAll(packageNames)
         requestRescan()
+    }
+
+    /** Announces [packageName] as removed for [user] only once it is confirmed gone; the check runs off the main thread. */
+    private fun confirmRemoval(packageName: String, user: UserHandle) {
+        scope.launch(Dispatchers.IO) {
+            try {
+                val serial = userManager.getSerialNumberForUser(user)
+                if (serial >= 0 && isUninstalled(packageName, user)) removals.send(PackageRemoval(packageName, serial))
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Log.w(TAG, "Removal check failed for $packageName; keeping its items", e)
+            }
+        }
+    }
+
+    /**
+     * True only when [packageName] is certainly not installed for [user]. Anything uncertain (a paused or locked
+     * profile, an archived app, an error) counts as installed, so placed items are kept.
+     */
+    @WorkerThread
+    private fun isUninstalled(packageName: String, user: UserHandle): Boolean {
+        if (!userManager.isUserRunning(user) || !userManager.isUserUnlocked(user) || userManager.isQuietModeEnabled(user)) return false
+        if (launcherApps.getActivityList(packageName, user).isNotEmpty()) return false
+        val info = try {
+            launcherApps.getApplicationInfo(packageName, PackageManager.MATCH_DISABLED_COMPONENTS, user)
+        } catch (_: PackageManager.NameNotFoundException) {
+            null
+        }
+        if (info != null && info.flags and ApplicationInfo.FLAG_INSTALLED != 0) return false
+        if (Build.VERSION.SDK_INT >= 35 && user == Process.myUserHandle() && isArchived(packageName)) return false
+        return true
+    }
+
+    @RequiresApi(35)
+    private fun isArchived(packageName: String): Boolean = try {
+        val flags = PackageManager.ApplicationInfoFlags.of(PackageManager.MATCH_ARCHIVED_PACKAGES)
+        appContext.packageManager.getApplicationInfo(packageName, flags).isArchived
+    } catch (_: PackageManager.NameNotFoundException) {
+        false
     }
 
     private fun profileKind(user: UserHandle): ProfileKind? {
