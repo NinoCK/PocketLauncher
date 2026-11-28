@@ -21,6 +21,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import io.github.ninock.pocketlauncher.drawer.DrawerLayer
 import io.github.ninock.pocketlauncher.core.gestures.SwipeDirection
 import io.github.ninock.pocketlauncher.core.home.Layer
 import io.github.ninock.pocketlauncher.prefs.Prefs
@@ -65,7 +66,7 @@ fun HomeScreen(
     ) {
         // Home content: empty in plan 1. It fades out as the drawer rises.
         Box(Modifier.fillMaxSize().graphicsLayer { alpha = 1f - state.drawerProgress })
-        // The drawer layer is added here by the next task.
+        DrawerLayer(state, viewModel)
         if (!roleHeld && !asked) {
             RolePromptCard(
                 onMakeDefault = {

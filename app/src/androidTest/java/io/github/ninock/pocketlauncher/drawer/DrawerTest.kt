@@ -1,0 +1,36 @@
+package io.github.ninock.pocketlauncher.drawer
+
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotDisplayed
+import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeUp
+import io.github.ninock.pocketlauncher.home.HomeActivity
+import org.junit.Rule
+import org.junit.Test
+
+private fun hasTestTagStartingWith(prefix: String) =
+    SemanticsMatcher("test tag starts with $prefix") {
+        it.config.getOrNull(SemanticsProperties.TestTag)?.startsWith(prefix) == true
+    }
+
+class DrawerTest {
+    @get:Rule val rule = createAndroidComposeRule<HomeActivity>()
+
+    @Test fun swipeUpOpensDrawer_listsSettings_backCloses() {
+        rule.onRoot().performTouchInput { swipeUp(startY = bottom * 0.8f, endY = top + 10f) }
+        rule.onNodeWithTag(DRAWER_TAG).assertIsDisplayed()
+        rule.onNodeWithTag(DRAWER_GRID_TAG).performScrollToNode(hasTestTagStartingWith("app:com.android.settings/"))
+        rule.onNode(hasTestTagStartingWith("app:com.android.settings/")).assertIsDisplayed()
+        // Same path the system Back press takes; avoids an Espresso dependency.
+        rule.runOnUiThread { rule.activity.onBackPressedDispatcher.onBackPressed() }
+        rule.waitForIdle()
+        rule.onNodeWithTag(DRAWER_TAG).assertIsNotDisplayed()
+    }
+}

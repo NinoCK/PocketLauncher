@@ -1,5 +1,6 @@
 package io.github.ninock.pocketlauncher.home
 
+import android.content.Intent
 import android.graphics.Rect
 import android.os.Bundle
 import androidx.lifecycle.ViewModel
@@ -10,8 +11,10 @@ import io.github.ninock.pocketlauncher.core.drawer.DrawerModel
 import io.github.ninock.pocketlauncher.core.drawer.drawerModel
 import io.github.ninock.pocketlauncher.prefs.Prefs
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
@@ -56,7 +59,24 @@ class HomeViewModel(private val graph: AppGraph) : ViewModel() {
         graph.catalog.setWorkPaused(paused)
     }
 
-    fun onDrawerOpened() = graph.recents.refreshSystem()
+    // Assumed granted until the first check, so the hint never flashes.
+    private val usageAccess = MutableStateFlow(true)
+
+    /** True while usage access is missing and the user has not dismissed or followed the hint. */
+    val showUsageHint: StateFlow<Boolean> = combine(usageAccess, graph.settings.flow(Prefs.UsageHintShown)) { access, shown ->
+        !access && !shown
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), false)
+
+    fun onDrawerOpened() {
+        graph.recents.refreshSystem()
+        viewModelScope.launch(Dispatchers.IO) { usageAccess.value = graph.systemUsage.hasAccess() }
+    }
+
+    fun dismissUsageHint() {
+        viewModelScope.launch { graph.settings.set(Prefs.UsageHintShown, true) }
+    }
+
+    fun usageAccessIntent(): Intent = graph.systemUsage.accessSettingsIntent()
 
     private companion object {
         const val STOP_TIMEOUT_MS = 5_000L

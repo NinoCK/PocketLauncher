@@ -1,0 +1,77 @@
+package io.github.ninock.pocketlauncher.drawer
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.grid.LazyGridState
+import androidx.compose.material3.Button
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
+import androidx.compose.ui.unit.dp
+import io.github.ninock.pocketlauncher.core.drawer.DrawerModel
+import io.github.ninock.pocketlauncher.home.HomeViewModel
+
+/** The work-profile apps: greyed with a resume card while paused, otherwise with a pause button at the end. */
+@Composable
+fun WorkTab(
+    model: DrawerModel,
+    columns: Int,
+    gridState: LazyGridState,
+    vm: HomeViewModel,
+    onLaunchFailed: () -> Unit,
+    nestedScroll: NestedScrollConnection,
+    modifier: Modifier = Modifier,
+) {
+    val paused = model.workPaused
+    val headers = remember(paused, vm) {
+        GridHeaders(card = if (paused) ({ PausedCard(onResume = { vm.setWorkPaused(false) }) }) else null)
+    }
+    AppGrid(
+        apps = model.work.orEmpty(),
+        columns = columns,
+        sections = model.workSections,
+        gridState = gridState,
+        vm = vm,
+        onLaunchFailed = onLaunchFailed,
+        nestedScroll = nestedScroll,
+        modifier = modifier,
+        headers = headers,
+        greyAll = paused,
+        footer = if (paused) null else ({ PauseButton(onPause = { vm.setWorkPaused(true) }) }),
+    )
+}
+
+@Composable
+private fun PausedCard(onResume: () -> Unit) {
+    Surface(
+        color = MaterialTheme.colorScheme.tertiaryContainer,
+        contentColor = MaterialTheme.colorScheme.onTertiaryContainer,
+        shape = MaterialTheme.shapes.large,
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp),
+    ) {
+        Row(
+            Modifier.padding(start = 16.dp, end = 8.dp, top = 8.dp, bottom = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Text("Work apps are paused", style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
+            Button(onClick = onResume) { Text("Resume") }
+        }
+    }
+}
+
+@Composable
+private fun PauseButton(onPause: () -> Unit) {
+    Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+        TextButton(onClick = onPause) { Text("Pause work apps") }
+    }
+}

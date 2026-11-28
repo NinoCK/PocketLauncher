@@ -1,0 +1,189 @@
+package io.github.ninock.pocketlauncher.drawer
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.lazy.grid.LazyGridState
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
+import androidx.compose.foundation.shape.ZeroCornerSize
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.PrimaryTabRow
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Tab
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
+import androidx.compose.ui.input.nestedscroll.NestedScrollSource
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.unit.Velocity
+import androidx.compose.ui.unit.dp
+import androidx.compose.runtime.collectAsState
+import io.github.ninock.pocketlauncher.core.apps.AppKey
+import io.github.ninock.pocketlauncher.core.drawer.DrawerModel
+import io.github.ninock.pocketlauncher.core.drawer.DrawerTab
+import io.github.ninock.pocketlauncher.core.drawer.resolveTab
+import io.github.ninock.pocketlauncher.home.HomeState
+import io.github.ninock.pocketlauncher.home.HomeViewModel
+import kotlinx.coroutines.launch
+
+const val DRAWER_TAG = "drawer"
+
+private const val SCRIM_ALPHA = 0.32f
+
+/**
+ * The app drawer, pulled up over home by [HomeState.drawerProgress]. It stays composed while closed, parked
+ * below the screen and invisible, so opening never waits on composition.
+ */
+@Composable
+fun DrawerLayer(state: HomeState, vm: HomeViewModel) {
+    val model by vm.drawer.collectAsState()
+    val columns by vm.drawerColumns.collectAsState()
+    val recentKeys by vm.recents.collectAsState()
+    val showHint by vm.showUsageHint.collectAsState()
+    val visible by remember(state) { derivedStateOf { state.drawerProgress > 0f } }
+
+    var selected by rememberSaveable { mutableStateOf(DrawerTab.ALL) }
+    val allGrid = rememberLazyGridState()
+    val workGrid = rememberLazyGridState()
+    var heightPx by remember { mutableStateOf(1) }
+    val closeAll = remember(state, allGrid) { CloseDragConnection(state, allGrid) { heightPx } }
+    val closeWork = remember(state, workGrid) { CloseDragConnection(state, workGrid) { heightPx } }
+    val snackbar = remember { SnackbarHostState() }
+    val scope = rememberCoroutineScope()
+    val onLaunchFailed: () -> Unit = {
+        scope.launch { snackbar.showSnackbar("This app can't be opened") }
+    }
+
+    // Reopen at the top of the All tab.
+    LaunchedEffect(visible) {
+        if (!visible) {
+            selected = DrawerTab.ALL
+            allGrid.scrollToItem(0)
+            workGrid.scrollToItem(0)
+        }
+    }
+
+    Box(Modifier.fillMaxSize().onSizeChanged { heightPx = it.height.coerceAtLeast(1) }) {
+        Box(
+            Modifier
+                .fillMaxSize()
+                .graphicsLayer { alpha = SCRIM_ALPHA * state.drawerProgress }
+                .background(MaterialTheme.colorScheme.scrim),
+        )
+        Surface(
+            color = MaterialTheme.colorScheme.surfaceContainer,
+            shape = MaterialTheme.shapes.extraLarge.copy(bottomStart = ZeroCornerSize, bottomEnd = ZeroCornerSize),
+            modifier = Modifier
+                .fillMaxSize()
+                .testTag(DRAWER_TAG)
+                .graphicsLayer {
+                    translationY = (1f - state.drawerProgress) * size.height
+                    alpha = if (state.drawerProgress > 0f) 1f else 0f
+                },
+        ) {
+            Column(Modifier.statusBarsPadding().navigationBarsPadding()) {
+                model?.let { m ->
+                    val tab = resolveTab(selected, m)
+                    if (m.work != null) {
+                        PrimaryTabRow(
+                            selectedTabIndex = tab.ordinal,
+                            containerColor = Color.Transparent,
+                            modifier = Modifier.padding(horizontal = 16.dp),
+                        ) {
+                            Tab(selected = tab == DrawerTab.ALL, onClick = { selected = DrawerTab.ALL }, text = { Text("All") })
+                            Tab(selected = tab == DrawerTab.WORK, onClick = { selected = DrawerTab.WORK }, text = { Text("Work") })
+                        }
+                    }
+                    Box(Modifier.weight(1f)) {
+                        when (tab) {
+                            DrawerTab.ALL -> AllTab(m, columns, recentKeys, showHint, allGrid, vm, onLaunchFailed, closeAll)
+                            DrawerTab.WORK -> WorkTab(m, columns, workGrid, vm, onLaunchFailed, closeWork, Modifier.fillMaxSize())
+                        }
+                        SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter))
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun AllTab(
+    model: DrawerModel,
+    columns: Int,
+    recentKeys: List<AppKey>,
+    showHint: Boolean,
+    gridState: LazyGridState,
+    vm: HomeViewModel,
+    onLaunchFailed: () -> Unit,
+    closeDrag: NestedScrollConnection,
+) {
+    val byKey = remember(model) { model.all.associateBy { it.key } }
+    val recents = remember(recentKeys, byKey) { recentKeys.mapNotNull { byKey[it] } }
+    val headers = remember(recents, showHint) { GridHeaders(recents = recents, showUsageHint = showHint) }
+    AppGrid(
+        apps = model.all,
+        columns = columns,
+        sections = model.allSections,
+        gridState = gridState,
+        vm = vm,
+        onLaunchFailed = onLaunchFailed,
+        nestedScroll = closeDrag,
+        modifier = Modifier.fillMaxSize(),
+        headers = headers,
+    )
+}
+
+/**
+ * Turns a downward drag on a grid already at its top into a drawer close drag. While that drag is live it also
+ * takes upward movement, so the drawer follows the finger back up before the grid scrolls.
+ */
+private class CloseDragConnection(
+    private val state: HomeState,
+    private val grid: LazyGridState,
+    private val heightPx: () -> Int,
+) : NestedScrollConnection {
+    private var token: Int? = null
+
+    override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
+        if (source != NestedScrollSource.UserInput) return Offset.Zero
+        val current = token
+        val pullingDown = available.y > 0f
+        val retracting = current != null && available.y < 0f && state.drawerProgress < 1f
+        if (current == null && !pullingDown) return Offset.Zero
+        if (current == null && !(grid.firstVisibleItemIndex == 0 && grid.firstVisibleItemScrollOffset == 0)) return Offset.Zero
+        val gesture = current ?: state.beginDrag().also { token = it }
+        if (pullingDown || retracting) {
+            state.dragDrawerBy(-available.y / heightPx(), gesture)
+            return Offset(0f, available.y)
+        }
+        return Offset.Zero
+    }
+
+    override suspend fun onPreFling(available: Velocity): Velocity {
+        val gesture = token ?: return Velocity.Zero
+        token = null
+        state.settleDrawer(-available.y / heightPx(), gesture)
+        return available
+    }
+}
