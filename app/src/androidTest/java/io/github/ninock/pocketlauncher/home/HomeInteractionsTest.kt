@@ -33,29 +33,29 @@ import io.github.ninock.pocketlauncher.prefs.Prefs
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
-import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
+import org.junit.rules.RuleChain
 import org.junit.Test
 
 /**
  * Home's interactions on the real home window, with a known layout: two installed apps on one page. The layout is
- * replaced through the real repository (which snapshots the old one first) and put back afterwards; hidden apps too.
+ * replaced through the real repository (which snapshots the old one first). [OwnerHomeGuard] wraps every test, so
+ * the owner's layout and hidden apps always come back, even after a failure, and after a run that died midway.
  */
 class HomeInteractionsTest {
-    @get:Rule val rule = createAndroidComposeRule<HomeActivity>()
+    private val guard = OwnerHomeGuard()
+    private val rule = createAndroidComposeRule<HomeActivity>()
+
+    @get:Rule val rules: RuleChain = RuleChain.outerRule(guard).around(rule)
 
     private val graph = ApplicationProvider.getApplicationContext<PocketLauncherApp>().graph
-    private lateinit var saved: Layout
-    private lateinit var savedHidden: Set<String>
     private lateinit var apps: List<AppEntry>
 
     @Before fun setUp() = runBlocking {
         withTimeout(15_000) {
-            saved = graph.layout.awaitLoaded()
-            savedHidden = graph.settings.flow(Prefs.HiddenApps).first()
             apps = graph.catalog.state.first { it.loaded }.apps
                 .filter { it.profile == ProfileKind.PERSONAL && !it.suspended && !it.archived }
                 .distinctBy { it.key.packageName }
@@ -69,12 +69,6 @@ class HomeInteractionsTest {
             check(graph.layout.reset(layout)) { "the test layout could not be stored" }
         }
         rule.waitUntil(10_000) { rule.onAllNodesWithTag(HOME_TILE_TAG_PREFIX + "b").fetchSemanticsNodes().isNotEmpty() }
-    }
-
-    @After fun tearDown() = runBlocking {
-        graph.layout.reset(saved)
-        graph.settings.set(Prefs.HiddenApps, savedHidden)
-        Unit
     }
 
     private fun app(id: String, entry: AppEntry, x: Int) =
