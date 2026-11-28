@@ -127,7 +127,7 @@ PocketLauncher/
 
 - [ ] **Step 2: Write the manifest, theme and resources**
   - **`AndroidManifest.xml`:**
-    - `<application android:name=".PocketLauncherApp" android:allowBackup="false">`. The layout must not go through Android backup (spec §6.6).
+    - `<application android:name=".PocketLauncherApp" android:allowBackup="false" android:fullBackupContent="false" android:dataExtractionRules="@xml/data_extraction_rules">`, with `res/xml/data_extraction_rules.xml` excluding every domain from cloud backup and device transfer. The layout must not go through Android backup (spec §6.6); on targetSdk 31+ `allowBackup="false"` alone doesn't stop device-to-device transfer, so the extraction rules are what keep it out (added in the final fix wave).
     - `HomeActivity` with the attributes from Global Constraints and an intent filter `MAIN` + `HOME` + `DEFAULT`. It has no `LAUNCHER` filter; that's Task 8.
   - **`themes.xml`:** `Theme.PocketLauncher`, parent `@android:style/Theme.Material.Wallpaper.NoTitleBar`, with `windowShowWallpaper=true`, a transparent `windowBackground`, and transparent status and navigation bars.
   - **Launcher icon:** an original adaptive vector. Suggested: a rounded "pocket" shape with a small grid of four dots.

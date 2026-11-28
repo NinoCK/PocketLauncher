@@ -11,7 +11,10 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.exclude
+import androidx.compose.foundation.layout.ime
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -152,7 +155,9 @@ private fun FolderCard(
         val insets = HomeInsets
         val topMarginPx = with(density) { insets.getTop(this) + (DragPageClearance + CardMargin).toPx() }
         val bottomMarginPx = with(density) { insets.getBottom(this) + CardMargin.toPx() }
-        BoxWithConstraints(Modifier.fillMaxSize().imePadding()) {
+        // The keyboard (a rename) lifts the card by the part of it above the navigation bar: the bar itself is in
+        // the bottom margin already, and counting it twice left a gap.
+        BoxWithConstraints(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.ime.exclude(insets))) {
             val margin = CardMargin
             val usableHeight = with(density) { (constraints.maxHeight - topMarginPx - bottomMarginPx).coerceAtLeast(0f).toDp() }
             // Slots fit the screen's width: with large icons and four columns, the icons shrink to fit.

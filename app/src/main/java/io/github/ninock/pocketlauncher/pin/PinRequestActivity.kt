@@ -47,18 +47,16 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.ImageBitmap
-import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
-import androidx.core.graphics.drawable.toBitmap
 import androidx.lifecycle.lifecycleScope
 import io.github.ninock.pocketlauncher.AppGraph
 import io.github.ninock.pocketlauncher.PocketLauncherApp
 import io.github.ninock.pocketlauncher.R
+import io.github.ninock.pocketlauncher.icons.rememberShortcutIcon
 import io.github.ninock.pocketlauncher.core.layout.Container
 import io.github.ninock.pocketlauncher.core.layout.ItemKind
 import io.github.ninock.pocketlauncher.core.layout.ItemTarget
@@ -163,6 +161,7 @@ class PinRequestActivity : ComponentActivity() {
                     var adding by remember { mutableStateOf(false) }
                     ShortcutCard(
                         shortcut = shortcut,
+                        serial = serial,
                         adding = adding,
                         onAdd = {
                             adding = true
@@ -377,8 +376,9 @@ class PinRequestActivity : ComponentActivity() {
     private var windowArea: GridArea? = null
 
     @Composable
-    private fun ShortcutCard(shortcut: ShortcutInfo, adding: Boolean, onAdd: () -> Unit, onCancel: () -> Unit) {
-        val icon by produceState<ImageBitmap?>(null, shortcut) { value = withContext(Dispatchers.IO) { shortcutIcon(shortcut) } }
+    private fun ShortcutCard(shortcut: ShortcutInfo, serial: Long, adding: Boolean, onAdd: () -> Unit, onCancel: () -> Unit) {
+        // Through the icon cache, in the icon shape: the very icon the shortcut will have on home.
+        val icon = rememberShortcutIcon(shortcut, serial)
         val appLabel by produceState<String?>(null, shortcut) { value = withContext(Dispatchers.IO) { appLabel(shortcut) } }
         PinSheet(R.string.pin_title, adding, onAdd, onCancel) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
@@ -465,17 +465,6 @@ class PinRequestActivity : ComponentActivity() {
                 }
             }
         }
-    }
-
-    private fun shortcutIcon(shortcut: ShortcutInfo): ImageBitmap? = try {
-        val size = (48 * resources.displayMetrics.density).toInt()
-        getSystemService(LauncherApps::class.java)
-            .getShortcutIconDrawable(shortcut, resources.displayMetrics.densityDpi)
-            ?.toBitmap(size, size)
-            ?.asImageBitmap()
-    } catch (e: RuntimeException) {
-        Log.w(TAG, "No icon for the pinned shortcut", e)
-        null
     }
 
     private fun appLabel(shortcut: ShortcutInfo): String? = try {

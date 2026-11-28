@@ -1,6 +1,7 @@
 package io.github.ninock.pocketlauncher.ui.theme
 
 import android.content.Context
+import android.graphics.drawable.ColorDrawable
 import android.os.Build
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
@@ -19,6 +20,7 @@ import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -196,6 +198,15 @@ fun rememberUserTheme(): ResolvedTheme {
     val settings = stored ?: ThemeSettings()
     val systemDark = isSystemInDarkTheme()
     return ResolvedTheme(dark = settings.mode.isDark(systemDark), dynamicColor = settings.dynamicColor)
+}
+
+/**
+ * The window's own background in the theme's [ColorScheme.surfaceContainer] (the settings screens' surface), light or
+ * [dark] as the user's theme is, not the system's night mode, which the user may have overridden: what shows before
+ * Compose draws the first frame, and behind it. Safe to call again on every change.
+ */
+fun ComponentActivity.applyWindowBackground(dark: Boolean, dynamicColor: Boolean) {
+    window.setBackgroundDrawable(ColorDrawable(colorSchemeFor(this, dark, dynamicColor).surfaceContainer.toArgb()))
 }
 
 /**

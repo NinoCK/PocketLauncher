@@ -14,6 +14,7 @@ import io.github.ninock.pocketlauncher.PocketLauncherApp
 import io.github.ninock.pocketlauncher.actions.SettingsSection
 import io.github.ninock.pocketlauncher.ui.theme.PocketLauncherTheme
 import io.github.ninock.pocketlauncher.ui.theme.applySystemBars
+import io.github.ninock.pocketlauncher.ui.theme.applyWindowBackground
 import io.github.ninock.pocketlauncher.ui.theme.rememberUserTheme
 
 /**
@@ -31,11 +32,15 @@ class SettingsActivity : ComponentActivity() {
         // The bars' icons are right from the first frame when the theme settings are already loaded (home loads them).
         val systemDark = resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK == Configuration.UI_MODE_NIGHT_YES
         val stored = (application as PocketLauncherApp).graph.theme.value
-        applySystemBars(dark = stored?.mode?.isDark(systemDark) ?: systemDark)
+        val dark = stored?.mode?.isDark(systemDark) ?: systemDark
+        applySystemBars(dark = dark)
+        // The window behind the first frame follows a forced light or dark theme too, not the system's night mode.
+        applyWindowBackground(dark, stored?.dynamicColor ?: true)
         val start = sectionOf(intent)
         setContent {
             val theme = rememberUserTheme()
             LaunchedEffect(theme.dark) { applySystemBars(theme.dark) }
+            LaunchedEffect(theme) { applyWindowBackground(theme.dark, theme.dynamicColor) }
             PocketLauncherTheme(darkTheme = theme.dark, dynamicColor = theme.dynamicColor) {
                 SettingsApp(viewModel, startSection = start, onExit = ::finish)
             }

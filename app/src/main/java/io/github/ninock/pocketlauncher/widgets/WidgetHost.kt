@@ -205,13 +205,14 @@ class WidgetHost(
     }
 
     /**
-     * [info]'s preview image (`previewImage`), or else its icon, as a bitmap no larger than [maxPx] on its longer side;
-     * null when it has neither. Loads the provider's resources: call it off the main thread.
+     * [info]'s preview image (`previewImage`) as a bitmap no larger than [maxPx] on its longer side; null when it has
+     * none (the picker then shows the provider's icon, in the icon shape, from the icon cache). Loads the provider's
+     * resources: call it off the main thread.
      */
     @WorkerThread
     fun previewImage(info: AppWidgetProviderInfo, maxPx: Int): Bitmap? = try {
         val dpi = app.resources.displayMetrics.densityDpi
-        val drawable = info.loadPreviewImage(app, dpi) ?: info.loadIcon(app, dpi)
+        val drawable = info.loadPreviewImage(app, dpi)
         drawable?.let {
             val w = it.intrinsicWidth.takeIf { w -> w > 0 } ?: maxPx
             val h = it.intrinsicHeight.takeIf { h -> h > 0 } ?: maxPx

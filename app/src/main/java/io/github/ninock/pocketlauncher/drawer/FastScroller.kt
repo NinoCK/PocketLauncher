@@ -5,7 +5,6 @@ import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.drag
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
@@ -31,12 +30,19 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.isSpecified
 import io.github.ninock.pocketlauncher.core.drawer.Section
+import io.github.ninock.pocketlauncher.core.drawer.shownSections
+import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.platform.LocalDensity
 import kotlin.math.floor
 import kotlin.math.roundToInt
 import kotlinx.coroutines.launch
 
 private val StripWidth = 28.dp
+
+/** The least room between two letters of the strip. */
+private val LetterGap = 2.dp
 private val BubbleSize = 64.dp
 
 /** The section index under a touch at [y] in a strip [height] tall holding [count] letters. */
@@ -45,7 +51,9 @@ internal fun sectionIndexAt(y: Float, height: Float, count: Int): Int =
 
 /**
  * A letter strip on the right edge. Pressing or dragging on it jumps the grid to that section and shows a letter bubble.
- * [headerCount] is the number of grid items before the first app.
+ * [headerCount] is the number of grid items before the first app. Each letter sits over the stretch of the strip that
+ * jumps to it; when there are more sections than the strip can show legibly (Latin and Greek letters together, on a
+ * short screen), an evenly spread sample of them is drawn, while every section can still be reached by touch.
  */
 @Composable
 fun FastScroller(
@@ -60,10 +68,17 @@ fun FastScroller(
     var active by remember { mutableStateOf(false) }
     var fingerY by remember { mutableFloatStateOf(0f) }
     var index by remember { mutableIntStateOf(0) }
+    val letterStyle = MaterialTheme.typography.labelSmall
+    val letterPx = with(LocalDensity.current) {
+        val line = if (letterStyle.lineHeight.isSpecified) letterStyle.lineHeight.toPx() else 16.dp.toPx()
+        line + LetterGap.toPx()
+    }
+    val room = (heightPx / letterPx).toInt().coerceAtLeast(1)
+    val shown = remember(sections.size, room) { shownSections(sections.size, room) }
 
     Box(modifier) {
-        Column(
-            Modifier
+        Layout(
+            modifier = Modifier
                 .align(Alignment.CenterEnd)
                 .fillMaxHeight()
                 .width(StripWidth)
@@ -94,15 +109,23 @@ fun FastScroller(
                         }
                     }
                 },
-            verticalArrangement = androidx.compose.foundation.layout.Arrangement.SpaceEvenly,
-            horizontalAlignment = Alignment.CenterHorizontally,
-        ) {
-            sections.forEach { section ->
-                Text(
-                    section.letter,
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
+            content = {
+                shown.forEach { i ->
+                    Text(sections[i].letter, style = letterStyle, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            },
+        ) { measurables, constraints ->
+            val loose = constraints.copy(minWidth = 0, minHeight = 0)
+            val placeables = measurables.map { it.measure(loose) }
+            val width = constraints.maxWidth
+            val height = constraints.maxHeight
+            layout(width, height) {
+                placeables.forEachIndexed { j, letter ->
+                    // Centred on the stretch of the strip that jumps to its section (see sectionIndexAt).
+                    val centre = (shown[j] + 0.5f) / sections.size * height
+                    val y = (centre - letter.height / 2f).roundToInt().coerceIn(0, (height - letter.height).coerceAtLeast(0))
+                    letter.place((width - letter.width) / 2, y)
+                }
             }
         }
         if (active) {

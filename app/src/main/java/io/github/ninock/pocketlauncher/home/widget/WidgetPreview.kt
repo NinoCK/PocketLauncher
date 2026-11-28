@@ -26,6 +26,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import io.github.ninock.pocketlauncher.core.layout.Span
 import io.github.ninock.pocketlauncher.core.widgets.CellSize
+import io.github.ninock.pocketlauncher.icons.rememberWidgetIcon
 import io.github.ninock.pocketlauncher.widgets.WidgetHost
 import io.github.ninock.pocketlauncher.widgets.WidgetProvider
 import kotlinx.coroutines.Dispatchers
@@ -36,7 +37,8 @@ import kotlin.math.roundToInt
 /**
  * What a widget will look like, fitted into the available space (spec §5.1's picker): its preview layout on API 31+
  * when the provider has one (inflated at the widget's real size, [span] cells of [cell], then scaled down), else its
- * preview image, else its icon. The preview takes no touches; whatever holds it handles taps and long presses.
+ * preview image, else its icon in the icon shape. The preview takes no touches; whatever holds it handles taps and
+ * long presses.
  */
 @Composable
 fun WidgetPreview(host: WidgetHost, provider: WidgetProvider, span: Span, cell: CellSize, modifier: Modifier = Modifier) {
@@ -61,10 +63,12 @@ fun WidgetPreview(host: WidgetHost, provider: WidgetProvider, span: Span, cell: 
                 value = withContext(Dispatchers.IO) { host.previewImage(info, maxPx) }?.asImageBitmap()
             }
             val bitmap = image
-            if (bitmap != null) {
-                Image(bitmap, contentDescription = null, contentScale = ContentScale.Fit, modifier = Modifier.fillMaxSize())
-            } else {
-                Box(Modifier.size(40.dp).clip(MaterialTheme.shapes.medium).background(MaterialTheme.colorScheme.surfaceVariant))
+            // Without a preview: the provider's icon, in the icon shape like the app icons around it.
+            val icon = if (bitmap == null) rememberWidgetIcon(info) else null
+            when {
+                bitmap != null -> Image(bitmap, contentDescription = null, contentScale = ContentScale.Fit, modifier = Modifier.fillMaxSize())
+                icon != null -> Image(icon, contentDescription = null, modifier = Modifier.size(48.dp))
+                else -> Box(Modifier.size(40.dp).clip(MaterialTheme.shapes.medium).background(MaterialTheme.colorScheme.surfaceVariant))
             }
         }
         // Over the preview: it never sees a touch (a preview layout may have clickable views).

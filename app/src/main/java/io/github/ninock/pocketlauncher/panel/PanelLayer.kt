@@ -36,6 +36,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.util.VelocityTracker
+import androidx.compose.ui.input.pointer.util.addPointerInputChange
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
@@ -188,38 +189,45 @@ private fun Modifier.panelCloseGesture(state: HomeState, widgetTouch: WidgetTouc
     awaitEachGesture {
         val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Main)
         val tracker = VelocityTracker()
-        tracker.addPosition(down.uptimeMillis, down.position)
+        tracker.addPointerInputChange(down)
         var total = Offset.Zero
         var token = -1
-        while (true) {
-            val event = awaitPointerEvent(if (token >= 0) PointerEventPass.Initial else PointerEventPass.Main)
-            val change = event.changes.firstOrNull { it.id == down.id } ?: break
-            tracker.addPosition(change.uptimeMillis, change.position)
-            val delta = change.position - change.previousPosition
-            if (!change.pressed) {
-                if (token >= 0) {
-                    change.consume()
-                    state.settlePanel(tracker.calculateVelocity().x / widthPx(), token)
-                }
-                break
-            }
-            if (token < 0) {
-                // A child took this move: the rest of the gesture is its.
-                if (change.isConsumed) break
-                total += delta
-                val direction = classifySwipe(total.x, total.y, viewConfiguration.touchSlop) ?: continue
-                if (!panelCloseSwipe(direction)) break
-                if (widgetTouch.owner(direction) == SwipeOwner.WIDGET) {
-                    widgetTouch.handOver()
+        var settled = false
+        try {
+            while (true) {
+                val event = awaitPointerEvent(if (token >= 0) PointerEventPass.Initial else PointerEventPass.Main)
+                val change = event.changes.firstOrNull { it.id == down.id } ?: break
+                tracker.addPointerInputChange(change)
+                val delta = change.position - change.previousPosition
+                if (!change.pressed) {
+                    if (token >= 0) {
+                        change.consume()
+                        settled = true
+                        state.settlePanel(tracker.calculateVelocity().x / widthPx(), token)
+                    }
                     break
                 }
-                token = state.beginDrag()
-                change.consume()
-                state.dragPanelBy(total.x / widthPx(), token)
-            } else {
-                change.consume()
-                state.dragPanelBy(delta.x / widthPx(), token)
+                if (token < 0) {
+                    // A child took this move: the rest of the gesture is its.
+                    if (change.isConsumed) break
+                    total += delta
+                    val direction = classifySwipe(total.x, total.y, viewConfiguration.touchSlop) ?: continue
+                    if (!panelCloseSwipe(direction)) break
+                    if (widgetTouch.owner(direction) == SwipeOwner.WIDGET) {
+                        widgetTouch.handOver()
+                        break
+                    }
+                    token = state.beginDrag()
+                    change.consume()
+                    state.dragPanelBy(total.x / widthPx(), token)
+                } else {
+                    change.consume()
+                    state.dragPanelBy(delta.x / widthPx(), token)
+                }
             }
+        } finally {
+            // A claimed swipe whose pointer went missing, or was cancelled: the panel settles where it is.
+            if (token >= 0 && !settled) state.settlePanel(0f, token)
         }
     }
 }
