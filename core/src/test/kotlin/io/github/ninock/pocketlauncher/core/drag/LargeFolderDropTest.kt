@@ -57,6 +57,19 @@ class LargeFolderDropTest {
         assertEquals(Span(2, 2), after.item("f")!!.span)
     }
 
+    @Test fun oneOfItsOwnApps_droppedBackOnALargeFolder_staysWhereItWas() {
+        val dragged = withFolder.item("m1")!!
+        val drop = resolveDrop(withFolder, dragged, page, Point(100f, 200f))
+        assertEquals(Drop.InFolder("f", 0), drop)
+        assertEquals("nothing changes", withFolder, applyDrop(withFolder, dragged, drop, geometry, newId))
+        // The preview moves nothing either: the other app keeps its own rank.
+        assertEquals(DropPreview(emptyMap(), mapOf("m2" to 1), null), previewDrop(withFolder, dragged, drop, geometry))
+        // Dragged out onto the page instead, it leaves the folder (which dissolves into its last app).
+        val out = requireNotNull(applyDrop(withFolder, dragged, resolveDrop(withFolder, dragged, page, Point(350f, 150f)), geometry, newId))
+        assertEquals(Container.Page("p1"), out.item("m1")!!.container)
+        assertEquals("one app left: the folder dissolved", null, out.item("f"))
+    }
+
     @Test fun anIconDroppedOnALargeFoldersRim_pushesItAside() {
         val drop = resolveDrop(withFolder, withFolder.item("a")!!, page, Point(195f, 105f))
         assertTrue("near the corner: $drop", drop is Drop.OnPage)

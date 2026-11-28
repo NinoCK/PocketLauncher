@@ -64,7 +64,8 @@ sealed interface Drop {
  * would do:
  * - over an icon, within [mergeRadius] of its centre: make a folder ([Drop.Merge]), or over a folder, join it
  *   ([Drop.Join]); only apps and shortcuts merge, and only into 1×1 icons and folders; a large folder (2×2) is
- *   joined anywhere within [LARGE_FOLDER_JOIN_RADIUS] of its centre;
+ *   joined anywhere within [LARGE_FOLDER_JOIN_RADIUS] of its centre, and one of its own apps dropped back there keeps
+ *   its place ([Drop.InFolder] at its own rank, which changes nothing);
  * - elsewhere on a page: move there, pushing ([Drop.OnPage]), when the page has room for it;
  * - in the dock: merge or join likewise, else take the slot ([Drop.InDock]) when the dock has room;
  * - in an open folder: the slot under the point ([Drop.InFolder]);
@@ -97,7 +98,9 @@ fun resolveDrop(layout: Layout, dragged: LayoutItem, area: TargetArea?, centre: 
                 mergeWith(dragged, occupant)?.takeIf { nearCentre(bounds, target.grid, under, centre, mergeRadius) }?.let { return it }
                 val large = layout.itemsOnPage(target.pageId).firstOrNull { it.id != dragged.id && it.kind == ItemKind.FOLDER && it.span != Span.ONE && it.covers(under) }
                 if (large != null && dragged.isIcon && nearCentre(bounds, target.grid, large.cell, centre, LARGE_FOLDER_JOIN_RADIUS, large.span)) {
-                    return Drop.Join(large.id)
+                    // One of its own apps dragged out of the card and dropped back on it stays where it was.
+                    val own = layout.item(dragged.id)?.takeIf { it.container == Container.Folder(large.id) }
+                    return if (own != null) Drop.InFolder(large.id, own.rank) else Drop.Join(large.id)
                 }
             }
             val cell = cellForSpan(bounds, target.grid, dragged.span, centre)
