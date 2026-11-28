@@ -114,6 +114,27 @@ class PushTest {
     @Test fun applyMove_matchesMoveTo() {
         val l = layout(app("a"), app("b", x = 1), app("c", x = 2))
         val plan = planMove(l, app("n"), "p1", Cell(0, 0), G4x4)!!
-        assertEquals(moveTo(l, app("n"), "p1", Cell(0, 0), G4x4), applyMove(l, app("n"), plan))
+        assertEquals(moveTo(l, app("n"), "p1", Cell(0, 0), G4x4), applyMove(l, app("n"), plan, G4x4))
+    }
+
+    @Test fun applyMove_withAStalePlan_plansAgain() {
+        val before = layout(app("a"), app("b", x = 1))
+        val plan = planMove(before, app("n"), "p1", Cell(0, 0), G4x4)!!
+        assertEquals(mapOf("a" to Cell(1, 0), "b" to Cell(2, 0)), plan.displaced)
+        // Meanwhile an app landed at (2,0): the plan would put "b" on top of it.
+        val now = before.copy(items = before.items + app("c", x = 2))
+        val out = applyMove(now, app("n"), plan, G4x4)!!
+        out.assertValidOn(G4x4)
+        assertEquals(Cell(0, 0), out.cellOf("n"))
+        assertEquals(setOf("a", "b", "c", "n"), out.items.map { it.id }.toSet())
+    }
+
+    @Test fun applyMove_whenADisplacedItemIsGone_plansAgain() {
+        val before = layout(app("a"), app("b", x = 1))
+        val plan = planMove(before, app("n"), "p1", Cell(0, 0), G4x4)!!
+        val now = removeItem(before, "b")
+        val out = applyMove(now, app("n"), plan, G4x4)!!
+        assertEquals(setOf("a", "n"), out.items.map { it.id }.toSet())
+        out.assertValidOn(G4x4)
     }
 }

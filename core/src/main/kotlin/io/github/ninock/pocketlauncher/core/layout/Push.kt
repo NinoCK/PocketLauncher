@@ -50,14 +50,37 @@ fun planMove(layout: Layout, item: LayoutItem, pageId: String, cell: Cell, grid:
 /** Applies [planMove]: [item] lands as planned and the displaced items move. Null when the plan is null. */
 fun moveTo(layout: Layout, item: LayoutItem, pageId: String, cell: Cell, grid: Grid): Layout? {
     val plan = planMove(layout, item, pageId, cell, grid) ?: return null
-    return applyMove(layout, item, plan)
+    return writePlan(layout, item, plan)
 }
 
-/** Writes [plan] into [layout]. Plans are only valid for the layout they were made from. */
-fun applyMove(layout: Layout, item: LayoutItem, plan: MovePlan): Layout {
+/**
+ * Writes [plan] (for example the one a drag preview showed) into [layout]. A plan is only valid for the layout it was
+ * made from; when [layout] has moved on (a displaced item is gone or elsewhere, or the result would overlap or poke
+ * out of [grid]), the move is planned again with [moveTo] instead. Null when even that finds no room.
+ */
+fun applyMove(layout: Layout, item: LayoutItem, plan: MovePlan, grid: Grid): Layout? {
+    val result = writePlan(layout, item, plan)
+    return if (planStillFits(layout, result, item, plan, grid)) result else moveTo(layout, item, plan.pageId, plan.cell, grid)
+}
+
+private fun writePlan(layout: Layout, item: LayoutItem, plan: MovePlan): Layout {
     val base = detach(layout, item.id)
     val moved = base.items.map { other -> plan.displaced[other.id]?.let { other.copy(cell = it) } ?: other }
     return base.copy(items = moved + item.copy(container = Container.Page(plan.pageId), cell = plan.cell, rank = 0))
+}
+
+/** True when every displaced item was on the plan's page and the page holds no overlap involving what moved. */
+private fun planStillFits(before: Layout, after: Layout, item: LayoutItem, plan: MovePlan, grid: Grid): Boolean {
+    if (before.page(plan.pageId) == null) return false
+    val page = Container.Page(plan.pageId)
+    if (plan.displaced.keys.any { before.item(it)?.container != page }) return false
+    val moved = plan.displaced.keys + item.id
+    val onPage = after.itemsOnPage(plan.pageId)
+    for (a in onPage.filter { it.id in moved }) {
+        if (!a.rect().within(grid)) return false
+        if (onPage.any { b -> b.id != a.id && b.rect().overlaps(a.rect()) }) return false
+    }
+    return true
 }
 
 /** Directions in which the blockers already lie relative to the target come first. */
