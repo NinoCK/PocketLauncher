@@ -47,6 +47,15 @@ android {
         debug {
             applicationIdSuffix = ".debug"
         }
+        // A small, installable build for trying the app on a phone: the release build,
+        // signed with the SDK's debug key. Never publish it; real releases use keystore.properties.
+        create("preview") {
+            initWith(getByName("release"))
+            signingConfig = signingConfigs.getByName("debug")
+            applicationIdSuffix = ".preview"
+            versionNameSuffix = "-preview"
+            matchingFallbacks += listOf("release")
+        }
     }
 
     compileOptions {
