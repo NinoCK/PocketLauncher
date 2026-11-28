@@ -4,6 +4,8 @@ import androidx.test.core.app.ApplicationProvider
 import io.github.ninock.pocketlauncher.AppGraph
 import io.github.ninock.pocketlauncher.PocketLauncherApp
 import io.github.ninock.pocketlauncher.core.layout.Layout
+import io.github.ninock.pocketlauncher.core.panel.PanelCard
+import io.github.ninock.pocketlauncher.data.PanelEditResult
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import org.junit.rules.TestRule
@@ -13,8 +15,8 @@ import org.junit.runners.model.Statement
 /**
  * Keeps the phone owner's home safe from tests that replace it or change settings (the tests run on a daily-driver
  * phone):
- * - before the test, the owner's layout and the whole settings store (hidden apps, labels, "Search with", gestures and
- *   the rest) are written to a backup in the app's files;
+ * - before the test, the owner's layout, the left panel's cards and the whole settings store (hidden apps, labels,
+ *   "Search with", gestures, the panel's mode and the rest) are written to a backup in the app's files;
  * - after it, whatever happened, they are put back and the backup is deleted;
  * - if a backup is still there when a test starts, an earlier run died before restoring (a crash, a timeout, a
  *   killed process), so it is restored first. If that fails, the test setup fails and the backup is kept untouched:
@@ -43,6 +45,14 @@ class OwnerHomeGuard : TestRule {
         override suspend fun settings(): Map<String, Any> = graph.settings.readAll()
 
         override suspend fun putLayout(layout: Layout): Boolean = graph.layout.reset(layout)
+
+        override suspend fun panelCards(): List<PanelCard>? = graph.layout.panelCards()
+
+        // Through the one writer, straight to the stored cards: widget ids a test's cards held are left to the sweep.
+        override suspend fun putPanelCards(cards: List<PanelCard>): Boolean = when (graph.layout.editPanel { cards }) {
+            is PanelEditResult.Saved, is PanelEditResult.Unchanged -> true
+            is PanelEditResult.NotPossible, is PanelEditResult.Refused -> false
+        }
 
         override suspend fun putSettings(settings: Map<String, Any>): Boolean = graph.settings.replaceAll(settings)
     }

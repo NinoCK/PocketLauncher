@@ -8,6 +8,8 @@ import io.github.ninock.pocketlauncher.core.layout.ItemTarget
 import io.github.ninock.pocketlauncher.core.layout.Layout
 import io.github.ninock.pocketlauncher.core.layout.LayoutItem
 import io.github.ninock.pocketlauncher.core.layout.Page
+import io.github.ninock.pocketlauncher.core.panel.PanelCard
+import io.github.ninock.pocketlauncher.core.panel.PanelCardKind
 import io.github.ninock.pocketlauncher.widgets.WidgetHost
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertArrayEquals
@@ -28,14 +30,24 @@ import java.io.File
 class OwnerHomeBackupTest {
     @get:Rule val tmp = TemporaryFolder()
 
-    private class FakeHome(var layout: Layout, var settings: Map<String, Any>) : OwnerHome {
+    private class FakeHome(var layout: Layout, var settings: Map<String, Any>, var panel: List<PanelCard>? = emptyList()) : OwnerHome {
         var layoutStores = true
         var settingsStore = true
+        var panelStores = true
         var putThrows: Throwable? = null
         val putLayouts = ArrayList<Layout>()
         val putSettings = ArrayList<Map<String, Any>>()
+        val putPanels = ArrayList<List<PanelCard>>()
 
         override suspend fun layout() = layout
+
+        override suspend fun panelCards() = panel
+
+        override suspend fun putPanelCards(cards: List<PanelCard>): Boolean {
+            putPanels += cards
+            if (panelStores) panel = cards
+            return panelStores
+        }
 
         override suspend fun settings() = settings
 
@@ -271,6 +283,80 @@ class OwnerHomeBackupTest {
         assertTrue(hold(dir).exists())
         assertTrue(runBlocking { backup.restore(owner) })
         assertFalse(hold(dir).exists())
+    }
+
+    // The left panel's cards (Milestone F's PanelTest seeds them on a first open).
+
+    private val ownerCards = listOf(
+        PanelCard("cal", PanelCardKind.CALENDAR, position = 0),
+        PanelCard("w", PanelCardKind.WIDGET, widgetId = 7, widgetProvider = "pkg.w/pkg.w.W", heightDp = 200, position = 1),
+    )
+    private val testCards = listOf(PanelCard("m", PanelCardKind.MEDIA, position = 0), PanelCard("c", PanelCardKind.CALENDAR, position = 1))
+
+    @Test fun panelCards_areBackedUpWithTheLayout_andPutBack() = runBlocking {
+        val dir = tmp.newFolder()
+        val home = FakeHome(owners, ownerSettings, ownerCards)
+        val backup = OwnerHomeBackup(dir, home)
+        val owner = backup.backUp()
+        assertEquals(ownerCards, owner.panelCards)
+        assertEquals("one file holds the layout and the cards", 1, backupFiles(dir).size)
+        home.panel = testCards
+        assertTrue(backup.restore(owner))
+        assertEquals(ownerCards, home.panel)
+        assertTrue(backupFiles(dir).isEmpty())
+    }
+
+    @Test fun cardsThatCantBePutBack_failTheRestore_andKeepTheBackup() = runBlocking {
+        val dir = tmp.newFolder()
+        val home = FakeHome(owners, ownerSettings, ownerCards)
+        val backup = OwnerHomeBackup(dir, home)
+        val owner = backup.backUp()
+        home.panel = testCards
+        home.panelStores = false
+        assertFalse(backup.restore(owner))
+        assertEquals(1, backupFiles(dir).size)
+        assertTrue(settingsFile(dir).exists())
+        assertTrue("the sweep stays held", hold(dir).exists())
+    }
+
+    @Test fun unknownCards_areLeftAsTheyAre() = runBlocking {
+        val dir = tmp.newFolder()
+        val home = FakeHome(owners, ownerSettings, panel = null)
+        val backup = OwnerHomeBackup(dir, home)
+        val owner = backup.backUp()
+        home.panel = testCards
+        assertTrue(backup.restore(owner))
+        assertTrue("nothing put over them", home.putPanels.isEmpty())
+        assertEquals(testCards, home.panel)
+    }
+
+    @Test fun aLeftOversCards_comeBackBeforeTheTest() = runBlocking {
+        val dir = tmp.newFolder()
+        OwnerHomeBackup(dir, FakeHome(owners, ownerSettings, ownerCards)).backUp()
+        // The dead run left its test cards; the next run puts the owner's back first, and again at its end.
+        val home = FakeHome(testLayout, testSettings, testCards)
+        val backup = OwnerHomeBackup(dir, home)
+        val owner = backup.backUp()
+        assertEquals(ownerCards, home.panel)
+        assertEquals(ownerCards, owner.panelCards)
+        home.panel = testCards
+        assertTrue(backup.restore(owner))
+        assertEquals(ownerCards, home.panel)
+    }
+
+    @Test fun aLeftOversCardsThatCantBePutBack_failLoudly_andKeepTheBackup() {
+        val dir = tmp.newFolder()
+        runBlocking { OwnerHomeBackup(dir, FakeHome(owners, ownerSettings, ownerCards)).backUp() }
+        val before = backupFiles(dir).map { it.name to it.readBytes() }
+        val home = FakeHome(testLayout, testSettings, testCards).apply { panelStores = false }
+        try {
+            runBlocking { OwnerHomeBackup(dir, home).backUp() }
+            fail("the setup must fail when the leftover cards can't be put back")
+        } catch (_: LeftOverBackupException) {
+        }
+        val after = backupFiles(dir).map { it.name to it.readBytes() }
+        assertEquals(before.map { it.first }, after.map { it.first })
+        assertArrayEquals(before.single().second, after.single().second)
     }
 
     @Test fun aRestoreThatFails_keepsTheBackupForTheNextRun() = runBlocking {

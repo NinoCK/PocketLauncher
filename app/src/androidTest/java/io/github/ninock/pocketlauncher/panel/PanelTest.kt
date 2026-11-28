@@ -43,9 +43,9 @@ import org.junit.rules.RuleChain
 /**
  * The left panel on the real home window (spec §5.4): a swipe right on the first page, or from the left edge of any
  * page, pulls it in; Back closes it; the panel-mode setting switches what it shows. The home layout is a known two-page
- * one, and the panel mode is set per test; [OwnerHomeGuard] puts the owner's layout and settings (mode and last tab
- * included) back whatever happens. The panel's own cards are only read (a panel opened for the first time gets its
- * built-in cards, as it would for the owner); nothing here writes a launch.
+ * one, and the panel mode is set per test. Opening the panel can write its cards (a panel opened for the first time
+ * gets its built-in cards, and the seeded flag is set); [OwnerHomeGuard] puts the owner's layout, panel cards and
+ * settings (mode, last tab and that flag included) back whatever happens. Nothing here writes a launch.
  */
 class PanelTest {
     private val guard = OwnerHomeGuard()

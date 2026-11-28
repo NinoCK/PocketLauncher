@@ -2,6 +2,7 @@ package io.github.ninock.pocketlauncher.home
 
 import android.util.Log
 import io.github.ninock.pocketlauncher.core.layout.Layout
+import io.github.ninock.pocketlauncher.core.panel.PanelCard
 import io.github.ninock.pocketlauncher.data.LayoutSnapshots
 import io.github.ninock.pocketlauncher.widgets.WidgetHost
 import kotlinx.serialization.json.Json
@@ -23,11 +24,18 @@ import java.util.Base64
 import java.util.UUID
 
 /**
- * The phone owner's home as [OwnerHomeBackup] sees it: its layout and its settings (the whole settings store, which
- * holds the hidden apps, label overrides, "Search with", the gestures and the rest), to read and to put back.
+ * The phone owner's home as [OwnerHomeBackup] sees it: its layout, the left panel's cards, and its settings (the whole
+ * settings store, which holds the hidden apps, label overrides, "Search with", the gestures, the panel's mode and the
+ * rest), to read and to put back.
  */
 interface OwnerHome {
     suspend fun layout(): Layout
+
+    /** The left panel's cards, or null when they can't be read now (a read-only session). */
+    suspend fun panelCards(): List<PanelCard>?
+
+    /** Stores [cards] as the panel's cards, replacing what is there; false when they could not be stored. */
+    suspend fun putPanelCards(cards: List<PanelCard>): Boolean
 
     /** Everything in the settings store, by key (`SettingsStore.readAll`). */
     suspend fun settings(): Map<String, Any>
@@ -44,8 +52,11 @@ interface Blocking {
     fun <T> run(block: suspend () -> T): T
 }
 
-/** What the owner's home was before a test: put back afterwards. */
-class OwnerHomeState(val layout: Layout, val settings: Map<String, Any>)
+/**
+ * What the owner's home was before a test: put back afterwards. [panelCards] null means they couldn't be read when it
+ * was backed up, and are then left as they are.
+ */
+class OwnerHomeState(val layout: Layout, val settings: Map<String, Any>, val panelCards: List<PanelCard>? = null)
 
 /** A backup left by an earlier run could not be put back. It is kept, untouched, for the next run to retry. */
 class LeftOverBackupException(message: String) : IllegalStateException(message)
@@ -57,8 +68,9 @@ class LeftOverBackupException(message: String) : IllegalStateException(message)
 class OwnerHomeNotRestoredException(message: String, cause: Throwable? = null) : IllegalStateException(message, cause)
 
 /**
- * The backup logic of `OwnerHomeGuard` (androidTest), kept apart so the JVM tests cover it too: the owner's layout and
- * settings are written to [dir] before a test that may change them, and put back after it.
+ * The backup logic of `OwnerHomeGuard` (androidTest), kept apart so the JVM tests cover it too: the owner's layout,
+ * panel cards and settings are written to [dir] before a test that may change them, and put back after it. The layout
+ * and the panel's cards share one file (a layout snapshot holds both).
  *
  * A backup still in [dir] when a test starts was left by a run that died midway (a crash, a timeout, a killed
  * process). It, not what home shows now (the dead run's test layout and settings), is the owner's. So it is put back
@@ -84,20 +96,21 @@ class OwnerHomeBackup(private val dir: File, private val home: OwnerHome, privat
     suspend fun backUp(): OwnerHomeState {
         hold.writeText("Held by OwnerHomeGuard until the owner's home is put back\n")
         if (layoutBackup.files().isNotEmpty()) return restoreLeftOver()
-        val owner = OwnerHomeState(home.layout(), home.settings())
-        layoutBackup.write(owner.layout)
+        val owner = OwnerHomeState(home.layout(), home.settings(), home.panelCards())
+        layoutBackup.write(owner.layout, owner.panelCards)
         writeSettings(owner.settings)
         return owner
     }
 
     /**
-     * After a test: puts [owner] back. The backup is deleted only once both the layout and the settings are back;
-     * otherwise it is kept for the next run, and this returns false.
+     * After a test: puts [owner] back. The backup is deleted only once the layout, the panel's cards (when they were
+     * known) and the settings are all back; otherwise it is kept for the next run, and this returns false.
      */
     suspend fun restore(owner: OwnerHomeState): Boolean {
         val layoutBack = home.putLayout(owner.layout)
+        val cardsBack = owner.panelCards?.let { home.putPanelCards(it) } ?: true
         val settingsBack = home.putSettings(owner.settings)
-        if (!layoutBack || !settingsBack) {
+        if (!layoutBack || !cardsBack || !settingsBack) {
             Log.e(TAG, "The owner's home could not be put back; the next test run will retry")
             return false
         }
@@ -140,19 +153,24 @@ class OwnerHomeBackup(private val dir: File, private val home: OwnerHome, privat
 
     private suspend fun restoreLeftOver(): OwnerHomeState {
         Log.w(TAG, "Restoring the owner's home left behind by an interrupted test run")
-        val layout = layoutBackup.newest()
+        val snapshot = layoutBackup.newestSnapshot()
             ?: throw LeftOverBackupException("The owner's home backup in ${layoutBackup.files().first().parent} can't be read; it was kept")
+        val layout = snapshot.layout
         // Without a settings backup the earlier run died before its test began, so the settings are the owner's as
         // they are: they are backed up now, beside the leftover layout. Both are read before anything is put back.
         val savedSettings = if (settingsBackup.exists()) readSettings() else null
         if (!home.putLayout(layout)) {
             throw LeftOverBackupException("The owner's home left by an interrupted run could not be put back; the backup was kept")
         }
+        val cards = snapshot.panelCards
+        if (cards != null && !home.putPanelCards(cards)) {
+            throw LeftOverBackupException("The owner's panel cards left by an interrupted run could not be put back; the backup was kept")
+        }
         if (savedSettings != null && !home.putSettings(savedSettings)) {
             throw LeftOverBackupException("The owner's settings left by an interrupted run could not be put back; the backup was kept")
         }
         val settings = savedSettings ?: home.settings().also(::writeSettings)
-        return OwnerHomeState(layout, settings)
+        return OwnerHomeState(layout, settings, cards)
     }
 
     /** Writes [settings] whole: to a part file first, renamed into place once complete. */
