@@ -1,21 +1,15 @@
 package io.github.ninock.pocketlauncher.settings
 
-import androidx.compose.foundation.Image
-import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SegmentedListItem
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
@@ -25,8 +19,9 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.ninock.pocketlauncher.PocketLauncherApp
 import io.github.ninock.pocketlauncher.R
 import io.github.ninock.pocketlauncher.core.apps.AppKey
+import io.github.ninock.pocketlauncher.core.apps.ProfileKind
+import io.github.ninock.pocketlauncher.home.AppIcon
 import io.github.ninock.pocketlauncher.core.apps.hiddenKeys
-import io.github.ninock.pocketlauncher.icons.rememberAppIcon
 import io.github.ninock.pocketlauncher.prefs.Prefs
 import java.text.Collator
 import java.util.Locale
@@ -35,7 +30,7 @@ import java.util.Locale
 const val UNHIDE_TAG_PREFIX = "unhide:"
 
 /** One hidden app as the list shows it. */
-private class HiddenApp(val key: AppKey, val label: String)
+private class HiddenApp(val key: AppKey, val label: String, val work: Boolean)
 
 /**
  * Settings › Hidden apps: one list item per hidden app, with its icon, its label (the user's override first) and an
@@ -53,7 +48,9 @@ internal fun hiddenAppCells(): List<CustomCell> {
         val byKey = catalog.apps.associateBy { it.key }
         val order = Collator.getInstance(Locale.getDefault()).apply { strength = Collator.PRIMARY }
         hiddenKeys(hidden)
-            .map { key -> HiddenApp(key, labels[key.flatten()] ?: byKey[key]?.label ?: key.packageName) }
+            .map { key ->
+                HiddenApp(key, labels[key.flatten()] ?: byKey[key]?.label ?: key.packageName, byKey[key]?.profile == ProfileKind.WORK)
+            }
             .sortedWith { a, b -> order.compare(a.label, b.label) }
     }
     if (apps.isEmpty()) {
@@ -72,7 +69,7 @@ internal fun hiddenAppCells(): List<CustomCell> {
             SegmentedListItem(
                 shapes = shapes,
                 colors = rowColors(highlighted),
-                leadingContent = { HiddenAppIcon(app.key) },
+                leadingContent = { AppIcon(app.key, greyed = false, modifier = Modifier.size(40.dp), work = app.work) },
                 trailingContent = {
                     FilledTonalButton(
                         onClick = { vm.update(Prefs.HiddenApps) { it - app.key.flatten() } },
@@ -87,13 +84,3 @@ internal fun hiddenAppCells(): List<CustomCell> {
     }
 }
 
-@Composable
-private fun HiddenAppIcon(key: AppKey) {
-    val icon = rememberAppIcon(key)
-    val modifier = Modifier.size(40.dp)
-    if (icon != null) {
-        Image(icon, contentDescription = null, modifier = modifier)
-    } else {
-        Box(modifier.clip(CircleShape).background(MaterialTheme.colorScheme.surfaceVariant))
-    }
-}

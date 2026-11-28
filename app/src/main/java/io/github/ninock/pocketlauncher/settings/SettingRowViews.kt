@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material3.Icon
@@ -50,18 +51,30 @@ class SettingsHost(val open: (SettingsTarget) -> Unit)
 
 val LocalSettingsHost = staticCompositionLocalOf<SettingsHost> { error("No SettingsHost provided") }
 
-/** One list item of a section: a row takes one, or several for a choice (its title, then each option). */
-internal class RowCell(val key: String, val rowId: String, val content: @Composable (ListItemShapes) -> Unit)
+/**
+ * One entry of a section's list: a row takes one, or two for a choice (its title, then its options). An entry draws
+ * [items] grouped list items (a choice's options are several, in one radio group); [content] gets the shape of each,
+ * by its index within the entry, so the group's rounded corners fall right.
+ */
+internal class RowCell(
+    val key: String,
+    val rowId: String,
+    val items: Int = 1,
+    val content: @Composable (shapeOf: @Composable (Int) -> ListItemShapes) -> Unit,
+)
 
-/** The list items [row] is drawn as. [highlighted] marks the row a search result led to. */
+/**
+ * The list items [row] is drawn as. [highlighted] marks the row a search result led to. A row's stored value is read
+ * inside its items' content, so a change recomposes that item, not the section.
+ */
 @Composable
 internal fun cellsOf(row: SettingRow, highlighted: Boolean): List<RowCell> = when (row) {
-    is SwitchRow -> listOf(RowCell(row.id, row.id) { SwitchCell(row, it, highlighted) })
-    is SliderRow -> listOf(RowCell(row.id, row.id) { SliderCell(row, it, highlighted) })
+    is SwitchRow -> listOf(RowCell(row.id, row.id) { SwitchCell(row, it(0), highlighted) })
+    is SliderRow -> listOf(RowCell(row.id, row.id) { SliderCell(row, it(0), highlighted) })
     is ChoiceRow<*> -> choiceCells(row, highlighted)
-    is NavRow -> listOf(RowCell(row.id, row.id) { NavCell(row, it, highlighted) })
-    is InfoRow -> listOf(RowCell(row.id, row.id) { InfoCell(row, it, highlighted) })
-    is CustomRow -> row.cells().map { cell -> RowCell("${row.id}:${cell.key}", row.id) { cell.content(it, highlighted) } }
+    is NavRow -> listOf(RowCell(row.id, row.id) { NavCell(row, it(0), highlighted) })
+    is InfoRow -> listOf(RowCell(row.id, row.id) { InfoCell(row, it(0), highlighted) })
+    is CustomRow -> row.cells().map { cell -> RowCell("${row.id}:${cell.key}", row.id) { cell.content(it(0), highlighted) } }
 }
 
 /** The stored value of [setting], or null until it has loaded. */
@@ -156,21 +169,37 @@ private fun choiceCells(row: ChoiceRow<*>, highlighted: Boolean): List<RowCell> 
 
 @Composable
 private fun <T> typedChoiceCells(row: ChoiceRow<T>, highlighted: Boolean): List<RowCell> {
-    val vm = LocalSettingsViewModel.current
-    val host = LocalSettingsHost.current
+    // The options decide how many items the row has; the stored value is read where it is drawn.
     val options = row.options()
-    val stored = rememberStored(row.setting)
-    val selected = stored?.let { row.shownAs(it, options) }
-    val title = RowCell(row.id, row.id) { shapes ->
+    val title = RowCell(row.id, row.id) { shapeOf ->
         SegmentedListItem(
-            shapes = shapes,
+            shapes = shapeOf(0),
             modifier = Modifier.testTag(SETTING_TAG_PREFIX + row.id),
             supportingContent = row.summary?.let { { Text(stringResource(it)) } },
             colors = rowColors(highlighted),
         ) { Text(stringResource(row.title)) }
     }
-    return listOf(title) + options.mapIndexed { index, option ->
-        RowCell("${row.id}:$index", row.id) { shapes ->
+    if (options.isEmpty()) return listOf(title)
+    val group = RowCell("${row.id}:options", row.id, items = options.size) { shapeOf ->
+        ChoiceOptions(row, options, highlighted, shapeOf)
+    }
+    return listOf(title, group)
+}
+
+/** A choice's options: one radio group (a screen reader hears them as one set), each option a grouped list item. */
+@Composable
+private fun <T> ChoiceOptions(
+    row: ChoiceRow<T>,
+    options: List<ChoiceOption<T>>,
+    highlighted: Boolean,
+    shapeOf: @Composable (Int) -> ListItemShapes,
+) {
+    val vm = LocalSettingsViewModel.current
+    val host = LocalSettingsHost.current
+    val stored = rememberStored(row.setting)
+    val selected = stored?.let { row.shownAs(it, options) }
+    Column(Modifier.selectableGroup(), verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap)) {
+        options.forEachIndexed { index, option ->
             val isSelected = selected == option.value
             val enabled = stored != null && option.enabled
             // A disabled option says why it can't be chosen in place of its summary.
@@ -181,7 +210,7 @@ private fun <T> typedChoiceCells(row: ChoiceRow<T>, highlighted: Boolean): List<
                     vm.set(row.setting, option.value)
                     row.onChosen(option.value)?.let(host.open)
                 },
-                shapes = shapes,
+                shapes = shapeOf(index),
                 enabled = enabled,
                 modifier = Modifier.testTag("$SETTING_TAG_PREFIX${row.id}:$index"),
                 leadingContent = { RadioButton(selected = isSelected, onClick = null, enabled = enabled) },

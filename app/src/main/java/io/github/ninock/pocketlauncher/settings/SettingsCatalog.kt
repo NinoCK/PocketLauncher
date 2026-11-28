@@ -38,8 +38,6 @@ import io.github.ninock.pocketlauncher.system.SystemActions
  * - a sub-screen is a [PageSpec] in [pages] plus a [NavRow] pointing at it.
  */
 object SettingsCatalog {
-    const val SOURCE_URL = "https://github.com/NinoCK/PocketLauncher"
-
     /** Whether the launcher's accessibility service is on (null until the first check); checked on every resume. */
     private val serviceOn = ResumedCheck<Boolean?>(null) { graph -> graph.system.serviceEnabled() }
 
@@ -108,6 +106,14 @@ object SettingsCatalog {
                         title = R.string.settings_show_labels,
                         summary = R.string.settings_show_labels_summary,
                         setting = Prefs.ShowLabels,
+                    ),
+                    SliderRow(
+                        id = "label_size",
+                        title = R.string.settings_label_size,
+                        summary = R.string.settings_label_size_summary,
+                        setting = Prefs.LabelSizePercent,
+                        scale = IntScale(Prefs.LabelSizePercent.range, step = 5),
+                        valueLabel = { stringResource(R.string.settings_value_percent, it) },
                     ),
                 ),
             ),
@@ -302,11 +308,36 @@ object SettingsCatalog {
         ),
     )
 
+    /**
+     * The icons' shape and themed icons (spec §5.6), then the theme. The home preview above them follows a new shape
+     * as soon as it is picked: the icon cache renders every icon again in it.
+     */
     private val iconsAndLook = SectionSpec(
         section = SettingsSection.ICONS_AND_LOOK,
         title = R.string.settings_section_look,
         summary = R.string.settings_section_look_summary,
+        header = { HomePreviewHeader() },
         groups = listOf(
+            RowGroup(
+                R.string.settings_group_look_icons,
+                listOf(
+                    CustomRow(
+                        id = "icon_shape",
+                        title = R.string.settings_icon_shape,
+                        summary = R.string.settings_icon_shape_summary,
+                        cells = { listOf(CustomCell("picker") { shapes, highlighted -> IconShapePicker(shapes, highlighted) }) },
+                        edits = listOf(Prefs.IconShape),
+                    ),
+                    SwitchRow(
+                        id = "themed_icons",
+                        title = R.string.settings_themed_icons,
+                        summary = R.string.settings_themed_icons_summary,
+                        setting = Prefs.ThemedIcons,
+                        // Monochrome icon layers exist from Android 13.
+                        available = { Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU },
+                    ),
+                ),
+            ),
             RowGroup(
                 R.string.settings_group_theme,
                 listOf(
@@ -467,9 +498,11 @@ object SettingsCatalog {
                         id = "source_code",
                         title = R.string.settings_source_code,
                         summary = R.string.settings_source_code_url,
-                        // No INTERNET permission: the link is shown as text and handed to the browser.
-                        target = SettingsTarget.External { _, _ ->
-                            Intent(Intent.ACTION_VIEW, SOURCE_URL.toUri()).addCategory(Intent.CATEGORY_BROWSABLE)
+                        // No INTERNET permission: the link is shown as text and handed to the browser. The address
+                        // lives in one place, the string resource the row shows.
+                        target = SettingsTarget.External { context, _ ->
+                            Intent(Intent.ACTION_VIEW, sourceUri(context.getString(R.string.settings_source_code_url)))
+                                .addCategory(Intent.CATEGORY_BROWSABLE)
                         },
                     ),
                 ),
@@ -507,6 +540,12 @@ object SettingsCatalog {
     /** The section holding the row [rowId], if any. */
     fun sectionOfRow(rowId: String): SectionSpec? = sections.firstOrNull { spec -> spec.rows.any { it.id == rowId } }
 }
+
+/** The web address of the source code, as the About row shows it (without a scheme): an https link. */
+internal fun sourceUri(shown: String): android.net.Uri = sourceUrl(shown).toUri()
+
+/** [shown] (an address without a scheme, as the About row shows it) as an https URL. */
+internal fun sourceUrl(shown: String): String = if (shown.startsWith("https://")) shown else "https://$shown"
 
 /** "Auto (5)" for the Auto value, showing what Auto currently resolves to; otherwise the number. */
 @Composable

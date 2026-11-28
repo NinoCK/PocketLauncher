@@ -163,6 +163,8 @@
     <string name="settings_icon_size_summary">Size of home and dock icons</string>
     <string name="settings_show_labels">App names</string>
     <string name="settings_show_labels_summary">Show a name under each icon on home</string>
+    <string name="settings_label_size">App name size</string>
+    <string name="settings_label_size_summary">Size of the names on home and in the app drawer</string>
     <string name="settings_group_layout">Layout</string>
     <string name="settings_search_pill">Search bar</string>
     <string name="settings_search_pill_summary">Show the search bar under the dock</string>
@@ -234,7 +236,20 @@
     <string name="settings_calendar_access_summary">Lets the calendar card show your next events</string>
 
     <string name="settings_section_look">Icons &amp; look</string>
-    <string name="settings_section_look_summary">Theme and colours</string>
+    <string name="settings_section_look_summary">Icon shape, themed icons, theme and colours</string>
+    <string name="settings_group_look_icons">Icons</string>
+    <string name="settings_icon_shape">Icon shape</string>
+    <string name="settings_icon_shape_summary">The outline every app icon is drawn in</string>
+    <string name="settings_icon_shape_system">Device</string>
+    <string name="settings_icon_shape_circle">Circle</string>
+    <string name="settings_icon_shape_squircle">Squircle</string>
+    <string name="settings_icon_shape_rounded_square">Rounded square</string>
+    <string name="settings_icon_shape_cookie_4">Cookie</string>
+    <string name="settings_icon_shape_cookie_9">Scallop</string>
+    <string name="settings_icon_shape_clover">Clover</string>
+    <string name="settings_icon_shape_sunny">Sunny</string>
+    <string name="settings_themed_icons">Themed icons</string>
+    <string name="settings_themed_icons_summary">Apps that offer a themed icon take the theme’s colours; the others keep their own</string>
     <string name="settings_group_theme">Theme</string>
     <string name="settings_theme">Theme</string>
     <string name="settings_theme_summary">Light, dark or the same as the system</string>
@@ -291,6 +306,28 @@
     <string name="settings_source_code_url" translatable="false">github.com/NinoCK/PocketLauncher</string>
     <string name="license_mit">MIT License</string>
     <string name="license_apache_2_0" translatable="false">Apache License 2.0</string>
+    <string name="license_bsd_3_clause" translatable="false">BSD 3-Clause License</string>
+
+    <!-- The open-source libraries (Settings › About › Open-source licenses). Product names aren't translated. -->
+    <string name="oss_kotlin" translatable="false">Kotlin standard library</string>
+    <string name="oss_kotlinx" translatable="false">Kotlin coroutines, serialization and atomicfu</string>
+    <string name="oss_jetbrains_annotations" translatable="false">JetBrains Java annotations</string>
+    <string name="oss_androidx_core" translatable="false">AndroidX Core and SplashScreen</string>
+    <string name="oss_androidx_activity" translatable="false">AndroidX Activity</string>
+    <string name="oss_androidx_lifecycle" translatable="false">AndroidX Lifecycle</string>
+    <string name="oss_androidx_datastore" translatable="false">AndroidX DataStore</string>
+    <string name="oss_protobuf" translatable="false">Protocol Buffers</string>
+    <string name="oss_androidx_room" translatable="false">AndroidX Room and SQLite</string>
+    <string name="oss_androidx_navigation" translatable="false">AndroidX Navigation</string>
+    <string name="oss_compose" translatable="false">Jetpack Compose</string>
+    <string name="oss_compose_material3" translatable="false">Compose Material 3</string>
+    <string name="oss_compose_material_icons" translatable="false">Compose Material Icons</string>
+    <string name="oss_material_icons_artwork">Material Icons artwork</string>
+    <string name="oss_androidx_graphics_shapes" translatable="false">AndroidX Graphics Shapes</string>
+    <string name="oss_androidx_other">Other AndroidX libraries</string>
+    <string name="oss_guava_listenablefuture" translatable="false">Guava ListenableFuture</string>
+    <string name="oss_okio" translatable="false">Okio</string>
+    <string name="oss_jspecify" translatable="false">JSpecify</string>
     <!-- The left panel (spec 5.4) -->
     <string name="a11y_panel">Panel</string>
     <string name="notification_listener_label">PocketLauncher media card</string>

@@ -4,7 +4,7 @@ import io.github.ninock.pocketlauncher.R
 import io.github.ninock.pocketlauncher.actions.SettingsSection
 import io.github.ninock.pocketlauncher.core.settings.searchSettings
 import io.github.ninock.pocketlauncher.prefs.Prefs
-import io.github.ninock.pocketlauncher.prefs.Setting
+import io.github.ninock.pocketlauncher.prefs.allSettings
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -64,6 +64,8 @@ class SettingsCatalogTest {
             // The panel remembers its last tab, and that its built-in cards were added once.
             Prefs.PanelLastTab.key,
             Prefs.PanelCardsSeeded.key,
+            // The first-run flow was finished or skipped.
+            Prefs.OnboardingDone.key,
         )
         val shown = catalog.sections.flatMap { it.rows }.flatMap { row ->
             when (row) {
@@ -108,12 +110,6 @@ class SettingsCatalogTest {
         val rowIds = entries.drop(sectionEntries.size).map { it.key.rowId }
         assertEquals(catalog.sections.filter { it.isShown }.flatMap { s -> s.availableGroups().flatMap { g -> g.rows.map { it.id } } }, rowIds)
     }
-
-    private fun allSettings(): List<Setting<*>> =
-        Prefs::class.java.declaredFields.filter { Setting::class.java.isAssignableFrom(it.type) }.map {
-            it.isAccessible = true
-            it.get(Prefs) as Setting<*>
-        }
 
     /** The English text of a string resource, read from `res/values/strings.xml` by the resource's field name. */
     private fun english(id: Int): String {

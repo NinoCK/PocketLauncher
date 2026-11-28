@@ -10,6 +10,9 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import io.github.ninock.pocketlauncher.AppGraph
+import io.github.ninock.pocketlauncher.core.apps.AppKey
+import io.github.ninock.pocketlauncher.core.layout.Container
+import io.github.ninock.pocketlauncher.core.layout.ItemKind
 import io.github.ninock.pocketlauncher.core.layout.HomeGeometry
 import io.github.ninock.pocketlauncher.core.layout.fit
 import io.github.ninock.pocketlauncher.core.layout.resolveGeometry
@@ -119,13 +122,14 @@ class SettingsViewModel(private val graph: AppGraph) : ViewModel() {
         .distinctUntilChanged()
         .stateIn(viewModelScope, SharingStarted.Eagerly, null)
 
-    /** How the preview's tiles look, with a dragged icon size applied. */
+    /** How the preview's tiles look, with a dragged icon or label size applied. */
     val previewLook: StateFlow<HomeLook?> = combine(
         live(Prefs.IconSizePercent),
         store.flow(Prefs.ShowLabels),
         store.flow(Prefs.SearchPillVisible),
         store.flow(Prefs.DefaultPage),
-    ) { size, labels, pill, page -> HomeLook(size, labels, pill, page) }
+        live(Prefs.LabelSizePercent),
+    ) { size, labels, pill, page, labelSize -> HomeLook(size, labels, pill, page, labelSize) }
         .stateIn(viewModelScope, SharingStarted.Eagerly, null)
 
     /** The stored layout fitted to [previewGeometry], built off the main thread; null until everything is known. */
@@ -134,6 +138,23 @@ class SettingsViewModel(private val graph: AppGraph) : ViewModel() {
         graph.catalog.state,
         previewGeometry.filterNotNull(),
     ) { layout, catalog, geometry -> if (catalog.loaded) buildHomeModel(fit(layout, geometry), catalog) else null }
+        .flowOn(Dispatchers.Default)
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), null)
+
+    /**
+     * The app whose icon the shape picker draws in every shape: the first app in the dock (the icon the user sees
+     * most), else the first app the catalog lists; null until the catalog has loaded.
+     */
+    val sampleApp: StateFlow<AppKey?> = combine(graph.layout.layout, graph.catalog.state) { layout, catalog ->
+        if (!catalog.loaded) return@combine null
+        val listed = catalog.apps.filter { !it.suspended && !it.archived }.map { it.key }.toSet()
+        val dock = layout?.items.orEmpty()
+            .filter { it.kind == ItemKind.APP && it.container is Container.Dock }
+            .sortedBy { it.cell.x }
+            .mapNotNull { it.target.appKey }
+        dock.firstOrNull { it in listed } ?: catalog.apps.firstOrNull { it.key in listed }?.key
+    }
+        .distinctUntilChanged()
         .flowOn(Dispatchers.Default)
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), null)
 
@@ -218,9 +239,7 @@ class SettingsViewModel(private val graph: AppGraph) : ViewModel() {
         val geometry = graph.layout.geometry.value ?: previewGeometry.value ?: return false
         return try {
             // Through the home editor, so the shortcuts that leave home are unpinned too.
-            val done = graph.editor.reset(graph.firstRun.build(geometry))
-            if (done) store.set(Prefs.DefaultPage, 0)
-            done
+            resetToFirstPage(store) { graph.editor.reset(graph.firstRun.build(geometry)) }
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
@@ -255,6 +274,17 @@ class SettingsViewModel(private val graph: AppGraph) : ViewModel() {
         const val COMMIT_WAIT_MS = 2_000L
         const val DARK_TEXT_LUMINANCE = 0.5f
     }
+}
+
+/**
+ * Runs [reset] (the layout's reset, which snapshots first and may refuse); once it is done, the default page goes back
+ * to the first page, since the old one pointed at pages that are gone. A refused reset changes nothing. Returns
+ * whether the layout was reset.
+ */
+internal suspend fun resetToFirstPage(store: SettingsStore, reset: suspend () -> Boolean): Boolean {
+    if (!reset()) return false
+    if (!store.set(Prefs.DefaultPage, 0)) Log.w("Settings", "The layout was reset but the default page couldn't be stored")
+    return true
 }
 
 /** The settings screen's view model, for rows whose texts or options depend on state. */

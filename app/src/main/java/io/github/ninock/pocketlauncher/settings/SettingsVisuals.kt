@@ -162,7 +162,7 @@ internal fun OpenSourcePage(padding: PaddingValues) {
                 shapes = ListItemDefaults.segmentedShapes(index = index, count = OpenSourceLibraries.size),
                 supportingContent = { Text(stringResource(library.license.title)) },
                 colors = rowColors(highlighted = false),
-            ) { Text(library.name) }
+            ) { Text(stringResource(library.name)) }
         }
     }
 }

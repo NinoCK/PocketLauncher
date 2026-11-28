@@ -13,6 +13,7 @@ import androidx.lifecycle.compose.LifecycleResumeEffect
 import io.github.ninock.pocketlauncher.AppGraph
 import io.github.ninock.pocketlauncher.PocketLauncherApp
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -58,8 +59,8 @@ class ResumedCheck<T>(initial: T, private val check: suspend (AppGraph) -> T) {
     var value: T by mutableStateOf(initial)
         private set
 
-    /** A refresh is running; set and cleared on the main thread. */
-    private var refreshing = false
+    /** One refresh at a time for the parts that [watch] this check. */
+    private val gate = RefreshGate()
 
     /** Runs the check on IO and publishes the result on the caller's thread. */
     suspend fun refresh(graph: AppGraph) {
@@ -68,16 +69,12 @@ class ResumedCheck<T>(initial: T, private val check: suspend (AppGraph) -> T) {
 
     /**
      * Refreshes unless a refresh is running already: the parts of a screen that [watch] this check all see the same
-     * resume, and one check serves them all.
+     * resume, and one check serves them all. A part that finds one running waits for it; if the part that started it
+     * is cancelled (it left the screen) before it finished, the next waiting part runs it instead, so a resume never
+     * goes unchecked.
      */
     suspend fun refreshOnce(graph: AppGraph) {
-        if (refreshing) return
-        refreshing = true
-        try {
-            refresh(graph)
-        } finally {
-            refreshing = false
-        }
+        gate.runOnce { refresh(graph) }
     }
 
     /**
@@ -94,6 +91,37 @@ class ResumedCheck<T>(initial: T, private val check: suspend (AppGraph) -> T) {
             onPauseOrDispose { job.cancel() }
         }
         return value
+    }
+}
+
+/**
+ * Runs a block once for everyone who asks while it runs: the first caller runs it, later callers wait for it and
+ * return when it has finished. If the caller running it is cancelled before it finishes, a waiting caller runs it in
+ * its place. Callers are on one thread (the main thread), as [ResumedCheck.watch]'s are.
+ */
+internal class RefreshGate {
+    /** The run in progress: completes with true once it finished, false when its caller was cancelled first. */
+    private var running: CompletableDeferred<Boolean>? = null
+
+    suspend fun runOnce(block: suspend () -> Unit) {
+        while (true) {
+            val current = running
+            if (current == null) {
+                val run = CompletableDeferred<Boolean>()
+                running = run
+                var finished = false
+                try {
+                    block()
+                    finished = true
+                } finally {
+                    running = null
+                    run.complete(finished)
+                }
+                return
+            }
+            // Someone else's run: done when it finishes; if its caller was cancelled, try again (this caller runs it).
+            if (current.await()) return
+        }
     }
 }
 

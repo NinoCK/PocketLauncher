@@ -8,77 +8,49 @@ import io.github.ninock.pocketlauncher.R
 enum class License(@param:StringRes val title: Int, @param:RawRes val text: Int, val pageId: String) {
     MIT(R.string.license_mit, R.raw.license_mit, "license_mit"),
     APACHE_2_0(R.string.license_apache_2_0, R.raw.license_apache_2_0, "license_apache_2_0"),
+
+    /** Protocol Buffers' BSD license, with its copyright notice, as its binary form must carry it. */
+    BSD_3_CLAUSE(R.string.license_bsd_3_clause, R.raw.license_bsd_3_clause, "license_bsd_3_clause"),
 }
 
 /**
- * A library PocketLauncher ships, with the Maven [modules] it covers ("group:name", or "group:*" for every module of
- * a group pulled in by the others).
+ * A library PocketLauncher ships, named by the string resource [name] (product names aren't translated), with the
+ * Maven [modules] it covers ("group:name", or "group:*" for every module of the group).
  */
-class OpenSourceLibrary(val name: String, val modules: List<String>, val license: License)
+class OpenSourceLibrary(@param:StringRes val name: Int, val modules: List<String>, val license: License)
 
 /**
  * Every library in the release build, maintained by hand. `OpenSourceLicensesTest` checks that each library in the
- * version catalog that ships in the app is listed here; the transitive groups were taken from
- * `./gradlew :app:dependencies --configuration releaseRuntimeClasspath`. Add a line when adding a dependency.
+ * version catalog that ships in the app, and each module of the committed release dependency list
+ * (`app/src/test/resources/release-runtime-modules.txt`, from
+ * `./gradlew :app:dependencies --configuration releaseRuntimeClasspath`), is listed here. Whole groups are matched with
+ * "group:*", so a new module of a listed group is covered. Add a line when adding a dependency from a new group.
  */
 val OpenSourceLibraries: List<OpenSourceLibrary> = listOf(
-    OpenSourceLibrary("Kotlin standard library", listOf("org.jetbrains.kotlin:kotlin-stdlib"), License.APACHE_2_0),
+    OpenSourceLibrary(R.string.oss_kotlin, listOf("org.jetbrains.kotlin:*"), License.APACHE_2_0),
+    OpenSourceLibrary(R.string.oss_kotlinx, listOf("org.jetbrains.kotlinx:*"), License.APACHE_2_0),
+    OpenSourceLibrary(R.string.oss_jetbrains_annotations, listOf("org.jetbrains:annotations"), License.APACHE_2_0),
+    OpenSourceLibrary(R.string.oss_androidx_core, listOf("androidx.core:*"), License.APACHE_2_0),
+    OpenSourceLibrary(R.string.oss_androidx_activity, listOf("androidx.activity:*"), License.APACHE_2_0),
+    OpenSourceLibrary(R.string.oss_androidx_lifecycle, listOf("androidx.lifecycle:*"), License.APACHE_2_0),
+    OpenSourceLibrary(R.string.oss_androidx_datastore, listOf("androidx.datastore:*"), License.APACHE_2_0),
+    // Inside DataStore: Google's Protocol Buffers runtime, under its own BSD license.
+    OpenSourceLibrary(R.string.oss_protobuf, listOf("androidx.datastore:datastore-preferences-external-protobuf"), License.BSD_3_CLAUSE),
+    OpenSourceLibrary(R.string.oss_androidx_room, listOf("androidx.room:*", "androidx.sqlite:*"), License.APACHE_2_0),
+    OpenSourceLibrary(R.string.oss_androidx_navigation, listOf("androidx.navigation:*", "androidx.navigationevent:*"), License.APACHE_2_0),
     OpenSourceLibrary(
-        "Kotlin coroutines",
-        listOf("org.jetbrains.kotlinx:kotlinx-coroutines-android", "org.jetbrains.kotlinx:kotlinx-coroutines-core"),
+        R.string.oss_compose,
+        listOf("androidx.compose.ui:*", "androidx.compose.runtime:*", "androidx.compose.foundation:*", "androidx.compose.animation:*"),
         License.APACHE_2_0,
     ),
-    OpenSourceLibrary(
-        "Kotlin serialization",
-        listOf("org.jetbrains.kotlinx:kotlinx-serialization-json", "org.jetbrains.kotlinx:kotlinx-serialization-core"),
-        License.APACHE_2_0,
-    ),
-    OpenSourceLibrary("Kotlin atomicfu", listOf("org.jetbrains.kotlinx:atomicfu"), License.APACHE_2_0),
-    OpenSourceLibrary("JetBrains Java annotations", listOf("org.jetbrains:annotations"), License.APACHE_2_0),
-    OpenSourceLibrary("AndroidX Core", listOf("androidx.core:core-ktx", "androidx.core:core"), License.APACHE_2_0),
-    OpenSourceLibrary("AndroidX Core SplashScreen", listOf("androidx.core:core-splashscreen"), License.APACHE_2_0),
-    OpenSourceLibrary("AndroidX Activity", listOf("androidx.activity:activity-compose", "androidx.activity:activity"), License.APACHE_2_0),
-    OpenSourceLibrary(
-        "AndroidX Lifecycle",
-        listOf("androidx.lifecycle:lifecycle-runtime-compose", "androidx.lifecycle:lifecycle-viewmodel-compose", "androidx.lifecycle:*"),
-        License.APACHE_2_0,
-    ),
-    OpenSourceLibrary("AndroidX DataStore", listOf("androidx.datastore:datastore-preferences", "androidx.datastore:*"), License.APACHE_2_0),
-    OpenSourceLibrary(
-        "AndroidX Room",
-        listOf("androidx.room:room-runtime", "androidx.room:room-ktx", "androidx.room:*", "androidx.sqlite:*"),
-        License.APACHE_2_0,
-    ),
-    OpenSourceLibrary(
-        "AndroidX Navigation",
-        listOf("androidx.navigation:navigation-compose", "androidx.navigation:*", "androidx.navigationevent:*"),
-        License.APACHE_2_0,
-    ),
-    OpenSourceLibrary(
-        "Jetpack Compose",
-        listOf(
-            "androidx.compose.ui:ui",
-            "androidx.compose.ui:ui-graphics",
-            "androidx.compose.ui:ui-tooling-preview",
-            "androidx.compose.ui:*",
-            "androidx.compose.runtime:*",
-            "androidx.compose.foundation:*",
-            "androidx.compose.animation:*",
-        ),
-        License.APACHE_2_0,
-    ),
-    OpenSourceLibrary("Compose Material 3", listOf("androidx.compose.material3:material3", "androidx.compose.material3:*"), License.APACHE_2_0),
-    OpenSourceLibrary(
-        "Compose Material Icons",
-        listOf("androidx.compose.material:material-icons-core", "androidx.compose.material:*"),
-        License.APACHE_2_0,
-    ),
+    OpenSourceLibrary(R.string.oss_compose_material3, listOf("androidx.compose.material3:*"), License.APACHE_2_0),
+    OpenSourceLibrary(R.string.oss_compose_material_icons, listOf("androidx.compose.material:*"), License.APACHE_2_0),
     // Not a library: icons the core set lacks, copied as vector drawables (res/drawable/ic_*.xml) from Google's
     // Material Icons, Round style, as bundled with Android Studio's Vector Asset tool.
-    OpenSourceLibrary("Material Icons artwork", listOf("com.google.material-design-icons:material-icons"), License.APACHE_2_0),
-    OpenSourceLibrary("AndroidX Graphics Shapes", listOf("androidx.graphics:*"), License.APACHE_2_0),
+    OpenSourceLibrary(R.string.oss_material_icons_artwork, listOf("com.google.material-design-icons:material-icons"), License.APACHE_2_0),
+    OpenSourceLibrary(R.string.oss_androidx_graphics_shapes, listOf("androidx.graphics:*"), License.APACHE_2_0),
     OpenSourceLibrary(
-        "Other AndroidX libraries",
+        R.string.oss_androidx_other,
         listOf(
             "androidx.annotation:*", "androidx.appcompat:*", "androidx.arch.core:*", "androidx.autofill:*",
             "androidx.collection:*", "androidx.concurrent:*", "androidx.customview:*", "androidx.emoji2:*",
@@ -87,15 +59,17 @@ val OpenSourceLibraries: List<OpenSourceLibrary> = listOf(
         ),
         License.APACHE_2_0,
     ),
-    OpenSourceLibrary("Guava ListenableFuture", listOf("com.google.guava:listenablefuture"), License.APACHE_2_0),
-    OpenSourceLibrary("Okio", listOf("com.squareup.okio:okio"), License.APACHE_2_0),
-    OpenSourceLibrary("JSpecify", listOf("org.jspecify:jspecify"), License.APACHE_2_0),
+    OpenSourceLibrary(R.string.oss_guava_listenablefuture, listOf("com.google.guava:listenablefuture"), License.APACHE_2_0),
+    OpenSourceLibrary(R.string.oss_okio, listOf("com.squareup.okio:*"), License.APACHE_2_0),
+    OpenSourceLibrary(R.string.oss_jspecify, listOf("org.jspecify:jspecify"), License.APACHE_2_0),
 )
 
-/** True when [module] ("group:name") is covered by one of [OpenSourceLibraries]. */
-fun isListedLibrary(module: String): Boolean {
+/** The library [module] ("group:name") ships under: the most specific listing (its own module before its group's). */
+fun libraryOf(module: String): OpenSourceLibrary? {
     val group = module.substringBefore(':')
-    return OpenSourceLibraries.any { library ->
-        library.modules.any { it == module || (it.endsWith(":*") && it.substringBefore(':') == group) }
-    }
+    return OpenSourceLibraries.firstOrNull { library -> module in library.modules }
+        ?: OpenSourceLibraries.firstOrNull { library -> library.modules.any { it.endsWith(":*") && it.substringBefore(':') == group } }
 }
+
+/** True when [module] ("group:name") is covered by one of [OpenSourceLibraries]. */
+fun isListedLibrary(module: String): Boolean = libraryOf(module) != null

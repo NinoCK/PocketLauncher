@@ -132,11 +132,4 @@ class SettingsStoreTest {
         val keys = allSettings().map { it.key }
         assertEquals(keys.size, keys.toSet().size)
     }
-
-    /** Every setting declared on [Prefs], found by reflection so a new one is never missed. */
-    private fun allSettings(): List<Setting<*>> =
-        Prefs::class.java.declaredFields.filter { Setting::class.java.isAssignableFrom(it.type) }.map {
-            it.isAccessible = true
-            it.get(Prefs) as Setting<*>
-        }.also { assertTrue(it.size >= 13) }
 }

@@ -54,6 +54,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -386,16 +387,24 @@ private fun SearchField(query: String, onQueryChange: (String) -> Unit, modifier
 /** One entry of a section's list: a group title, or one list item of a row. */
 private class ListEntry(val key: String, val rowId: String?, val content: @Composable () -> Unit)
 
+/**
+ * The list entries of [groups]: each group's title, then its rows' cells. Each row's cells are worked out under its
+ * own key, so a row appearing or going (its `available` changing) never shifts another row's remembered state.
+ */
 @Composable
 private fun sectionEntries(groups: List<RowGroup>, highlighted: String?): List<ListEntry> {
     val entries = ArrayList<ListEntry>()
     groups.forEachIndexed { groupIndex, group ->
         entries += ListEntry("group:$groupIndex", null) { GroupHeader(group.title, first = groupIndex == 0) }
-        val cells = group.rows.flatMap { row -> cellsOf(row, highlighted == row.id) }
-        cells.forEachIndexed { index, cell ->
+        val cells = group.rows.flatMap { row -> key(row.id) { cellsOf(row, highlighted == row.id) } }
+        val items = cells.sumOf { it.items }
+        var start = 0
+        cells.forEach { cell ->
+            val first = start
             entries += ListEntry(cell.key, cell.rowId) {
-                cell.content(ListItemDefaults.segmentedShapes(index = index, count = cells.size))
+                cell.content { index -> ListItemDefaults.segmentedShapes(index = first + index, count = items) }
             }
+            start += cell.items
         }
     }
     return entries
