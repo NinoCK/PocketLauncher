@@ -113,6 +113,27 @@ object Prefs {
     /** One-line labels under home icons (the dock never shows labels). */
     val ShowLabels = BoolSetting("show_labels", true)
 
+    /** The size of app names on home and in the drawer, as a percentage of the theme's label size (spec §5.6). */
+    val LabelSizePercent = IntSetting("label_size_percent", 100, 80..130)
+
+    /**
+     * The outline of every app icon (spec §5.6): the device's own adaptive-icon mask by default, or a geometric or
+     * Material shape. Adaptive icons are reshaped from their layers; legacy ones sit on a plate of the shape.
+     */
+    val IconShape = enumSetting("icon_shape", io.github.ninock.pocketlauncher.core.icons.IconShape.SYSTEM)
+
+    /**
+     * Themed icons (Android 13+): apps that ship a monochrome icon are drawn in the theme's colours; the others keep
+     * their own icon.
+     */
+    val ThemedIcons = BoolSetting("themed_icons", false)
+
+    /**
+     * Internal: the first-run flow (spec §5.1) was finished or skipped. It shows on home, once, until then; when the
+     * launcher is already the default home app its home-app step reads as done.
+     */
+    val OnboardingDone = BoolSetting("onboarding_done", false)
+
     val SearchPillVisible = BoolSetting("search_pill_visible", true)
 
     /** The page Home returns to, by index; clamped to the pages that exist when used. */

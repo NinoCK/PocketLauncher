@@ -20,6 +20,7 @@ import io.github.ninock.pocketlauncher.home.GridArea
 import io.github.ninock.pocketlauncher.home.HomeEditor
 import io.github.ninock.pocketlauncher.home.PageSidePadding
 import io.github.ninock.pocketlauncher.icons.IconCache
+import io.github.ninock.pocketlauncher.icons.IconSettings
 import io.github.ninock.pocketlauncher.prefs.Prefs
 import io.github.ninock.pocketlauncher.prefs.SettingsStore
 import io.github.ninock.pocketlauncher.search.PocketSearch
@@ -36,6 +37,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
@@ -59,12 +61,23 @@ class AppGraph(val app: Application) {
             scope.launch { reconcileUninstalled(catalog) }
         }
     }
-    val icons: IconCache by lazy {
-        IconCache(app, catalog).also { cache ->
+    private val iconsHolder = lazy {
+        // The shape and themed icons, and the theme their colours come from (spec §5.6).
+        val iconSettings = combine(settings.flow(Prefs.IconShape), settings.flow(Prefs.ThemedIcons), theme.filterNotNull(), ::IconSettings)
+        IconCache(app, catalog, scope, iconSettings).also { cache ->
             scope.launch { catalog.packageChanges.collect { cache.evict(it) } }
         }
     }
+    val icons: IconCache by iconsHolder
     val settings: SettingsStore by lazy { SettingsStore(app.settingsDataStore) }
+
+    /**
+     * The configuration changed (density, night mode, the language, the wallpaper's colours): icons are rendered again
+     * when their style changes. The language's app labels are rescanned by the catalog itself.
+     */
+    fun onConfigurationChanged() {
+        if (iconsHolder.isInitialized()) icons.refreshStyle()
+    }
 
     /** The theme settings, shared by every window and followed live; null until they have loaded. */
     val theme: StateFlow<ThemeSettings?> by lazy {

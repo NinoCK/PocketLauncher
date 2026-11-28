@@ -28,7 +28,11 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.statusBars
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.core.content.ContextCompat
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.core.view.WindowCompat
@@ -44,6 +48,7 @@ import io.github.ninock.pocketlauncher.core.gestures.typedSearchText
 import io.github.ninock.pocketlauncher.core.home.HomeEvent
 import io.github.ninock.pocketlauncher.core.home.Layer
 import io.github.ninock.pocketlauncher.core.home.classifyHomeIntent
+import io.github.ninock.pocketlauncher.core.home.drawerCoversStatusBar
 import io.github.ninock.pocketlauncher.ui.theme.PocketLauncherTheme
 import io.github.ninock.pocketlauncher.ui.theme.rememberUserTheme
 import io.github.ninock.pocketlauncher.widgets.WidgetScreens
@@ -130,8 +135,13 @@ class HomeActivity : ComponentActivity(), WidgetScreens {
             PocketLauncherTheme(darkTheme = theme.dark, dynamicColor = theme.dynamicColor) {
                 val state = rememberHomeState()
                 val darkTheme = theme.dark
-                // Changes only when the drawer or the panel crosses half open, not every frame.
-                val surfaceCovers by remember(state) { derivedStateOf { state.drawerProgress > 0.5f || state.panelProgress > 0.5f } }
+                // The bar's icons follow the drawer once its top edge is over the status bar, and the panel past half
+                // open; read through derivedStateOf, so this changes at those points, not every frame.
+                val statusBarPx = WindowInsets.statusBars.getTop(LocalDensity.current).toFloat()
+                val windowHeightPx = LocalWindowInfo.current.containerSize.height.toFloat()
+                val surfaceCovers by remember(state, statusBarPx, windowHeightPx) {
+                    derivedStateOf { drawerCoversStatusBar(state.drawerProgress, windowHeightPx, statusBarPx) || state.panelProgress > 0.5f }
+                }
                 LaunchedEffect(surfaceCovers, darkTheme) {
                     surfaceDarkIcons = if (surfaceCovers) !darkTheme else null
                     updateStatusBarIcons()
@@ -173,6 +183,8 @@ class HomeActivity : ComponentActivity(), WidgetScreens {
 
     private fun applyStatusBarIcons(colors: WallpaperColors?) {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return
+        // New wallpaper colours can mean a new dynamic scheme: themed icons and plates follow it.
+        (application as PocketLauncherApp).graph.icons.refreshStyle()
         wallpaperDarkText = colors != null && colors.colorHints and WallpaperColors.HINT_SUPPORTS_DARK_TEXT != 0
         updateStatusBarIcons()
     }
@@ -196,6 +208,8 @@ class HomeActivity : ComponentActivity(), WidgetScreens {
         if (!layout.writable) lifecycleScope.launch { layout.retryIfReadOnly() }
         // PocketSearch may have been installed or removed meanwhile (spec §6.8).
         viewModel.refreshOnResume()
+        // The theme's colours (a new wallpaper) or the display may have changed while away; icons follow.
+        (application as PocketLauncherApp).graph.icons.refreshStyle()
     }
 
     override fun onStart() {

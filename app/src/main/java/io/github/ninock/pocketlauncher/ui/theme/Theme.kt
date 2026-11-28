@@ -1,5 +1,6 @@
 package io.github.ninock.pocketlauncher.ui.theme
 
+import android.content.Context
 import android.os.Build
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
@@ -153,18 +154,24 @@ fun PocketLauncherTheme(
     content: @Composable () -> Unit,
 ) {
     val context = LocalContext.current
-    val colors: ColorScheme = when {
-        dynamicColor && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S ->
-            if (darkTheme) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
-        darkTheme -> DarkColors
-        else -> LightColors
-    }
+    val colors: ColorScheme = colorSchemeFor(context, darkTheme, dynamicColor)
     MaterialExpressiveTheme(
         colorScheme = colors,
         motionScheme = MotionScheme.expressive(),
         typography = PocketTypography,
         content = content,
     )
+}
+
+/**
+ * The colour scheme [PocketLauncherTheme] uses: the wallpaper's (API 31+, with [dynamicColor]) or the brand's, light or
+ * [dark]. Not composable, so the icon cache can bake the same colours into icons off the main thread.
+ */
+fun colorSchemeFor(context: Context, dark: Boolean, dynamicColor: Boolean): ColorScheme = when {
+    dynamicColor && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S ->
+        if (dark) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
+    dark -> DarkColors
+    else -> LightColors
 }
 
 /** The user's theme settings as stored ([Prefs.ThemeMode], [Prefs.DynamicColor]). */
