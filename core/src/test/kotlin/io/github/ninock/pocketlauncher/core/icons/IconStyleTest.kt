@@ -1,0 +1,100 @@
+package io.github.ninock.pocketlauncher.core.icons
+
+import org.junit.Assert.assertArrayEquals
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import java.io.ByteArrayInputStream
+import java.io.ByteArrayOutputStream
+import java.io.DataInputStream
+import java.io.DataOutputStream
+
+class IconStyleTest {
+    private val base = IconStyle(
+        shape = IconShape.SYSTEM,
+        themed = false,
+        sizePx = 168,
+        densityDpi = 440,
+        night = false,
+        plateColor = 0xFFE4E1E9.toInt(),
+        themedBackground = 0xFFE0E0FF.toInt(),
+        themedForeground = 0xFF000C8F.toInt(),
+    )
+
+    @Test fun signature_isStable_andAFileName() {
+        assertEquals(base.signature, base.copy().signature)
+        assertTrue(base.signature, base.signature.matches(Regex("[a-z0-9_]+")))
+        assertTrue(base.signature.startsWith(IconStyle.FORMAT + "_"))
+    }
+
+    @Test fun signature_changesWithEverythingThePixelsDependOn() {
+        val variants = listOf(
+            base.copy(shape = IconShape.CIRCLE),
+            base.copy(shape = IconShape.COOKIE_9),
+            base.copy(themed = true),
+            base.copy(sizePx = 200),
+            base.copy(densityDpi = 480),
+            base.copy(night = true),
+            base.copy(plateColor = 0xFF34343A.toInt()),
+        )
+        val signatures = (variants + base).map { it.signature }
+        assertEquals("every variant has its own folder", signatures.size, signatures.toSet().size)
+        IconShape.entries.map { base.copy(shape = it).signature }.let { assertEquals(it.size, it.toSet().size) }
+    }
+
+    @Test fun themedColours_countOnlyWhileThemedIconsAreOn() {
+        val otherTint = base.copy(themedBackground = 0xFF3040B1.toInt(), themedForeground = 0xFFE0E0FF.toInt())
+        assertEquals(base.signature, otherTint.signature)
+        assertNotEquals(base.copy(themed = true).signature, otherTint.copy(themed = true).signature)
+    }
+
+    @Test fun entryHeader_roundTrips_andRejectsAnythingElse() {
+        val stamp = IconStamp("/data/app/~~x/com.example-1/base.apk", 1_732_000_000_000L)
+        val bytes = ByteArrayOutputStream().also { IconEntryHeader.write(DataOutputStream(it), stamp) }.toByteArray()
+        assertEquals(stamp, IconEntryHeader.read(DataInputStream(ByteArrayInputStream(bytes + byteArrayOf(1, 2, 3)))))
+        assertNull("truncated", IconEntryHeader.read(DataInputStream(ByteArrayInputStream(bytes.copyOf(bytes.size - 3)))))
+        assertNull("not an entry", IconEntryHeader.read(DataInputStream(ByteArrayInputStream("\u0089PNG\r\n".toByteArray()))))
+        assertNull("empty", IconEntryHeader.read(DataInputStream(ByteArrayInputStream(ByteArray(0)))))
+    }
+
+    @Test fun stamp_changesWhenTheAppIsUpdated() {
+        val installed = IconStamp("/data/app/~~a/com.example-1/base.apk", 100L)
+        assertNotEquals(installed, installed.copy(apkPath = "/data/app/~~b/com.example-2/base.apk"))
+        assertNotEquals(installed, installed.copy(lastUpdateTime = 200L))
+    }
+
+    @Test fun entryNames_areSafe_unique_andBounded() {
+        val a = iconEntryName("com.example.MainActivity", 0)
+        assertTrue(a, a.matches(Regex("[A-Za-z0-9._@-]+\\.icon")))
+        assertNotEquals(a, iconEntryName("com.example.MainActivity", 10))
+        // Characters a file name can't hold are replaced, and the checksum keeps the two apart.
+        assertNotEquals(iconEntryName("a.Main\$Inner", 0), iconEntryName("a.Main_Inner", 0))
+        assertTrue(iconEntryName("x".repeat(400), 0).length < 140)
+        assertTrue(iconEntryName("../../evil", 0).none { it == '/' || it == '\\' })
+    }
+
+    @Test fun pruning_keepsTheCurrentAndThePreviousFolder() {
+        val folders = mapOf("v1_a" to 10L, "v1_b" to 30L, "v1_c" to 20L, "v0_old" to 5L)
+        assertEquals(listOf("v0_old", "v1_c"), iconFoldersToPrune(folders, current = "v1_a"))
+        assertEquals(listOf("v0_old", "v1_a"), iconFoldersToPrune(folders, current = "v1_b"))
+        assertEquals(emptyList<String>(), iconFoldersToPrune(mapOf("v1_a" to 1L), current = "v1_a"))
+        // A first run: nothing on disk yet.
+        assertEquals(emptyList<String>(), iconFoldersToPrune(emptyMap(), current = "v1_a"))
+        // The current folder isn't on disk yet: the newest other one is the previous style.
+        assertEquals(listOf("v1_a"), iconFoldersToPrune(mapOf("v1_a" to 1L, "v1_b" to 2L), current = "v1_c"))
+    }
+
+    @Test fun legacyContent_isScaledToTheFraction_andCentred() {
+        // A full-bleed square icon: its longer side becomes 70 % of the plate.
+        assertArrayEquals(floatArrayOf(15f, 15f, 85f, 85f), legacyContentRect(0, 0, 100, 100, 100, 0.7f), 0.001f)
+        // A wide icon with transparent margins: only the visible part counts, centred.
+        val wide = legacyContentRect(10, 30, 90, 70, 100, 0.7f)!!
+        assertEquals(70f, wide[2] - wide[0], 0.001f)
+        assertEquals(35f, wide[3] - wide[1], 0.001f)
+        assertEquals(50f, (wide[0] + wide[2]) / 2f, 0.001f)
+        assertEquals(50f, (wide[1] + wide[3]) / 2f, 0.001f)
+        assertNull("nothing visible", legacyContentRect(0, 0, 0, 0, 100, 0.7f))
+    }
+}

@@ -53,6 +53,18 @@ fun drawerModel(
 fun resolveTab(requested: DrawerTab, model: DrawerModel): DrawerTab =
     if (requested == DrawerTab.WORK && model.work == null) DrawerTab.ALL else requested
 
+/**
+ * Which of [count] section letters the fast scroller draws when it has room for [room]: all of them when they fit,
+ * else [room] of them spread evenly, the first and the last always among them (an alphabet plus Greek, say, is more
+ * letters than a short strip can hold legibly). Touches still map onto every section; this only thins the labels.
+ */
+fun shownSections(count: Int, room: Int): List<Int> {
+    if (count <= 0) return emptyList()
+    if (count <= room) return List(count) { it }
+    if (room <= 1) return listOf(0)
+    return List(room) { j -> Math.round(j * (count - 1).toDouble() / (room - 1)).toInt() }.distinct()
+}
+
 private fun sections(apps: List<AppEntry>): List<Section> {
     val out = ArrayList<Section>()
     apps.forEachIndexed { i, app ->

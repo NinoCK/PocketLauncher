@@ -5,6 +5,7 @@ import io.github.ninock.pocketlauncher.core.apps.AppKey
 import io.github.ninock.pocketlauncher.core.apps.ProfileKind
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class DrawerModelTest {
@@ -43,5 +44,24 @@ class DrawerModelTest {
     @Test fun resolveTab_fallsBackWhenWorkGone() {
         val m = drawerModel(listOf(app("Mail")), false, false, order)
         assertEquals(DrawerTab.ALL, resolveTab(DrawerTab.WORK, m))
+    }
+
+    @Test fun shownSections_allWhenTheyFit() {
+        assertEquals(listOf(0, 1, 2), shownSections(3, 26))
+        assertEquals(List(26) { it }, shownSections(26, 26))
+        assertEquals(emptyList<Int>(), shownSections(0, 10))
+    }
+
+    @Test fun shownSections_sampleEvenly_keepingTheFirstAndLast() {
+        // Latin and Greek letters together, on a short strip.
+        val shown = shownSections(50, 20)
+        assertEquals(20, shown.size)
+        assertEquals(0, shown.first())
+        assertEquals(49, shown.last())
+        assertEquals(shown.sorted().distinct(), shown)
+        val gaps = shown.zipWithNext { a, b -> b - a }
+        assertTrue("evenly spread: $gaps", gaps.max() - gaps.min() <= 1)
+        assertEquals(listOf(0), shownSections(50, 1))
+        assertEquals(listOf(0, 49), shownSections(50, 2))
     }
 }

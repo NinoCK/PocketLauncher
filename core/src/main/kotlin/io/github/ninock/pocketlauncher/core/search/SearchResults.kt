@@ -2,29 +2,36 @@ package io.github.ninock.pocketlauncher.core.search
 
 /**
  * What the built-in search shows for [query]: the matching [apps], best first, and the [calculation] when the query is
- * arithmetic. A blank query has neither.
+ * arithmetic. A blank query has neither. [scope] is what was searched besides the text (the drawer's tab, say), null
+ * when there is only one place to search.
  */
-data class SearchResults<T>(val query: String, val apps: List<Match<T>>, val calculation: Calculation?) {
+data class SearchResults<T>(
+    val query: String,
+    val apps: List<Match<T>>,
+    val calculation: Calculation?,
+    val scope: Any? = null,
+) {
     /** The query as typed, trimmed: what "Search the web" searches for. Empty for a blank query. */
     val webQuery: String get() = query.trim()
 
     val blank: Boolean get() = webQuery.isEmpty()
 
     /**
-     * These results when they are for [text], what the field shows now; null while they still belong to an earlier
-     * query (they are worked out a moment behind the field), so nothing stale is drawn.
+     * These results when they are for [text], what the field shows now, in [scope]; null while they still belong to
+     * an earlier query or another scope (they are worked out a moment behind the field, and behind a tab switch), so
+     * nothing stale is drawn.
      */
-    fun forText(text: String): SearchResults<T>? = takeIf { query == text }
+    fun forText(text: String, scope: Any? = null): SearchResults<T>? = takeIf { query == text && this.scope == scope }
 
     companion object {
         fun <T> empty(): SearchResults<T> = SearchResults("", emptyList(), null)
     }
 }
 
-/** The search results for [query] over [index], at most [limit] apps. */
-fun <T> searchApps(query: String, index: AppIndex<T>, limit: Int = Int.MAX_VALUE): SearchResults<T> {
-    if (query.isBlank()) return SearchResults(query, emptyList(), null)
-    return SearchResults(query, index.search(query, limit), calculate(query))
+/** The search results for [query] over [index] (searched as [scope]), at most [limit] apps. */
+fun <T> searchApps(query: String, index: AppIndex<T>, limit: Int = Int.MAX_VALUE, scope: Any? = null): SearchResults<T> {
+    if (query.isBlank()) return SearchResults(query, emptyList(), null, scope)
+    return SearchResults(query, index.search(query, limit), calculate(query), scope)
 }
 
 /** What Enter in the search field does. */

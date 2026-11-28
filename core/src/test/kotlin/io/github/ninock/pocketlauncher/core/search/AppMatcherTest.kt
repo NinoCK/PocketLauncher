@@ -157,4 +157,13 @@ class AppMatcherTest {
         assertNull(maps.forText("map"))
         assertNull(SearchResults.empty<String>().forText("m"))
     }
+
+    @Test fun results_areShownOnlyForTheScopeTheyWereWorkedOutIn() {
+        // The drawer's tab: after a switch, the old tab's results for the same text aren't the new tab's.
+        val all = searchApps("ma", index("Maps", "Mail"), scope = "ALL")
+        assertEquals(all, all.forText("ma", "ALL"))
+        assertNull(all.forText("ma", "WORK"))
+        assertNull(all.forText("ma"))
+        assertEquals("WORK", searchApps(" ", index("Maps"), scope = "WORK").scope)
+    }
 }
