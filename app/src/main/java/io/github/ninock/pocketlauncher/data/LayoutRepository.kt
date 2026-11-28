@@ -247,6 +247,8 @@ class LayoutRepository(
                 try {
                     store.writePanelCards(next)
                     _panel.value = next
+                    // The cards are part of what a snapshot keeps, so a change to them alone is snapshotted too.
+                    scheduleSnapshot()
                     PanelEditResult.Saved(next, current)
                 } catch (e: Exception) {
                     Log.e(TAG, "Panel cards write failed; keeping the previous cards", e)

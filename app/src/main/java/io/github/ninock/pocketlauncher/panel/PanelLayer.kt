@@ -43,8 +43,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
-import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.ninock.pocketlauncher.R
 import io.github.ninock.pocketlauncher.core.gestures.SwipeOwner
@@ -76,16 +75,16 @@ const val PANEL_HOME_SHIFT = 0.12f
  *   takes first stays the child's: a list scrolling, the topic chips, a widget that scrolls sideways (D's rule).
  * - **Tabs:** in Both mode, an Expressive connected button pair, Cards and News; the last tab used is remembered.
  * - **Dormant while hidden:** a tab's sources connect only while the panel is in the stack and home's window is
- *   started, and only for the tab shown.
+ *   started, and only for the tab shown ([ConnectWhileShown]).
  */
 @Composable
 fun PanelLayer(state: HomeState, controller: PanelController, widgetTouch: WidgetTouch) {
     val shown = state.panelShown
     var everShown by remember { mutableStateOf(false) }
     SideEffect { if (shown) everShown = true }
-    val lifecycle = LocalLifecycleOwner.current.lifecycle
-    val lifecycleState by lifecycle.currentStateFlow.collectAsStateWithLifecycle()
-    val active = shown && lifecycleState.isAtLeast(Lifecycle.State.STARTED)
+    // The sources also follow home's window: they let go when it stops, and connect again (checking access) when it
+    // starts ([ConnectWhileShown]).
+    val active = shown
     var widthPx by remember { mutableIntStateOf(1) }
     Box(Modifier.fillMaxSize().onSizeChanged { widthPx = it.width.coerceAtLeast(1) }) {
         Box(
@@ -215,6 +214,20 @@ private fun Modifier.panelCloseGesture(state: HomeState, widgetTouch: WidgetTouc
                 state.dragPanelBy(delta.x / widthPx(), token)
             }
         }
+    }
+}
+
+/**
+ * Keeps a panel source connected while [active] (the panel shows what it feeds) and home's window is started: it
+ * connects on start and lets go on stop, driven by the lifecycle itself (composition is paused while the window is
+ * stopped), so coming back from a settings screen connects again and checks the access it may have been given.
+ */
+@Composable
+internal fun ConnectWhileShown(active: Boolean, source: Any, connect: () -> Unit, disconnect: () -> Unit) {
+    if (!active) return
+    LifecycleStartEffect(source) {
+        connect()
+        onStopOrDispose { disconnect() }
     }
 }
 

@@ -29,7 +29,6 @@ import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.material3.pulltorefresh.PullToRefreshDefaults
 import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -84,12 +83,7 @@ const val NEWS_MESSAGE_TAG = "news_message"
 @Composable
 fun NewsTab(controller: PanelController, active: Boolean) {
     val news = controller.sources.news
-    if (active) {
-        DisposableEffect(news) {
-            news.connect()
-            onDispose { news.disconnect() }
-        }
-    }
+    ConnectWhileShown(active, news, news::connect, news::disconnect)
     val state by news.state.collectAsStateWithLifecycle()
     Column(Modifier.fillMaxSize().testTag(PANEL_NEWS_TAG)) {
         when (state.status) {

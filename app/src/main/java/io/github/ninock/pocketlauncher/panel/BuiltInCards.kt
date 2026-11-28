@@ -33,7 +33,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.toShape
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -80,12 +79,7 @@ internal fun MediaCard(
     moves: List<CustomAccessibilityAction>,
 ) {
     val media = controller.sources.media
-    if (active) {
-        DisposableEffect(media) {
-            media.connect()
-            onDispose { media.disconnect() }
-        }
-    }
+    ConnectWhileShown(active, media, media::connect, media::disconnect)
     val state by media.state.collectAsStateWithLifecycle()
     PanelCardFrame(card, onLongPress, moves) {
         when (val shown = state) {
@@ -183,12 +177,7 @@ internal fun CalendarCard(
     moves: List<CustomAccessibilityAction>,
 ) {
     val calendar = controller.sources.calendar
-    if (active) {
-        DisposableEffect(calendar) {
-            calendar.connect()
-            onDispose { calendar.disconnect() }
-        }
-    }
+    ConnectWhileShown(active, calendar, calendar::connect, calendar::disconnect)
     val state by calendar.state.collectAsStateWithLifecycle()
     val activity = LocalActivity.current
     var refusedForGood by rememberSaveable { mutableStateOf(false) }

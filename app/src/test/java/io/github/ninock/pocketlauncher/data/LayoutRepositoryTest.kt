@@ -84,6 +84,16 @@ class LayoutRepositoryTest {
         assertTrue(r.editPanel { null } is PanelEditResult.NotPossible)
     }
 
+    @Test fun aPanelEditAlone_isSnapshotted() = runTest {
+        val snapshots = LayoutSnapshots(tmp.newFolder(), clock = { testScheduler.currentTime })
+        val r = repo(FakeStore(stored), snapshots)
+        r.awaitLoaded()
+        assertTrue(r.editPanel { addPanelCard(it, widgetCard) } is PanelEditResult.Saved)
+        runCurrent()
+        assertEquals(listOf(widgetCard), snapshots.newestSnapshot()!!.panelCards)
+        assertEquals(setOf(9), r.snapshotWidgetIds())
+    }
+
     @Test fun panelCards_areUnreadable_whileReadOnly_andEditsRefused() = runTest {
         val store = FakeStore(stored).apply { passingFailures = 2 }
         val r = repo(store, retryDelaysMs = listOf(60_000L))
