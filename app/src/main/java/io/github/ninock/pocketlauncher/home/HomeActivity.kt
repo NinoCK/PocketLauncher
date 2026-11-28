@@ -16,7 +16,6 @@ import androidx.activity.addCallback
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
@@ -34,6 +33,7 @@ import io.github.ninock.pocketlauncher.PocketLauncherApp
 import io.github.ninock.pocketlauncher.core.home.HomeEvent
 import io.github.ninock.pocketlauncher.core.home.classifyHomeIntent
 import io.github.ninock.pocketlauncher.ui.theme.PocketLauncherTheme
+import io.github.ninock.pocketlauncher.ui.theme.rememberUserTheme
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 
@@ -69,13 +69,15 @@ class HomeActivity : ComponentActivity() {
         val createdAt = SystemClock.uptimeMillis()
         val splash = installSplashScreen()
         super.onCreate(savedInstanceState)
+        val graph = (application as PocketLauncherApp).graph
+        // The theme settings are waited for too, so a forced light or dark theme never flips after the reveal.
         splash.setKeepOnScreenCondition {
-            !viewModel.ready.value && SystemClock.uptimeMillis() - createdAt < WARM_CAP_MS
+            (!viewModel.ready.value || graph.theme.value == null) && SystemClock.uptimeMillis() - createdAt < WARM_CAP_MS
         }
         enableEdgeToEdge()
         window.isNavigationBarContrastEnforced = false
         roleHeld = HomeRole.isHeld(this)
-        val settings = (application as PocketLauncherApp).graph.settings
+        val settings = graph.settings
 
         // Back never leaves the launcher: it closes the top layer or does nothing.
         onBackPressedDispatcher.addCallback(this, true) { homeState?.onBack() }
@@ -96,9 +98,11 @@ class HomeActivity : ComponentActivity() {
         )
 
         setContent {
-            PocketLauncherTheme {
+            // Theme mode and wallpaper colours switch live: the theme recomposes, the activity is never recreated.
+            val theme = rememberUserTheme()
+            PocketLauncherTheme(darkTheme = theme.dark, dynamicColor = theme.dynamicColor) {
                 val state = rememberHomeState()
-                val darkTheme = isSystemInDarkTheme()
+                val darkTheme = theme.dark
                 // Changes only when the drawer crosses half open, not every frame.
                 val drawerCovers by remember(state) { derivedStateOf { state.drawerProgress > 0.5f } }
                 LaunchedEffect(drawerCovers, darkTheme) {

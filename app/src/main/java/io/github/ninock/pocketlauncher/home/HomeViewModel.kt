@@ -143,6 +143,8 @@ class HomeViewModel(private val graph: AppGraph) : ViewModel() {
     /** The home screen reports the space its grid gets; Auto columns and rows are worked out from it. */
     fun onGridArea(area: GridArea) {
         gridArea.value = area
+        // The settings preview resolves Auto from the same measurement (a zero-inset reading is only provisional).
+        if (area.insetsKnown) graph.homeArea.value = area
     }
 
     /** Starts the app; the launch is logged only when the system accepted it. */

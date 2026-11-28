@@ -5,6 +5,7 @@ import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.intPreferencesKey
+import androidx.datastore.preferences.core.stringPreferencesKey
 import io.github.ninock.pocketlauncher.core.layout.AUTO
 import io.github.ninock.pocketlauncher.core.layout.GridLimits
 import kotlinx.coroutines.flow.Flow
@@ -22,6 +23,37 @@ class BoolSetting(key: String, default: Boolean) : Setting<Boolean>(key, default
 class IntSetting(key: String, default: Int, val range: IntRange, val auto: Int? = null) : Setting<Int>(key, default) {
     /** [value] clamped to [range], unless it is the [auto] value. */
     fun sanitize(value: Int): Int = if (auto != null && value == auto) value else value.coerceIn(range)
+}
+
+/** One of [entries], stored by its name. A missing or unknown name (say, from a newer version) reads as [default]. */
+class EnumSetting<E : Enum<E>>(key: String, default: E, val entries: List<E>) : Setting<E>(key, default) {
+    fun parse(name: String?): E = entries.firstOrNull { it.name == name } ?: default
+}
+
+inline fun <reified E : Enum<E>> enumSetting(key: String, default: E): EnumSetting<E> =
+    EnumSetting(key, default, enumValues<E>().toList())
+
+/** Light, dark, or whatever the system uses. */
+enum class ThemeMode {
+    SYSTEM,
+    LIGHT,
+    DARK,
+    ;
+
+    fun isDark(systemDark: Boolean): Boolean = when (this) {
+        SYSTEM -> systemDark
+        LIGHT -> false
+        DARK -> true
+    }
+}
+
+/** What every search entry point opens (spec §5.3). Milestone E reads it. */
+enum class SearchProvider {
+    /** PocketSearch's overlay when it is installed; the built-in search when it is not. */
+    POCKET_SEARCH,
+
+    /** Always the built-in search, even with PocketSearch installed. */
+    BUILT_IN,
 }
 
 /** Every user setting, with its key and default. Named Prefs to avoid clashing with android.provider.Settings. */
@@ -49,6 +81,15 @@ object Prefs {
 
     /** The page Home returns to, by index; clamped to the pages that exist when used. */
     val DefaultPage = IntSetting("default_page", 0, 0..99)
+
+    /** Light, dark or follow the system; switched live, without recreating any activity. */
+    val ThemeMode = enumSetting("theme_mode", io.github.ninock.pocketlauncher.prefs.ThemeMode.SYSTEM)
+
+    /** Colours from the wallpaper (API 31+); otherwise, and below API 31, the brand scheme. */
+    val DynamicColor = BoolSetting("dynamic_color", true)
+
+    /** Which search the entry points open. */
+    val SearchProvider = enumSetting("search_provider", io.github.ninock.pocketlauncher.prefs.SearchProvider.POCKET_SEARCH)
 }
 
 class SettingsStore(private val dataStore: DataStore<Preferences>) {
@@ -62,6 +103,10 @@ class SettingsStore(private val dataStore: DataStore<Preferences>) {
             val k = intPreferencesKey(s.key)
             dataStore.data.map { s.sanitize(it[k] ?: s.default) }
         }
+        is EnumSetting<*> -> {
+            val k = stringPreferencesKey(s.key)
+            dataStore.data.map { s.parse(it[k]) }
+        }
     }.distinctUntilChanged() as Flow<T>
 
     @Suppress("UNCHECKED_CAST")
@@ -69,6 +114,7 @@ class SettingsStore(private val dataStore: DataStore<Preferences>) {
         when (s) {
             is BoolSetting -> dataStore.edit { it[booleanPreferencesKey(s.key)] = value as Boolean }
             is IntSetting -> dataStore.edit { it[intPreferencesKey(s.key)] = s.sanitize(value as Int) }
+            is EnumSetting<*> -> dataStore.edit { it[stringPreferencesKey(s.key)] = (value as Enum<*>).name }
         }
     }
 }

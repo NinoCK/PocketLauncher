@@ -10,14 +10,23 @@ import io.github.ninock.pocketlauncher.data.FirstRunLayout
 import io.github.ninock.pocketlauncher.data.LayoutRepository
 import io.github.ninock.pocketlauncher.data.LayoutSnapshots
 import io.github.ninock.pocketlauncher.data.RoomLayoutStore
+import io.github.ninock.pocketlauncher.home.GridArea
 import io.github.ninock.pocketlauncher.icons.IconCache
+import io.github.ninock.pocketlauncher.prefs.Prefs
 import io.github.ninock.pocketlauncher.prefs.SettingsStore
+import io.github.ninock.pocketlauncher.search.PocketSearch
+import io.github.ninock.pocketlauncher.ui.theme.ThemeSettings
 import io.github.ninock.pocketlauncher.usage.LaunchLog
 import io.github.ninock.pocketlauncher.usage.RecentsRepository
 import io.github.ninock.pocketlauncher.usage.SystemUsage
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import java.io.File
 import java.util.concurrent.atomic.AtomicBoolean
@@ -44,11 +53,23 @@ class AppGraph(val app: Application) {
         }
     }
     val settings: SettingsStore by lazy { SettingsStore(app.settingsDataStore) }
+
+    /** The theme settings, shared by every window and followed live; null until they have loaded. */
+    val theme: StateFlow<ThemeSettings?> by lazy {
+        combine(settings.flow(Prefs.ThemeMode), settings.flow(Prefs.DynamicColor), ::ThemeSettings)
+            .stateIn(scope, SharingStarted.Eagerly, null)
+    }
+
+    /**
+     * The space home last measured for its grid, kept so the settings screen's preview resolves Auto columns and rows
+     * exactly as home does. Null until home has measured itself in this process.
+     */
+    val homeArea = MutableStateFlow<GridArea?>(null)
     val launchLog: LaunchLog by lazy { LaunchLog(app.usageDataStore) }
     val systemUsage: SystemUsage by lazy { SystemUsage(app) }
     val recents: RecentsRepository by lazy {
         RecentsRepository(catalog, launchLog, systemUsage, settings, scope) {
-            setOf(app.packageName) + packagesResolving("com.fastsearch.action.SEARCH")
+            setOf(app.packageName) + packagesResolving(PocketSearch.ACTION_SEARCH)
         }
     }
 

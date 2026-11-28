@@ -43,4 +43,35 @@ class SettingsStoreTest {
         s.set(Prefs.IconSizePercent, 500); assertEquals(130, s.flow(Prefs.IconSizePercent).first())
         s.set(Prefs.ShowLabels, false); assertFalse(s.flow(Prefs.ShowLabels).first())
     }
+
+    @Test fun enumSettings_defaultThenSet_byName() = runBlocking {
+        val s = store()
+        assertEquals(ThemeMode.SYSTEM, s.flow(Prefs.ThemeMode).first())
+        assertEquals(SearchProvider.POCKET_SEARCH, s.flow(Prefs.SearchProvider).first())
+        assertTrue(s.flow(Prefs.DynamicColor).first())
+        s.set(Prefs.ThemeMode, ThemeMode.DARK); assertEquals(ThemeMode.DARK, s.flow(Prefs.ThemeMode).first())
+        s.set(Prefs.SearchProvider, SearchProvider.BUILT_IN); assertEquals(SearchProvider.BUILT_IN, s.flow(Prefs.SearchProvider).first())
+        s.set(Prefs.DynamicColor, false); assertFalse(s.flow(Prefs.DynamicColor).first())
+    }
+
+    @Test fun enumSetting_unknownName_readsAsDefault() {
+        assertEquals(ThemeMode.SYSTEM, Prefs.ThemeMode.parse("SEPIA"))
+        assertEquals(ThemeMode.SYSTEM, Prefs.ThemeMode.parse(null))
+        assertEquals(ThemeMode.LIGHT, Prefs.ThemeMode.parse("LIGHT"))
+        assertTrue(ThemeMode.SYSTEM.isDark(systemDark = true))
+        assertFalse(ThemeMode.LIGHT.isDark(systemDark = true))
+        assertTrue(ThemeMode.DARK.isDark(systemDark = false))
+    }
+
+    @Test fun everySettingKey_isUnique() {
+        val keys = allSettings().map { it.key }
+        assertEquals(keys.size, keys.toSet().size)
+    }
+
+    /** Every setting declared on [Prefs], found by reflection so a new one is never missed. */
+    private fun allSettings(): List<Setting<*>> =
+        Prefs::class.java.declaredFields.filter { Setting::class.java.isAssignableFrom(it.type) }.map {
+            it.isAccessible = true
+            it.get(Prefs) as Setting<*>
+        }.also { assertTrue(it.size >= 13) }
 }
