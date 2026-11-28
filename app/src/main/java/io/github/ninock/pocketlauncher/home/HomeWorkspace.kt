@@ -45,6 +45,8 @@ import io.github.ninock.pocketlauncher.actions.Action
 import io.github.ninock.pocketlauncher.actions.LocalActionRunner
 import io.github.ninock.pocketlauncher.core.drag.DropTarget
 import io.github.ninock.pocketlauncher.core.drag.pageScale
+import io.github.ninock.pocketlauncher.core.gestures.DoubleTapAction
+import io.github.ninock.pocketlauncher.core.gestures.doubleTapLocks as locksOnDoubleTap
 import io.github.ninock.pocketlauncher.core.layout.Grid
 import io.github.ninock.pocketlauncher.core.layout.ItemKind
 import io.github.ninock.pocketlauncher.home.drag.DragPageClearance
@@ -113,6 +115,8 @@ private const val NEW_PAGE_KEY = "\u0000new-page"
  * Inside the home window (a [LocalHomeController] is provided) it also takes part in dragging and edit mode: each
  * page, the dock and the page after the last register as drop targets; a long press on empty space enters edit mode,
  * where the pages shrink, an add-page slot follows the last page, and the search pill gives way to the edit bar.
+ * With [doubleTapLocks], a double tap on empty space locks the screen (spec §5.5). Only empty space listens for it,
+ * so a tap on an icon is never held back waiting for a second one.
  */
 @Composable
 fun HomeWorkspace(
@@ -123,6 +127,7 @@ fun HomeWorkspace(
     onGridArea: (GridArea) -> Unit,
     onLaunchFailed: () -> Unit,
     modifier: Modifier = Modifier,
+    doubleTapLocks: Boolean = false,
 ) {
     val runner = LocalActionRunner.current
     val controller = LocalHomeController.current
@@ -196,14 +201,19 @@ fun HomeWorkspace(
             Modifier
                 .fillMaxSize()
                 .windowInsetsPadding(insets)
-                // Empty space: a long press enters edit mode; in edit mode, a tap on a page leaves it. Tiles and the
-                // pill take their own presses first.
+                // Empty space: a long press enters edit mode; in edit mode, a tap on a page leaves it; a double tap
+                // locks when set. Tiles, widgets and the pill take their own presses first, so none of this sees them.
                 .then(
                     if (controller == null) {
                         Modifier
                     } else {
-                        Modifier.pointerInput(controller) {
+                        Modifier.pointerInput(controller, doubleTapLocks) {
                             detectTapGestures(
+                                onDoubleTap = if (doubleTapLocks) {
+                                    { if (locksOnDoubleTap(DoubleTapAction.LOCK_SCREEN, layerOpen = state.layers.top != null)) runner.run(Action.LockScreen) }
+                                } else {
+                                    null
+                                },
                                 onLongPress = { if (!state.editMode) state.enterEditMode() },
                                 onTap = { if (state.editMode) state.exitEditMode() },
                             )

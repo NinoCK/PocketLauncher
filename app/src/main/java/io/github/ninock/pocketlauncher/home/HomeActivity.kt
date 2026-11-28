@@ -14,6 +14,7 @@ import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
+import android.view.KeyEvent
 import androidx.activity.ComponentActivity
 import androidx.activity.addCallback
 import androidx.activity.compose.setContent
@@ -27,6 +28,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.LocalView
 import androidx.core.content.ContextCompat
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.core.view.WindowCompat
@@ -35,7 +37,12 @@ import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import io.github.ninock.pocketlauncher.PocketLauncherApp
+import io.github.ninock.pocketlauncher.actions.Action
+import io.github.ninock.pocketlauncher.actions.ActionRunner
+import io.github.ninock.pocketlauncher.actions.HomeActionRunner
+import io.github.ninock.pocketlauncher.core.gestures.typedSearchText
 import io.github.ninock.pocketlauncher.core.home.HomeEvent
+import io.github.ninock.pocketlauncher.core.home.Layer
 import io.github.ninock.pocketlauncher.core.home.classifyHomeIntent
 import io.github.ninock.pocketlauncher.ui.theme.PocketLauncherTheme
 import io.github.ninock.pocketlauncher.ui.theme.rememberUserTheme
@@ -46,6 +53,10 @@ import kotlinx.coroutines.launch
 class HomeActivity : ComponentActivity(), WidgetScreens {
     private var roleHeld by mutableStateOf(false)
     private var homeState: HomeState? = null
+    private var homeRunner: ActionRunner? = null
+
+    /** When a typed key last opened PocketSearch's overlay; see [onKeyDown]. */
+    private var typedIntoOverlayAt = 0L
 
     /** The wallpaper supports dark text (API 31+ colour hints): dark bar icons and dark home labels. */
     private var wallpaperDarkText by mutableStateOf(false)
@@ -122,9 +133,16 @@ class HomeActivity : ComponentActivity(), WidgetScreens {
                     drawerDarkIcons = if (drawerCovers) !darkTheme else null
                     updateStatusBarIcons()
                 }
-                DisposableEffect(state) {
+                // The window's one action runner, made here so hardware keys typed on home reach search through it.
+                val view = LocalView.current
+                val runner = remember(state, view) { HomeActionRunner(this, view, state, viewModel) }
+                DisposableEffect(state, runner) {
                     homeState = state
-                    onDispose { if (homeState === state) homeState = null }
+                    homeRunner = runner
+                    onDispose {
+                        if (homeState === state) homeState = null
+                        if (homeRunner === runner) homeRunner = null
+                    }
                 }
                 HomeScreen(
                     state = state,
@@ -133,6 +151,7 @@ class HomeActivity : ComponentActivity(), WidgetScreens {
                     roleHeld = roleHeld,
                     wallpaperDarkText = wallpaperDarkText,
                     onRoleHeldChanged = { roleHeld = it },
+                    runner = runner,
                 )
             }
         }
@@ -172,6 +191,8 @@ class HomeActivity : ComponentActivity(), WidgetScreens {
         // A read-only layout session (the database couldn't be opened for writing) tries again on every resume.
         val layout = (application as PocketLauncherApp).graph.layout
         if (!layout.writable) lifecycleScope.launch { layout.retryIfReadOnly() }
+        // PocketSearch may have been installed or removed meanwhile (spec §6.8).
+        viewModel.refreshOnResume()
     }
 
     override fun onStart() {
@@ -182,6 +203,7 @@ class HomeActivity : ComponentActivity(), WidgetScreens {
     override fun onStop() {
         super.onStop()
         stoppedSinceResume = true
+        homeState?.onStopped()
         (application as PocketLauncherApp).graph.widgets.stopListening()
     }
 
@@ -220,9 +242,51 @@ class HomeActivity : ComponentActivity(), WidgetScreens {
         if (requestCode == REQUEST_CONFIGURE_WIDGET) viewModel.widgets.onConfigureResult(resultCode == RESULT_OK)
     }
 
+    /**
+     * Typing on a hardware keyboard while on home (spec §5.3): the first printable key opens search with that
+     * character, and the Search key opens it empty. A key reaches here only when nothing in the window took it, so a
+     * focused field (the search layer's, the drawer's, a rename) always gets its own keys.
+     *
+     * Keys typed in the moment before search's field takes focus are added to its query. PocketSearch's overlay can't
+     * be added to once it is starting (a second start would replace its text), so until it covers home those are
+     * dropped.
+     */
+    override fun onKeyDown(keyCode: Int, event: KeyEvent): Boolean {
+        val state = homeState
+        val runner = homeRunner
+        if (state != null && runner != null) {
+            val text = typedSearchText(event.getUnicodeChar(event.metaState), event.isCtrlPressed, event.isMetaPressed, event.repeatCount)
+            val top = state.layers.top
+            when {
+                top == null && SystemClock.uptimeMillis() - typedIntoOverlayAt < OVERLAY_START_MS && (text != null || keyCode == KeyEvent.KEYCODE_SEARCH) ->
+                    return true
+                top == null && keyCode == KeyEvent.KEYCODE_SEARCH -> {
+                    openTypedSearch(state, runner, null)
+                    return true
+                }
+                top == null && text != null -> {
+                    openTypedSearch(state, runner, text)
+                    return true
+                }
+                top == Layer.SEARCH && text != null -> {
+                    state.openSearch(text)
+                    return true
+                }
+            }
+        }
+        return super.onKeyDown(keyCode, event)
+    }
+
+    private fun openTypedSearch(state: HomeState, runner: ActionRunner, text: String?) {
+        runner.run(Action.OpenSearch(text))
+        if (state.layers.top != Layer.SEARCH) typedIntoOverlayAt = SystemClock.uptimeMillis()
+    }
+
     override fun onWindowFocusChanged(hasFocus: Boolean) {
         super.onWindowFocusChanged(hasFocus)
         focusGainedAt = if (hasFocus) SystemClock.uptimeMillis() else null
+        // The overlay covered home: keys no longer come here.
+        if (!hasFocus) typedIntoOverlayAt = 0L
     }
 
     override fun onDestroy() {
@@ -237,6 +301,9 @@ class HomeActivity : ComponentActivity(), WidgetScreens {
     private companion object {
         /** The longest the splash waits for warm icons. */
         const val WARM_CAP_MS = 600L
+
+        /** How long keys typed after opening PocketSearch's overlay are dropped, at most, while it starts. */
+        const val OVERLAY_START_MS = 1_000L
 
         /** Request codes of a widget's configure activity: adding one (step 4), and its menu's Reconfigure. */
         const val REQUEST_CONFIGURE_WIDGET = 0x5701

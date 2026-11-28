@@ -1,17 +1,21 @@
 package io.github.ninock.pocketlauncher.actions
 
 import android.app.ActivityOptions
+import android.app.SearchManager
 import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
 import android.graphics.Rect
 import android.os.Bundle
+import android.util.Log
 import android.view.View
 import androidx.compose.ui.unit.IntRect
 import io.github.ninock.pocketlauncher.R
 import io.github.ninock.pocketlauncher.home.HomeState
 import io.github.ninock.pocketlauncher.home.HomeViewModel
+import io.github.ninock.pocketlauncher.search.PocketSearch
 import io.github.ninock.pocketlauncher.settings.SettingsActivity
+import io.github.ninock.pocketlauncher.system.SystemActions
 
 /**
  * The [ActionRunner] of the home window. [view] is the root Compose view, so bounds from `boundsInRoot` are relative
@@ -28,14 +32,12 @@ class HomeActionRunner(
             state.openDrawer()
             true
         }
-        is Action.OpenSearch -> {
-            // Milestone E: open PocketSearch's overlay, or the built-in search layer, prefilled with the text.
-            state.openDrawer()
-            true
-        }
+        is Action.OpenSearch -> openSearch(action.text)
         Action.OpenPanel -> false // Milestone F
-        Action.OpenNotifications -> false // Milestone E
-        Action.LockScreen -> false // Milestone E
+        Action.OpenNotifications -> vm.openNotifications()
+        Action.LockScreen -> vm.lockScreen()
+        is Action.SearchWeb -> searchWeb(action.query)
+        Action.OpenAccessibilitySettings -> start(SystemActions.accessibilitySettingsIntent())
         is Action.LaunchApp -> {
             val (sourceBounds, options) = launchAnimation(action.bounds)
             vm.launch(action.key, sourceBounds, options)
@@ -62,8 +64,46 @@ class HomeActionRunner(
     }
 
     override fun supports(action: Action): Boolean = when (action) {
-        Action.OpenPanel, Action.OpenNotifications, Action.LockScreen -> false
+        Action.OpenPanel -> false
         else -> true
+    }
+
+    /**
+     * The one way into search (spec §5.3): PocketSearch's overlay when "Search with" is PocketSearch and it is
+     * installed (checked on every resume), prefilled with [text], fading in; otherwise, or when starting it fails, the
+     * built-in search layer.
+     */
+    private fun openSearch(text: String?): Boolean {
+        val overlay = vm.pocketSearchTarget()
+        if (overlay != null) {
+            state.closeForSearch()
+            val options = ActivityOptions.makeCustomAnimation(context, R.anim.search_overlay_enter, R.anim.search_home_hold)
+            try {
+                context.startActivity(PocketSearch.intent(overlay, text), options.toBundle())
+                return true
+            } catch (e: ActivityNotFoundException) {
+                Log.w(TAG, "PocketSearch is gone; using the built-in search", e)
+                vm.pocketSearchGone()
+            } catch (e: SecurityException) {
+                Log.w(TAG, "PocketSearch refused the launcher; using the built-in search", e)
+                vm.pocketSearchGone()
+            }
+        }
+        state.openSearch(text)
+        return true
+    }
+
+    /** "Search the web": the app that handles web searches gets [query]; the launcher never needs INTERNET. */
+    private fun searchWeb(query: String): Boolean =
+        start(Intent(Intent.ACTION_WEB_SEARCH).putExtra(SearchManager.QUERY, query).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+
+    private fun start(intent: Intent): Boolean = try {
+        context.startActivity(intent)
+        true
+    } catch (_: ActivityNotFoundException) {
+        false
+    } catch (_: SecurityException) {
+        false
     }
 
     /** The system's uninstall confirmation (needs REQUEST_DELETE_PACKAGES); the item goes once it is confirmed gone. */
@@ -103,5 +143,9 @@ class HomeActionRunner(
         false
     } catch (_: SecurityException) {
         false
+    }
+
+    private companion object {
+        const val TAG = "HomeActionRunner"
     }
 }

@@ -5,6 +5,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
@@ -29,6 +30,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.platform.LocalViewConfiguration
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.customActions
@@ -40,8 +42,13 @@ import io.github.ninock.pocketlauncher.actions.Action
 import io.github.ninock.pocketlauncher.actions.ActionRunner
 import io.github.ninock.pocketlauncher.actions.HomeActionRunner
 import io.github.ninock.pocketlauncher.actions.LocalActionRunner
-import io.github.ninock.pocketlauncher.core.gestures.SwipeDirection
+import io.github.ninock.pocketlauncher.core.gestures.DoubleTapAction
+import io.github.ninock.pocketlauncher.core.gestures.HomeSwipe
+import io.github.ninock.pocketlauncher.core.gestures.LEFT_EDGE_DP
+import io.github.ninock.pocketlauncher.core.gestures.SwipeContext
 import io.github.ninock.pocketlauncher.core.gestures.SwipeOwner
+import io.github.ninock.pocketlauncher.core.gestures.downSwipeFires
+import io.github.ninock.pocketlauncher.core.gestures.resolveHomeSwipe
 import io.github.ninock.pocketlauncher.core.home.Layer
 import io.github.ninock.pocketlauncher.drawer.DrawerLayer
 import io.github.ninock.pocketlauncher.home.drag.DragController
@@ -49,6 +56,7 @@ import io.github.ninock.pocketlauncher.home.drag.DragOverlay
 import io.github.ninock.pocketlauncher.home.drag.dragInput
 import io.github.ninock.pocketlauncher.home.folder.FolderLayer
 import io.github.ninock.pocketlauncher.home.menu.MenuLayer
+import io.github.ninock.pocketlauncher.home.search.SearchLayer
 import io.github.ninock.pocketlauncher.home.widget.WidgetPickerLayer
 import io.github.ninock.pocketlauncher.home.widget.WidgetResizeLayer
 import io.github.ninock.pocketlauncher.prefs.Prefs
@@ -61,14 +69,17 @@ const val HOME_ROOT_TAG = "home_root"
 
 /**
  * The whole home window, one Compose tree (spec §6.2): the workspace, the drawer above it, then the open folder, the
- * menu and the drag overlay, and the in-tree role prompt and snackbar. Every action runs through one [ActionRunner]
- * (the window's own unless [runner] is given), provided as [LocalActionRunner]; every interaction through one
- * [HomeController] with its [DragController], provided as [LocalHomeController].
+ * widget picker, built-in search, the menu and the drag overlay, and the in-tree prompts and snackbar. Every action
+ * runs through one [ActionRunner] (the window's own unless [runner] is given), provided as [LocalActionRunner]; every
+ * interaction through one [HomeController] with its [DragController], provided as [LocalHomeController].
  *
  * The root's gesture arbiter observes the Initial pass: the drag controller first (it owns the stream only from a long
- * press on), then the swipe-up that opens the drawer. A swipe that starts on a widget goes to the widget when its
- * content scrolls, or can scroll, the way the finger moves (`:core`'s swipeOwnerOverWidget): the root then declines,
- * and the widget takes the rest of the gesture, so the pager doesn't page on it either.
+ * press on), then the swipes (`:core`'s resolveHomeSwipe, spec §5.5): up opens the drawer, which follows the finger;
+ * down opens the notifications or search, as set, once the finger has gone [downSwipeFires]'s distance; right on the
+ * first page or from the left edge opens the panel; sideways otherwise stays with the pager. A swipe that starts on a
+ * widget goes to the widget when its content scrolls, or can scroll, the way the finger moves (`:core`'s
+ * swipeOwnerOverWidget): the root then declines, and the widget takes the rest of the gesture, so the pager doesn't
+ * page on it either. A double tap on empty space locks the screen when set (in the workspace).
  */
 @Composable
 fun HomeScreen(
@@ -91,6 +102,11 @@ fun HomeScreen(
     }
     var heightPx by remember { mutableIntStateOf(1) }
     val gesture = remember { IntArray(1) }
+    // The swipe the arbiter claimed, how far down it has gone, and whether its action has run.
+    val claimed = remember { arrayOfNulls<HomeSwipe>(1) }
+    val travel = remember { FloatArray(1) }
+    val fired = remember { BooleanArray(1) }
+    val touchSlop = LocalViewConfiguration.current.touchSlop
     val drawerOpen = state.layers.top == Layer.DRAWER
     val actions = runner ?: remember(state, viewModel, view) { HomeActionRunner(context, view, state, viewModel) }
     val model by viewModel.home.collectAsStateWithLifecycle()
@@ -118,6 +134,9 @@ fun HomeScreen(
     }
     val appsLabel = stringResource(R.string.a11y_apps)
     val widgetTouch = viewModel.widgets.host.touch
+    val leftEdgePx = with(density) { LEFT_EDGE_DP.dp.toPx() }
+    val doubleTap by viewModel.doubleTap.collectAsStateWithLifecycle()
+    val serviceHint by viewModel.serviceHint.collectAsStateWithLifecycle()
 
     CompositionLocalProvider(LocalActionRunner provides actions, LocalHomeController provides controller) {
         Box(
@@ -131,19 +150,45 @@ fun HomeScreen(
                 // First the drag controller: from a long press on it owns the stream, so nothing below sees a drag.
                 .dragInput(controller.drag)
                 .homeGestures(
-                    // Only upward swipes are claimed: horizontal ones stay with the pager. A widget that scrolls that
-                    // way keeps the gesture instead.
-                    onClaim = {
-                        if (widgetTouch.owner(it) == SwipeOwner.WIDGET) {
+                    onClaim = { direction, start ->
+                        // A widget that scrolls that way keeps the gesture.
+                        if (widgetTouch.owner(direction) == SwipeOwner.WIDGET) {
                             widgetTouch.handOver()
                             return@homeGestures false
                         }
-                        val claim = it == SwipeDirection.UP && state.layers.top == null && !controller.drag.ownsPointer
-                        if (claim) gesture[0] = state.beginDrag()
-                        claim
+                        val swipe = resolveHomeSwipe(
+                            direction,
+                            viewModel.swipeDown.value,
+                            SwipeContext(
+                                layerOpen = state.layers.top != null,
+                                dragging = controller.drag.ownsPointer,
+                                onFirstPage = controller.pager?.canScrollBackward == false,
+                                fromLeftEdge = start.x <= leftEdgePx,
+                                panelAvailable = actions.supports(Action.OpenPanel),
+                            ),
+                        )
+                        if (swipe == HomeSwipe.NONE) return@homeGestures false
+                        claimed[0] = swipe
+                        gesture[0] = state.beginDrag()
+                        travel[0] = 0f
+                        fired[0] = false
+                        if (swipe == HomeSwipe.PANEL) actions.run(Action.OpenPanel)
+                        true
                     },
-                    onDrag = { state.dragDrawerBy(-it.y / heightPx, gesture[0]) },
-                    onRelease = { state.settleDrawer(-it.y / heightPx, gesture[0]) },
+                    onDrag = { delta ->
+                        when (val swipe = claimed[0]) {
+                            HomeSwipe.DRAWER -> state.dragDrawerBy(-delta.y / heightPx, gesture[0])
+                            HomeSwipe.NOTIFICATIONS, HomeSwipe.SEARCH -> {
+                                travel[0] += delta.y
+                                if (!fired[0] && downSwipeFires(travel[0], touchSlop) && state.isCurrent(gesture[0])) {
+                                    fired[0] = true
+                                    actions.run(if (swipe == HomeSwipe.SEARCH) Action.OpenSearch() else Action.OpenNotifications)
+                                }
+                            }
+                            else -> Unit
+                        }
+                    },
+                    onRelease = { if (claimed[0] == HomeSwipe.DRAWER) state.settleDrawer(-it.y / heightPx, gesture[0]) },
                     onStart = widgetTouch::onGestureStart,
                 ),
         ) {
@@ -156,16 +201,33 @@ fun HomeScreen(
                 labelStyle = labelStyle,
                 onGridArea = viewModel::onGridArea,
                 onLaunchFailed = { viewModel.say(R.string.launch_failed) },
+                doubleTapLocks = doubleTap == DoubleTapAction.LOCK_SCREEN,
                 modifier = Modifier.graphicsLayer { alpha = 1f - state.drawerProgress },
             )
             DrawerLayer(state, viewModel)
             FolderLayer(controller, model, iconSize = (look ?: HomeLook()).iconSizeDp.dp, showLabels = (look ?: HomeLook()).showLabels)
             WidgetPickerLayer(controller)
+            // Above the drawer (spec §5.3: it opens over it); opening it closes a menu or folder first.
+            SearchLayer(state, viewModel)
             MenuLayer(state)
             // Above the menu: after a long press the widget's handles show with its menu and can be dragged at once.
             WidgetResizeLayer(controller, model)
             DragOverlay(controller.drag)
-            if (!roleHeld && !asked && state.layers.top == null) {
+            val hint = serviceHint
+            if (hint != null && state.layers.top == null) {
+                ServiceHintCard(
+                    need = hint,
+                    onTurnOn = {
+                        viewModel.dismissServiceHint()
+                        if (!actions.run(Action.OpenAccessibilitySettings)) viewModel.say(R.string.settings_no_app)
+                    },
+                    onDismiss = viewModel::dismissServiceHint,
+                    modifier = Modifier
+                        .align(Alignment.BottomCenter)
+                        .navigationBarsPadding()
+                        .padding(16.dp),
+                )
+            } else if (!roleHeld && !asked && state.layers.top == null) {
                 RolePromptCard(
                     onMakeDefault = {
                         markAsked()
@@ -178,7 +240,8 @@ fun HomeScreen(
                         .padding(16.dp),
                 )
             }
-            SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 88.dp))
+            // Above the keyboard too, so search's messages are seen.
+            SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).navigationBarsPadding().imePadding().padding(bottom = 88.dp))
         }
     }
 }

@@ -1,0 +1,103 @@
+package io.github.ninock.pocketlauncher.home.search
+
+import android.content.ClipData
+import android.os.Build
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.size
+import androidx.compose.material3.Icon
+import androidx.compose.material3.ListItem
+import androidx.compose.material3.ListItemDefaults
+import androidx.compose.material3.MaterialShapes
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.material3.toShape
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.ClipEntry
+import androidx.compose.ui.platform.LocalClipboard
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import io.github.ninock.pocketlauncher.R
+import io.github.ninock.pocketlauncher.core.search.Calculation
+import kotlinx.coroutines.launch
+
+const val SEARCH_CALC_TAG = "search_calc"
+const val SEARCH_WEB_TAG = "search_web"
+
+/** [label] with the matched [ranges] in the emphasised weight and the primary colour. */
+@Composable
+fun highlighted(label: String, ranges: List<IntRange>): AnnotatedString {
+    val color = MaterialTheme.colorScheme.primary
+    return buildAnnotatedString {
+        append(label)
+        ranges.forEach { range ->
+            val start = range.first.coerceIn(0, label.length)
+            val end = (range.last + 1).coerceIn(start, label.length)
+            if (end > start) addStyle(SpanStyle(fontWeight = FontWeight.Bold, color = color), start, end)
+        }
+    }
+}
+
+/**
+ * The calculator's row: the result, large, with the expression under it. A tap copies the result; Android 13 and
+ * later confirm a copy themselves, so [onCopied] (a short message) runs only below that.
+ */
+@Composable
+fun CalculationRow(expression: String, calculation: Calculation, onCopied: () -> Unit, modifier: Modifier = Modifier) {
+    val clipboard = LocalClipboard.current
+    val scope = rememberCoroutineScope()
+    val result = calculation.formatted()
+    val label = stringResource(R.string.search_calc_label)
+    ListItem(
+        onClick = {
+            scope.launch {
+                clipboard.setClipEntry(ClipEntry(ClipData.newPlainText(label, result)))
+                if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) onCopied()
+            }
+        },
+        modifier = modifier.testTag(SEARCH_CALC_TAG),
+        leadingContent = { ShapeBadge(MaterialShapes.Sunny.toShape(), R.drawable.ic_calculate) },
+        supportingContent = { Text(expression.trim(), maxLines = 1, overflow = TextOverflow.Ellipsis) },
+        colors = ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
+    ) {
+        Text(stringResource(R.string.search_calc_result, result), style = MaterialTheme.typography.headlineSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+    }
+}
+
+/** "Search the web for “…”": hands the query to the app that handles web searches. */
+@Composable
+fun WebSearchRow(query: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    ListItem(
+        onClick = onClick,
+        modifier = modifier.testTag(SEARCH_WEB_TAG),
+        leadingContent = { ShapeBadge(MaterialShapes.Clover4Leaf.toShape(), R.drawable.ic_search_web) },
+        colors = ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
+    ) {
+        Text(stringResource(R.string.search_web, query.trim()), maxLines = 2, overflow = TextOverflow.Ellipsis)
+    }
+}
+
+/** An icon on a tonal plate cut to an Expressive [shape]. */
+@Composable
+private fun ShapeBadge(shape: androidx.compose.ui.graphics.Shape, icon: Int) {
+    Box(
+        Modifier
+            .size(40.dp)
+            .clip(shape)
+            .background(MaterialTheme.colorScheme.tertiaryContainer),
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(painterResource(icon), contentDescription = null, tint = MaterialTheme.colorScheme.onTertiaryContainer, modifier = Modifier.size(22.dp))
+    }
+}

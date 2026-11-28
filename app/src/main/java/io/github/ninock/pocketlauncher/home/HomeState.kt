@@ -3,10 +3,15 @@ package io.github.ninock.pocketlauncher.home
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.AnimationSpec
 import androidx.compose.animation.core.spring
+import androidx.compose.foundation.text.input.TextFieldState
+import androidx.compose.foundation.text.input.clearText
+import androidx.compose.foundation.text.input.placeCursorAtEnd
+import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -43,8 +48,9 @@ sealed interface PickerTarget {
 data class WidgetResize(val itemId: String, val pageId: String)
 
 /**
- * The one holder of home-screen UI state: which layers are open (drawer, menu, folder, edit mode, the widget picker
- * and a widget's resize frame), how far the drawer and the picker are pulled up, and requests to change the home page. Every drag, settle, open, close or HOME cancels the running drawer animation first, so the
+ * The one holder of home-screen UI state: which layers are open (drawer, menu, folder, edit mode, the widget picker,
+ * a widget's resize frame and the built-in search), how far the drawer, the picker and search are up, and requests to
+ * change the home page. Every drag, settle, open, close or HOME cancels the running drawer animation first, so the
  * last request always wins. The current page itself lives in the pager, so paging never recomposes this holder's
  * readers.
  */
@@ -72,6 +78,9 @@ class HomeState(
 
     /** The token a drag passes to [dragDrawerBy] and [settleDrawer]. */
     fun beginDrag(): Int = generation
+
+    /** False once Back or HOME came after [gesture] began: whatever it was about to do is stale. */
+    fun isCurrent(gesture: Int): Boolean = gesture == generation
 
     fun dragDrawerBy(deltaFraction: Float, gesture: Int = generation) {
         if (gesture != generation) return
@@ -199,6 +208,66 @@ class HomeState(
         if (Layer.WIDGET_RESIZE in layers.layers) layers = layers.close(Layer.WIDGET_RESIZE)
     }
 
+    private val search = SheetProgress(Layer.SEARCH)
+
+    /** How far the built-in search layer is in: 0 = closed, 1 = open. Read it while drawing. */
+    val searchProgress: Float get() = search.progress
+
+    /** The built-in search's field. Its text is the query; it is emptied whenever search opens afresh or closes. */
+    val searchField = TextFieldState()
+
+    /**
+     * Opens the built-in search layer (spec §5.3) over whatever is open, closing a menu, a folder or a widget's resize
+     * frame first. [text] prefills a fresh search; while search is already open (keys typed before its field took
+     * focus) it is added to the query instead. A [gesture] that began before the last Back or HOME can't open it.
+     */
+    fun openSearch(text: String? = null, gesture: Int = generation) {
+        if (gesture != generation) return
+        closeForSearch()
+        if (Layer.SEARCH in layers.layers) {
+            if (!text.isNullOrEmpty()) {
+                searchField.edit {
+                    append(text)
+                    placeCursorAtEnd()
+                }
+            }
+        } else {
+            searchField.setTextAndPlaceCursorAtEnd(text.orEmpty())
+        }
+        search.animateTo(1f, 0f)
+    }
+
+    /**
+     * Closes what search opens over without keeping (an item's menu, a folder, a widget's resize frame): before the
+     * built-in search, and before PocketSearch's overlay covers home.
+     */
+    fun closeForSearch() {
+        if (menu != null) closeMenu()
+        if (folder != null) closeFolder()
+        if (resize != null) stopResize()
+    }
+
+    /** Closes the built-in search layer and empties its field once it is gone. */
+    fun closeSearch(animate: Boolean = true) {
+        if (animate) search.animateTo(0f, 0f) { searchField.clearText() } else snapSearchClosed()
+    }
+
+    /** True while the built-in search is open, or opening (not while it is closing). */
+    val searchOpen: Boolean get() = Layer.SEARCH in layers.layers && search.target > 0f
+
+    private fun snapSearchClosed() {
+        search.snapClosed()
+        searchField.clearText()
+    }
+
+    /**
+     * Home's window was stopped (an app opened over it, say): the built-in search, a passing overlay, is put away, so
+     * coming back with Back finds home, not an old query.
+     */
+    fun onStopped() {
+        if (Layer.SEARCH in layers.layers) snapSearchClosed()
+    }
+
     /**
      * Asked first by Back and HOME: the drag controller cancels a drag in progress here (the item springs back) and
      * returns true for Back, which then does nothing else.
@@ -225,6 +294,7 @@ class HomeState(
                 layers = LayerStack()
                 snapClosed()
                 picker.snapClosed()
+                snapSearchClosed()
                 goToPage(defaultPage, animate = false)
             }
         }
@@ -237,6 +307,7 @@ class HomeState(
             Layer.FOLDER -> closeFolder()
             Layer.WIDGET_PICKER -> closeWidgetPicker()
             Layer.WIDGET_RESIZE -> stopResize()
+            Layer.SEARCH -> closeSearch()
             null -> Unit
             else -> layers = layers.back()
         }
@@ -286,10 +357,15 @@ class HomeState(
 
         val progress: Float get() = anim.value
 
+        /** Where the sheet is heading (or is): above 0 while opening or open, 0 while closing or closed. Snapshot state. */
+        var target by mutableFloatStateOf(0f)
+            private set
+
         fun dragBy(delta: Float) {
             val next = (known + delta).coerceIn(0f, 1f)
             if (next > 0f) open() else close()
             known = next
+            target = next
             run { anim.snapTo(next) }
         }
 
@@ -302,21 +378,27 @@ class HomeState(
             animateTo(if (open) 1f else 0f, velocity)
         }
 
-        fun animateTo(target: Float, velocity: Float) {
+        /** Animates to [target]; [onClosed] runs once a close has finished (not if a later request cut it short). */
+        fun animateTo(target: Float, velocity: Float, onClosed: () -> Unit = {}) {
             if (target > 0f) open()
             val from = known
             known = target
+            this.target = target
             run {
                 anim.snapTo(from)
                 anim.animateTo(target, settleSpec, velocity) { known = value }
                 known = target
-                if (target == 0f) close()
+                if (target == 0f) {
+                    close()
+                    onClosed()
+                }
             }
         }
 
         fun snapClosed() {
             close()
             known = 0f
+            target = 0f
             run { anim.snapTo(0f) }
         }
 

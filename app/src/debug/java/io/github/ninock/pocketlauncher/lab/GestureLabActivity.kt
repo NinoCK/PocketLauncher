@@ -260,7 +260,7 @@ private fun LabScreen(
                 .fillMaxWidth()
                 .rootObserver(lab, pagerState)
                 .homeGestures(
-                    onClaim = { dir ->
+                    onClaim = { dir, _ ->
                         val claim = dir == SwipeDirection.UP || dir == SwipeDirection.DOWN
                         lab.log("claim $dir -> $claim (page ${pagerState.currentPage})")
                         claim

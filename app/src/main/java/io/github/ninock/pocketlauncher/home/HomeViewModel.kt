@@ -1,6 +1,8 @@
 package io.github.ninock.pocketlauncher.home
 
+import android.content.ComponentName
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.graphics.Rect
 import android.os.Bundle
 import androidx.compose.runtime.Immutable
@@ -10,13 +12,27 @@ import androidx.lifecycle.viewModelScope
 import io.github.ninock.pocketlauncher.AppGraph
 import io.github.ninock.pocketlauncher.R
 import io.github.ninock.pocketlauncher.apps.WorkToggleResult
+import io.github.ninock.pocketlauncher.core.apps.AppEntry
 import io.github.ninock.pocketlauncher.core.apps.AppKey
 import io.github.ninock.pocketlauncher.core.apps.drawerApps
 import io.github.ninock.pocketlauncher.core.drawer.DrawerModel
+import io.github.ninock.pocketlauncher.core.drawer.DrawerTab
 import io.github.ninock.pocketlauncher.core.drawer.drawerModel
+import io.github.ninock.pocketlauncher.core.gestures.DoubleTapAction
+import io.github.ninock.pocketlauncher.core.gestures.SwipeDownAction
+import io.github.ninock.pocketlauncher.core.gestures.SystemRoute
+import io.github.ninock.pocketlauncher.core.gestures.lockRoute
+import io.github.ninock.pocketlauncher.core.gestures.notificationsRoute
 import io.github.ninock.pocketlauncher.core.layout.resolveGeometry
+import io.github.ninock.pocketlauncher.core.search.AppIndex
+import io.github.ninock.pocketlauncher.core.search.EnterAction
+import io.github.ninock.pocketlauncher.core.search.SearchResults
+import io.github.ninock.pocketlauncher.core.search.enterAction
+import io.github.ninock.pocketlauncher.core.search.searchApps
 import io.github.ninock.pocketlauncher.icons.IconCache
 import io.github.ninock.pocketlauncher.prefs.Prefs
+import io.github.ninock.pocketlauncher.prefs.SearchProvider
+import io.github.ninock.pocketlauncher.search.PocketSearch
 import io.github.ninock.pocketlauncher.widgets.WidgetController
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -54,6 +70,25 @@ data class HomeLook(
 
 /** A short in-tree message: a string resource and its format arguments. */
 data class HomeMessage(val text: Int, val args: List<Any> = emptyList())
+
+/** A gesture that needs the launcher's accessibility service, which is off; [message] names the setting. */
+enum class ServiceNeed(val message: Int) {
+    NOTIFICATIONS(R.string.gesture_needs_service_notifications),
+    LOCK(R.string.gesture_needs_service_lock),
+}
+
+/**
+ * The apps search finds, indexed once per drawer change (off the main thread): [all] for the search layer (personal
+ * and work apps), [personal] and [work] for the drawer's tabs. Hidden apps are already out of the drawer's lists, and
+ * label overrides applied.
+ */
+class SearchIndex(model: DrawerModel) {
+    val all: AppIndex<AppEntry> = AppIndex(model.all + model.work.orEmpty()) { it.label }
+    val personal: AppIndex<AppEntry> = AppIndex(model.all) { it.label }
+    val work: AppIndex<AppEntry>? = model.work?.let { apps -> AppIndex(apps) { it.label } }
+
+    fun forTab(tab: DrawerTab): AppIndex<AppEntry> = if (tab == DrawerTab.WORK) work ?: personal else personal
+}
 
 /**
  * The window space the home grid gets, in dp: the full width, and the height above the dock. [insetsKnown] is false
@@ -240,8 +275,137 @@ class HomeViewModel(private val graph: AppGraph, savedState: SavedStateHandle) :
 
     fun usageAccessIntent(): Intent = graph.systemUsage.accessSettingsIntent()
 
+    // Search (spec §5.3, §6.8).
+
+    /** "Search with", followed live: read each time search opens. */
+    val searchProvider: StateFlow<SearchProvider> = graph.settings.flow(Prefs.SearchProvider)
+        .stateIn(viewModelScope, SharingStarted.Eagerly, Prefs.SearchProvider.default)
+
+    private val _pocketSearch = MutableStateFlow<ComponentName?>(null)
+
+    /** PocketSearch's overlay activity, or null when it isn't installed; checked again on every resume. */
+    val pocketSearch: StateFlow<ComponentName?> = _pocketSearch.asStateFlow()
+
+    private val _webSearch = MutableStateFlow(false)
+
+    /** Whether an app handles `ACTION_WEB_SEARCH`, so built-in search can offer "Search the web". */
+    val webSearchAvailable: StateFlow<Boolean> = _webSearch.asStateFlow()
+
+    /** Checks again what can change while home is away: PocketSearch installed or removed, a web-search app. */
+    fun refreshOnResume() {
+        viewModelScope.launch(Dispatchers.IO) {
+            _pocketSearch.value = PocketSearch.resolve(graph.app)
+            _webSearch.value = try {
+                graph.app.packageManager.resolveActivity(Intent(Intent.ACTION_WEB_SEARCH), PackageManager.MATCH_DEFAULT_ONLY) != null
+            } catch (_: RuntimeException) {
+                false
+            }
+        }
+    }
+
+    /** The overlay to open for search now, or null for the built-in search (chosen, or PocketSearch missing). */
+    fun pocketSearchTarget(): ComponentName? =
+        if (searchProvider.value == SearchProvider.POCKET_SEARCH) _pocketSearch.value else null
+
+    /** Starting the overlay failed (it was removed since the last check): built-in search until the next resume. */
+    fun pocketSearchGone() {
+        _pocketSearch.value = null
+    }
+
+    /** The drawer's apps, indexed for search; null until the catalog has loaded. */
+    val searchIndex: StateFlow<SearchIndex?> = drawer.map { model -> model?.let(::SearchIndex) }
+        .flowOn(Dispatchers.Default)
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), null)
+
+    /** The search layer's query, fed from its field. */
+    val layerQuery = MutableStateFlow("")
+
+    /** What the search layer shows: personal and work apps, best first, and a calculation. */
+    val layerResults: StateFlow<SearchResults<AppEntry>> = combine(searchIndex, layerQuery) { index, query ->
+        if (index == null) SearchResults.empty() else searchApps(query, index.all, LAYER_RESULTS)
+    }.flowOn(Dispatchers.Default).stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), SearchResults.empty())
+
+    /** The drawer field's query (built-in search filters the drawer in place). */
+    val drawerQuery = MutableStateFlow("")
+
+    /** The drawer tab the field filters. */
+    val drawerTab = MutableStateFlow(DrawerTab.ALL)
+
+    /** The drawer's apps that match [drawerQuery], in its tab, best first; empty for a blank query. */
+    val drawerResults: StateFlow<SearchResults<AppEntry>> = combine(searchIndex, drawerQuery, drawerTab) { index, query, tab ->
+        if (index == null) SearchResults.empty() else searchApps(query, index.forTab(tab))
+    }.flowOn(Dispatchers.Default).stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), SearchResults.empty())
+
+    /**
+     * What Enter does for [query], worked out now (not from results that may lag a fast typist): the top hit among
+     * every app ([tab] null, the search layer) or the drawer tab's, else a web search.
+     */
+    fun enterFor(query: String, tab: DrawerTab?): EnterAction<AppEntry>? {
+        val index = searchIndex.value ?: return null
+        val apps = if (tab == null) index.all else index.forTab(tab)
+        return enterAction(searchApps(query, apps, limit = 1), _webSearch.value)
+    }
+
+    // Gestures (spec §5.5).
+
+    val swipeDown: StateFlow<SwipeDownAction> = graph.settings.flow(Prefs.SwipeDown)
+        .stateIn(viewModelScope, SharingStarted.Eagerly, Prefs.SwipeDown.default)
+
+    val doubleTap: StateFlow<DoubleTapAction> = graph.settings.flow(Prefs.DoubleTap)
+        .stateIn(viewModelScope, SharingStarted.Eagerly, Prefs.DoubleTap.default)
+
+    // Taken as shown until it has loaded, so the hint can never show twice.
+    private val serviceHintShown: StateFlow<Boolean> = graph.settings.flow(Prefs.ServiceHintShown)
+        .stateIn(viewModelScope, SharingStarted.Eagerly, true)
+
+    private val _serviceHint = MutableStateFlow<ServiceNeed?>(null)
+
+    /** The gesture that just needed the accessibility service while it was off: shown once, as an in-tree hint. */
+    val serviceHint: StateFlow<ServiceNeed?> = _serviceHint.asStateFlow()
+
+    /**
+     * Opens the notifications: the status bar's expand (off after its first failure), else the accessibility
+     * service, else the one-time hint, else a message. False when they didn't open.
+     */
+    fun openNotifications(): Boolean {
+        val system = graph.system
+        var route = notificationsRoute(system.shadeUsable, system.serviceConnected, serviceHintShown.value)
+        if (route == SystemRoute.PLATFORM) {
+            if (system.expandShade()) return true
+            route = notificationsRoute(platformUsable = false, serviceOn = system.serviceConnected, hintShown = serviceHintShown.value)
+        }
+        return carryOut(route, ServiceNeed.NOTIFICATIONS, system::openNotificationsWithService)
+    }
+
+    /** Locks the screen through the accessibility service, else the one-time hint, else a message. */
+    fun lockScreen(): Boolean {
+        val system = graph.system
+        return carryOut(lockRoute(system.serviceConnected, serviceHintShown.value), ServiceNeed.LOCK, system::lockWithService)
+    }
+
+    private fun carryOut(route: SystemRoute, need: ServiceNeed, withService: () -> Boolean): Boolean = when (route) {
+        SystemRoute.SERVICE -> withService().also { if (!it) say(need.message) }
+        SystemRoute.HINT -> {
+            _serviceHint.value = need
+            false
+        }
+        SystemRoute.MESSAGE, SystemRoute.PLATFORM -> {
+            say(need.message)
+            false
+        }
+    }
+
+    /** The hint was answered (turned on, or not now): it never shows again. */
+    fun dismissServiceHint() {
+        _serviceHint.value = null
+        viewModelScope.launch { if (!graph.settings.set(Prefs.ServiceHintShown, true)) say(R.string.home_save_failed) }
+    }
+
     private companion object {
         const val STOP_TIMEOUT_MS = 5_000L
         const val ZERO_INSETS_GRACE_MS = 300L
+
+        /** The most apps the search layer lists. */
+        const val LAYER_RESULTS = 12
     }
 }

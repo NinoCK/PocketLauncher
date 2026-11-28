@@ -14,14 +14,26 @@ import io.github.ninock.pocketlauncher.core.apps.AppKey
 sealed interface Action {
     data object OpenDrawer : Action
 
-    /** Opens search, prefilled with [text] when given. */
+    /**
+     * Opens search, prefilled with [text] when given: the only way into search (spec §5.3). PocketSearch's overlay when
+     * "Search with" is PocketSearch and it is installed, otherwise the built-in search layer.
+     */
     data class OpenSearch(val text: String? = null) : Action
 
+    /** The left panel (Milestone F). */
     data object OpenPanel : Action
 
+    /** The notification shade: the status bar's expand, else the accessibility service, else the hint to turn it on. */
     data object OpenNotifications : Action
 
+    /** Locks the screen through the accessibility service, else the hint to turn it on. */
     data object LockScreen : Action
+
+    /** Hands [query] to the app that handles web searches (`ACTION_WEB_SEARCH`); the launcher itself has no INTERNET. */
+    data class SearchWeb(val query: String) : Action
+
+    /** The system's accessibility settings, where the launcher's accessibility service is turned on. */
+    data object OpenAccessibilitySettings : Action
 
     /** Starts [key]'s app, scaling up from [bounds] when given. */
     data class LaunchApp(val key: AppKey, val bounds: IntRect? = null) : Action

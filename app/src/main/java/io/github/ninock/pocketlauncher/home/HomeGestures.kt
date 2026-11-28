@@ -17,13 +17,13 @@ import io.github.ninock.pocketlauncher.core.gestures.classifySwipe
 
 /**
  * Claims a gesture only once classifySwipe returns non-null; observes in PointerEventPass.Initial.
- * Until then nothing is consumed, so taps and child scrolls are untouched. When [onClaim] declines,
- * the rest of that gesture is ignored. After a claim every change is consumed: [onDrag] gets the
- * movement so far on the first call and each delta after, [onRelease] the final velocity. [onStart] is told of every
- * new gesture at its down, before anything below the root sees it.
+ * Until then nothing is consumed, so taps and child scrolls are untouched. [onClaim] gets the direction and where the
+ * finger went down (in this node's coordinates); when it declines, the rest of that gesture is ignored. After a claim
+ * every change is consumed: [onDrag] gets the movement so far on the first call and each delta after, [onRelease] the
+ * final velocity. [onStart] is told of every new gesture at its down, before anything below the root sees it.
  */
 fun Modifier.homeGestures(
-    onClaim: (SwipeDirection) -> Boolean,
+    onClaim: (SwipeDirection, Offset) -> Boolean,
     onDrag: (Offset) -> Unit,
     onRelease: (Velocity) -> Unit,
     onStart: () -> Unit = {},
@@ -55,7 +55,7 @@ fun Modifier.homeGestures(
                 if (!claimed) {
                     total += delta
                     val direction = classifySwipe(total.x, total.y, viewConfiguration.touchSlop) ?: continue
-                    if (!claim(direction)) break
+                    if (!claim(direction, down.position)) break
                     claimed = true
                     change.consume()
                     drag(total)
