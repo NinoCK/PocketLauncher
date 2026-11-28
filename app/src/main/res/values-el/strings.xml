@@ -1,0 +1,408 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">PocketLauncher</string>
+    <string name="setup_tagline">Γρήγορη και ιδιωτική αρχική οθόνη και συρτάρι εφαρμογών. Χωρίς διαφημίσεις, χωρίς πρόσβαση στο διαδίκτυο.</string>
+    <string name="setup_set_default">Ορισμός ως αρχική οθόνη</string>
+    <string name="setup_go_home">Μετάβαση στην αρχική οθόνη</string>
+    <string name="role_prompt_title">Ορίστε το PocketLauncher ως αρχική οθόνη</string>
+    <string name="role_prompt_body">Το κουμπί αρχικής οθόνης θα ανοίγει πάντα το PocketLauncher.</string>
+    <string name="role_prompt_make_default">Ορισμός ως προεπιλογή</string>
+    <string name="role_prompt_dismiss">Όχι τώρα</string>
+
+    <!-- The first-run flow (spec 5.1), on home and in the setup screen. -->
+    <string name="onboarding_skip">Παράλειψη</string>
+    <string name="onboarding_start">Ας ξεκινήσουμε</string>
+    <string name="onboarding_next">Επόμενο</string>
+    <string name="onboarding_not_now">Όχι τώρα</string>
+    <string name="onboarding_finish">Ξεκινάμε</string>
+    <string name="onboarding_welcome_title">Καλώς ήρθατε στο PocketLauncher</string>
+    <string name="onboarding_welcome_text">Γρήγορη και ιδιωτική αρχική οθόνη και συρτάρι εφαρμογών. Χωρίς διαφημίσεις, χωρίς λογαριασμούς, χωρίς πρόσβαση στο διαδίκτυο.</string>
+    <string name="onboarding_home_title">Ορίστε το ως αρχική οθόνη</string>
+    <string name="onboarding_home_text">Έτσι το κουμπί αρχικής οθόνης ανοίγει πάντα το PocketLauncher, το οποίο μπορεί επίσης να προσθέτει συντομεύσεις και να θέτει σε παύση το προφίλ εργασίας.</string>
+    <string name="onboarding_home_action">Ορισμός ως αρχική οθόνη</string>
+    <string name="onboarding_home_held_title">Το PocketLauncher είναι η αρχική σας οθόνη</string>
+    <string name="onboarding_home_held_text">Το κουμπί αρχικής οθόνης σάς φέρνει εδώ.</string>
+    <string name="onboarding_home_done">Έγινε</string>
+    <string name="onboarding_usage_title">Πρόσφατες εφαρμογές από παντού</string>
+    <string name="onboarding_usage_held_title">Οι πρόσφατες εφαρμογές από παντού είναι ενεργές</string>
+    <string name="onboarding_usage_text">Προαιρετικό: με την πρόσβαση χρήσης, οι πρόσφατες εφαρμογές του συρταριού περιλαμβάνουν και όσες ανοίγετε από τις ειδοποιήσεις και από άλλες εφαρμογές, όχι μόνο από την αρχική οθόνη. Όλα μένουν στο τηλέφωνό σας.</string>
+    <string name="onboarding_usage_action">Παροχή πρόσβασης χρήσης</string>
+    <string name="onboarding_usage_done">Επιτρέπεται</string>
+    <string name="onboarding_done_title">Όλα έτοιμα</string>
+    <string name="onboarding_done_text">Μερικά χρήσιμα πράγματα:</string>
+    <string name="onboarding_tip_drawer">Σύρετε προς τα πάνω για όλες τις εφαρμογές σας, με την αναζήτηση στην κορυφή.</string>
+    <string name="onboarding_tip_panel">Σύρετε προς τα δεξιά στην πρώτη σελίδα για το πάνελ: πολυμέσα, ημερολόγιο και ειδήσεις.</string>
+    <string name="onboarding_tip_edit">Πατήστε παρατεταμένα σε κενό χώρο για να προσθέσετε γραφικά στοιχεία, να αλλάξετε την ταπετσαρία ή να προσθέσετε σελίδες.</string>
+    <string name="onboarding_tip_settings">Πατήστε παρατεταμένα τη γραμμή αναζήτησης για τις ρυθμίσεις.</string>
+    <string name="work_toggle_needs_home">Ορίστε το PocketLauncher ως αρχική οθόνη για να θέτετε σε παύση ή να συνεχίζετε τις εφαρμογές εργασίας</string>
+    <string name="work_profile_gone">Το προφίλ εργασίας δεν είναι διαθέσιμο</string>
+    <string name="work_paused_title">Οι εφαρμογές εργασίας έχουν τεθεί σε παύση</string>
+    <string name="work_resume">Συνέχιση</string>
+    <string name="work_pause">Παύση εφαρμογών εργασίας</string>
+    <string name="drawer_tab_all">Όλες</string>
+    <string name="drawer_tab_work">Εργασία</string>
+    <string name="usage_hint">Εμφάνιση εφαρμογών που ανοίγετε από οπουδήποτε</string>
+    <string name="usage_hint_hide">Απόκρυψη</string>
+    <string name="search_pill_hint">Αναζήτηση</string>
+    <string name="search_pill_settings">Ρυθμίσεις αρχικής οθόνης</string>
+
+    <!-- Search (built-in, and the PocketSearch seam) -->
+    <string name="search_field_hint">Αναζήτηση εφαρμογών</string>
+    <string name="drawer_search_hint">Αναζήτηση εφαρμογών</string>
+    <string name="search_clear">Διαγραφή αναζήτησης</string>
+    <string name="search_close">Κλείσιμο αναζήτησης</string>
+    <string name="search_recent">Πρόσφατες</string>
+    <string name="search_no_apps">Καμία εφαρμογή δεν ταιριάζει με «%1$s»</string>
+    <string name="search_web">Αναζήτηση στον ιστό για «%1$s»</string>
+    <string name="search_web_failed">Καμία εφαρμογή δεν μπορεί να κάνει αναζήτηση στον ιστό</string>
+    <string name="search_calc_label">Αποτέλεσμα</string>
+    <string name="search_calc_result">= %1$s</string>
+    <string name="search_calc_copied">Το αποτέλεσμα αντιγράφηκε</string>
+
+    <!-- Gestures that need the accessibility service -->
+    <string name="gesture_needs_service_notifications">Για να ανοίγουν οι ειδοποιήσεις όταν σύρετε προς τα κάτω, ενεργοποιήστε τις Χειρονομίες PocketLauncher στις ρυθμίσεις προσβασιμότητας (Ρυθμίσεις › Χειρονομίες)</string>
+    <string name="gesture_notifications_failed">Δεν ήταν δυνατό το άνοιγμα των ειδοποιήσεων</string>
+    <string name="gesture_lock_failed">Δεν ήταν δυνατό το κλείδωμα της οθόνης</string>
+    <string name="gesture_needs_service_lock">Για να κλειδώνετε την οθόνη πατώντας δύο φορές, ενεργοποιήστε τις Χειρονομίες PocketLauncher στις ρυθμίσεις προσβασιμότητας (Ρυθμίσεις › Χειρονομίες)</string>
+    <string name="service_hint_title_notifications">Άνοιγμα ειδοποιήσεων με σύρσιμο</string>
+    <string name="service_hint_title_lock">Κλείδωμα με διπλό πάτημα</string>
+    <string name="service_hint_body">Χρειάζεται την υπηρεσία προσβασιμότητας του PocketLauncher. Η υπηρεσία μόνο κλειδώνει την οθόνη και ανοίγει τις ειδοποιήσεις όταν το ζητάτε, και δεν διαβάζει τίποτα από την οθόνη σας.</string>
+    <string name="service_hint_dismiss">Όχι τώρα</string>
+    <string name="service_hint_turn_on">Ενεργοποίηση</string>
+    <string name="accessibility_service_label">Χειρονομίες PocketLauncher</string>
+    <string name="accessibility_service_description">Επιτρέπει στις χειρονομίες της αρχικής οθόνης του PocketLauncher να κλειδώνουν την οθόνη (διπλό πάτημα) και να ανοίγουν τις ειδοποιήσεις (σύρσιμο προς τα κάτω), όταν το τηλέφωνο δεν το επιτρέπει με άλλον τρόπο. Δεν λαμβάνει συμβάντα, δεν μπορεί να διαβάσει τι υπάρχει στην οθόνη και δεν συλλέγει τίποτα.</string>
+    <string name="wallpaper_chooser_title">Επιλογή ταπετσαρίας</string>
+    <string name="launch_failed">Δεν είναι δυνατό το άνοιγμα αυτής της εφαρμογής</string>
+    <string name="setup_settings">Ρυθμίσεις</string>
+    <string name="drawer_settings">Ρυθμίσεις</string>
+    <string name="home_save_failed">Δεν ήταν δυνατή η αποθήκευση της αλλαγής</string>
+    <string name="home_no_room">Δεν υπάρχει χώρος εκεί</string>
+    <string name="home_removed">Αφαιρέθηκε από την αρχική οθόνη</string>
+    <string name="home_hidden">Η εφαρμογή αποκρύφτηκε</string>
+    <string name="home_undo">Αναίρεση</string>
+    <string name="home_added_to_page">Προστέθηκε στη σελίδα %1$d</string>
+    <string name="home_uninstall_failed">Αυτή η εφαρμογή δεν μπορεί να απεγκατασταθεί από εδώ</string>
+    <string name="home_app_info_failed">Δεν είναι δυνατό το άνοιγμα των πληροφοριών αυτής της εφαρμογής</string>
+    <string name="folder_unnamed">Φάκελος</string>
+
+    <!-- Long-press menus -->
+    <string name="menu_add_to_home">Προσθήκη στην αρχική οθόνη</string>
+    <string name="menu_app_info">Πληροφορίες εφαρμογής</string>
+    <string name="menu_edit">Επεξεργασία</string>
+    <string name="menu_hide">Απόκρυψη</string>
+    <string name="menu_remove">Αφαίρεση</string>
+    <string name="menu_remove_folder">Αφαίρεση φακέλου</string>
+    <string name="menu_rename_folder">Μετονομασία</string>
+    <string name="menu_rename_app">Μετονομασία εφαρμογής</string>
+    <string name="menu_rename_shortcut">Μετονομασία συντόμευσης</string>
+    <string name="menu_uninstall">Απεγκατάσταση</string>
+    <string name="menu_pin_shortcut">Προσθήκη «%1$s» στην αρχική οθόνη</string>
+    <string name="menu_cancel">Ακύρωση</string>
+    <string name="menu_save">Αποθήκευση</string>
+
+    <!-- Dragging and edit mode -->
+    <string name="drag_remove">Αφαίρεση</string>
+    <string name="drag_uninstall">Απεγκατάσταση</string>
+    <string name="edit_widgets">Γραφικά στοιχεία</string>
+    <string name="edit_wallpaper">Ταπετσαρία</string>
+    <string name="edit_home_settings">Ρυθμίσεις</string>
+    <string name="edit_add_page">Προσθήκη σελίδας</string>
+    <string name="edit_new_page">Νέα σελίδα</string>
+
+    <!-- Accessibility -->
+    <string name="a11y_apps">Εφαρμογές</string>
+    <string name="a11y_open">Άνοιγμα</string>
+    <string name="a11y_show_menu">Εμφάνιση μενού</string>
+    <string name="a11y_unavailable">%1$s, μη διαθέσιμο</string>
+    <plurals name="a11y_folder">
+        <item quantity="one">Φάκελος %1$s, %2$d εφαρμογή</item>
+        <item quantity="other">Φάκελος %1$s, %2$d εφαρμογές</item>
+    </plurals>
+    <string name="a11y_move_previous_page">Μετακίνηση στην προηγούμενη σελίδα</string>
+    <string name="a11y_move_next_page">Μετακίνηση στην επόμενη σελίδα</string>
+    <string name="a11y_move_to_page">Μετακίνηση στη σελίδα</string>
+    <string name="a11y_move_to_dock">Μετακίνηση στο Dock</string>
+    <string name="a11y_move_out_of_folder">Μετακίνηση εκτός φακέλου</string>
+    <string name="a11y_moved_to_page">Μετακινήθηκε στη σελίδα %1$d</string>
+    <string name="a11y_moved_to_dock">Μετακινήθηκε στο Dock</string>
+    <string name="a11y_dock_full">Το Dock είναι γεμάτο</string>
+
+    <!-- Widgets -->
+    <string name="widget_picker_title">Γραφικά στοιχεία</string>
+    <string name="widget_picker_search">Αναζήτηση γραφικών στοιχείων</string>
+    <string name="widget_picker_clear">Διαγραφή αναζήτησης</string>
+    <string name="widget_picker_none">Δεν υπάρχουν γραφικά στοιχεία για προσθήκη</string>
+    <string name="widget_picker_no_match">Κανένα γραφικό στοιχείο δεν ταιριάζει με «%1$s»</string>
+    <string name="widget_picker_work">Εργασία</string>
+    <string name="widget_picker_add">Προσθήκη</string>
+    <string name="widget_size">%1$d × %2$d</string>
+    <string name="widget_added_to_page">Το γραφικό στοιχείο προστέθηκε στη σελίδα %1$d</string>
+    <string name="widget_add_failed">Δεν ήταν δυνατή η προσθήκη του γραφικού στοιχείου</string>
+    <string name="widget_reconfigure_failed">Δεν είναι δυνατό το άνοιγμα των ρυθμίσεων αυτού του γραφικού στοιχείου</string>
+    <string name="widget_unavailable">Το γραφικό στοιχείο %1$s δεν είναι διαθέσιμο</string>
+    <string name="menu_widget_resize">Αλλαγή μεγέθους</string>
+    <string name="menu_widget_reconfigure">Επαναδιαμόρφωση</string>
+    <string name="menu_widget_to_front">Μεταφορά στο προσκήνιο</string>
+    <string name="menu_widget_to_back">Μεταφορά στο παρασκήνιο</string>
+    <string name="a11y_widget_options">Επιλογές γραφικού στοιχείου %1$s</string>
+    <string name="a11y_widget_choice">%1$s, %2$d επί %3$d</string>
+    <string name="a11y_resize_left">Αλλαγή μεγέθους από την αριστερή άκρη</string>
+    <string name="a11y_resize_top">Αλλαγή μεγέθους από την επάνω άκρη</string>
+    <string name="a11y_resize_right">Αλλαγή μεγέθους από τη δεξιά άκρη</string>
+    <string name="a11y_resize_bottom">Αλλαγή μεγέθους από την κάτω άκρη</string>
+    <string name="pin_widget_title">Προσθήκη γραφικού στοιχείου στην αρχική οθόνη</string>
+
+    <!-- Pin requests ("Add to home screen" from other apps) -->
+    <string name="pin_title">Προσθήκη στην αρχική οθόνη</string>
+    <string name="pin_add">Προσθήκη</string>
+    <string name="pin_cancel">Ακύρωση</string>
+    <string name="pin_added">Προστέθηκε στη σελίδα %1$d</string>
+    <string name="pin_failed">Δεν ήταν δυνατή η προσθήκη στην αρχική οθόνη</string>
+    <string name="pin_failed_left_on_home">Δεν ήταν δυνατή η προσθήκη στην αρχική οθόνη. Το εικονίδιο μπορεί να εμφανίζεται ακόμη εκεί. Πατήστε το παρατεταμένα και επιλέξτε Αφαίρεση.</string>
+
+    <!-- Settings screen -->
+    <string name="settings_title">Ρυθμίσεις</string>
+    <string name="settings_navigate_up">Πλοήγηση προς τα επάνω</string>
+    <string name="settings_search_hint">Αναζήτηση ρυθμίσεων</string>
+    <string name="settings_search_clear">Διαγραφή αναζήτησης</string>
+    <string name="settings_search_none">Καμία ρύθμιση δεν ταιριάζει με «%1$s»</string>
+    <string name="settings_cancel">Ακύρωση</string>
+    <string name="settings_no_app">Καμία εφαρμογή δεν μπορεί να το ανοίξει</string>
+    <string name="settings_save_failed">Δεν ήταν δυνατή η αποθήκευση της αλλαγής</string>
+    <string name="settings_preview_description">Προεπισκόπηση της αρχικής οθόνης σας</string>
+    <string name="settings_value_auto">Αυτόματα</string>
+    <string name="settings_value_auto_resolved">Αυτόματα (%1$d)</string>
+    <string name="settings_value_percent">%1$d%%</string>
+    <string name="settings_page_number">Σελίδα %1$d</string>
+    <string name="settings_state_allowed">Επιτρέπεται</string>
+    <string name="settings_state_not_allowed">Δεν επιτρέπεται</string>
+
+    <string name="settings_section_home">Αρχική οθόνη</string>
+    <string name="settings_section_home_summary">Πλέγμα, εικονίδια, ονόματα και προεπιλεγμένη σελίδα</string>
+    <string name="settings_group_grid">Πλέγμα</string>
+    <string name="settings_home_columns">Στήλες</string>
+    <string name="settings_home_columns_summary">Εικονίδια κατά πλάτος σε κάθε σελίδα</string>
+    <string name="settings_home_rows">Σειρές</string>
+    <string name="settings_home_rows_summary">Εικονίδια κατά ύψος σε κάθε σελίδα</string>
+    <string name="settings_group_icons">Εικονίδια</string>
+    <string name="settings_icon_size">Μέγεθος εικονιδίων</string>
+    <string name="settings_icon_size_summary">Μέγεθος των εικονιδίων της αρχικής οθόνης και του Dock</string>
+    <string name="settings_show_labels">Ονόματα εφαρμογών</string>
+    <string name="settings_show_labels_summary">Εμφάνιση ονόματος κάτω από κάθε εικονίδιο στην αρχική οθόνη</string>
+    <string name="settings_label_size">Μέγεθος ονομάτων εφαρμογών</string>
+    <string name="settings_label_size_summary">Μέγεθος των ονομάτων στην αρχική οθόνη και στο συρτάρι εφαρμογών</string>
+    <string name="settings_group_layout">Διάταξη</string>
+    <string name="settings_search_pill">Γραμμή αναζήτησης</string>
+    <string name="settings_search_pill_summary">Εμφάνιση της γραμμής αναζήτησης κάτω από το Dock</string>
+    <string name="settings_default_page">Προεπιλεγμένη σελίδα</string>
+    <string name="settings_default_page_summary">Η σελίδα στην οποία σας φέρνει το κουμπί αρχικής οθόνης</string>
+    <string name="settings_reset_layout">Επαναφορά διάταξης αρχικής οθόνης</string>
+    <string name="settings_reset_layout_summary">Ξεκινήστε ξανά από τη διάταξη της πρώτης εκκίνησης. Διατηρείται ένα αντίγραφο της τρέχουσας.</string>
+    <string name="settings_reset_title">Επαναφορά διάταξης αρχικής οθόνης;</string>
+    <string name="settings_reset_text">Οι σελίδες, το Dock και οι φάκελοί σας αντικαθίστανται από τη διάταξη της πρώτης εκκίνησης. Πρώτα αποθηκεύεται ένα αντίγραφο της τρέχουσας διάταξης.</string>
+    <string name="settings_reset_confirm">Επαναφορά</string>
+    <string name="settings_reset_done">Έγινε επαναφορά της διάταξης αρχικής οθόνης</string>
+    <string name="settings_reset_failed">Δεν ήταν δυνατή η επαναφορά της διάταξης αρχικής οθόνης. Δεν άλλαξε τίποτα.</string>
+
+    <string name="settings_section_dock">Dock</string>
+    <string name="settings_section_dock_summary">Θέσεις στο Dock</string>
+    <string name="settings_dock_slots">Θέσεις στο Dock</string>
+    <string name="settings_dock_slots_summary">Εικονίδια στο Dock</string>
+
+    <string name="settings_section_drawer">Συρτάρι εφαρμογών</string>
+    <string name="settings_section_drawer_summary">Στήλες και πρόσφατες εφαρμογές</string>
+    <string name="settings_drawer_columns">Στήλες</string>
+    <string name="settings_drawer_columns_summary">Εφαρμογές σε κάθε σειρά του συρταριού</string>
+    <string name="settings_group_recents">Πρόσφατες εφαρμογές</string>
+    <string name="settings_usage_access">Εμφάνιση εφαρμογών που ανοίγετε από οπουδήποτε</string>
+    <string name="settings_usage_access_summary">Με την πρόσβαση χρήσης, οι πρόσφατες εφαρμογές περιλαμβάνουν και όσες ανοίγετε από την αναζήτηση, τις ειδοποιήσεις ή άλλες εφαρμογές</string>
+
+    <string name="settings_section_search">Αναζήτηση</string>
+    <string name="settings_section_search_summary">PocketSearch ή ενσωματωμένη αναζήτηση</string>
+    <string name="settings_search_with">Αναζήτηση με</string>
+    <string name="settings_search_with_summary">Τι ανοίγουν η γραμμή αναζήτησης, η αναζήτηση του συρταριού και η χειρονομία αναζήτησης</string>
+    <string name="settings_search_pocketsearch">PocketSearch</string>
+    <string name="settings_search_pocketsearch_summary">Χρησιμοποιείται όταν είναι εγκατεστημένο, αλλιώς χρησιμοποιείται η ενσωματωμένη αναζήτηση</string>
+    <string name="settings_search_pocketsearch_missing">Δεν είναι εγκατεστημένο, οπότε χρησιμοποιείται η ενσωματωμένη αναζήτηση μέχρι να εγκατασταθεί</string>
+    <string name="settings_search_builtin">Ενσωματωμένη</string>
+    <string name="settings_search_builtin_summary">Αναζητά τις εφαρμογές σας μέσα στο PocketLauncher</string>
+    <string name="settings_search_state">PocketSearch</string>
+    <string name="settings_search_state_summary">Αν είναι εγκατεστημένο το PocketSearch</string>
+    <string name="settings_search_state_checking">Έλεγχος…</string>
+    <string name="settings_search_state_installed">Εγκατεστημένο. Η αναζήτηση ανοίγει το PocketSearch.</string>
+    <string name="settings_search_state_installed_builtin">Εγκατεστημένο. Χρησιμοποιείται η ενσωματωμένη αναζήτηση, όπως επιλέξατε παραπάνω.</string>
+    <string name="settings_search_state_missing">Δεν είναι εγκατεστημένο. Χρησιμοποιείται η ενσωματωμένη αναζήτηση.</string>
+
+    <string name="settings_section_panel">Πάνελ</string>
+    <string name="settings_section_panel_summary">Κάρτες και ειδήσεις αριστερά από την αρχική οθόνη</string>
+    <string name="settings_panel_mode">Εμφάνιση στο πάνελ</string>
+    <string name="settings_panel_mode_summary">Κάρτες, ειδήσεις του PocketNews ή και τα δύο σε καρτέλες</string>
+    <string name="settings_panel_mode_cards">Μόνο κάρτες</string>
+    <string name="settings_panel_mode_cards_summary">Κάρτες πολυμέσων, ημερολογίου και γραφικών στοιχείων</string>
+    <string name="settings_panel_mode_news">Μόνο ειδήσεις</string>
+    <string name="settings_panel_mode_news_summary">Οι ειδήσεις του PocketNews</string>
+    <string name="settings_panel_mode_both">Κάρτες και ειδήσεις</string>
+    <string name="settings_panel_mode_both_summary">Και τα δύο, σε δύο καρτέλες</string>
+    <string name="settings_panel_install_pocketnews">Εγκαταστήστε το PocketNews</string>
+    <string name="settings_panel_update_pocketnews">Ενημερώστε το PocketNews</string>
+    <string name="settings_panel_reinstall_launcher">Εγκαταστήστε ξανά το PocketLauncher για σύνδεση με το PocketNews</string>
+    <string name="settings_panel_checking">Έλεγχος του PocketNews…</string>
+    <string name="settings_pocketnews">PocketNews</string>
+    <string name="settings_pocketnews_summary">Η εφαρμογή από την οποία προέρχονται οι ειδήσεις της καρτέλας Ειδήσεις</string>
+    <string name="settings_pocketnews_ready">Συνδεδεμένο</string>
+    <string name="settings_pocketnews_ready_debug">Συνδεδεμένο (έκδοση εντοπισμού σφαλμάτων)</string>
+    <string name="settings_pocketnews_missing">Δεν είναι εγκατεστημένο</string>
+    <string name="settings_pocketnews_too_old">Παλιά έκδοση: ενημερώστε το PocketNews</string>
+    <string name="settings_pocketnews_no_permission">Εγκαταστήστε ξανά το PocketLauncher για σύνδεση με το PocketNews</string>
+    <string name="settings_pocketnews_checking">Έλεγχος…</string>
+    <string name="settings_group_panel_cards">Κάρτες</string>
+    <string name="settings_notification_access">Πρόσβαση στις ειδοποιήσεις</string>
+    <string name="settings_notification_access_summary">Επιτρέπει στην κάρτα πολυμέσων να δείχνει και να ελέγχει ό,τι παίζει. Το PocketLauncher δεν διαβάζει καμία ειδοποίηση.</string>
+    <string name="settings_calendar_access">Πρόσβαση στο ημερολόγιο</string>
+    <string name="settings_calendar_access_summary">Επιτρέπει στην κάρτα ημερολογίου να δείχνει τα επόμενα συμβάντα σας</string>
+
+    <string name="settings_section_look">Εικονίδια &amp; εμφάνιση</string>
+    <string name="settings_section_look_summary">Σχήμα εικονιδίων, εικονίδια με θέμα, θέμα και χρώματα</string>
+    <string name="settings_group_look_icons">Εικονίδια</string>
+    <string name="settings_icon_shape">Σχήμα εικονιδίων</string>
+    <string name="settings_icon_shape_summary">Το περίγραμμα μέσα στο οποίο σχεδιάζεται κάθε εικονίδιο εφαρμογής</string>
+    <string name="settings_icon_shape_system">Συσκευή</string>
+    <string name="settings_icon_shape_circle">Κύκλος</string>
+    <string name="settings_icon_shape_squircle">Υπερέλλειψη</string>
+    <string name="settings_icon_shape_rounded_square">Στρογγυλεμένο τετράγωνο</string>
+    <string name="settings_icon_shape_cookie_4">Μπισκότο</string>
+    <string name="settings_icon_shape_cookie_9">Φεστόνι</string>
+    <string name="settings_icon_shape_clover">Τριφύλλι</string>
+    <string name="settings_icon_shape_sunny">Ήλιος</string>
+    <string name="settings_themed_icons">Εικονίδια με θέμα</string>
+    <string name="settings_themed_icons_summary">Οι εφαρμογές που προσφέρουν εικονίδιο με θέμα παίρνουν τα χρώματα του θέματος, ενώ οι υπόλοιπες κρατούν τα δικά τους</string>
+    <string name="settings_group_theme">Θέμα</string>
+    <string name="settings_theme">Θέμα</string>
+    <string name="settings_theme_summary">Φωτεινό, σκούρο ή όπως το σύστημα</string>
+    <string name="settings_theme_system">Όπως το σύστημα</string>
+    <string name="settings_theme_light">Φωτεινό</string>
+    <string name="settings_theme_dark">Σκούρο</string>
+    <string name="settings_dynamic_color">Χρώματα ταπετσαρίας</string>
+    <string name="settings_dynamic_color_summary">Χρήση των χρωμάτων της ταπετσαρίας σας στο PocketLauncher</string>
+
+    <string name="settings_section_gestures">Χειρονομίες</string>
+    <string name="settings_section_gestures_summary">Σύρσιμο και διπλό πάτημα</string>
+    <string name="settings_group_swipe_down">Σύρσιμο προς τα κάτω</string>
+    <string name="settings_swipe_down">Σύρσιμο προς τα κάτω στην αρχική οθόνη</string>
+    <string name="settings_swipe_down_summary">Τι ανοίγει όταν σύρετε προς τα κάτω στην αρχική οθόνη</string>
+    <string name="settings_swipe_down_notifications">Ειδοποιήσεις</string>
+    <string name="settings_swipe_down_notifications_summary">Ανοίγει το πλαίσιο ειδοποιήσεων</string>
+    <string name="settings_swipe_down_notifications_needs_service">Σε αυτό το τηλέφωνο χρειάζεται την υπηρεσία προσβασιμότητας παρακάτω, η οποία είναι απενεργοποιημένη</string>
+    <string name="settings_swipe_down_search">Αναζήτηση</string>
+    <string name="settings_swipe_down_search_summary">Ανοίγει την αναζήτηση που έχετε επιλέξει στις Ρυθμίσεις › Αναζήτηση</string>
+    <string name="settings_group_double_tap">Διπλό πάτημα</string>
+    <string name="settings_double_tap">Διπλό πάτημα στην αρχική οθόνη</string>
+    <string name="settings_double_tap_summary">Τι κάνει ένα διπλό πάτημα σε κενό σημείο της αρχικής οθόνης</string>
+    <string name="settings_double_tap_off">Τίποτα</string>
+    <string name="settings_double_tap_off_summary">Το διπλό πάτημα δεν κάνει τίποτα</string>
+    <string name="settings_double_tap_lock">Κλείδωμα οθόνης</string>
+    <string name="settings_double_tap_lock_summary">Σβήνει την οθόνη και κλειδώνει το τηλέφωνο, όπως το κουμπί λειτουργίας</string>
+    <string name="settings_double_tap_lock_needs_service">Δεν λειτουργεί ακόμη: χρειάζεται την υπηρεσία προσβασιμότητας παρακάτω, η οποία είναι απενεργοποιημένη</string>
+    <string name="settings_service">Υπηρεσία προσβασιμότητας</string>
+    <string name="settings_service_summary">Η υπηρεσία «Χειρονομίες PocketLauncher» στις ρυθμίσεις προσβασιμότητας επιτρέπει στις χειρονομίες να κλειδώνουν την οθόνη και να ανοίγουν τις ειδοποιήσεις. Δεν διαβάζει τίποτα από την οθόνη.</string>
+    <string name="settings_state_on">Ενεργό</string>
+    <string name="settings_state_off">Ανενεργό</string>
+    <string name="settings_service_explain_title">Κλείδωμα με διπλό πάτημα</string>
+    <string name="settings_service_explain_text">Το κλείδωμα χρειάζεται την υπηρεσία προσβασιμότητας του PocketLauncher, η οποία είναι απενεργοποιημένη. Η υπηρεσία μόνο κλειδώνει την οθόνη και ανοίγει τις ειδοποιήσεις, όταν το ζητά μια χειρονομία της αρχικής οθόνης. Δεν λαμβάνει συμβάντα και δεν μπορεί να διαβάσει τι υπάρχει στην οθόνη.\n\nΣτις ρυθμίσεις προσβασιμότητας, ανοίξτε τις Χειρονομίες PocketLauncher και ενεργοποιήστε τες.</string>
+    <string name="settings_service_explain_confirm">Άνοιγμα ρυθμίσεων</string>
+
+    <string name="settings_section_hidden">Κρυφές εφαρμογές</string>
+    <string name="settings_section_hidden_summary">Εφαρμογές που δεν εμφανίζονται στο συρτάρι</string>
+    <string name="settings_hidden_apps">Κρυφές εφαρμογές</string>
+    <string name="settings_hidden_apps_summary">Εφαρμογές κρυμμένες από το συρτάρι, τις ενότητές του και τις πρόσφατες εφαρμογές, καθεμία με την επιλογή Επανεμφάνιση</string>
+    <string name="settings_hidden_none">Δεν υπάρχουν κρυφές εφαρμογές</string>
+    <string name="settings_hidden_none_hint">Για να αποκρύψετε μια εφαρμογή, πατήστε την παρατεταμένα και επιλέξτε Απόκρυψη.</string>
+    <string name="settings_hidden_unhide">Επανεμφάνιση</string>
+
+    <string name="settings_section_about">Σχετικά</string>
+    <string name="settings_section_about_summary">Έκδοση και άδειες</string>
+    <string name="settings_version">Έκδοση</string>
+    <string name="settings_version_value">%1$s (%2$d)</string>
+    <string name="settings_license">Άδεια MIT</string>
+    <string name="settings_license_summary">Το PocketLauncher είναι ελεύθερο λογισμικό</string>
+    <string name="settings_open_source">Άδειες ανοιχτού κώδικα</string>
+    <string name="settings_open_source_summary">Οι βιβλιοθήκες με τις οποίες είναι φτιαγμένο το PocketLauncher</string>
+    <string name="settings_open_source_intro">Το PocketLauncher είναι φτιαγμένο με αυτές τις βιβλιοθήκες ανοιχτού κώδικα. Πατήστε μία για να διαβάσετε την άδειά της.</string>
+    <string name="settings_source_code">Πηγαίος κώδικας</string>
+    <string name="license_mit">Άδεια MIT</string>
+
+    <!-- The open-source libraries (Settings › About › Open-source licenses). Product names aren't translated. -->
+    <string name="oss_material_icons_artwork">Γραφικά Material Icons</string>
+    <string name="oss_androidx_other">Άλλες βιβλιοθήκες AndroidX</string>
+    <!-- The left panel (spec 5.4) -->
+    <string name="a11y_panel">Πάνελ</string>
+    <string name="notification_listener_label">Κάρτα πολυμέσων PocketLauncher</string>
+    <string name="panel_tab_cards">Κάρτες</string>
+    <string name="panel_tab_news">Ειδήσεις</string>
+    <string name="panel_card_media">Πολυμέσα</string>
+    <string name="panel_card_calendar">Ημερολόγιο</string>
+    <string name="panel_card_widget">Γραφικό στοιχείο</string>
+    <string name="panel_add_card">Προσθήκη κάρτας</string>
+    <string name="panel_card_removed">Η κάρτα αφαιρέθηκε</string>
+    <string name="panel_action_failed">Δεν ήταν δυνατό το άνοιγμα</string>
+    <string name="panel_cards_unavailable">Δεν είναι δυνατή η εμφάνιση των καρτών αυτήν τη στιγμή</string>
+    <string name="panel_media_access_text">Επιτρέψτε την πρόσβαση στις ειδοποιήσεις για να βλέπετε και να ελέγχετε ό,τι παίζει. Το PocketLauncher δεν διαβάζει καμία ειδοποίηση.</string>
+    <string name="panel_media_access_button">Παροχή πρόσβασης</string>
+    <string name="panel_media_idle">Δεν παίζει τίποτα</string>
+    <string name="panel_media_open">Άνοιγμα προγράμματος αναπαραγωγής</string>
+    <string name="panel_media_unknown_title">Αναπαραγωγή</string>
+    <string name="panel_media_previous">Προηγούμενο</string>
+    <string name="panel_media_next">Επόμενο</string>
+    <string name="panel_media_play">Αναπαραγωγή</string>
+    <string name="panel_media_pause">Παύση</string>
+    <string name="panel_calendar_open">Άνοιγμα ημερολογίου</string>
+    <string name="panel_calendar_access_text">Επιτρέψτε την πρόσβαση στο ημερολόγιο για να βλέπετε εδώ τα επόμενα συμβάντα σας.</string>
+    <string name="panel_calendar_access_button">Παροχή πρόσβασης στο ημερολόγιο</string>
+    <string name="panel_calendar_access_settings">Άνοιγμα πληροφοριών εφαρμογής</string>
+    <string name="panel_calendar_empty">Τίποτα τις επόμενες 7 ημέρες</string>
+    <string name="panel_calendar_unreadable">Δεν ήταν δυνατή η ανάγνωση του ημερολογίου. Θα γίνει νέα προσπάθεια σε λίγα λεπτά.</string>
+    <string name="panel_calendar_today">Σήμερα</string>
+    <string name="panel_calendar_tomorrow">Αύριο</string>
+    <string name="panel_calendar_all_day">Ολοήμερο</string>
+    <string name="panel_calendar_no_title">(Χωρίς τίτλο)</string>
+    <string name="a11y_card_options">Επιλογές κάρτας</string>
+    <string name="a11y_card_move_up">Μετακίνηση προς τα επάνω</string>
+    <string name="a11y_card_move_down">Μετακίνηση προς τα κάτω</string>
+    <string name="a11y_card_height">Ύψος κάρτας. Σύρετε για αλλαγή μεγέθους.</string>
+    <string name="a11y_card_taller">Αύξηση ύψους</string>
+    <string name="a11y_card_shorter">Μείωση ύψους</string>
+    <string name="a11y_headline_options">Επιλογές είδησης</string>
+
+    <!-- The panel's News tab (spec 5.4, 6.9) -->
+    <string name="news_topic_all">Όλα</string>
+    <string name="news_open">Άνοιγμα</string>
+    <string name="news_save">Αποθήκευση για αργότερα</string>
+    <string name="news_share">Κοινοποίηση</string>
+    <string name="news_saved">Αποθηκεύτηκε για αργότερα στο PocketNews</string>
+    <string name="news_save_failed">Δεν ήταν δυνατή η αποθήκευση</string>
+    <string name="news_open_failed">Το PocketNews δεν μπόρεσε να ανοίξει το άρθρο</string>
+    <string name="news_share_failed">Καμία εφαρμογή δεν μπορεί να το κοινοποιήσει</string>
+    <string name="news_up_to_date">Οι ειδήσεις είναι ενημερωμένες</string>
+    <string name="news_refresh_failed">Δεν ήταν δυνατό να ζητηθεί ανανέωση από το PocketNews</string>
+    <string name="news_missing_title">Το PocketNews δεν είναι εγκατεστημένο</string>
+    <string name="news_missing_text">Εγκαταστήστε το PocketNews για να βλέπετε εδώ τις ειδήσεις του.</string>
+    <string name="news_too_old_title">Ενημερώστε το PocketNews</string>
+    <string name="news_too_old_text">Αυτή η έκδοση του PocketNews δεν μπορεί να μοιραστεί τις ειδήσεις της. Ενημερώστε το PocketNews για να τις βλέπετε εδώ.</string>
+    <string name="news_no_permission_title">Εγκαταστήστε ξανά το PocketLauncher για σύνδεση με το PocketNews</string>
+    <string name="news_no_permission_text">Το PocketNews εγκαταστάθηκε μετά το PocketLauncher, οπότε το Android δεν έχει επιτρέψει ακόμη στο PocketLauncher να διαβάζει τις ειδήσεις του. Εγκαταστήστε ξανά ή ενημερώστε το PocketLauncher για να συνδεθεί.</string>
+    <string name="news_empty_title">Δεν υπάρχουν ακόμη ειδήσεις</string>
+    <string name="news_empty_text">Σύρετε προς τα κάτω για ανανέωση ή ανοίξτε το PocketNews.</string>
+    <string name="news_just_now">Τώρα</string>
+    <plurals name="news_minutes_ago">
+        <item quantity="one">%d λεπ.</item>
+        <item quantity="other">%d λεπ.</item>
+    </plurals>
+    <plurals name="news_hours_ago">
+        <item quantity="one">%d ώ.</item>
+        <item quantity="other">%d ώ.</item>
+    </plurals>
+    <plurals name="news_days_ago">
+        <item quantity="one">%d ημ.</item>
+        <item quantity="other">%d ημ.</item>
+    </plurals>
+</resources>
