@@ -46,6 +46,7 @@ import androidx.compose.ui.unit.dp
 import io.github.ninock.pocketlauncher.R
 import io.github.ninock.pocketlauncher.apps.AppShortcut
 import io.github.ninock.pocketlauncher.core.apps.AppKey
+import io.github.ninock.pocketlauncher.core.layout.Container
 import io.github.ninock.pocketlauncher.home.HomeController
 import io.github.ninock.pocketlauncher.home.HomeTile
 import io.github.ninock.pocketlauncher.home.ItemPlace
@@ -177,7 +178,10 @@ fun MenuScope.ShortcutMenu(controller: HomeController, tile: HomeTile) {
     }
 }
 
-/** A folder's menu: Rename, and Remove folder (with its apps; Undo brings them back). */
+/**
+ * A folder's menu: Rename, and Remove folder (with its apps; Undo brings them back); on a page, also its size (Small,
+ * Large · 4, Large · 9), in edit mode and out of it.
+ */
 @Composable
 fun MenuScope.FolderMenu(controller: HomeController, tile: HomeTile) {
     MenuGroup {
@@ -197,6 +201,7 @@ fun MenuScope.FolderMenu(controller: HomeController, tile: HomeTile) {
             modifier = Modifier.testTag(MENU_ITEM_TAG_PREFIX + "remove"),
         )
     }
+    if (tile.container is Container.Page) FolderSizeGroup(tile.folderStyle) { controller.setFolderStyle(tile.id, it) }
 }
 
 @Composable

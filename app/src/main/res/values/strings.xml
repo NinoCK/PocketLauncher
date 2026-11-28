@@ -425,4 +425,16 @@
         <item quantity="one">%d d</item>
         <item quantity="other">%d d</item>
     </plurals>
+
+    <!-- H3: big folders (a folder's size, and a large folder's expand button) -->
+    <string name="folder_size">Folder size</string>
+    <string name="folder_size_small">Small</string>
+    <string name="folder_size_large_4">Large · 4</string>
+    <string name="folder_size_large_9">Large · 9</string>
+    <string name="folder_size_no_room">There’s no room on this page for a large folder</string>
+    <string name="folder_expand">Open folder %1$s</string>
+    <plurals name="folder_expand_more">
+        <item quantity="one">Open folder %1$s, %2$d more app</item>
+        <item quantity="other">Open folder %1$s, %2$d more apps</item>
+    </plurals>
 </resources>

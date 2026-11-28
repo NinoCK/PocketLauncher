@@ -3,6 +3,7 @@ package io.github.ninock.pocketlauncher.data
 import io.github.ninock.pocketlauncher.core.apps.AppKey
 import io.github.ninock.pocketlauncher.core.layout.Cell
 import io.github.ninock.pocketlauncher.core.layout.Container
+import io.github.ninock.pocketlauncher.core.layout.FolderStyle
 import io.github.ninock.pocketlauncher.core.layout.ItemKind
 import io.github.ninock.pocketlauncher.core.layout.ItemTarget
 import io.github.ninock.pocketlauncher.core.layout.Layout
@@ -34,6 +35,7 @@ class LayoutSnapshotsTest {
             listOf(Page("p1", 0), Page("p2", 1)),
             listOf(
                 LayoutItem("f", ItemKind.FOLDER, Container.Dock, Cell(2, 0), label = "Ünïcode ✓"),
+                LayoutItem("g", ItemKind.FOLDER, Container.Page("p2"), Cell(2, 2), Span(2, 2), folderStyle = FolderStyle.LARGE_9),
                 LayoutItem("m", ItemKind.APP, Container.Folder("f"), rank = 3, target = ItemTarget.app(AppKey("a", "a.B", 10))),
                 LayoutItem("s", ItemKind.SHORTCUT, Container.Page("p2"), Cell(1, 1), target = ItemTarget.shortcut("a", "chat@x", 0)),
                 LayoutItem("w", ItemKind.WIDGET, Container.Page("p1"), Cell(0, 2), Span(4, 2), z = 2, target = ItemTarget.widget(42, "a/a.W", 0, Span(2, 1))),
@@ -42,6 +44,39 @@ class LayoutSnapshotsTest {
         val snapshots = LayoutSnapshots(tmp.newFolder())
         snapshots.write(rich)
         assertEquals(rich, snapshots.newest())
+    }
+
+    @Test fun largeFolders_roundTrip_andOlderSnapshotsReadAsSmall() {
+        val dir = tmp.newFolder()
+        var now = 1_000L
+        val snapshots = LayoutSnapshots(dir, clock = { now })
+        val withLarge = Layout(
+            listOf(Page("p1", 0)),
+            listOf(
+                LayoutItem("big", ItemKind.FOLDER, Container.Page("p1"), Cell(1, 1), Span(2, 2), label = "Productivity", folderStyle = FolderStyle.LARGE_9),
+                LayoutItem("four", ItemKind.FOLDER, Container.Page("p1"), Cell(3, 0), Span(2, 2), folderStyle = FolderStyle.LARGE_4),
+                LayoutItem("small", ItemKind.FOLDER, Container.Page("p1"), Cell(0, 0)),
+                LayoutItem("m", ItemKind.APP, Container.Folder("big"), rank = 0, target = ItemTarget.app(AppKey("a", "a.B", 0))),
+            ),
+        )
+        snapshots.write(withLarge)
+        assertEquals(withLarge, snapshots.newest())
+        // A small folder writes no style at all, so a snapshot reads the same in a version without large folders.
+        val written = snapshots.files().first().readText()
+        assertTrue(written.contains("\"folder_style\":\"LARGE_9\""))
+        assertTrue(written.contains("\"folder_style\":\"LARGE_4\""))
+
+        // A snapshot from before large folders (no folder_style at all), and one naming a style this version doesn't
+        // know: both folders read as small, and the snapshot still decodes.
+        now += 1_000
+        val old = """{"version":1,"takenAt":3000,"pages":[{"id":"p1","position":0}],"items":[""" +
+            """{"id":"f","kind":"FOLDER","container_type":"PAGE","container_id":"p1","cell_x":2,"cell_y":0},""" +
+            """{"id":"g","kind":"FOLDER","container_type":"PAGE","container_id":"p1","cell_x":3,"cell_y":0,"folder_style":"LARGE_16"}]}"""
+        File(dir, "layout-3000.json").writeText(old)
+        val read = snapshots.newest()!!
+        assertEquals(FolderStyle.SMALL, read.item("f")!!.folderStyle)
+        assertEquals(Span.ONE, read.item("f")!!.span)
+        assertEquals(FolderStyle.SMALL, read.item("g")!!.folderStyle)
     }
 
     @Test fun panelCards_roundTrip_andOlderSnapshotsHaveNone() {

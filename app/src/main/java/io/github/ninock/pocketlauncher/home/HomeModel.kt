@@ -6,7 +6,9 @@ import io.github.ninock.pocketlauncher.core.apps.AppKey
 import io.github.ninock.pocketlauncher.core.apps.ProfileKind
 import io.github.ninock.pocketlauncher.core.layout.Cell
 import io.github.ninock.pocketlauncher.core.layout.Container
+import io.github.ninock.pocketlauncher.core.layout.EXPAND_PREVIEW
 import io.github.ninock.pocketlauncher.core.layout.FittedLayout
+import io.github.ninock.pocketlauncher.core.layout.FolderStyle
 import io.github.ninock.pocketlauncher.core.layout.HomeGeometry
 import io.github.ninock.pocketlauncher.core.layout.ItemKind
 import io.github.ninock.pocketlauncher.core.layout.Layout
@@ -47,6 +49,10 @@ data class HomeTile(
     val z: Int = 0,
     /** An app or shortcut of the work profile: its icon carries the work badge. */
     val work: Boolean = false,
+    /** For a folder: small (one cell) or large (2×2, its apps launched straight from it). */
+    val folderStyle: FolderStyle = FolderStyle.SMALL,
+    /** For a large folder: its members' tiles in rank order, which its grid shows (`largeFolderSlots`). */
+    val folderMembers: List<HomeTile> = emptyList(),
 ) {
     /** The app icons this tile draws, so they can be warmed before home shows. */
     val iconKeys: List<AppKey> get() = listOfNotNull(app) + folderPreview
@@ -135,15 +141,21 @@ fun buildHomeModel(fitted: FittedLayout, catalog: CatalogState, labels: Map<Stri
             }
             ItemKind.FOLDER -> {
                 val members = layout.folderMembers(item.id)
+                // Only a folder on a page is drawn large; in the dock it is always one icon.
+                val style = item.folderStyle.takeIf { item.container is Container.Page } ?: FolderStyle.SMALL
                 HomeTile(
                     id = item.id,
                     kind = item.kind,
                     cell = item.cell,
-                    span = Span.ONE,
+                    span = if (style.isLarge) item.span else Span.ONE,
                     label = item.label.orEmpty(),
-                    folderPreview = members.mapNotNull { it.target.appKey }.take(FOLDER_PREVIEW),
+                    // The apps whose icons it draws, so they are warmed with the page.
+                    folderPreview = members.mapNotNull { it.target.appKey }.take(if (style.isLarge) style.slots - 1 + EXPAND_PREVIEW else FOLDER_PREVIEW),
                     folderSize = members.size,
                     container = item.container,
+                    z = item.z,
+                    folderStyle = style,
+                    folderMembers = if (style.isLarge) members.map(::tile) else emptyList(),
                 )
             }
             ItemKind.WIDGET -> {

@@ -7,6 +7,7 @@ import androidx.room.Query
 import androidx.room.Room
 import androidx.room.RoomDatabase
 import androidx.room.Upsert
+import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
 import androidx.sqlite.db.SupportSQLiteOpenHelper
 import androidx.sqlite.db.framework.FrameworkSQLiteOpenHelperFactory
@@ -54,8 +55,13 @@ interface PanelCardDao {
     suspend fun clear()
 }
 
-/** The home layout database. Version 1's schema is exported to `app/schemas`; every later version needs a migration. */
-@Database(entities = [PageEntity::class, ItemEntity::class, PanelCardEntity::class], version = 1, exportSchema = true)
+/**
+ * The home layout database. Every version's schema is exported to `app/schemas`, and every later version needs a
+ * migration ([MIGRATIONS]):
+ * - 1: pages, items and panel cards;
+ * - 2: `items.folder_style`, a large folder's style (null for everything else).
+ */
+@Database(entities = [PageEntity::class, ItemEntity::class, PanelCardEntity::class], version = 2, exportSchema = true)
 abstract class LayoutDatabase : RoomDatabase() {
     abstract fun layoutDao(): LayoutDao
 
@@ -64,6 +70,16 @@ abstract class LayoutDatabase : RoomDatabase() {
     companion object {
         const val NAME = "layout.db"
 
+        /** Version 2 adds large folders: one nullable column, so every existing row reads as before (small folders). */
+        val MIGRATION_1_2 = object : Migration(1, 2) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE `items` ADD COLUMN `folder_style` TEXT")
+            }
+        }
+
+        /** Every migration, oldest first. */
+        val MIGRATIONS: Array<Migration> = arrayOf(MIGRATION_1_2)
+
         /**
          * Opens [name]. There is deliberately no destructive fallback: a database from a newer version, or a corrupt
          * one, makes the first query throw instead of being wiped, so the caller can keep it aside (spec §6.3).
@@ -71,6 +87,7 @@ abstract class LayoutDatabase : RoomDatabase() {
         fun open(context: Context, name: String = NAME): LayoutDatabase =
             Room.databaseBuilder(context.applicationContext, LayoutDatabase::class.java, name)
                 .openHelperFactory(KeepCorruptFilesFactory())
+                .addMigrations(*MIGRATIONS)
                 .build()
     }
 }

@@ -577,7 +577,7 @@ class DragController(
                 }
                 // The tile is laid out at its new place within a frame of the model showing it.
                 delay(FRAME_MS)
-                val target = landed?.let(::iconBounds)
+                val target = if (drop is Drop.Join) joinedBounds(s, drop.folderId) else landed?.let(::iconBounds)
                 if (target != null) fly(s, target) else vanish(s)
             }
             is EditResult.Refused -> {
@@ -587,6 +587,14 @@ class DragController(
             is EditResult.Unchanged, is EditResult.NotPossible -> springBack(s, reject = result is EditResult.NotPossible)
         }
     }
+
+    /**
+     * Where an icon that joined folder [folderId] flies: onto its own icon when the folder shows it (a large folder's
+     * grid), else onto the folder's icon; but never grown onto a large folder's whole card, many times its size (it
+     * fades where it is instead).
+     */
+    private fun joinedBounds(s: DragSession, folderId: String): Rect? =
+        iconBounds(s.item.id) ?: iconBounds(folderId)?.takeIf { it.width <= s.size.width * MAX_LANDING_GROWTH }
 
     private fun stopHoverJobs() {
         dwellJob?.cancel()
@@ -677,5 +685,6 @@ class DragController(
         private const val VANISH_SCALE = 0.6f
         private const val HIGHLIGHT_GROWTH = 0.18f
         private const val FRAME_MS = 32L
+        private const val MAX_LANDING_GROWTH = 1.5f
     }
 }
