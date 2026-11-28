@@ -1,0 +1,6 @@
+# Normalise text files; keep the Unix wrapper script LF so it runs on Linux/macOS/CI.
+* text=auto
+gradlew text eol=lf
+*.bat text eol=crlf
+*.jar binary
+*.png binary

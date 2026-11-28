@@ -1,0 +1,154 @@
+package io.github.ninock.pocketlauncher.ui.theme
+
+import android.os.Build
+import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.material3.ColorScheme
+import androidx.compose.material3.MaterialExpressiveTheme
+import androidx.compose.material3.MotionScheme
+import androidx.compose.material3.Typography
+import androidx.compose.material3.darkColorScheme
+import androidx.compose.material3.dynamicDarkColorScheme
+import androidx.compose.material3.dynamicLightColorScheme
+import androidx.compose.material3.lightColorScheme
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.sp
+
+// Cool blue-violet brand seed (#4F5BD5), used when dynamic colour is unavailable (API < 31).
+private val LightColors = lightColorScheme(
+    primary = Color(0xFF4A56C9),
+    onPrimary = Color(0xFFFFFFFF),
+    primaryContainer = Color(0xFFE0E0FF),
+    onPrimaryContainer = Color(0xFF000C8F),
+    inversePrimary = Color(0xFFBDC2FF),
+    secondary = Color(0xFF5B5D72),
+    onSecondary = Color(0xFFFFFFFF),
+    secondaryContainer = Color(0xFFE0E0F9),
+    onSecondaryContainer = Color(0xFF181A2C),
+    tertiary = Color(0xFF77536D),
+    onTertiary = Color(0xFFFFFFFF),
+    tertiaryContainer = Color(0xFFFFD7F2),
+    onTertiaryContainer = Color(0xFF2D1228),
+    error = Color(0xFFBA1A1A),
+    onError = Color(0xFFFFFFFF),
+    errorContainer = Color(0xFFFFDAD6),
+    onErrorContainer = Color(0xFF410002),
+    background = Color(0xFFFBF8FF),
+    onBackground = Color(0xFF1B1B21),
+    surface = Color(0xFFFBF8FF),
+    onSurface = Color(0xFF1B1B21),
+    surfaceVariant = Color(0xFFE3E1EC),
+    onSurfaceVariant = Color(0xFF46464F),
+    surfaceTint = Color(0xFF4A56C9),
+    inverseSurface = Color(0xFF303036),
+    inverseOnSurface = Color(0xFFF2EFF7),
+    outline = Color(0xFF777680),
+    outlineVariant = Color(0xFFC7C5D0),
+    scrim = Color(0xFF000000),
+    surfaceBright = Color(0xFFFBF8FF),
+    surfaceDim = Color(0xFFDBD9E0),
+    surfaceContainerLowest = Color(0xFFFFFFFF),
+    surfaceContainerLow = Color(0xFFF5F2FA),
+    surfaceContainer = Color(0xFFEFEDF4),
+    surfaceContainerHigh = Color(0xFFE9E7EF),
+    surfaceContainerHighest = Color(0xFFE4E1E9),
+)
+
+private val DarkColors = darkColorScheme(
+    primary = Color(0xFFBDC2FF),
+    onPrimary = Color(0xFF14209B),
+    primaryContainer = Color(0xFF3040B1),
+    onPrimaryContainer = Color(0xFFE0E0FF),
+    inversePrimary = Color(0xFF4A56C9),
+    secondary = Color(0xFFC4C4DD),
+    onSecondary = Color(0xFF2D2F42),
+    secondaryContainer = Color(0xFF434559),
+    onSecondaryContainer = Color(0xFFE0E0F9),
+    tertiary = Color(0xFFE7BAD9),
+    onTertiary = Color(0xFF45263F),
+    tertiaryContainer = Color(0xFF5D3C55),
+    onTertiaryContainer = Color(0xFFFFD7F2),
+    error = Color(0xFFFFB4AB),
+    onError = Color(0xFF690005),
+    errorContainer = Color(0xFF93000A),
+    onErrorContainer = Color(0xFFFFDAD6),
+    background = Color(0xFF121318),
+    onBackground = Color(0xFFE4E1E9),
+    surface = Color(0xFF121318),
+    onSurface = Color(0xFFE4E1E9),
+    surfaceVariant = Color(0xFF46464F),
+    onSurfaceVariant = Color(0xFFC7C5D0),
+    surfaceTint = Color(0xFFBDC2FF),
+    inverseSurface = Color(0xFFE4E1E9),
+    inverseOnSurface = Color(0xFF303036),
+    outline = Color(0xFF918F9A),
+    outlineVariant = Color(0xFF46464F),
+    scrim = Color(0xFF000000),
+    surfaceBright = Color(0xFF38393F),
+    surfaceDim = Color(0xFF121318),
+    surfaceContainerLowest = Color(0xFF0D0E13),
+    surfaceContainerLow = Color(0xFF1B1B21),
+    surfaceContainer = Color(0xFF1F1F25),
+    surfaceContainerHigh = Color(0xFF292A2F),
+    surfaceContainerHighest = Color(0xFF34343A),
+)
+
+private val base = Typography()
+
+/** Expressive type: heavier, tighter headlines; emphasized variants for key moments. */
+private val PocketTypography = Typography(
+    fontFamily = FontFamily.Default,
+    displayLarge = base.displayLarge.copy(fontWeight = FontWeight.Bold, letterSpacing = (-1).sp),
+    displayMedium = base.displayMedium.copy(fontWeight = FontWeight.Bold, letterSpacing = (-0.5).sp),
+    displaySmall = base.displaySmall.copy(fontWeight = FontWeight.Bold),
+    headlineLarge = base.headlineLarge.copy(fontWeight = FontWeight.Bold, letterSpacing = (-0.5).sp),
+    headlineMedium = base.headlineMedium.copy(fontWeight = FontWeight.SemiBold),
+    headlineSmall = base.headlineSmall.copy(fontWeight = FontWeight.SemiBold),
+    titleLarge = base.titleLarge.copy(fontWeight = FontWeight.SemiBold),
+    titleMedium = base.titleMedium.copy(fontWeight = FontWeight.SemiBold),
+    titleSmall = base.titleSmall,
+    bodyLarge = base.bodyLarge,
+    bodyMedium = base.bodyMedium,
+    bodySmall = base.bodySmall,
+    labelLarge = base.labelLarge.copy(fontWeight = FontWeight.SemiBold),
+    labelMedium = base.labelMedium.copy(fontWeight = FontWeight.SemiBold),
+    labelSmall = base.labelSmall,
+    displayLargeEmphasized = base.displayLarge.copy(fontWeight = FontWeight.Black, letterSpacing = (-1.5).sp),
+    displayMediumEmphasized = base.displayMedium.copy(fontWeight = FontWeight.Black, letterSpacing = (-1).sp),
+    displaySmallEmphasized = base.displaySmall.copy(fontWeight = FontWeight.Black, letterSpacing = (-0.5).sp),
+    headlineLargeEmphasized = base.headlineLarge.copy(fontWeight = FontWeight.ExtraBold, letterSpacing = (-0.5).sp),
+    headlineMediumEmphasized = base.headlineMedium.copy(fontWeight = FontWeight.ExtraBold, letterSpacing = (-0.25).sp),
+    headlineSmallEmphasized = base.headlineSmall.copy(fontWeight = FontWeight.Bold),
+    titleLargeEmphasized = base.titleLarge.copy(fontWeight = FontWeight.Bold),
+    titleMediumEmphasized = base.titleMedium.copy(fontWeight = FontWeight.Bold),
+    titleSmallEmphasized = base.titleSmall.copy(fontWeight = FontWeight.Bold),
+    bodyLargeEmphasized = base.bodyLarge.copy(fontWeight = FontWeight.Medium),
+    bodyMediumEmphasized = base.bodyMedium.copy(fontWeight = FontWeight.Medium),
+    bodySmallEmphasized = base.bodySmall.copy(fontWeight = FontWeight.Medium),
+    labelLargeEmphasized = base.labelLarge.copy(fontWeight = FontWeight.Bold),
+    labelMediumEmphasized = base.labelMedium.copy(fontWeight = FontWeight.Bold),
+    labelSmallEmphasized = base.labelSmall.copy(fontWeight = FontWeight.Bold),
+)
+
+@Composable
+fun PocketLauncherTheme(
+    darkTheme: Boolean = isSystemInDarkTheme(),
+    content: @Composable () -> Unit,
+) {
+    val context = LocalContext.current
+    val colors: ColorScheme = when {
+        Build.VERSION.SDK_INT >= Build.VERSION_CODES.S ->
+            if (darkTheme) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
+        darkTheme -> DarkColors
+        else -> LightColors
+    }
+    MaterialExpressiveTheme(
+        colorScheme = colors,
+        motionScheme = MotionScheme.expressive(),
+        typography = PocketTypography,
+        content = content,
+    )
+}
