@@ -9,6 +9,7 @@ import android.content.Context
 import android.content.Intent
 import android.os.Bundle
 import android.os.SystemClock
+import android.view.ViewGroup
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
@@ -84,6 +85,8 @@ class GestureLabActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // Lab-only: reset every widget id under host 0x1AB so ids orphaned by recreation or process death don't leak.
+        host.deleteHost()
         setContent {
             PocketLauncherTheme {
                 LabScreen(
@@ -251,6 +254,7 @@ private fun LabScreen(
     Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
         HorizontalPager(
             state = pagerState,
+            beyondViewportPageCount = 1,
             modifier = Modifier
                 .weight(1f)
                 .fillMaxWidth()
@@ -319,7 +323,11 @@ private fun WidgetPage(
         Column(Modifier.fillMaxSize()) {
             Button(onClick = onClear, modifier = Modifier.padding(4.dp)) { Text("Change widget") }
             AndroidView(
-                factory = { shown.view },
+                factory = {
+                    // The same cached view is re-added when the page recomposes; detach it from any old holder first.
+                    (shown.view.parent as? ViewGroup)?.removeView(shown.view)
+                    shown.view
+                },
                 modifier = Modifier.weight(1f).fillMaxWidth(),
             )
         }

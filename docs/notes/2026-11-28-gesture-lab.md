@@ -22,6 +22,7 @@ Root setup: a 2-page `HorizontalPager` wrapped in `homeGestures`, claiming `UP` 
 
 Log lines: `claim <dir> -> <bool>`; `widget view requestDisallowIntercept(<bool>)`;
 `gesture end: <ms> moves=N d=(dx,dy) disallowCalls=N rootMovesAfterDisallow=N page a->b`; `page -> n`.
+The `page a->b` value in the gesture-end line is sampled at finger-up, before the pager settles; use the separate `page -> n` events for the final page.
 
 ## Protocol
 
