@@ -191,6 +191,105 @@ class LayoutRepositoryTest {
         assertEquals(stored, store.layout)
     }
 
+    @Test fun firstEditOnAnotherGrid_snapshotsTheOriginalBeforeSaving() = runTest {
+        val snapshots = LayoutSnapshots(tmp.newFolder(), clock = { testScheduler.currentTime })
+        val store = FakeStore(stored)
+        val r = repo(store, snapshots)
+        r.awaitLoaded()
+        r.setGeometry(four)
+        r.edit { removeItem(it, "a") }
+        // The snapshot written before the commit holds the original 5×5 positions.
+        assertEquals(stored, snapshots.newest())
+        assertEquals(Cell(3, 3), store.layout.item("b")!!.cell)
+        // The regular, debounced snapshot of the committed layout follows within the interval.
+        advanceTimeBy(61_000)
+        runCurrent()
+        assertEquals(Cell(3, 3), snapshots.newest()!!.item("b")!!.cell)
+    }
+
+    @Test fun firstEditOnAnotherGrid_isRefusedWhenTheSnapshotFails() = runTest {
+        val store = FakeStore(stored)
+        val r = repo(store, LayoutSnapshots(tmp.newFile("not-a-dir")))
+        r.awaitLoaded()
+        r.setGeometry(four)
+        assertEquals(stored, r.edit { removeItem(it, "a") })
+        assertTrue(store.writes.isEmpty())
+    }
+
+    @Test fun editOnTheStoredGrid_needsNoExtraSnapshot() = runTest {
+        val store = FakeStore(stored)
+        val r = repo(store, LayoutSnapshots(tmp.newFile("still-not-a-dir")))
+        r.awaitLoaded()
+        r.setGeometry(five)
+        assertEquals(listOf("b"), r.edit { removeItem(it, "a") }.items.map { it.id })
+    }
+
+    @Test fun restoredLayoutThatCantBeStored_makesTheSessionReadOnly() = runTest {
+        val snapshots = LayoutSnapshots(tmp.newFolder(), clock = { 1_000 })
+        snapshots.write(stored)
+        val store = FakeStore(Layout.EMPTY).apply {
+            failRead = true
+            failReplace = true
+        }
+        val r = repo(store, snapshots)
+        assertEquals(stored, r.awaitLoaded())
+        assertFalse(r.writable)
+        r.edit { removeItem(it, "a") }
+        assertTrue(store.writes.isEmpty())
+    }
+
+    @Test fun emptyDatabaseWithSnapshots_isRestoredNotSeeded() = runTest {
+        val snapshots = LayoutSnapshots(tmp.newFolder(), clock = { 1_000 })
+        snapshots.write(stored)
+        val store = FakeStore(Layout.EMPTY)
+        val r = repo(store, snapshots)
+        assertEquals(stored, r.awaitLoaded())
+        assertEquals(stored, store.layout)
+        assertEquals(0, store.quarantined)
+        assertTrue(r.writable)
+    }
+
+    @Test fun emptyDatabaseWithoutSnapshots_staysEmptyForSeeding() = runTest {
+        val r = repo(FakeStore(Layout.EMPTY))
+        assertEquals(Layout.EMPTY, r.awaitLoaded())
+        assertTrue(r.writable)
+    }
+
+    @Test fun passingReadFailure_isRetriedOnce() = runTest {
+        val store = FakeStore(stored).apply { passingFailures = 1 }
+        val r = repo(store)
+        assertEquals(stored, r.awaitLoaded())
+        assertEquals(2, store.reads)
+        assertEquals(0, store.quarantined)
+        assertTrue(r.writable)
+    }
+
+    @Test fun lastingPassingFailure_isReadOnlyAndNeverQuarantines() = runTest {
+        val snapshots = LayoutSnapshots(tmp.newFolder(), clock = { 1_000 })
+        snapshots.write(stored)
+        val store = FakeStore(Layout.EMPTY).apply { passingFailures = 99 }
+        val r = repo(store, snapshots)
+        assertEquals(stored, r.awaitLoaded())
+        assertFalse(r.writable)
+        assertEquals(0, store.quarantined)
+        assertEquals(0, store.replaced)
+        r.edit { removeItem(it, "a") }
+        assertTrue(store.writes.isEmpty())
+    }
+
+    @Test fun snapshotStampAheadOfTheClock_waitsAtMostOneInterval() = runTest {
+        val dir = tmp.newFolder()
+        // A snapshot stamped far in the future, as after the clock went back.
+        LayoutSnapshots(dir, clock = { 10_000_000 }).write(stored)
+        val snapshots = LayoutSnapshots(dir, clock = { testScheduler.currentTime })
+        val r = repo(FakeStore(stored), snapshots)
+        r.awaitLoaded()
+        r.edit { removeItem(it, "a") }
+        advanceTimeBy(61_000)
+        runCurrent()
+        assertEquals(2, snapshots.files().size)
+    }
+
     /** An in-memory [LayoutStore] that records what it was asked to write. */
     private class FakeStore(var layout: Layout) : LayoutStore {
         val writes = ArrayList<LayoutDiff>()
@@ -199,9 +298,17 @@ class LayoutRepositoryTest {
         var failRead = false
         var failWrites = false
         var failQuarantine = false
+        var failReplace = false
+        var passingFailures = 0
+        var reads = 0
 
         override suspend fun read(): Layout {
+            reads++
             if (failRead) throw LayoutDecodeException("broken")
+            if (passingFailures > 0) {
+                passingFailures--
+                throw RuntimeException("database is locked")
+            }
             return layout
         }
 
@@ -216,6 +323,7 @@ class LayoutRepositoryTest {
         }
 
         override suspend fun replaceAll(layout: Layout) {
+            if (failReplace) error("disk full")
             replaced++
             this.layout = layout
         }

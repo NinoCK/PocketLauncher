@@ -49,7 +49,8 @@ class FirstRunLayout(
      * first-run layout. A check-and-set inside the single writer, so it can only happen once.
      */
     suspend fun seedIfEmpty() {
-        if (!repository.awaitLoaded().isEmpty()) return
+        // A lost database with snapshots around is restored by the repository, so it never reads empty here.
+        if (!repository.awaitLoaded().isEmpty() || !repository.writable) return
         val geometry = repository.geometry.filterNotNull().first()
         val built = try {
             build(geometry)
@@ -62,32 +63,44 @@ class FirstRunLayout(
         repository.editOnGrid { current, _ -> if (current.isEmpty()) built else current }
     }
 
+    /** Each slot tries its candidates in order and takes the first that maps to a launchable app. */
     @WorkerThread
     private fun dockApps(apps: List<AppEntry>): List<AppKey> = listOfNotNull(
-        appFor(apps, preferredPackage(Intent(Intent.ACTION_DIAL), defaultOnly = true)),
-        appFor(apps, defaultSmsPackage() ?: preferredPackage(category(Intent.CATEGORY_APP_MESSAGING), defaultOnly = false)),
-        appFor(
+        firstApp(apps, { preferredPackage(Intent(Intent.ACTION_DIAL), defaultOnly = true) }),
+        firstApp(
             apps,
-            preferredPackage(Intent(Intent.ACTION_VIEW, "https://".toUri()), defaultOnly = true)
-                ?: preferredPackage(category(Intent.CATEGORY_APP_BROWSER), defaultOnly = false),
+            { defaultSmsPackage() },
+            { preferredPackage(category(Intent.CATEGORY_APP_MESSAGING), defaultOnly = false) },
         ),
-        appFor(
+        firstApp(
             apps,
-            preferredPackage(Intent(MediaStore.INTENT_ACTION_STILL_IMAGE_CAMERA), defaultOnly = true)
-                ?: preferredPackage(Intent(MediaStore.ACTION_IMAGE_CAPTURE), defaultOnly = true),
+            { preferredPackage(Intent(Intent.ACTION_VIEW, "https://".toUri()), defaultOnly = true) },
+            { preferredPackage(category(Intent.CATEGORY_APP_BROWSER), defaultOnly = false) },
+        ),
+        firstApp(
+            apps,
+            { preferredPackage(Intent(MediaStore.INTENT_ACTION_STILL_IMAGE_CAMERA), defaultOnly = true) },
+            { preferredPackage(Intent(MediaStore.ACTION_IMAGE_CAPTURE), defaultOnly = true) },
         ),
     )
 
     @WorkerThread
     private fun pageApps(apps: List<AppEntry>): List<AppKey> = listOfNotNull(
-        appFor(apps, preferredPackage(category(Intent.CATEGORY_APP_EMAIL), defaultOnly = false)),
-        appFor(apps, preferredPackage(category(Intent.CATEGORY_APP_MAPS), defaultOnly = false)),
-        appFor(apps, preferredPackage(category(Intent.CATEGORY_APP_GALLERY), defaultOnly = false)),
-        appFor(apps, preferredPackage(category(Intent.CATEGORY_APP_MUSIC), defaultOnly = false)),
-        appFor(apps, preferredPackage(category(Intent.CATEGORY_APP_CALENDAR), defaultOnly = false)),
-        appFor(apps, PLAY_STORE),
-        appFor(apps, preferredPackage(Intent(Settings.ACTION_SETTINGS), defaultOnly = true)),
+        firstApp(apps, { preferredPackage(category(Intent.CATEGORY_APP_EMAIL), defaultOnly = false) }),
+        firstApp(apps, { preferredPackage(category(Intent.CATEGORY_APP_MAPS), defaultOnly = false) }),
+        firstApp(apps, { preferredPackage(category(Intent.CATEGORY_APP_GALLERY), defaultOnly = false) }),
+        firstApp(apps, { preferredPackage(category(Intent.CATEGORY_APP_MUSIC), defaultOnly = false) }),
+        firstApp(apps, { preferredPackage(category(Intent.CATEGORY_APP_CALENDAR), defaultOnly = false) }),
+        firstApp(apps, { PLAY_STORE }),
+        firstApp(apps, { preferredPackage(Intent(Settings.ACTION_SETTINGS), defaultOnly = true) }),
     )
+
+    /**
+     * The first candidate package that the catalog lists as a launchable app. A candidate that resolves to a package
+     * without a launcher activity (a default SMS app that is only a service, say) falls through to the next.
+     */
+    private fun firstApp(apps: List<AppEntry>, vararg candidates: () -> String?): AppKey? =
+        candidates.firstNotNullOfOrNull { candidate -> appFor(apps, candidate()) }
 
     private fun category(category: String) = Intent(Intent.ACTION_MAIN).addCategory(category)
 

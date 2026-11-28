@@ -9,8 +9,15 @@ import io.github.ninock.pocketlauncher.core.layout.LayoutItem
 import io.github.ninock.pocketlauncher.core.layout.Page
 import io.github.ninock.pocketlauncher.core.layout.Span
 
+/**
+ * The stored layout can't be read and never will be as it is: a corrupt file, a schema from a newer version, a row
+ * that doesn't decode. [LayoutRepository] moves such a database aside and restores a snapshot. Anything else a read
+ * throws (disk full, locked, can't open right now) is treated as passing and never quarantines the file.
+ */
+open class LayoutUnreadableException(message: String, cause: Throwable? = null) : Exception(message, cause)
+
 /** A stored row that can't be turned back into the layout model: an unknown kind, a missing id, a bad span. */
-class LayoutDecodeException(message: String, cause: Throwable? = null) : Exception(message, cause)
+class LayoutDecodeException(message: String, cause: Throwable? = null) : LayoutUnreadableException(message, cause)
 
 internal const val CONTAINER_PAGE = "PAGE"
 internal const val CONTAINER_DOCK = "DOCK"

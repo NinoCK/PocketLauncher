@@ -13,8 +13,14 @@ import io.github.ninock.pocketlauncher.core.layout.LayoutItem
 import io.github.ninock.pocketlauncher.core.layout.Page
 import io.github.ninock.pocketlauncher.core.layout.Span
 import io.github.ninock.pocketlauncher.core.layout.diff
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
 import org.junit.After
+import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -75,6 +81,30 @@ class LayoutDatabaseTest {
         store.write(diff(store.read(), next))
         assertEquals(next.items.toSet(), store.read().items.toSet())
         store.quarantine()
+    }
+
+    @Test fun garbageDatabase_isKeptAside_andTheNewestSnapshotRestored() = runBlocking {
+        val file = context.getDatabasePath(name)
+        file.parentFile?.mkdirs()
+        val garbage = ByteArray(8192) { (it * 31 + 7).toByte() }
+        file.writeBytes(garbage)
+        val snapshotDir = File(context.cacheDir, "snapshots-${System.nanoTime()}")
+        val snapshots = LayoutSnapshots(snapshotDir).apply { write(layout) }
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+        try {
+            val repository = LayoutRepository(RoomLayoutStore(context, name), snapshots, scope)
+            val loaded = withTimeout(10_000) { repository.awaitLoaded() }
+            assertEquals(layout.items.toSet(), loaded.items.toSet())
+            // The unreadable file was moved aside byte for byte, never overwritten.
+            val movedTo = File(requireNotNull(repository.quarantinedTo))
+            assertArrayEquals(garbage, movedTo.readBytes())
+            assertTrue(repository.writable)
+            // A fresh database at the old path now holds the restored layout.
+            assertEquals(layout.items.toSet(), RoomLayoutStore(context, name).read().items.toSet())
+        } finally {
+            scope.cancel()
+            snapshotDir.deleteRecursively()
+        }
     }
 
     @Test fun store_quarantineMovesTheFilesAsideAndStartsEmpty() = runBlocking {

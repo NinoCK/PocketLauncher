@@ -1,7 +1,16 @@
 package io.github.ninock.pocketlauncher.data
 
 import android.content.Context
+import android.database.sqlite.SQLiteAccessPermException
+import android.database.sqlite.SQLiteCantOpenDatabaseException
+import android.database.sqlite.SQLiteDatabaseCorruptException
+import android.database.sqlite.SQLiteDatabaseLockedException
+import android.database.sqlite.SQLiteDiskIOException
+import android.database.sqlite.SQLiteException
+import android.database.sqlite.SQLiteFullException
+import android.database.sqlite.SQLiteOutOfMemoryException
 import androidx.room.withTransaction
+import kotlinx.coroutines.CancellationException
 import io.github.ninock.pocketlauncher.core.layout.Layout
 import io.github.ninock.pocketlauncher.core.layout.LayoutDiff
 import java.io.File
@@ -11,7 +20,10 @@ import java.io.File
  * implementations need no locking of their own. All calls block on disk: call them off the main thread.
  */
 interface LayoutStore {
-    /** Reads the whole layout. Throws when the database can't be opened or a row can't be decoded. */
+    /**
+     * Reads the whole layout. Throws [LayoutUnreadableException] when the stored data can never be read as it is
+     * (corrupt, a newer schema, an undecodable row); any other exception means a passing problem.
+     */
     suspend fun read(): Layout
 
     /** Applies [diff] in one transaction: all of it or nothing. */
@@ -38,13 +50,17 @@ class RoomLayoutStore(
 
     private fun database(): LayoutDatabase = db ?: LayoutDatabase.open(appContext, name).also { db = it }
 
-    override suspend fun read(): Layout {
+    override suspend fun read(): Layout = try {
         val database = database()
         val (pages, items) = database.withTransaction {
             val dao = database.layoutDao()
             dao.pages() to dao.items()
         }
-        return decodeLayout(pages, items)
+        decodeLayout(pages, items)
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        throw classifyReadFailure(e)
     }
 
     override suspend fun write(diff: LayoutDiff) {
@@ -90,3 +106,27 @@ class RoomLayoutStore(
         const val CHUNK = 500
     }
 }
+
+/**
+ * Sorts a failed read into "unreadable" ([LayoutUnreadableException]: corruption, a schema Room can't open, a bad
+ * row) and "passing" (returned unchanged: disk full, locked, can't open, I/O, out of memory, anything unknown).
+ * Only the first kind may quarantine the database, so a healthy file is never moved aside by a passing problem.
+ */
+internal fun classifyReadFailure(e: Exception): Exception {
+    if (e is LayoutUnreadableException) return e
+    val chain = generateSequence<Throwable>(e) { it.cause }.take(MAX_CAUSES).toList()
+    val passing = chain.any {
+        it is SQLiteFullException || it is SQLiteDatabaseLockedException || it is SQLiteCantOpenDatabaseException ||
+            it is SQLiteDiskIOException || it is SQLiteAccessPermException || it is SQLiteOutOfMemoryException ||
+            it is java.io.IOException
+    }
+    if (passing) return e
+    val unreadable = chain.any {
+        it is SQLiteDatabaseCorruptException || it is LayoutUnreadableException || it is SQLiteException ||
+            // Room: a missing migration (for example after a downgrade) or a schema that fails its integrity check.
+            it is IllegalStateException
+    }
+    return if (unreadable) LayoutUnreadableException("The layout database can't be read: ${e.message}", e) else e
+}
+
+private const val MAX_CAUSES = 8

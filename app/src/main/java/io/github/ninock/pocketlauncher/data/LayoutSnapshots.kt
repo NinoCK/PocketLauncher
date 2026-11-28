@@ -5,6 +5,7 @@ import io.github.ninock.pocketlauncher.core.layout.Layout
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import java.io.File
+import java.util.UUID
 
 /** The JSON shape of one snapshot file. */
 @Serializable
@@ -38,8 +39,12 @@ class LayoutSnapshots(
         encodeDefaults = true
     }
 
-    /** Writes a snapshot of [layout] and prunes the oldest beyond [keep]. Throws when the file can't be written. */
+    /**
+     * Writes a snapshot of [layout] and prunes the oldest beyond [keep]. Throws when the file can't be written.
+     * Writes are serialized, and each uses its own `.part` name, so two snapshots never collide.
+     */
     @WorkerThread
+    @Synchronized
     fun write(layout: Layout): File {
         dir.mkdirs()
         val stamp = maxOf(clock(), (stamps().firstOrNull() ?: Long.MIN_VALUE) + 1)
@@ -49,11 +54,12 @@ class LayoutSnapshots(
             items = layout.items.map { it.toEntity() },
         )
         val file = File(dir, "$PREFIX$stamp$SUFFIX")
-        val part = File(dir, file.name + ".part")
-        part.writeText(json.encodeToString(SnapshotFile.serializer(), body))
-        if (!part.renameTo(file)) {
-            part.delete()
-            error("Could not write snapshot ${file.name}")
+        val part = File(dir, "${file.name}.${UUID.randomUUID()}.part")
+        try {
+            part.writeText(json.encodeToString(SnapshotFile.serializer(), body))
+            if (!part.renameTo(file)) error("Could not write snapshot ${file.name}")
+        } finally {
+            if (part.exists()) part.delete()
         }
         files().drop(keep).forEach { it.delete() }
         return file
