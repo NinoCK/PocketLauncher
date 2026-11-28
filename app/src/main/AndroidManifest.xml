@@ -5,6 +5,18 @@
     <uses-permission
         android:name="android.permission.PACKAGE_USAGE_STATS"
         tools:ignore="ProtectedPermissions" />
+    <!-- Uninstall from an app's menu or the Uninstall drop target: the system's own confirmation (ACTION_DELETE). -->
+    <uses-permission android:name="android.permission.REQUEST_DELETE_PACKAGES" />
+    <!-- Swipe down on home: the notification shade, through the status bar's expand (spec 5.5). -->
+    <uses-permission android:name="android.permission.EXPAND_STATUS_BAR" />
+    <!-- The panel's calendar card (spec 6.7): asked for from the card itself. -->
+    <uses-permission android:name="android.permission.READ_CALENDAR" />
+    <!--
+        The panel's News tab (spec 6.9): PocketNews's feed. Each PocketNews build declares its own normal-level name
+        (release, and debug), so both can be installed side by side; the launcher checks the one of the build it finds.
+    -->
+    <uses-permission android:name="com.pocketnews.permission.READ_FEED" />
+    <uses-permission android:name="com.pocketnews.debug.permission.READ_FEED" />
 
     <queries>
         <intent>
@@ -14,6 +26,74 @@
         <intent>
             <action android:name="com.fastsearch.action.SEARCH" />
         </intent>
+        <!-- First-run layout: the dock's phone, messages, browser and camera, and page 1's common apps. -->
+        <intent>
+            <action android:name="android.intent.action.DIAL" />
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.MAIN" />
+            <category android:name="android.intent.category.APP_MESSAGING" />
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.VIEW" />
+            <data android:scheme="https" />
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.MAIN" />
+            <category android:name="android.intent.category.APP_BROWSER" />
+        </intent>
+        <intent>
+            <action android:name="android.media.action.STILL_IMAGE_CAMERA" />
+        </intent>
+        <intent>
+            <action android:name="android.media.action.IMAGE_CAPTURE" />
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.MAIN" />
+            <category android:name="android.intent.category.APP_EMAIL" />
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.MAIN" />
+            <category android:name="android.intent.category.APP_MAPS" />
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.MAIN" />
+            <category android:name="android.intent.category.APP_GALLERY" />
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.MAIN" />
+            <category android:name="android.intent.category.APP_MUSIC" />
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.MAIN" />
+            <category android:name="android.intent.category.APP_CALENDAR" />
+        </intent>
+        <intent>
+            <action android:name="android.settings.SETTINGS" />
+        </intent>
+        <package android:name="com.android.vending" />
+        <!-- Action.OpenWallpaperPicker -->
+        <intent>
+            <action android:name="android.intent.action.SET_WALLPAPER" />
+        </intent>
+        <!-- The widget picker: every widget provider (receivers of APPWIDGET_UPDATE) is visible to the launcher. -->
+        <intent>
+            <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+        </intent>
+        <!-- Built-in search's "Search the web" row: shown only when an app handles web searches. -->
+        <intent>
+            <action android:name="android.intent.action.WEB_SEARCH" />
+        </intent>
+        <!-- Action.Uninstall: the package installer's confirmation -->
+        <intent>
+            <action android:name="android.intent.action.DELETE" />
+            <data android:scheme="package" />
+        </intent>
+        <!-- The panel's News tab: PocketNews's feed provider (release, then debug), found with resolveContentProvider. -->
+        <package android:name="com.pocketnews.app" />
+        <package android:name="com.pocketnews.app.debug" />
+        <!-- The panel's calendar card: the calendar provider's instances. -->
+        <provider android:authorities="com.android.calendar" />
     </queries>
 
     <application
@@ -36,6 +116,7 @@
             android:taskAffinity=""
             android:screenOrientation="portrait"
             android:windowSoftInputMode="adjustNothing"
+            android:theme="@style/Theme.PocketLauncher.Starting"
             android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboard|keyboardHidden|navigation|layoutDirection">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
@@ -43,6 +124,90 @@
                 <category android:name="android.intent.category.DEFAULT" />
             </intent-filter>
         </activity>
+
+        <!--
+            Settings (spec 5.7): its own task, a normal opaque window. Exported only for APPLICATION_PREFERENCES, the
+            system's "app settings" link (shown, for example, next to the default home app); it takes no data.
+        -->
+        <activity
+            android:name=".settings.SettingsActivity"
+            android:exported="true"
+            android:label="@string/settings_title"
+            android:taskAffinity="io.github.ninock.pocketlauncher.settings"
+            android:theme="@style/Theme.PocketLauncher.Settings"
+            android:windowSoftInputMode="adjustResize"
+            android:enableOnBackInvokedCallback="true"
+            tools:targetApi="33">
+            <intent-filter>
+                <action android:name="android.intent.action.APPLICATION_PREFERENCES" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+        </activity>
+
+        <!--
+            "Add to home screen" from other apps (spec 6.4): a transparent card in its own window. The request comes
+            from the system through LauncherApps.getPinItemRequest, which a forged intent can't provide.
+        -->
+        <activity
+            android:name=".pin.PinRequestActivity"
+            android:exported="true"
+            android:excludeFromRecents="true"
+            android:autoRemoveFromRecents="true"
+            android:taskAffinity=""
+            android:label="@string/pin_title"
+            android:theme="@style/Theme.PocketLauncher.PinRequest">
+            <intent-filter>
+                <action android:name="android.content.pm.action.CONFIRM_PIN_SHORTCUT" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.content.pm.action.CONFIRM_PIN_APPWIDGET" />
+            </intent-filter>
+        </activity>
+
+        <!--
+            Widget ids restored onto this device (spec 6.6). Backup is fully excluded, so this never arrives in the first
+            release; the receiver only logs it. Only the system can send it (BIND_APPWIDGET is a system permission).
+        -->
+        <receiver
+            android:name=".widgets.WidgetRestoreReceiver"
+            android:exported="true"
+            android:permission="android.permission.BIND_APPWIDGET">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_HOST_RESTORED" />
+            </intent-filter>
+        </receiver>
+
+        <!--
+            Lock with a double tap, and the notifications when the status bar can't be expanded directly (spec 5.5,
+            6.10). The user turns it on in the accessibility settings; it asks for no events and no window content.
+        -->
+        <service
+            android:name=".system.PocketAccessibilityService"
+            android:exported="true"
+            android:label="@string/accessibility_service_label"
+            android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">
+            <intent-filter>
+                <action android:name="android.accessibilityservice.AccessibilityService" />
+            </intent-filter>
+            <meta-data
+                android:name="android.accessibilityservice"
+                android:resource="@xml/accessibility_service" />
+        </service>
+
+        <!--
+            The media card's permission gate (spec 6.7): reading the active media sessions needs an enabled
+            notification listener of the launcher's own. It reads no notifications; the user turns it on in the
+            system's notification access settings, from the card.
+        -->
+        <service
+            android:name=".system.PocketNotificationListener"
+            android:exported="true"
+            android:label="@string/notification_listener_label"
+            android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">
+            <intent-filter>
+                <action android:name="android.service.notification.NotificationListenerService" />
+            </intent-filter>
+        </service>
 
         <activity
             android:name=".setup.SetupActivity"

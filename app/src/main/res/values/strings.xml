@@ -8,5 +8,443 @@
     <string name="role_prompt_body">Pressing Home will open PocketLauncher every time.</string>
     <string name="role_prompt_make_default">Make default</string>
     <string name="role_prompt_dismiss">Not now</string>
+
+    <!-- The first-run flow (spec 5.1), on home and in the setup screen. -->
+    <string name="onboarding_skip">Skip</string>
+    <string name="onboarding_start">Get started</string>
+    <string name="onboarding_next">Next</string>
+    <string name="onboarding_not_now">Not now</string>
+    <string name="onboarding_finish">Start</string>
+    <string name="onboarding_welcome_title">Welcome to PocketLauncher</string>
+    <string name="onboarding_welcome_text">A fast, private home screen and app drawer. No ads, no accounts, no internet access.</string>
+    <string name="onboarding_home_title">Make it your home app</string>
+    <string name="onboarding_home_text">Then pressing Home opens PocketLauncher every time, and it can pin shortcuts and pause the work profile.</string>
+    <string name="onboarding_home_action">Set as home app</string>
+    <string name="onboarding_home_held_title">PocketLauncher is your home app</string>
+    <string name="onboarding_home_held_text">Pressing Home brings you here.</string>
+    <string name="onboarding_home_done">Done</string>
+    <string name="onboarding_usage_title">Recent apps from anywhere</string>
+    <string name="onboarding_usage_held_title">Recent apps from anywhere are on</string>
+    <string name="onboarding_usage_text">Optional: with usage access, the drawer’s recent apps include the ones you open from notifications and other apps, not only from home. It stays on your phone.</string>
+    <string name="onboarding_usage_action">Allow usage access</string>
+    <string name="onboarding_usage_done">Allowed</string>
+    <string name="onboarding_done_title">You’re all set</string>
+    <string name="onboarding_done_text">A few things worth knowing:</string>
+    <string name="onboarding_tip_drawer">Swipe up for all your apps, with search at the top.</string>
+    <string name="onboarding_tip_panel">Swipe right on the first page for the panel: media, calendar and news.</string>
+    <string name="onboarding_tip_edit">Long press empty space to add widgets, change the wallpaper or move pages.</string>
+    <string name="onboarding_tip_settings">Long press the search bar for settings.</string>
     <string name="work_toggle_needs_home">Set PocketLauncher as your home app to pause or resume work apps</string>
+    <string name="work_profile_gone">Work profile not available</string>
+    <string name="work_paused_title">Work apps are paused</string>
+    <string name="work_resume">Resume</string>
+    <string name="work_pause">Pause work apps</string>
+    <string name="drawer_tab_all">All</string>
+    <string name="drawer_tab_work">Work</string>
+    <string name="usage_hint">Show apps opened from anywhere</string>
+    <string name="usage_hint_hide">Hide</string>
+    <string name="search_pill_hint">Search</string>
+    <string name="search_pill_settings">Home settings</string>
+
+    <!-- Search (built-in, and the PocketSearch seam) -->
+    <string name="search_field_hint">Search apps</string>
+    <string name="drawer_search_hint">Search apps</string>
+    <string name="search_clear">Clear search</string>
+    <string name="search_close">Close search</string>
+    <string name="search_recent">Recent</string>
+    <string name="search_no_apps">No apps match “%1$s”</string>
+    <string name="search_web">Search the web for “%1$s”</string>
+    <string name="search_web_failed">No app can search the web</string>
+    <string name="search_calc_label">Result</string>
+    <string name="search_calc_result">= %1$s</string>
+    <string name="search_calc_copied">Result copied</string>
+
+    <!-- Gestures that need the accessibility service -->
+    <string name="gesture_needs_service_notifications">To open notifications with a swipe, turn on PocketLauncher gestures in the accessibility settings (Settings › Gestures)</string>
+    <string name="gesture_notifications_failed">The notifications couldn’t be opened</string>
+    <string name="gesture_lock_failed">The screen couldn’t be locked</string>
+    <string name="gesture_needs_service_lock">To lock with a double tap, turn on PocketLauncher gestures in the accessibility settings (Settings › Gestures)</string>
+    <string name="service_hint_title_notifications">Open notifications with a swipe</string>
+    <string name="service_hint_title_lock">Lock with a double tap</string>
+    <string name="service_hint_body">This needs PocketLauncher’s accessibility service. It only locks the screen and opens the notifications when you ask, and it reads nothing on your screen.</string>
+    <string name="service_hint_dismiss">Not now</string>
+    <string name="service_hint_turn_on">Turn on</string>
+    <string name="accessibility_service_label">PocketLauncher gestures</string>
+    <string name="accessibility_service_description">Lets PocketLauncher’s home gestures lock the screen (double tap) and open the notifications (swipe down) when the phone allows no other way. It receives no events, can’t read what is on the screen, and collects nothing.</string>
+    <string name="wallpaper_chooser_title">Choose wallpaper</string>
+    <string name="launch_failed">This app can\'t be opened</string>
+    <string name="setup_settings">Settings</string>
+    <string name="drawer_settings">Settings</string>
+    <string name="home_save_failed">Couldn’t save the change</string>
+    <string name="home_no_room">There’s no room for it there</string>
+    <string name="home_removed">Removed from home</string>
+    <string name="home_hidden">App hidden</string>
+    <string name="home_undo">Undo</string>
+    <string name="home_added_to_page">Added to page %1$d</string>
+    <string name="home_uninstall_failed">This app can’t be uninstalled from here</string>
+    <string name="home_app_info_failed">App info can’t be opened for this app</string>
+    <string name="folder_unnamed">Folder</string>
+
+    <!-- Long-press menus -->
+    <string name="menu_add_to_home">Add to home</string>
+    <string name="menu_app_info">App info</string>
+    <string name="menu_edit">Edit</string>
+    <string name="menu_hide">Hide</string>
+    <string name="menu_remove">Remove</string>
+    <string name="menu_remove_folder">Remove folder</string>
+    <string name="menu_rename_folder">Rename</string>
+    <string name="menu_rename_app">Rename app</string>
+    <string name="menu_rename_shortcut">Rename shortcut</string>
+    <string name="menu_uninstall">Uninstall</string>
+    <string name="menu_pin_shortcut">Add %1$s to home</string>
+    <string name="menu_cancel">Cancel</string>
+    <string name="menu_save">Save</string>
+
+    <!-- Dragging and edit mode -->
+    <string name="drag_remove">Remove</string>
+    <string name="drag_uninstall">Uninstall</string>
+    <string name="edit_widgets">Widgets</string>
+    <string name="edit_wallpaper">Wallpaper</string>
+    <string name="edit_home_settings">Home settings</string>
+    <string name="edit_add_page">Add page</string>
+    <string name="edit_new_page">New page</string>
+
+    <!-- Accessibility -->
+    <string name="a11y_apps">Apps</string>
+    <string name="a11y_open">Open</string>
+    <string name="a11y_show_menu">Show menu</string>
+    <string name="a11y_unavailable">%1$s, unavailable</string>
+    <plurals name="a11y_folder">
+        <item quantity="one">Folder %1$s, %2$d app</item>
+        <item quantity="other">Folder %1$s, %2$d apps</item>
+    </plurals>
+    <string name="a11y_move_previous_page">Move to previous page</string>
+    <string name="a11y_move_next_page">Move to next page</string>
+    <string name="a11y_move_to_page">Move to page</string>
+    <string name="a11y_move_to_dock">Move to dock</string>
+    <string name="a11y_move_out_of_folder">Move out of folder</string>
+    <string name="a11y_moved_to_page">Moved to page %1$d</string>
+    <string name="a11y_moved_to_dock">Moved to dock</string>
+    <string name="a11y_dock_full">The dock is full</string>
+
+    <!-- Widgets -->
+    <string name="widget_picker_title">Widgets</string>
+    <string name="widget_picker_search">Search widgets</string>
+    <string name="widget_picker_clear">Clear search</string>
+    <string name="widget_picker_none">No widgets to add</string>
+    <string name="widget_picker_no_match">No widgets match “%1$s”</string>
+    <string name="widget_picker_work">Work</string>
+    <string name="widget_picker_add">Add</string>
+    <string name="widget_size">%1$d × %2$d</string>
+    <string name="widget_added_to_page">Widget added to page %1$d</string>
+    <string name="widget_add_failed">Couldn’t add the widget</string>
+    <string name="widget_reconfigure_failed">This widget’s settings can’t be opened</string>
+    <string name="widget_unavailable">%1$s widget isn’t available</string>
+    <string name="menu_widget_resize">Resize</string>
+    <string name="menu_widget_reconfigure">Reconfigure</string>
+    <string name="menu_widget_to_front">Bring to front</string>
+    <string name="menu_widget_to_back">Send to back</string>
+    <string name="a11y_widget_options">%1$s widget options</string>
+    <string name="a11y_widget_choice">%1$s, %2$d by %3$d</string>
+    <string name="a11y_resize_left">Resize from the left edge</string>
+    <string name="a11y_resize_top">Resize from the top edge</string>
+    <string name="a11y_resize_right">Resize from the right edge</string>
+    <string name="a11y_resize_bottom">Resize from the bottom edge</string>
+    <string name="pin_widget_title">Add widget to home screen</string>
+
+    <!-- Pin requests ("Add to home screen" from other apps) -->
+    <string name="pin_title">Add to home screen</string>
+    <string name="pin_add">Add</string>
+    <string name="pin_cancel">Cancel</string>
+    <string name="pin_added">Added to page %1$d</string>
+    <string name="pin_failed">Couldn’t add it to home</string>
+    <string name="pin_failed_left_on_home">Couldn’t add it to home. Its icon may still be on your home screen; long-press it and choose Remove.</string>
+
+    <!-- Settings screen -->
+    <string name="settings_title">Settings</string>
+    <string name="settings_navigate_up">Navigate up</string>
+    <string name="settings_search_hint">Search settings</string>
+    <string name="settings_search_clear">Clear search</string>
+    <string name="settings_search_none">No settings match “%1$s”</string>
+    <string name="settings_cancel">Cancel</string>
+    <string name="settings_no_app">No app can open this</string>
+    <string name="settings_save_failed">Couldn\'t save the change</string>
+    <string name="settings_preview_description">Preview of your home screen</string>
+    <string name="settings_value_auto">Auto</string>
+    <string name="settings_value_auto_resolved">Auto (%1$d)</string>
+    <string name="settings_value_percent">%1$d%%</string>
+    <string name="settings_page_number">Page %1$d</string>
+    <string name="settings_state_allowed">Allowed</string>
+    <string name="settings_state_not_allowed">Not allowed</string>
+
+    <string name="settings_section_home">Home</string>
+    <string name="settings_section_home_summary">Grid, icons, labels and default page</string>
+    <string name="settings_group_grid">Grid</string>
+    <string name="settings_home_columns">Columns</string>
+    <string name="settings_home_columns_summary">Icons across each page</string>
+    <string name="settings_home_rows">Rows</string>
+    <string name="settings_home_rows_summary">Icons down each page</string>
+    <string name="settings_group_icons">Icons</string>
+    <string name="settings_icon_size">Icon size</string>
+    <string name="settings_icon_size_summary">Size of home and dock icons</string>
+    <string name="settings_show_labels">App names</string>
+    <string name="settings_show_labels_summary">Show a name under each icon on home</string>
+    <string name="settings_label_size">App name size</string>
+    <string name="settings_label_size_summary">Size of the names on home and in the app drawer</string>
+    <string name="settings_group_layout">Layout</string>
+    <string name="settings_search_pill">Search bar</string>
+    <string name="settings_search_pill_summary">Show the search bar under the dock</string>
+    <string name="settings_default_page">Default page</string>
+    <string name="settings_default_page_summary">The page the Home button takes you to</string>
+    <string name="settings_reset_layout">Reset home layout</string>
+    <string name="settings_reset_layout_summary">Start again from the first-run layout. A snapshot of the current one is kept.</string>
+    <string name="settings_reset_title">Reset home layout?</string>
+    <string name="settings_reset_text">Your pages, dock and folders are replaced by the first-run layout. A snapshot of the current layout is saved first.</string>
+    <string name="settings_reset_confirm">Reset</string>
+    <string name="settings_reset_done">Home layout reset</string>
+    <string name="settings_reset_failed">Couldn\'t reset the home layout. Nothing was changed.</string>
+
+    <string name="settings_section_dock">Dock</string>
+    <string name="settings_section_dock_summary">Slots in the dock</string>
+    <string name="settings_dock_slots">Dock slots</string>
+    <string name="settings_dock_slots_summary">Icons in the dock</string>
+
+    <string name="settings_section_drawer">Drawer</string>
+    <string name="settings_section_drawer_summary">Columns and recent apps</string>
+    <string name="settings_drawer_columns">Columns</string>
+    <string name="settings_drawer_columns_summary">Apps across each row of the drawer</string>
+    <string name="settings_group_recents">Recent apps</string>
+    <string name="settings_usage_access">Show apps opened from anywhere</string>
+    <string name="settings_usage_access_summary">With usage access, recent apps include apps opened from search, notifications or other apps</string>
+
+    <string name="settings_section_search">Search</string>
+    <string name="settings_section_search_summary">PocketSearch or built-in search</string>
+    <string name="settings_search_with">Search with</string>
+    <string name="settings_search_with_summary">What the search bar and the search gesture open. The drawer\'s search always filters your apps.</string>
+    <string name="settings_search_pocketsearch">PocketSearch</string>
+    <string name="settings_search_pocketsearch_summary">Used when it is installed; otherwise built-in search</string>
+    <string name="settings_search_pocketsearch_missing">Not installed, so the built-in search is used until it is</string>
+    <string name="settings_search_builtin">Built-in</string>
+    <string name="settings_search_builtin_summary">Searches your apps inside the launcher</string>
+    <string name="settings_search_state">PocketSearch</string>
+    <string name="settings_search_state_summary">Whether PocketSearch is installed</string>
+    <string name="settings_search_state_checking">Checking…</string>
+    <string name="settings_search_state_installed">Installed. Search opens PocketSearch.</string>
+    <string name="settings_search_state_installed_builtin">Installed. Search uses the built-in search, as chosen above.</string>
+    <string name="settings_search_state_missing">Not installed. Search uses the built-in search.</string>
+
+    <string name="settings_section_panel">Panel</string>
+    <string name="settings_section_panel_summary">Cards and news to the left of home</string>
+    <string name="settings_panel_mode">Show in the panel</string>
+    <string name="settings_panel_mode_summary">Cards, PocketNews’s headlines, or both as tabs</string>
+    <string name="settings_panel_mode_cards">Cards only</string>
+    <string name="settings_panel_mode_cards_summary">Media, calendar and widget cards</string>
+    <string name="settings_panel_mode_news">News only</string>
+    <string name="settings_panel_mode_news_summary">PocketNews’s headlines</string>
+    <string name="settings_panel_mode_both">Cards and news</string>
+    <string name="settings_panel_mode_both_summary">Both, as two tabs</string>
+    <string name="settings_panel_install_pocketnews">Install PocketNews</string>
+    <string name="settings_panel_update_pocketnews">Update PocketNews</string>
+    <string name="settings_panel_reinstall_launcher">Reinstall PocketLauncher to connect to PocketNews</string>
+    <string name="settings_panel_checking">Checking PocketNews…</string>
+    <string name="settings_pocketnews">PocketNews</string>
+    <string name="settings_pocketnews_summary">The app the News tab’s headlines come from</string>
+    <string name="settings_pocketnews_ready">Connected</string>
+    <string name="settings_pocketnews_ready_debug">Connected (debug build)</string>
+    <string name="settings_pocketnews_missing">Not installed</string>
+    <string name="settings_pocketnews_too_old">Too old: update PocketNews</string>
+    <string name="settings_pocketnews_no_permission">Reinstall PocketLauncher to connect to PocketNews</string>
+    <string name="settings_pocketnews_checking">Checking…</string>
+    <string name="settings_group_panel_cards">Cards</string>
+    <string name="settings_notification_access">Notification access</string>
+    <string name="settings_notification_access_summary">Lets the media card show and control what’s playing. PocketLauncher reads no notifications.</string>
+    <string name="settings_calendar_access">Calendar access</string>
+    <string name="settings_calendar_access_summary">Lets the calendar card show your next events</string>
+
+    <string name="settings_section_look">Icons &amp; look</string>
+    <string name="settings_section_look_summary">Icon shape, themed icons, theme and colours</string>
+    <string name="settings_group_look_icons">Icons</string>
+    <string name="settings_icon_shape">Icon shape</string>
+    <string name="settings_icon_shape_summary">The outline every app icon is drawn in</string>
+    <string name="settings_icon_shape_system">Device</string>
+    <string name="settings_icon_shape_circle">Circle</string>
+    <string name="settings_icon_shape_squircle">Squircle</string>
+    <string name="settings_icon_shape_rounded_square">Rounded square</string>
+    <string name="settings_icon_shape_cookie_4">Cookie</string>
+    <string name="settings_icon_shape_cookie_9">Scallop</string>
+    <string name="settings_icon_shape_clover">Clover</string>
+    <string name="settings_icon_shape_sunny">Sunny</string>
+    <string name="settings_themed_icons">Themed icons</string>
+    <string name="settings_themed_icons_summary">Apps that offer a themed icon take the theme’s colours; the others keep their own</string>
+    <string name="settings_group_theme">Theme</string>
+    <string name="settings_theme">Theme</string>
+    <string name="settings_theme_summary">Light, dark or the same as the system</string>
+    <string name="settings_theme_system">Follow system</string>
+    <string name="settings_theme_light">Light</string>
+    <string name="settings_theme_dark">Dark</string>
+    <string name="settings_dynamic_color">Wallpaper colours</string>
+    <string name="settings_dynamic_color_summary">Take the launcher\'s colours from your wallpaper</string>
+
+    <string name="settings_section_gestures">Gestures</string>
+    <string name="settings_section_gestures_summary">Swipes and double tap</string>
+    <string name="settings_group_swipe_down">Swipe down</string>
+    <string name="settings_swipe_down">Swipe down on home</string>
+    <string name="settings_swipe_down_summary">What a swipe down on the home screen opens</string>
+    <string name="settings_swipe_down_notifications">Notifications</string>
+    <string name="settings_swipe_down_notifications_summary">Pulls down the notification shade</string>
+    <string name="settings_swipe_down_notifications_needs_service">On this phone it needs the accessibility service below, which is off</string>
+    <string name="settings_swipe_down_search">Search</string>
+    <string name="settings_swipe_down_search_summary">Opens search, as chosen in Settings › Search</string>
+    <string name="settings_group_double_tap">Double tap</string>
+    <string name="settings_double_tap">Double tap on home</string>
+    <string name="settings_double_tap_summary">What a double tap on an empty part of the home screen does</string>
+    <string name="settings_double_tap_off">Nothing</string>
+    <string name="settings_double_tap_off_summary">A double tap does nothing</string>
+    <string name="settings_double_tap_lock">Lock the screen</string>
+    <string name="settings_double_tap_lock_summary">Turns the screen off and locks the phone, like the power button</string>
+    <string name="settings_double_tap_lock_needs_service">Won’t work yet: it needs the accessibility service below, which is off</string>
+    <string name="settings_service">Accessibility service</string>
+    <string name="settings_service_summary">“PocketLauncher gestures” in the accessibility settings lets gestures lock the screen and open the notifications. It reads nothing on the screen.</string>
+    <string name="settings_state_on">On</string>
+    <string name="settings_state_off">Off</string>
+    <string name="settings_service_explain_title">Lock with a double tap</string>
+    <string name="settings_service_explain_text">Locking needs PocketLauncher’s accessibility service, which is off. The service only locks the screen, and opens the notifications, when a home gesture asks. It receives no events and can’t read what is on the screen.\n\nIn the accessibility settings, open PocketLauncher gestures and turn it on.</string>
+    <string name="settings_service_explain_confirm">Open settings</string>
+
+    <string name="settings_section_hidden">Hidden apps</string>
+    <string name="settings_section_hidden_summary">Apps kept out of the drawer</string>
+    <string name="settings_hidden_apps">Hidden apps</string>
+    <string name="settings_hidden_apps_summary">Apps hidden from the drawer, its sections and recent apps, each with Unhide</string>
+    <string name="settings_hidden_none">No hidden apps</string>
+    <string name="settings_hidden_none_hint">To hide an app, long-press it and choose Hide.</string>
+    <string name="settings_hidden_unhide">Unhide</string>
+
+    <string name="settings_section_about">About</string>
+    <string name="settings_section_about_summary">Version and licenses</string>
+    <string name="settings_version">Version</string>
+    <string name="settings_version_value">%1$s (%2$d)</string>
+    <string name="settings_license">MIT License</string>
+    <string name="settings_license_summary">PocketLauncher is free software</string>
+    <string name="settings_open_source">Open-source licenses</string>
+    <string name="settings_open_source_summary">The libraries PocketLauncher is built with</string>
+    <string name="settings_open_source_intro">PocketLauncher is built with these open-source libraries. Tap one to read its license.</string>
+    <string name="settings_source_code">Source code</string>
+    <string name="settings_source_code_url" translatable="false">github.com/NinoCK/PocketLauncher</string>
+    <string name="license_mit">MIT License</string>
+    <string name="license_apache_2_0" translatable="false">Apache License 2.0</string>
+    <string name="license_bsd_3_clause" translatable="false">BSD 3-Clause License</string>
+
+    <!-- The open-source libraries (Settings › About › Open-source licenses). Product names aren't translated. -->
+    <string name="oss_kotlin" translatable="false">Kotlin standard library</string>
+    <string name="oss_kotlinx" translatable="false">Kotlin coroutines, serialization and atomicfu</string>
+    <string name="oss_jetbrains_annotations" translatable="false">JetBrains Java annotations</string>
+    <string name="oss_androidx_core" translatable="false">AndroidX Core and SplashScreen</string>
+    <string name="oss_androidx_activity" translatable="false">AndroidX Activity</string>
+    <string name="oss_androidx_lifecycle" translatable="false">AndroidX Lifecycle</string>
+    <string name="oss_androidx_datastore" translatable="false">AndroidX DataStore</string>
+    <string name="oss_protobuf" translatable="false">Protocol Buffers</string>
+    <string name="oss_androidx_room" translatable="false">AndroidX Room and SQLite</string>
+    <string name="oss_androidx_navigation" translatable="false">AndroidX Navigation</string>
+    <string name="oss_compose" translatable="false">Jetpack Compose</string>
+    <string name="oss_compose_material3" translatable="false">Compose Material 3</string>
+    <string name="oss_compose_material_icons" translatable="false">Compose Material Icons</string>
+    <string name="oss_material_icons_artwork">Material Icons artwork</string>
+    <string name="oss_androidx_graphics_shapes" translatable="false">AndroidX Graphics Shapes</string>
+    <string name="oss_androidx_other">Other AndroidX libraries</string>
+    <string name="oss_guava_listenablefuture" translatable="false">Guava ListenableFuture</string>
+    <string name="oss_okio" translatable="false">Okio</string>
+    <string name="oss_jspecify" translatable="false">JSpecify</string>
+    <!-- The left panel (spec 5.4) -->
+    <string name="a11y_panel">Panel</string>
+    <string name="notification_listener_label">PocketLauncher media card</string>
+    <string name="panel_tab_cards">Cards</string>
+    <string name="panel_tab_news">News</string>
+    <string name="panel_card_media">Media</string>
+    <string name="panel_card_calendar">Calendar</string>
+    <string name="panel_card_widget">Widget</string>
+    <string name="panel_add_card">Add card</string>
+    <string name="panel_card_removed">Card removed</string>
+    <string name="panel_action_failed">That couldn’t be opened</string>
+    <string name="panel_cards_unavailable">The cards can’t be shown right now</string>
+    <string name="panel_media_access_text">Allow notification access to see and control what’s playing. PocketLauncher reads no notifications.</string>
+    <string name="panel_media_access_button">Allow access</string>
+    <string name="panel_media_idle">Nothing playing</string>
+    <string name="panel_media_open">Open the player</string>
+    <string name="panel_media_unknown_title">Playing</string>
+    <string name="panel_media_previous">Previous</string>
+    <string name="panel_media_next">Next</string>
+    <string name="panel_media_play">Play</string>
+    <string name="panel_media_pause">Pause</string>
+    <string name="panel_calendar_open">Open the calendar</string>
+    <string name="panel_calendar_access_text">Allow calendar access to see your next events here.</string>
+    <string name="panel_calendar_access_button">Allow calendar access</string>
+    <string name="panel_calendar_access_settings">Open App info</string>
+    <string name="panel_calendar_empty">Nothing in the next 7 days</string>
+    <string name="panel_calendar_unreadable">The calendar couldn’t be read. It is tried again in a few minutes.</string>
+    <string name="panel_calendar_today">Today</string>
+    <string name="panel_calendar_tomorrow">Tomorrow</string>
+    <string name="panel_calendar_all_day">All day</string>
+    <string name="panel_calendar_no_title">(No title)</string>
+    <string name="a11y_card_options">Card options</string>
+    <string name="a11y_card_move_up">Move up</string>
+    <string name="a11y_card_move_down">Move down</string>
+    <string name="a11y_card_height">Card height. Drag to resize.</string>
+    <string name="a11y_card_taller">Make taller</string>
+    <string name="a11y_card_shorter">Make shorter</string>
+    <string name="a11y_headline_options">Headline options</string>
+
+    <!-- The panel's News tab (spec 5.4, 6.9) -->
+    <string name="news_topic_all">All</string>
+    <string name="news_open">Open</string>
+    <string name="news_save">Save for later</string>
+    <string name="news_share">Share</string>
+    <string name="news_saved">Saved for later in PocketNews</string>
+    <string name="news_save_failed">Couldn’t save it</string>
+    <string name="news_open_failed">PocketNews couldn’t open the story</string>
+    <string name="news_share_failed">No app can share this</string>
+    <string name="news_up_to_date">Headlines are up to date</string>
+    <string name="news_refresh_failed">PocketNews couldn’t be asked to refresh</string>
+    <string name="news_missing_title">PocketNews isn’t installed</string>
+    <string name="news_missing_text">Install PocketNews to see its headlines here.</string>
+    <string name="news_too_old_title">Update PocketNews</string>
+    <string name="news_too_old_text">This version of PocketNews can’t share its headlines. Update PocketNews to see them here.</string>
+    <string name="news_no_permission_title">Reinstall PocketLauncher to connect to PocketNews</string>
+    <string name="news_no_permission_text">PocketNews was installed after PocketLauncher, so Android hasn’t let PocketLauncher read its headlines yet. Reinstall or update PocketLauncher to connect.</string>
+    <string name="news_empty_title">No headlines yet</string>
+    <string name="news_empty_text">Pull down to refresh, or open PocketNews.</string>
+    <string name="news_just_now">Now</string>
+    <plurals name="news_minutes_ago">
+        <item quantity="one">%d min</item>
+        <item quantity="other">%d min</item>
+    </plurals>
+    <plurals name="news_hours_ago">
+        <item quantity="one">%d h</item>
+        <item quantity="other">%d h</item>
+    </plurals>
+    <plurals name="news_days_ago">
+        <item quantity="one">%d d</item>
+        <item quantity="other">%d d</item>
+    </plurals>
+
+    <!-- H3: big folders (a folder's size, and a large folder's expand button) -->
+    <string name="folder_size">Folder size</string>
+    <string name="folder_size_small">Small</string>
+    <string name="folder_size_large_4">Large · 4</string>
+    <string name="folder_size_large_9">Large · 9</string>
+    <string name="folder_size_no_room">There’s no room on this page for a large folder</string>
+    <string name="folder_expand">Open folder %1$s</string>
+    <plurals name="folder_expand_more">
+        <item quantity="one">Open folder %1$s, %2$d more app</item>
+        <item quantity="other">Open folder %1$s, %2$d more apps</item>
+    </plurals>
+
+    <!-- H1: themed icons for every app, the drawer's own search, the keyboard when the drawer opens -->
+    <string name="settings_themed_icons_choice_summary">Draw app icons in the theme’s colours</string>
+    <string name="settings_themed_icons_off">Off</string>
+    <string name="settings_themed_icons_supported">Apps that support it</string>
+    <string name="settings_themed_icons_all">All apps</string>
+    <string name="settings_themed_icons_all_summary">Apps without a themed icon get one made from their own icon</string>
+    <string name="settings_drawer_keyboard">Show keyboard when the drawer opens</string>
+    <string name="settings_drawer_keyboard_summary">Ready to type the name of the app you want</string>
+    <string name="drawer_search_pocketsearch">Search for “%1$s” with PocketSearch</string>
 </resources>

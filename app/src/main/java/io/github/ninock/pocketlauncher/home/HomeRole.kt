@@ -3,10 +3,20 @@ package io.github.ninock.pocketlauncher.home
 import android.app.role.RoleManager
 import android.content.Context
 import android.content.Intent
+import androidx.annotation.VisibleForTesting
 
 /** The system home role: whether PocketLauncher holds it, how to ask for it, and how to get to the home screen. */
 object HomeRole {
+    /**
+     * Tests only: the answer [isHeld] gives instead of the system's, so the first-run flow's role handling can be
+     * tested on a phone whose home app is another launcher. Null (always, outside tests) asks the system.
+     */
+    @VisibleForTesting
+    @Volatile
+    var heldForTests: Boolean? = null
+
     fun isHeld(context: Context): Boolean {
+        heldForTests?.let { return it }
         val roles = context.getSystemService(RoleManager::class.java)
         return roles.isRoleHeld(RoleManager.ROLE_HOME)
     }

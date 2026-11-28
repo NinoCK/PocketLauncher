@@ -2,31 +2,68 @@ package io.github.ninock.pocketlauncher.home
 
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.AnimationSpec
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.SpringSpec
 import androidx.compose.animation.core.spring
+import androidx.compose.foundation.text.input.TextFieldState
+import androidx.compose.foundation.text.input.clearText
+import androidx.compose.foundation.text.input.placeCursorAtEnd
+import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import io.github.ninock.pocketlauncher.core.home.HomeEvent
 import io.github.ninock.pocketlauncher.core.home.Layer
 import io.github.ninock.pocketlauncher.core.home.LayerStack
+import io.github.ninock.pocketlauncher.core.onboarding.OnboardingStep
+import io.github.ninock.pocketlauncher.home.menu.MenuRequest
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.channels.BufferOverflow
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.SharedFlow
+import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.launch
 
+/** A request to show home page [index]; see [HomeState.pageRequests]. */
+data class PageRequest(val index: Int, val animate: Boolean)
+
+/** A folder open in place: [folderId], growing out of its icon at [iconBounds] (root pixels). */
+data class OpenFolder(val folderId: String, val iconBounds: Rect)
+
+/** What the widget picker adds to: home (the page in view), or a card of the left panel (Milestone F). */
+sealed interface PickerTarget {
+    data object Home : PickerTarget
+
+    /** A widget card at [position] of the panel (the end when null). */
+    data class PanelCard(val position: Int? = null) : PickerTarget
+}
+
+/** The widget item [itemId] (on page [pageId]) showing its resize handles. */
+data class WidgetResize(val itemId: String, val pageId: String)
+
 /**
- * The one holder of home-screen UI state: which layers are open and how far the drawer is pulled up.
- * Every drag, settle, open, close or HOME cancels the running animation first, so the last request always wins.
+ * The one holder of home-screen UI state: which layers are open (drawer, the left panel, menu, folder, edit mode, the
+ * widget picker, a widget's resize frame and the built-in search), how far the drawer, the panel, the picker and
+ * search are in, and requests to change the home page. Every drag, settle, open, close or HOME cancels the running drawer animation first, so the
+ * last request always wins. The current page itself lives in the pager, so paging never recomposes this holder's
+ * readers.
  */
 @Stable
 class HomeState(
     private val scope: CoroutineScope,
     private val settleSpec: AnimationSpec<Float> = spring(),
+    private val editEnterSpec: AnimationSpec<Float> = settleSpec,
+    private val editExitSpec: AnimationSpec<Float> = settleSpec,
 ) {
     var layers: LayerStack by mutableStateOf(LayerStack())
         private set
@@ -48,8 +85,12 @@ class HomeState(
     /** The token a drag passes to [dragDrawerBy] and [settleDrawer]. */
     fun beginDrag(): Int = generation
 
+    /** False once Back or HOME came after [gesture] began: whatever it was about to do is stale. */
+    fun isCurrent(gesture: Int): Boolean = gesture == generation
+
     fun dragDrawerBy(deltaFraction: Float, gesture: Int = generation) {
         if (gesture != generation) return
+        drawerSettledOpen = false
         val next = (known + deltaFraction).coerceIn(0f, 1f)
         if (next > 0f) openLayer() else closeLayer()
         known = next
@@ -69,6 +110,19 @@ class HomeState(
 
     fun openDrawer() = animateTo(1f, 0f)
 
+    /**
+     * True once the drawer has settled fully open (its opening finished, with no drag since), false from the moment it
+     * starts to move away: a close, a drag, a drag of an app to home. Snapshot state; the drawer's keyboard follows it.
+     */
+    var drawerSettledOpen: Boolean by mutableStateOf(false)
+        private set
+
+    /**
+     * The drawer's search field (spec §5.2). Its text filters the drawer; it is emptied when the drawer closes, and Back
+     * empties it before it closes the drawer.
+     */
+    val drawerField = TextFieldState()
+
     fun closeDrawer(animate: Boolean = true) {
         if (animate) {
             animateTo(0f, 0f)
@@ -77,19 +131,336 @@ class HomeState(
         }
     }
 
+    /** The page HOME returns to; the workspace keeps it current (clamped to the pages that exist). */
+    var defaultPage: Int = 0
+
+    private val _pageRequests = MutableSharedFlow<PageRequest>(extraBufferCapacity = 4, onBufferOverflow = BufferOverflow.DROP_OLDEST)
+
+    /** Page changes asked for by HOME and [goToPage]; the pager collects them. */
+    val pageRequests: SharedFlow<PageRequest> = _pageRequests.asSharedFlow()
+
+    /** Asks the pager to show page [index], scrolling there when [animate], jumping otherwise. */
+    fun goToPage(index: Int, animate: Boolean) {
+        _pageRequests.tryEmit(PageRequest(index, animate))
+    }
+
+    /** The in-tree menu showing now (an item's long-press menu, or its rename field); null when none is. */
+    var menu: MenuRequest? by mutableStateOf(null)
+        private set
+
+    /** Shows [request] as the MENU layer, replacing any menu already up. */
+    fun openMenu(request: MenuRequest) {
+        menu = request
+        layers = layers.push(Layer.MENU)
+    }
+
+    /** Closes the menu, if [request] (or any, when null) is the one showing. */
+    fun closeMenu(request: MenuRequest? = null) {
+        if (request != null && menu !== request) return
+        menu = null
+        if (Layer.MENU in layers.layers) layers = layers.close(Layer.MENU)
+    }
+
+    /** The folder open now, in place over home; null when none is. */
+    var folder: OpenFolder? by mutableStateOf(null)
+        private set
+
+    fun openFolder(open: OpenFolder) {
+        folder = open
+        layers = layers.push(Layer.FOLDER)
+    }
+
+    fun closeFolder() {
+        folder = null
+        if (Layer.FOLDER in layers.layers) layers = layers.close(Layer.FOLDER)
+    }
+
+    private val edit = EditProgress()
+
+    /**
+     * Edit mode: pages shrink, with the add-page slot and the Widgets, Wallpaper and Home settings bar. True while it
+     * comes in or is in, false from the moment it starts to leave; [Layer.EDIT] itself stays in the stack until it has
+     * gone ([editProgress] back at 0), like every layer.
+     */
+    val editMode: Boolean get() = Layer.EDIT in layers.layers && edit.target > 0f
+
+    /**
+     * How far edit mode is in: 0 = home, 1 = edit mode (a little past 1 while its spring bounces). This one value drives
+     * the whole transition; read it while drawing, never in composition.
+     */
+    val editProgress: Float get() = edit.progress
+
+    /** Where the long press that entered edit mode was, in the workspace's own pixels; null when none was. */
+    val editPressedAt: Offset? get() = edit.pressedAt
+
+    /** Enters edit mode, growing out of [at] (where the long press was), or turns a leave around from where it is. */
+    fun enterEditMode(at: Offset? = null) = edit.enter(at)
+
+    /** Leaves edit mode, the way it came but a little faster, from wherever it is. */
+    fun exitEditMode() {
+        if (editMode) edit.leave()
+    }
+
+    /** The widget picker's target; it is open while [Layer.WIDGET_PICKER] is in [layers]. */
+    var pickerTarget: PickerTarget by mutableStateOf(PickerTarget.Home)
+        private set
+
+    private val picker = SheetProgress(Layer.WIDGET_PICKER)
+
+    /** How far the widget picker sheet is up: 0 = closed, 1 = open. Read it while drawing. */
+    val pickerProgress: Float get() = picker.progress
+
+    /**
+     * Opens the widget picker, sliding up, to add to [target]. A menu, a folder or a widget's resize frame closes
+     * first: the resize frame draws above the picker, and an accessibility action can open the picker while it shows.
+     */
+    fun openWidgetPicker(target: PickerTarget = PickerTarget.Home) {
+        closeForSearch()
+        pickerTarget = target
+        picker.animateTo(1f, 0f)
+    }
+
+    fun closeWidgetPicker(animate: Boolean = true) {
+        if (animate) picker.animateTo(0f, 0f) else picker.snapClosed()
+    }
+
+    /** The picker's sheet follows a drag on its handle; see [beginDrag] for [gesture]. */
+    fun dragPickerBy(deltaFraction: Float, gesture: Int = generation) {
+        if (gesture == generation) picker.dragBy(deltaFraction)
+    }
+
+    fun settlePicker(velocityFractionPerSec: Float, gesture: Int = generation) {
+        if (gesture == generation) picker.settle(velocityFractionPerSec)
+    }
+
+    /** The widget showing its resize handles, if any; [Layer.WIDGET_RESIZE] is in [layers] exactly while it is set. */
+    var resize: WidgetResize? by mutableStateOf(null)
+        private set
+
+    fun startResize(request: WidgetResize) {
+        resize = request
+        layers = layers.push(Layer.WIDGET_RESIZE)
+    }
+
+    fun stopResize() {
+        resize = null
+        if (Layer.WIDGET_RESIZE in layers.layers) layers = layers.close(Layer.WIDGET_RESIZE)
+    }
+
+    private val panel = SheetProgress(Layer.PANEL)
+
+    /**
+     * How far the left panel is in (spec §5.4): 0 = closed, 1 = open. It is a layer with its own progress, never a page
+     * of the pager; [Layer.PANEL] is in [layers] exactly while this is above 0. Read it while drawing.
+     */
+    val panelProgress: Float get() = panel.progress
+
+    /** True while the panel is in the stack: shown, or sliding in or out. Snapshot state. */
+    val panelShown: Boolean get() = Layer.PANEL in layers.layers
+
+    /** Opens the panel, sliding in from the left; a menu, a folder or a widget's resize frame closes first. */
+    fun openPanel() {
+        closeForSearch()
+        panel.animateTo(1f, 0f)
+    }
+
+    fun closePanel(animate: Boolean = true) {
+        if (animate) panel.animateTo(0f, 0f) else panel.snapClosed()
+    }
+
+    /**
+     * The panel follows a swipe: [deltaFraction] of the window's width, right positive. A [gesture] (from [beginDrag])
+     * that began before the last Back or HOME can no longer move it.
+     */
+    fun dragPanelBy(deltaFraction: Float, gesture: Int = generation) {
+        if (gesture == generation) panel.dragBy(deltaFraction)
+    }
+
+    /** Ends a panel swipe: open if past halfway or flung right, closed if flung left. Velocity in widths per second. */
+    fun settlePanel(velocityFractionPerSec: Float, gesture: Int = generation) {
+        if (gesture == generation) panel.settle(velocityFractionPerSec)
+    }
+
+    private val onboarding = SheetProgress(Layer.ONBOARDING)
+
+    /** How far the first-run flow is in: 0 = gone, 1 = shown. Read it while drawing. */
+    val onboardingProgress: Float get() = onboarding.progress
+
+    /** The first-run flow's step showing now. */
+    var onboardingStep: OnboardingStep by mutableStateOf(OnboardingStep.WELCOME)
+        private set
+
+    /**
+     * Told of every step the flow moves to in this window (Next, Back, opening, [onboardingGoTo]), so it can be kept
+     * in the one stored place the setup screen reads too.
+     */
+    var onOnboardingStep: ((OnboardingStep) -> Unit)? = null
+
+    /**
+     * True once the flow was finished or skipped in this window, so it never shows again while its stored flag is
+     * still being written.
+     */
+    var onboardingDismissed: Boolean by mutableStateOf(false)
+        private set
+
+    /**
+     * Shows the first-run flow (spec §5.1) at once, over everything, at step [from] (its first, or the stored one it
+     * had reached, in this window or the setup screen): it is in the stack before the splash screen goes, so home never
+     * flashes first.
+     */
+    fun showOnboarding(from: OnboardingStep = OnboardingStep.WELCOME) {
+        if (onboardingDismissed || Layer.ONBOARDING in layers.layers) return
+        onboardingStep = from
+        onOnboardingStep?.invoke(from)
+        onboarding.snapOpen()
+    }
+
+    /** The next step of the flow; nothing after the last (finishing is [dismissOnboarding]). */
+    fun onboardingNext() {
+        onboardingStep.next?.let(::onboardingGoTo)
+    }
+
+    /**
+     * Shows step [step] of the flow while it is up: the one the setup screen moved to, or the next one by itself once
+     * the home role is granted on the home-app step.
+     */
+    fun onboardingGoTo(step: OnboardingStep) {
+        if (step == onboardingStep || Layer.ONBOARDING !in layers.layers || onboardingDismissed) return
+        onboardingStep = step
+        onOnboardingStep?.invoke(step)
+    }
+
+    /** Back in the flow: the step before, or nothing on the first (Skip leaves it). */
+    private fun onboardingBack() {
+        onboardingStep.previous?.let(::onboardingGoTo)
+    }
+
+    /** The flow was finished or skipped: it fades away, and doesn't come back in this window. */
+    fun dismissOnboarding() {
+        onboardingDismissed = true
+        onboarding.animateTo(0f, 0f)
+    }
+
+    private val search = SheetProgress(Layer.SEARCH)
+
+    /** How far the built-in search layer is in: 0 = closed, 1 = open. Read it while drawing. */
+    val searchProgress: Float get() = search.progress
+
+    /** The built-in search's field. Its text is the query; it is emptied whenever search opens afresh or closes. */
+    val searchField = TextFieldState()
+
+    /**
+     * Opens the built-in search layer (spec §5.3) over whatever is open, closing a menu, a folder or a widget's resize
+     * frame first. [text] prefills a fresh search; while search is already open (keys typed before its field took
+     * focus) it is added to the query instead. Reopened while it is closing, it starts afresh. A [gesture] that began
+     * before the last Back or HOME can't open it.
+     */
+    fun openSearch(text: String? = null, gesture: Int = generation) {
+        if (gesture != generation) return
+        closeForSearch()
+        // Open, or on its way in: add to it. Closed, or on its way out: a fresh search.
+        if (searchOpen) {
+            if (!text.isNullOrEmpty()) {
+                searchField.edit {
+                    append(text)
+                    placeCursorAtEnd()
+                }
+            }
+        } else {
+            searchField.setTextAndPlaceCursorAtEnd(text.orEmpty())
+        }
+        search.animateTo(1f, 0f)
+    }
+
+    /**
+     * Closes what search opens over without keeping (an item's menu, a folder, a widget's resize frame): before the
+     * built-in search, and before PocketSearch's overlay covers home.
+     */
+    fun closeForSearch() {
+        if (menu != null) closeMenu()
+        if (folder != null) closeFolder()
+        if (resize != null) stopResize()
+    }
+
+    /** Closes the built-in search layer and empties its field once it is gone. */
+    fun closeSearch(animate: Boolean = true) {
+        if (animate) search.animateTo(0f, 0f) { searchField.clearText() } else snapSearchClosed()
+    }
+
+    /** True while the built-in search is open, or opening (not while it is closing). */
+    val searchOpen: Boolean get() = Layer.SEARCH in layers.layers && search.target > 0f
+
+    private fun snapSearchClosed() {
+        search.snapClosed()
+        searchField.clearText()
+    }
+
+    /**
+     * Home's window was stopped (an app opened over it, say): the built-in search, a passing overlay, is put away, so
+     * coming back with Back finds home, not an old query.
+     */
+    fun onStopped() {
+        if (Layer.SEARCH in layers.layers) snapSearchClosed()
+    }
+
+    /**
+     * Asked first by Back and HOME: the drag controller cancels a drag in progress here (the item springs back) and
+     * returns true for Back, which then does nothing else.
+     */
+    var interrupt: (() -> Boolean)? = null
+
     fun onBack() {
         generation++
-        if (layers.top == Layer.DRAWER) closeDrawer() else layers = layers.back()
+        if (interrupt?.invoke() == true) return
+        // Typed in the drawer's field: Back empties it first, and closes the drawer the next time.
+        if (layers.top == Layer.DRAWER && drawerField.text.isNotEmpty()) {
+            drawerField.clearText()
+            return
+        }
+        closeTop()
     }
 
     fun onHome(event: HomeEvent) {
         generation++
+        interrupt?.invoke()
         when (event) {
-            HomeEvent.PRESSED_ON_HOME -> if (layers.top == Layer.DRAWER) closeDrawer() else layers = layers.back()
-            HomeEvent.RETURNED_TO_HOME -> {
-                layers = LayerStack()
-                snapClosed()
+            // Close the top layer; with none open, go to the default page (spec §5.5). The first-run flow stays.
+            HomeEvent.PRESSED_ON_HOME -> when (layers.top) {
+                null -> goToPage(defaultPage, animate = true)
+                Layer.ONBOARDING -> Unit
+                else -> closeTop()
             }
+            // Coming back from an app (or a system screen the flow opened): home quietly, on the default page; the
+            // first-run flow, if it shows, stays where it was.
+            HomeEvent.RETURNED_TO_HOME -> {
+                menu = null
+                folder = null
+                resize = null
+                layers = if (Layer.ONBOARDING in layers.layers) LayerStack(listOf(Layer.ONBOARDING)) else LayerStack()
+                edit.snapClosed()
+                snapClosed()
+                panel.snapClosed()
+                picker.snapClosed()
+                snapSearchClosed()
+                goToPage(defaultPage, animate = false)
+            }
+        }
+    }
+
+    private fun closeTop() {
+        when (layers.top) {
+            Layer.DRAWER -> closeDrawer()
+            Layer.PANEL -> closePanel()
+            Layer.MENU -> closeMenu()
+            Layer.FOLDER -> closeFolder()
+            Layer.WIDGET_PICKER -> closeWidgetPicker()
+            Layer.WIDGET_RESIZE -> stopResize()
+            Layer.SEARCH -> closeSearch()
+            // Back leaves edit mode; while it is already leaving, there is nothing more to do.
+            Layer.EDIT -> exitEditMode()
+            // Back goes a step back in the flow; it never leaves it (Skip does).
+            Layer.ONBOARDING -> onboardingBack()
+            null -> Unit
         }
     }
 
@@ -97,6 +468,7 @@ class HomeState(
     private fun snapClosed() {
         closeLayer()
         known = 0f
+        drawerSettledOpen = false
         start { progress.snapTo(0f) }
     }
 
@@ -104,11 +476,14 @@ class HomeState(
         if (target > 0f) openLayer()
         val from = known
         known = target
+        // Asked to open while already open (say, by accessibility): it stays settled, so its keyboard doesn't blink.
+        if (target < 1f || from < 1f) drawerSettledOpen = false
         start {
             progress.snapTo(from)
             progress.animateTo(target, settleSpec, velocity) { known = value }
             known = target
             if (target == 0f) closeLayer()
+            if (target == 1f) drawerSettledOpen = true
         }
     }
 
@@ -125,6 +500,140 @@ class HomeState(
         job = scope.launch(start = CoroutineStart.UNDISPATCHED) { block() }
     }
 
+    /**
+     * A sheet that slides up as its own [layer], with the drawer's contract: the layer is in [layers] exactly while
+     * its progress is above 0 (pushed as it leaves 0, removed once it is back at 0), and every drag, settle, open or
+     * close cancels the running animation first, so the last request wins.
+     */
+    private inner class SheetProgress(private val layer: Layer) {
+        private val anim = Animatable(0f).apply { updateBounds(0f, 1f) }
+        private var known = 0f
+        private var sheetJob: Job? = null
+
+        val progress: Float get() = anim.value
+
+        /** Where the sheet is heading (or is): above 0 while opening or open, 0 while closing or closed. Snapshot state. */
+        var target by mutableFloatStateOf(0f)
+            private set
+
+        fun dragBy(delta: Float) {
+            val next = (known + delta).coerceIn(0f, 1f)
+            if (next > 0f) open() else close()
+            known = next
+            target = next
+            run { anim.snapTo(next) }
+        }
+
+        fun settle(velocity: Float) {
+            val open = when {
+                velocity > FLING -> true
+                velocity < -FLING -> false
+                else -> known > 0.5f
+            }
+            animateTo(if (open) 1f else 0f, velocity)
+        }
+
+        /** Animates to [target]; [onClosed] runs once a close has finished (not if a later request cut it short). */
+        fun animateTo(target: Float, velocity: Float, onClosed: () -> Unit = {}) {
+            if (target > 0f) open()
+            val from = known
+            known = target
+            this.target = target
+            run {
+                anim.snapTo(from)
+                anim.animateTo(target, settleSpec, velocity) { known = value }
+                known = target
+                if (target == 0f) {
+                    close()
+                    onClosed()
+                }
+            }
+        }
+
+        fun snapClosed() {
+            close()
+            known = 0f
+            target = 0f
+            run { anim.snapTo(0f) }
+        }
+
+        fun snapOpen() {
+            open()
+            known = 1f
+            target = 1f
+            run { anim.snapTo(1f) }
+        }
+
+        private fun open() {
+            if (layer !in layers.layers) layers = layers.push(layer)
+        }
+
+        private fun close() {
+            if (layer in layers.layers) layers = layers.close(layer)
+        }
+
+        private fun run(block: suspend () -> Unit) {
+            sheetJob?.cancel()
+            sheetJob = scope.launch(start = CoroutineStart.UNDISPATCHED) { block() }
+        }
+    }
+
+    /**
+     * Edit mode's one progress value, with the layer contract: [Layer.EDIT] is pushed as it leaves 0 and removed once
+     * it is back at 0. It has no upper bound, so the entering spring's little bounce shows. Every enter or leave
+     * animates on from the current value and velocity, so a quick leave while it is still coming in turns around
+     * smoothly. It runs in the composition's scope, under the window's animator duration scale: with animations
+     * removed it lands at once.
+     */
+    private inner class EditProgress {
+        private val anim = Animatable(0f)
+        private var editJob: Job? = null
+
+        /** 1 while entering or in, 0 while leaving or gone. Snapshot state. */
+        var target by mutableFloatStateOf(0f)
+            private set
+
+        var pressedAt: Offset? by mutableStateOf(null)
+            private set
+
+        val progress: Float get() = anim.value
+
+        fun enter(at: Offset?) {
+            if (Layer.EDIT !in layers.layers) {
+                pressedAt = at
+                layers = layers.push(Layer.EDIT)
+            } else if (target > 0f) {
+                return
+            }
+            target = 1f
+            run { anim.animateTo(1f, editEnterSpec) }
+        }
+
+        fun leave() {
+            target = 0f
+            run {
+                anim.animateTo(0f, editExitSpec)
+                close()
+            }
+        }
+
+        fun snapClosed() {
+            target = 0f
+            run { anim.snapTo(0f) }
+            close()
+        }
+
+        private fun close() {
+            pressedAt = null
+            if (Layer.EDIT in layers.layers) layers = layers.close(Layer.EDIT)
+        }
+
+        private fun run(block: suspend () -> Unit) {
+            editJob?.cancel()
+            editJob = scope.launch(start = CoroutineStart.UNDISPATCHED) { block() }
+        }
+    }
+
     private companion object {
         const val FLING = 1f
     }
@@ -133,6 +642,15 @@ class HomeState(
 @Composable
 fun rememberHomeState(): HomeState {
     val scope = rememberCoroutineScope()
-    val spec = MaterialTheme.motionScheme.defaultSpatialSpec<Float>()
-    return remember(scope) { HomeState(scope, spec) }
+    val motion = MaterialTheme.motionScheme
+    val spec = motion.defaultSpatialSpec<Float>()
+    // Edit mode comes in on the Expressive spatial spring, with its little bounce, and leaves the same way, a little
+    // faster and without the bounce.
+    val leave: AnimationSpec<Float> = (spec as? SpringSpec<Float>)
+        ?.let { spring<Float>(Spring.DampingRatioNoBouncy, it.stiffness * EDIT_LEAVE_SPEEDUP) }
+        ?: motion.fastSpatialSpec<Float>()
+    return remember(scope) { HomeState(scope, spec, editEnterSpec = spec, editExitSpec = leave) }
 }
+
+/** How much stiffer edit mode's leaving spring is than its entering one. */
+private const val EDIT_LEAVE_SPEEDUP = 1.6f

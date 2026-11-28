@@ -1,0 +1,663 @@
+package io.github.ninock.pocketlauncher.settings
+
+import android.Manifest
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.os.Build
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.res.stringResource
+import androidx.core.net.toUri
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import io.github.ninock.pocketlauncher.BuildConfig
+import io.github.ninock.pocketlauncher.R
+import io.github.ninock.pocketlauncher.actions.SettingsSection
+import io.github.ninock.pocketlauncher.core.gestures.DoubleTapAction
+import io.github.ninock.pocketlauncher.core.gestures.SwipeDownAction
+import io.github.ninock.pocketlauncher.core.icons.ThemedIconMode
+import io.github.ninock.pocketlauncher.core.layout.GridLimits
+import io.github.ninock.pocketlauncher.core.news.FeedContract
+import io.github.ninock.pocketlauncher.core.panel.FeedStatus
+import io.github.ninock.pocketlauncher.core.panel.ModeBlock
+import io.github.ninock.pocketlauncher.core.panel.PanelMode
+import io.github.ninock.pocketlauncher.core.panel.panelModeChoices
+import io.github.ninock.pocketlauncher.news.FeedCheck
+import io.github.ninock.pocketlauncher.news.PocketNews
+import io.github.ninock.pocketlauncher.core.settings.IntScale
+import io.github.ninock.pocketlauncher.prefs.Prefs
+import io.github.ninock.pocketlauncher.prefs.SearchProvider
+import io.github.ninock.pocketlauncher.prefs.ThemeMode
+import io.github.ninock.pocketlauncher.search.PocketSearch
+import io.github.ninock.pocketlauncher.system.PocketNotificationListener
+import io.github.ninock.pocketlauncher.system.SystemActions
+
+/**
+ * Every settings section, row and page, declared once (spec §5.7). The root list, each section's screen, the search
+ * and `Action.OpenSettings(section)` all read from here:
+ * - a new setting is a `Prefs` entry plus one row entry in its section's groups;
+ * - a section appears on the root as soon as it has an available row (every section has rows now);
+ * - a sub-screen is a [PageSpec] in [pages] plus a [NavRow] pointing at it.
+ */
+object SettingsCatalog {
+    /** Whether the launcher's accessibility service is on (null until the first check); checked on every resume. */
+    private val serviceOn = ResumedCheck<Boolean?>(null) { graph -> graph.system.serviceEnabled() }
+
+    /**
+     * Whether the status bar's own expand can still open the notifications in this process: it turns itself off
+     * after its first failure, and swipe down then needs the accessibility service.
+     */
+    private val shadeWorks = ResumedCheck(true) { graph -> graph.system.shadeUsable }
+
+    /**
+     * PocketNews as Settings › Panel shows it (null until the first check): one check per resume for both its rows,
+     * and only while they are composed (the Panel section, or anywhere else its rows show), so the other settings
+     * screens never call into PocketNews. Presence first (no provider call), then `info` only when PocketNews is there
+     * and lets the launcher in.
+     */
+    private val pocketNews = ResumedCheck<FeedCheck?>(null) { graph -> PocketNews.check(graph.app) }
+
+    private val accessibilitySettings = SettingsTarget.External { _, _ -> SystemActions.accessibilitySettingsIntent() }
+
+    /** What Lock screen needs, shown when it is chosen while the service is off; going on opens its settings. */
+    private val explainService = SettingsTarget.Explain(
+        Confirmation(R.string.settings_service_explain_title, R.string.settings_service_explain_text, R.string.settings_service_explain_confirm),
+        accessibilitySettings,
+    )
+
+    private val home = SectionSpec(
+        section = SettingsSection.HOME,
+        title = R.string.settings_section_home,
+        summary = R.string.settings_section_home_summary,
+        header = { HomePreviewHeader() },
+        groups = listOf(
+            RowGroup(
+                R.string.settings_group_grid,
+                listOf(
+                    SliderRow(
+                        id = "home_columns",
+                        title = R.string.settings_home_columns,
+                        summary = R.string.settings_home_columns_summary,
+                        setting = Prefs.HomeColumns,
+                        scale = IntScale(GridLimits.COLUMNS, auto = Prefs.HomeColumns.auto),
+                        valueLabel = { gridValueLabel(it) { geometry -> geometry.grid.columns } },
+                    ),
+                    SliderRow(
+                        id = "home_rows",
+                        title = R.string.settings_home_rows,
+                        summary = R.string.settings_home_rows_summary,
+                        setting = Prefs.HomeRows,
+                        scale = IntScale(GridLimits.ROWS, auto = Prefs.HomeRows.auto),
+                        valueLabel = { gridValueLabel(it) { geometry -> geometry.grid.rows } },
+                    ),
+                ),
+            ),
+            RowGroup(
+                R.string.settings_group_icons,
+                listOf(
+                    SliderRow(
+                        id = "icon_size",
+                        title = R.string.settings_icon_size,
+                        summary = R.string.settings_icon_size_summary,
+                        setting = Prefs.IconSizePercent,
+                        scale = IntScale(Prefs.IconSizePercent.range, step = 5),
+                        valueLabel = { stringResource(R.string.settings_value_percent, it) },
+                    ),
+                    SwitchRow(
+                        id = "show_labels",
+                        title = R.string.settings_show_labels,
+                        summary = R.string.settings_show_labels_summary,
+                        setting = Prefs.ShowLabels,
+                    ),
+                    SliderRow(
+                        id = "label_size",
+                        title = R.string.settings_label_size,
+                        summary = R.string.settings_label_size_summary,
+                        setting = Prefs.LabelSizePercent,
+                        scale = IntScale(Prefs.LabelSizePercent.range, step = 5),
+                        valueLabel = { stringResource(R.string.settings_value_percent, it) },
+                    ),
+                ),
+            ),
+            RowGroup(
+                R.string.settings_group_layout,
+                listOf(
+                    SwitchRow(
+                        id = "search_pill",
+                        title = R.string.settings_search_pill,
+                        summary = R.string.settings_search_pill_summary,
+                        setting = Prefs.SearchPillVisible,
+                    ),
+                    ChoiceRow(
+                        id = "default_page",
+                        title = R.string.settings_default_page,
+                        summary = R.string.settings_default_page_summary,
+                        setting = Prefs.DefaultPage,
+                        options = { pageOptions() },
+                        // Home clamps the default page to the pages that exist; show the page it really uses.
+                        shownAs = { page, options -> page.coerceIn(0, (options.size - 1).coerceAtLeast(0)) },
+                    ),
+                ),
+            ),
+            RowGroup(
+                null,
+                listOf(
+                    NavRow(
+                        id = "reset_layout",
+                        title = R.string.settings_reset_layout,
+                        summary = R.string.settings_reset_layout_summary,
+                        target = SettingsTarget.Run(
+                            Confirmation(R.string.settings_reset_title, R.string.settings_reset_text, R.string.settings_reset_confirm),
+                        ) { vm -> if (vm.resetHomeLayout()) R.string.settings_reset_done else R.string.settings_reset_failed },
+                    ),
+                ),
+            ),
+        ),
+    )
+
+    private val dock = SectionSpec(
+        section = SettingsSection.DOCK,
+        title = R.string.settings_section_dock,
+        summary = R.string.settings_section_dock_summary,
+        header = { HomePreviewHeader() },
+        groups = listOf(
+            RowGroup(
+                null,
+                listOf(
+                    SliderRow(
+                        id = "dock_slots",
+                        title = R.string.settings_dock_slots,
+                        summary = R.string.settings_dock_slots_summary,
+                        setting = Prefs.DockSlots,
+                        scale = IntScale(GridLimits.DOCK_SLOTS, auto = Prefs.DockSlots.auto),
+                        valueLabel = { gridValueLabel(it) { geometry -> geometry.dock.slots } },
+                    ),
+                ),
+            ),
+        ),
+    )
+
+    private val drawer = SectionSpec(
+        section = SettingsSection.DRAWER,
+        title = R.string.settings_section_drawer,
+        summary = R.string.settings_section_drawer_summary,
+        groups = listOf(
+            RowGroup(
+                null,
+                listOf(
+                    SliderRow(
+                        id = "drawer_columns",
+                        title = R.string.settings_drawer_columns,
+                        summary = R.string.settings_drawer_columns_summary,
+                        setting = Prefs.DrawerColumns,
+                        scale = IntScale(Prefs.DrawerColumns.range),
+                        valueLabel = { it.toString() },
+                    ),
+                    SwitchRow(
+                        id = "drawer_keyboard",
+                        title = R.string.settings_drawer_keyboard,
+                        summary = R.string.settings_drawer_keyboard_summary,
+                        setting = Prefs.DrawerKeyboard,
+                    ),
+                ),
+            ),
+            RowGroup(
+                R.string.settings_group_recents,
+                listOf(
+                    NavRow(
+                        id = "usage_access",
+                        title = R.string.settings_usage_access,
+                        summary = R.string.settings_usage_access_summary,
+                        target = SettingsTarget.External { _, vm -> vm.usageAccessIntent() },
+                        state = { usageAccessState() },
+                    ),
+                ),
+            ),
+        ),
+    )
+
+    private val search = SectionSpec(
+        section = SettingsSection.SEARCH,
+        title = R.string.settings_section_search,
+        summary = R.string.settings_section_search_summary,
+        groups = listOf(
+            RowGroup(
+                null,
+                listOf(
+                    ChoiceRow(
+                        id = "search_provider",
+                        title = R.string.settings_search_with,
+                        summary = R.string.settings_search_with_summary,
+                        setting = Prefs.SearchProvider,
+                        options = {
+                            val installed = rememberResumedCheck<Boolean?>(null) { graph -> PocketSearch.isInstalled(graph.app) }
+                            listOf(
+                                // Still selectable while missing: it applies as soon as PocketSearch is installed.
+                                ChoiceOption(
+                                    SearchProvider.POCKET_SEARCH,
+                                    stringResource(R.string.settings_search_pocketsearch),
+                                    stringResource(
+                                        if (installed == false) R.string.settings_search_pocketsearch_missing else R.string.settings_search_pocketsearch_summary,
+                                    ),
+                                ),
+                                ChoiceOption(
+                                    SearchProvider.BUILT_IN,
+                                    stringResource(R.string.settings_search_builtin),
+                                    stringResource(R.string.settings_search_builtin_summary),
+                                ),
+                            )
+                        },
+                    ),
+                    InfoRow(
+                        id = "search_state",
+                        title = R.string.settings_search_state,
+                        summary = R.string.settings_search_state_summary,
+                        value = { searchState() },
+                    ),
+                ),
+            ),
+        ),
+    )
+
+    /**
+     * The left panel (spec §5.4, §5.7): what it shows (the News modes can be chosen only while PocketNews works, and
+     * say what is missing otherwise), PocketNews's state, and the access its media and calendar cards need. All of it
+     * is checked again on every resume.
+     */
+    private val panel = SectionSpec(
+        section = SettingsSection.PANEL,
+        title = R.string.settings_section_panel,
+        summary = R.string.settings_section_panel_summary,
+        groups = listOf(
+            RowGroup(
+                null,
+                listOf(
+                    ChoiceRow(
+                        id = "panel_mode",
+                        title = R.string.settings_panel_mode,
+                        summary = R.string.settings_panel_mode_summary,
+                        setting = Prefs.PanelMode,
+                        options = { panelModeOptions(pocketNews.watch()) },
+                    ),
+                    InfoRow(
+                        id = "pocketnews_state",
+                        title = R.string.settings_pocketnews,
+                        summary = R.string.settings_pocketnews_summary,
+                        value = { pocketNewsState(pocketNews.watch()) },
+                    ),
+                ),
+            ),
+            RowGroup(
+                R.string.settings_group_panel_cards,
+                listOf(
+                    NavRow(
+                        id = "notification_access",
+                        title = R.string.settings_notification_access,
+                        summary = R.string.settings_notification_access_summary,
+                        target = SettingsTarget.External { _, _ -> PocketNotificationListener.settingsIntent() },
+                        state = { allowedState(rememberResumedCheck<Boolean?>(null) { graph -> PocketNotificationListener.accessGranted(graph.app) }) },
+                    ),
+                    NavRow(
+                        id = "calendar_access",
+                        title = R.string.settings_calendar_access,
+                        summary = R.string.settings_calendar_access_summary,
+                        // Asked for from the calendar card; here, the launcher's App info, where it can be given or taken back.
+                        target = SettingsTarget.External { context, _ -> SystemActions.launcherAppInfoIntent(context) },
+                        state = {
+                            allowedState(
+                                rememberResumedCheck<Boolean?>(null) { graph ->
+                                    graph.app.checkSelfPermission(Manifest.permission.READ_CALENDAR) == PackageManager.PERMISSION_GRANTED
+                                },
+                            )
+                        },
+                    ),
+                ),
+            ),
+        ),
+    )
+
+    /**
+     * The icons' shape and themed icons (spec §5.6), then the theme. The home preview above them follows a new shape or
+     * themed-icons choice as soon as it is picked: the icon cache renders every icon again in it.
+     */
+    private val iconsAndLook = SectionSpec(
+        section = SettingsSection.ICONS_AND_LOOK,
+        title = R.string.settings_section_look,
+        summary = R.string.settings_section_look_summary,
+        header = { HomePreviewHeader() },
+        groups = listOf(
+            RowGroup(
+                R.string.settings_group_look_icons,
+                listOf(
+                    CustomRow(
+                        id = "icon_shape",
+                        title = R.string.settings_icon_shape,
+                        summary = R.string.settings_icon_shape_summary,
+                        cells = { listOf(CustomCell("picker") { shapes, highlighted -> IconShapePicker(shapes, highlighted) }) },
+                        edits = listOf(Prefs.IconShape),
+                    ),
+                    ChoiceRow(
+                        id = "themed_icons",
+                        title = R.string.settings_themed_icons,
+                        summary = R.string.settings_themed_icons_choice_summary,
+                        setting = Prefs.ThemedIcons,
+                        options = {
+                            listOf(
+                                ChoiceOption(ThemedIconMode.OFF, stringResource(R.string.settings_themed_icons_off)),
+                                ChoiceOption(
+                                    ThemedIconMode.SUPPORTED,
+                                    stringResource(R.string.settings_themed_icons_supported),
+                                    // What the on/off switch of 1.0.0 said: this option draws exactly what on did.
+                                    stringResource(R.string.settings_themed_icons_summary),
+                                ),
+                                ChoiceOption(
+                                    ThemedIconMode.ALL,
+                                    stringResource(R.string.settings_themed_icons_all),
+                                    stringResource(R.string.settings_themed_icons_all_summary),
+                                ),
+                            )
+                        },
+                        // Monochrome icon layers exist from Android 13.
+                        available = { Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU },
+                    ),
+                ),
+            ),
+            RowGroup(
+                R.string.settings_group_theme,
+                listOf(
+                    ChoiceRow(
+                        id = "theme_mode",
+                        title = R.string.settings_theme,
+                        summary = R.string.settings_theme_summary,
+                        setting = Prefs.ThemeMode,
+                        options = {
+                            listOf(
+                                ChoiceOption(ThemeMode.SYSTEM, stringResource(R.string.settings_theme_system)),
+                                ChoiceOption(ThemeMode.LIGHT, stringResource(R.string.settings_theme_light)),
+                                ChoiceOption(ThemeMode.DARK, stringResource(R.string.settings_theme_dark)),
+                            )
+                        },
+                    ),
+                    SwitchRow(
+                        id = "dynamic_color",
+                        title = R.string.settings_dynamic_color,
+                        summary = R.string.settings_dynamic_color_summary,
+                        setting = Prefs.DynamicColor,
+                        available = { Build.VERSION.SDK_INT >= Build.VERSION_CODES.S },
+                    ),
+                ),
+            ),
+        ),
+    )
+
+    /**
+     * Swipe down and double tap (spec §5.5), and the accessibility service they may need. Swipe up (the drawer) and
+     * swipe right (the panel) aren't settings. An option whose gesture needs the service while it is off stays
+     * selectable, and says so; choosing Lock screen then explains the service and offers its settings.
+     */
+    private val gestures = SectionSpec(
+        section = SettingsSection.GESTURES,
+        title = R.string.settings_section_gestures,
+        summary = R.string.settings_section_gestures_summary,
+        groups = listOf(
+            RowGroup(
+                R.string.settings_group_swipe_down,
+                listOf(
+                    ChoiceRow(
+                        id = "swipe_down",
+                        title = R.string.settings_swipe_down,
+                        summary = R.string.settings_swipe_down_summary,
+                        setting = Prefs.SwipeDown,
+                        options = {
+                            val needsService = !shadeWorks.value && serviceOn.value == false
+                            listOf(
+                                ChoiceOption(
+                                    SwipeDownAction.NOTIFICATIONS,
+                                    stringResource(R.string.settings_swipe_down_notifications),
+                                    stringResource(
+                                        if (needsService) R.string.settings_swipe_down_notifications_needs_service else R.string.settings_swipe_down_notifications_summary,
+                                    ),
+                                ),
+                                ChoiceOption(
+                                    SwipeDownAction.SEARCH,
+                                    stringResource(R.string.settings_swipe_down_search),
+                                    stringResource(R.string.settings_swipe_down_search_summary),
+                                ),
+                            )
+                        },
+                    ),
+                ),
+            ),
+            RowGroup(
+                R.string.settings_group_double_tap,
+                listOf(
+                    ChoiceRow(
+                        id = "double_tap",
+                        title = R.string.settings_double_tap,
+                        summary = R.string.settings_double_tap_summary,
+                        setting = Prefs.DoubleTap,
+                        options = {
+                            listOf(
+                                ChoiceOption(
+                                    DoubleTapAction.OFF,
+                                    stringResource(R.string.settings_double_tap_off),
+                                    stringResource(R.string.settings_double_tap_off_summary),
+                                ),
+                                ChoiceOption(
+                                    DoubleTapAction.LOCK_SCREEN,
+                                    stringResource(R.string.settings_double_tap_lock),
+                                    stringResource(
+                                        if (serviceOn.value == false) R.string.settings_double_tap_lock_needs_service else R.string.settings_double_tap_lock_summary,
+                                    ),
+                                ),
+                            )
+                        },
+                        onChosen = { choice -> if (choice == DoubleTapAction.LOCK_SCREEN && serviceOn.value == false) explainService else null },
+                    ),
+                ),
+            ),
+            RowGroup(
+                null,
+                listOf(
+                    NavRow(
+                        id = "accessibility_service",
+                        title = R.string.settings_service,
+                        summary = R.string.settings_service_summary,
+                        target = accessibilitySettings,
+                        state = { serviceState(serviceOn.value) },
+                    ),
+                ),
+            ),
+        ),
+    )
+
+    /** The apps hidden from the drawer (hidden from an app's long-press menu), each with Unhide. */
+    private val hiddenApps = SectionSpec(
+        section = SettingsSection.HIDDEN_APPS,
+        title = R.string.settings_section_hidden,
+        summary = R.string.settings_section_hidden_summary,
+        groups = listOf(
+            RowGroup(
+                null,
+                listOf(
+                    CustomRow(
+                        id = "hidden_apps",
+                        title = R.string.settings_hidden_apps,
+                        summary = R.string.settings_hidden_apps_summary,
+                        cells = { hiddenAppCells() },
+                        edits = listOf(Prefs.HiddenApps),
+                    ),
+                ),
+            ),
+        ),
+    )
+
+    private val about = SectionSpec(
+        section = SettingsSection.ABOUT,
+        title = R.string.settings_section_about,
+        summary = R.string.settings_section_about_summary,
+        groups = listOf(
+            RowGroup(
+                null,
+                listOf(
+                    InfoRow(
+                        id = "version",
+                        title = R.string.settings_version,
+                        summary = null,
+                        value = { stringResource(R.string.settings_version_value, BuildConfig.VERSION_NAME, BuildConfig.VERSION_CODE) },
+                    ),
+                    NavRow(
+                        id = "license",
+                        title = R.string.settings_license,
+                        summary = R.string.settings_license_summary,
+                        target = SettingsTarget.Page(License.MIT.pageId),
+                    ),
+                    NavRow(
+                        id = "open_source",
+                        title = R.string.settings_open_source,
+                        summary = R.string.settings_open_source_summary,
+                        target = SettingsTarget.Page(OPEN_SOURCE_PAGE),
+                    ),
+                    NavRow(
+                        id = "source_code",
+                        title = R.string.settings_source_code,
+                        summary = R.string.settings_source_code_url,
+                        // No INTERNET permission: the link is shown as text and handed to the browser. The address
+                        // lives in one place, the string resource the row shows.
+                        target = SettingsTarget.External { context, _ ->
+                            Intent(Intent.ACTION_VIEW, sourceUri(context.getString(R.string.settings_source_code_url)))
+                                .addCategory(Intent.CATEGORY_BROWSABLE)
+                        },
+                    ),
+                ),
+            ),
+        ),
+    )
+
+    /**
+     * The [ResumedCheck]s that rows' `available` reads; the settings screen refreshes each one on every resume. A row
+     * whose availability depends on something outside the app (a permission, another app) declares its check here.
+     */
+    val resumedChecks: List<ResumedCheck<*>> = listOf(serviceOn, shadeWorks)
+
+    /** Every section, in root order. Each [SettingsSection] has exactly one. */
+    val sections: List<SectionSpec> = listOf(home, dock, drawer, search, panel, iconsAndLook, gestures, hiddenApps, about)
+
+    /** How the root groups its sections; a section shows once it has rows. */
+    val rootGroups: List<List<SettingsSection>> = listOf(
+        listOf(SettingsSection.HOME, SettingsSection.DOCK, SettingsSection.DRAWER, SettingsSection.SEARCH, SettingsSection.PANEL),
+        listOf(SettingsSection.ICONS_AND_LOOK, SettingsSection.GESTURES, SettingsSection.HIDDEN_APPS),
+        listOf(SettingsSection.ABOUT),
+    )
+
+    const val OPEN_SOURCE_PAGE = "open_source"
+
+    /** Screens below the sections. */
+    val pages: List<PageSpec> = listOf(
+        PageSpec(OPEN_SOURCE_PAGE, R.string.settings_open_source) { padding -> OpenSourcePage(padding) },
+    ) + License.entries.map { license -> PageSpec(license.pageId, license.title) { padding -> LicenseTextPage(license, padding) } }
+
+    fun section(section: SettingsSection): SectionSpec = sections.first { it.section == section }
+
+    fun page(id: String): PageSpec? = pages.firstOrNull { it.id == id }
+
+    /** The section holding the row [rowId], if any. */
+    fun sectionOfRow(rowId: String): SectionSpec? = sections.firstOrNull { spec -> spec.rows.any { it.id == rowId } }
+}
+
+/** The web address of the source code, as the About row shows it (without a scheme): an https link. */
+internal fun sourceUri(shown: String): android.net.Uri = sourceUrl(shown).toUri()
+
+/** [shown] (an address without a scheme, as the About row shows it) as an https URL. */
+internal fun sourceUrl(shown: String): String = if (shown.startsWith("https://")) shown else "https://$shown"
+
+/** "Auto (5)" for the Auto value, showing what Auto currently resolves to; otherwise the number. */
+@Composable
+private fun gridValueLabel(value: Int, resolved: (io.github.ninock.pocketlauncher.core.layout.HomeGeometry) -> Int): String {
+    if (value != io.github.ninock.pocketlauncher.core.layout.AUTO) return value.toString()
+    val vm = LocalSettingsViewModel.current
+    val geometry by vm.previewGeometry.collectAsStateWithLifecycle()
+    return geometry?.let { stringResource(R.string.settings_value_auto_resolved, resolved(it)) }
+        ?: stringResource(R.string.settings_value_auto)
+}
+
+/** One option per home page, as "Page 1", "Page 2"… */
+@Composable
+private fun pageOptions(): List<ChoiceOption<Int>> {
+    val vm = LocalSettingsViewModel.current
+    val pages by vm.pageCount.collectAsStateWithLifecycle()
+    return List(pages.coerceAtLeast(1)) { ChoiceOption(it, stringResource(R.string.settings_page_number, it + 1)) }
+}
+
+@Composable
+private fun usageAccessState(): String? {
+    // A SecurityException (access revoked mid-check) counts as not allowed.
+    val access = rememberResumedCheck<Boolean?>(null) { graph -> runCatching { graph.systemUsage.hasAccess() }.getOrDefault(false) }
+    return when (access) {
+        true -> stringResource(R.string.settings_state_allowed)
+        false -> stringResource(R.string.settings_state_not_allowed)
+        null -> null
+    }
+}
+
+/**
+ * The panel-mode options for PocketNews as [feed] found it: Cards always; News and Both only while PocketNews works,
+ * saying what is missing otherwise.
+ */
+@Composable
+private fun panelModeOptions(feed: FeedCheck?): List<ChoiceOption<PanelMode>> {
+    val blocks = mapOf(
+        ModeBlock.INSTALL_POCKETNEWS to stringResource(R.string.settings_panel_install_pocketnews),
+        ModeBlock.UPDATE_POCKETNEWS to stringResource(R.string.settings_panel_update_pocketnews),
+        ModeBlock.REINSTALL_LAUNCHER to stringResource(R.string.settings_panel_reinstall_launcher),
+        ModeBlock.CHECKING to stringResource(R.string.settings_panel_checking),
+    )
+    val labels = mapOf(
+        PanelMode.CARDS to (stringResource(R.string.settings_panel_mode_cards) to stringResource(R.string.settings_panel_mode_cards_summary)),
+        PanelMode.NEWS to (stringResource(R.string.settings_panel_mode_news) to stringResource(R.string.settings_panel_mode_news_summary)),
+        PanelMode.BOTH to (stringResource(R.string.settings_panel_mode_both) to stringResource(R.string.settings_panel_mode_both_summary)),
+    )
+    return panelModeChoices(feed?.status).map { choice ->
+        val (label, summary) = labels.getValue(choice.mode)
+        ChoiceOption(choice.mode, label, summary, enabled = choice.enabled, disabledReason = choice.blockedBy?.let(blocks::getValue))
+    }
+}
+
+/** PocketNews as [feed] found it: connected, missing, too old, or not letting the launcher in. */
+@Composable
+private fun pocketNewsState(feed: FeedCheck?): String {
+    return when (feed?.status) {
+        null -> stringResource(R.string.settings_pocketnews_checking)
+        FeedStatus.READY -> stringResource(
+            if (feed.packageName == FeedContract.DEBUG_PACKAGE) R.string.settings_pocketnews_ready_debug else R.string.settings_pocketnews_ready,
+        )
+        FeedStatus.MISSING -> stringResource(R.string.settings_pocketnews_missing)
+        FeedStatus.TOO_OLD -> stringResource(R.string.settings_pocketnews_too_old)
+        FeedStatus.NO_PERMISSION -> stringResource(R.string.settings_pocketnews_no_permission)
+    }
+}
+
+@Composable
+private fun allowedState(allowed: Boolean?): String? = when (allowed) {
+    true -> stringResource(R.string.settings_state_allowed)
+    false -> stringResource(R.string.settings_state_not_allowed)
+    null -> null
+}
+
+@Composable
+private fun serviceState(on: Boolean?): String? = when (on) {
+    true -> stringResource(R.string.settings_state_on)
+    false -> stringResource(R.string.settings_state_off)
+    null -> null
+}
+
+@Composable
+private fun searchState(): String {
+    val installed = rememberResumedCheck<Boolean?>(null) { graph -> PocketSearch.isInstalled(graph.app) }
+    val provider = rememberStored(Prefs.SearchProvider)
+    return when {
+        installed == null -> stringResource(R.string.settings_search_state_checking)
+        installed == false -> stringResource(R.string.settings_search_state_missing)
+        provider == SearchProvider.BUILT_IN -> stringResource(R.string.settings_search_state_installed_builtin)
+        else -> stringResource(R.string.settings_search_state_installed)
+    }
+}

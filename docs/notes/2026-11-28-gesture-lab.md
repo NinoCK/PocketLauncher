@@ -1,6 +1,6 @@
 # Gesture lab: root gestures vs. real widgets
 
-Status: lab built, experiments PENDING-DEVICE (no device was available). No results below are measured.
+Status: lab built, experiments PENDING-DEVICE (no device was available, again at Milestone D). No results below are measured; the rule Milestone D implemented is recorded under "Rules".
 
 ## Purpose
 
@@ -46,7 +46,33 @@ Record per run: did the claim fire, did the widget scroll/act, did the pager pag
 
 ## Rules for Plans 2-3
 
-To be filled once the table above has real data. Questions that need a recorded answer:
+To be filled once the table above has real data.
+
+### Rule implemented in release 1, Milestone D (provisional until the protocol runs)
+
+Not measured: the phone was unreachable. Compose's root sees each pointer event in the Initial pass before the widget's
+view does (an `AndroidView` dispatches moves to its view only in the Final pass, unless it has been asked not to
+intercept), so the root can't wait for the widget to report scrolling. The rule is decided once, when the root
+classifies the swipe at touch slop (`core swipeOwnerOverWidget`, `WidgetTouch`):
+
+- the widget keeps the swipe when a view under the down point can scroll for it (`core keepingScrolls`): for a
+  vertical swipe, `canScrollVertically` either way at all, so a list keeps every vertical swipe, at its top and its
+  end too (ruled in Milestone E's fix round); for a sideways swipe, `canScrollHorizontally` the way the finger moves.
+  A `StackView` counts as vertical. Or a child already called `requestDisallowInterceptTouchEvent(true)` in this
+  gesture. The root then declines and calls
+  `requestDisallowInterceptTouchEvent(true)` on the host view, so the interop dispatches first and consumes for real,
+  and the pager can't page on that gesture;
+- otherwise the root claims the vertical swipes it wants, and sideways swipes page;
+- a long press is detected in the host view (a timer from each down) and reported to Compose: the widget's menu opens
+  (with its resize handles, when it can be resized) and a drag is armed; from then on the root consumes, and the
+  widget's content gets a cancel;
+- in edit mode the widget's content is blocked, and it never keeps a swipe.
+
+What the protocol should confirm: answers 1 to 4 below, with question 1 now "does a list widget keep every vertical swipe,
+at its top and its end too, and a horizontal list give sideways swipes back at its end?", and question 4 "does the reported long press open the menu, and
+does moving on start the drag?".
+
+Questions that need a recorded answer:
 
 1. When may the root claim a gesture that starts over a widget? PENDING-DEVICE
    (Does the root's Initial pass claim before the widget's view sees the move? Does a claim cancel the

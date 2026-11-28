@@ -1,0 +1,623 @@
+package io.github.ninock.pocketlauncher.home
+
+import android.content.res.Resources
+import androidx.compose.foundation.pager.PagerState
+import androidx.compose.material3.SnackbarDuration
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.Stable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.layout.findRootCoordinates
+import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.unit.IntRect
+import androidx.compose.ui.unit.roundToIntRect
+import io.github.ninock.pocketlauncher.R
+import io.github.ninock.pocketlauncher.actions.Action
+import io.github.ninock.pocketlauncher.actions.ActionRunner
+import io.github.ninock.pocketlauncher.apps.AppShortcut
+import io.github.ninock.pocketlauncher.core.apps.AppEntry
+import io.github.ninock.pocketlauncher.core.apps.AppKey
+import io.github.ninock.pocketlauncher.core.layout.Container
+import io.github.ninock.pocketlauncher.core.layout.FolderStyle
+import io.github.ninock.pocketlauncher.core.layout.HomeGeometry
+import io.github.ninock.pocketlauncher.core.layout.ItemKind
+import io.github.ninock.pocketlauncher.core.layout.ItemTarget
+import io.github.ninock.pocketlauncher.core.layout.Layout
+import io.github.ninock.pocketlauncher.core.layout.LayoutItem
+import io.github.ninock.pocketlauncher.core.layout.addPage
+import io.github.ninock.pocketlauncher.core.layout.moveToDock
+import io.github.ninock.pocketlauncher.core.layout.moveToPage
+import io.github.ninock.pocketlauncher.core.layout.placeOnPage
+import io.github.ninock.pocketlauncher.core.layout.removeEmptyPages
+import io.github.ninock.pocketlauncher.core.layout.removeItem
+import io.github.ninock.pocketlauncher.core.layout.renameItem
+import io.github.ninock.pocketlauncher.core.layout.resizeFolder
+import io.github.ninock.pocketlauncher.core.layout.undoRemoval
+import io.github.ninock.pocketlauncher.core.drag.Drop
+import io.github.ninock.pocketlauncher.core.widgets.CellBounds
+import io.github.ninock.pocketlauncher.core.widgets.bringToFront as raisedAbove
+import io.github.ninock.pocketlauncher.core.widgets.newWidgetItem
+import io.github.ninock.pocketlauncher.core.widgets.overlapsAnother
+import io.github.ninock.pocketlauncher.core.widgets.resizeEdges
+import io.github.ninock.pocketlauncher.core.widgets.resizeWidget
+import io.github.ninock.pocketlauncher.core.widgets.sendToBack as loweredBelow
+import io.github.ninock.pocketlauncher.data.EditResult
+import io.github.ninock.pocketlauncher.home.drag.DragController
+import io.github.ninock.pocketlauncher.home.drag.DragHost
+import io.github.ninock.pocketlauncher.home.drag.PickUp
+import io.github.ninock.pocketlauncher.home.menu.MenuRequest
+import io.github.ninock.pocketlauncher.home.menu.AppMenu
+import io.github.ninock.pocketlauncher.home.menu.FolderMenu
+import io.github.ninock.pocketlauncher.home.menu.ShortcutMenu
+import io.github.ninock.pocketlauncher.home.widget.WidgetMenu
+import io.github.ninock.pocketlauncher.widgets.WidgetController
+import io.github.ninock.pocketlauncher.widgets.WidgetProvider
+import io.github.ninock.pocketlauncher.widgets.WidgetTarget
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
+import java.util.UUID
+
+/** Where a long-pressed or tapped item lives, as its menu and actions need it. */
+enum class ItemPlace { HOME, DOCK, FOLDER, DRAWER }
+
+/**
+ * The home window's interactions in one place: taps, long presses (menu, then drag), the menus' actions, folders,
+ * edit mode, and the accessible alternatives to dragging. It owns the [drag] controller and is its [DragHost]. Every
+ * layout change goes through [HomeViewModel.editor] (written once, refusals reported in-tree).
+ *
+ * Provided to the tree as [LocalHomeController]; composables built without one (tests, the settings preview) fall
+ * back to plain taps.
+ */
+@Stable
+class HomeController(
+    val state: HomeState,
+    private val vm: HomeViewModel,
+    private val runner: ActionRunner,
+    private val scope: CoroutineScope,
+    private val snackbar: SnackbarHostState,
+    private val resources: Resources,
+) : DragHost {
+    lateinit var drag: DragController
+        internal set
+
+    /** The home pager, set by the workspace; null before it is composed. */
+    var pager: PagerState? = null
+
+    /** Pages added with the add-page slot in this edit-mode session: kept, even while empty, until edit mode closes. */
+    private var addedPages: Set<String> by mutableStateOf(emptySet())
+
+    /**
+     * The key of the page after the last one (shown while dragging and in edit mode), and the id the page made from it
+     * gets: a drop onto it, or the add-page button, makes a page under the very key the pager already shows. Renewed
+     * once that page exists.
+     */
+    var newPageKey: String by mutableStateOf(newId())
+        private set
+
+    /** The page after the last became a real page: the next one gets a fresh key. */
+    fun renewNewPageKey() {
+        newPageKey = newId()
+    }
+
+    // DragHost.
+
+    override fun shown(): HomeModel? = vm.home.value
+
+    override suspend fun edit(undoable: Boolean, transform: (Layout, HomeGeometry) -> Layout?): EditResult =
+        vm.editor.edit(undoable = undoable, transform = transform)
+
+    override suspend fun awaitShown(layout: Layout) {
+        withTimeoutOrNull(SHOW_TIMEOUT_MS) { vm.home.first { it?.source === layout } }
+    }
+
+    override fun keepPages(): Set<String> = addedPages
+
+    override fun newPageId(): String = newPageKey
+
+    override fun currentPage(): Int = pager?.currentPage ?: 0
+
+    override fun pageCount(): Int = pager?.pageCount ?: 1
+
+    override fun showPage(index: Int) = state.goToPage(index, animate = true)
+
+    override fun uninstall(key: AppKey) {
+        if (!runner.run(Action.Uninstall(key))) vm.say(R.string.home_uninstall_failed)
+    }
+
+    override fun say(message: Int) = vm.say(message)
+
+    override fun removed(before: Layout, after: Layout) = offerUndo(R.string.home_removed, before, after)
+
+    /** The pager settled on page [pageId] (null for the page after the last). */
+    fun onPageShown(pageId: String?) {
+        if (pageId != null) vm.onPageShown(pageId)
+    }
+
+    // Taps.
+
+    /** A tap on a home, dock or folder tile: open it, unless edit mode is up (a tap on a page leaves edit mode). */
+    fun onTileTap(tile: HomeTile, icon: LayoutCoordinates?) {
+        if (state.editMode) {
+            state.exitEditMode()
+            return
+        }
+        val bounds = icon?.let(::rootBoundsOrNull)
+        when (tile.kind) {
+            ItemKind.APP -> tile.app?.let { launch(Action.LaunchApp(it, bounds?.roundToIntRect())) }
+            ItemKind.SHORTCUT -> tile.shortcut?.let { launch(Action.LaunchShortcut(it.packageName, it.shortcutId, it.userSerial, bounds?.roundToIntRect())) }
+            ItemKind.FOLDER -> if (bounds != null) state.openFolder(OpenFolder(tile.id, bounds))
+            ItemKind.WIDGET -> Unit
+        }
+    }
+
+    private fun launch(action: Action) {
+        if (!runner.run(action)) vm.say(R.string.launch_failed)
+    }
+
+    // Long presses.
+
+    /** A long press on a placed tile at [at] (root pixels): its menu opens, and moving on drags it. */
+    fun onTileLongPress(tile: HomeTile, icon: LayoutCoordinates, at: Offset, picture: @Composable () -> Unit) {
+        val item = vm.home.value?.layout?.item(tile.id) ?: return
+        val place = placeOf(item)
+        val uninstallable = tile.app?.takeIf { tile.kind == ItemKind.APP && vm.catalog.canUninstall(it) }
+        drag.longPress(PickUp(item, isNew = false, uninstall = uninstallable, icon = icon, picture = picture, menu = menuFor(tile, place, icon)), at)
+    }
+
+    /** Opens a tile's menu without arming a drag (an accessibility long click). */
+    fun showMenu(tile: HomeTile, icon: LayoutCoordinates) {
+        val item = vm.home.value?.layout?.item(tile.id) ?: return
+        menuFor(tile, placeOf(item), icon)?.let(state::openMenu)
+    }
+
+    /** A long press on a drawer app: its menu; moving on closes the drawer and drags a new item onto home. */
+    fun onDrawerLongPress(entry: AppEntry, icon: LayoutCoordinates, at: Offset, picture: @Composable () -> Unit) {
+        val item = newAppItem(entry.key)
+        val uninstallable = entry.key.takeIf { vm.catalog.canUninstall(it) }
+        val pickUp = PickUp(
+            item = item,
+            isNew = true,
+            uninstall = uninstallable,
+            icon = icon,
+            picture = picture,
+            menu = drawerMenu(entry, icon),
+            onDragStart = { state.closeDrawer() },
+        )
+        drag.longPress(pickUp, at)
+    }
+
+    fun showDrawerMenu(entry: AppEntry, icon: LayoutCoordinates) {
+        drawerMenu(entry, icon)?.let(state::openMenu)
+    }
+
+    private fun menuFor(tile: HomeTile, place: ItemPlace, icon: LayoutCoordinates): MenuRequest? {
+        val anchor = rootBoundsOrNull(icon) ?: return null
+        return when (tile.kind) {
+            ItemKind.APP -> tile.app?.let { key -> MenuRequest(anchor) { AppMenu(this@HomeController, key, tile, place, icon) } }
+            ItemKind.SHORTCUT -> MenuRequest(anchor) { ShortcutMenu(this@HomeController, tile) }
+            ItemKind.FOLDER -> MenuRequest(anchor) { FolderMenu(this@HomeController, tile) }
+            ItemKind.WIDGET -> null
+        }
+    }
+
+    private fun drawerMenu(entry: AppEntry, icon: LayoutCoordinates): MenuRequest? {
+        val anchor = rootBoundsOrNull(icon) ?: return null
+        return MenuRequest(anchor) {
+            AppMenu(this@HomeController, entry.key, tile = null, place = ItemPlace.DRAWER, icon = icon, drawerLabel = entry.label)
+        }
+    }
+
+    // What the menus do.
+
+    /** Shortcuts for [key]'s menu (binder calls: call off the main thread). */
+    fun shortcutsFor(key: AppKey): List<AppShortcut> = vm.shortcuts.forApp(key)
+
+    fun canUninstall(key: AppKey): Boolean = vm.catalog.canUninstall(key)
+
+    /** [icon] may have left the screen while the menu was open (its tile went away): then no launch animation. */
+    fun launchShortcut(shortcut: AppShortcut, icon: LayoutCoordinates?) =
+        launch(Action.LaunchShortcut(shortcut.packageName, shortcut.id, shortcut.userSerial, boundsOf(icon)))
+
+    fun openAppInfo(key: AppKey, icon: LayoutCoordinates?) {
+        if (!runner.run(Action.OpenAppInfo(key, boundsOf(icon)))) vm.say(R.string.home_app_info_failed)
+    }
+
+    fun uninstallApp(key: AppKey) = uninstall(key)
+
+    /** Places [shortcut] on the page in view (its first free cell, else a later or new page); pinned by merging. */
+    fun pinToHome(shortcut: AppShortcut) {
+        val item = LayoutItem(
+            id = UUID.randomUUID().toString(),
+            kind = ItemKind.SHORTCUT,
+            container = Container.Page(""),
+            target = ItemTarget.shortcut(shortcut.packageName, shortcut.id, shortcut.userSerial),
+            label = shortcut.label,
+        )
+        placeNew(item, R.string.home_added_to_page)
+    }
+
+    /** Adds [key]'s app to the page in view (the drawer menu's Add to home, and its accessibility action). */
+    fun addToHome(key: AppKey) = placeNew(newAppItem(key), R.string.home_added_to_page)
+
+    private fun placeNew(item: LayoutItem, done: Int) {
+        val page = currentRealPage()
+        scope.launch {
+            val result = vm.editor.edit { layout, geometry -> placeOnPage(layout, item, page, geometry.grid, ::newId) }
+            report(result) {
+                val index = it.layout.pages.indexOfFirst { p -> it.layout.itemsOnPage(p.id).any { i -> i.id == item.id } }
+                vm.say(done, index + 1)
+            }
+        }
+    }
+
+    /** Removes the item [id] from home, offering Undo (a widget keeps its id until the offer lapses). */
+    fun remove(id: String) {
+        scope.launch {
+            val result = vm.editor.edit(undoable = true) { layout, _ -> removeItem(layout, id).let { removeEmptyPages(it, addedPages) } }
+            report(result) { offerUndo(R.string.home_removed, it.before, it.layout) }
+        }
+    }
+
+    /**
+     * Hides [key]'s app from the drawer; when it came from a placed item [itemId], that item leaves home too. All or
+     * nothing: the item is taken off first, and if that can't be saved nothing is hidden; if hiding can't be saved,
+     * the item goes back. Then it offers Undo, which shows the app again and puts the item back.
+     */
+    fun hide(key: AppKey, itemId: String?) {
+        scope.launch {
+            val removal = itemId?.let { id -> vm.editor.edit { layout, _ -> removeItem(layout, id).let { removeEmptyPages(it, addedPages) } } }
+            if (removal is EditResult.Refused) {
+                // The item stays on home, so the app isn't hidden either: one honest message.
+                vm.say(R.string.home_save_failed)
+                return@launch
+            }
+            val saved = removal as? EditResult.Saved
+            if (!vm.editor.setHidden(key, true)) {
+                saved?.let { undo(it.before, it.layout) }
+                vm.say(R.string.home_save_failed)
+                return@launch
+            }
+            val choice = snackbar.showSnackbar(
+                resources.getString(R.string.home_hidden),
+                actionLabel = resources.getString(R.string.home_undo),
+                duration = SnackbarDuration.Short,
+            )
+            if (choice == SnackbarResult.ActionPerformed) {
+                if (!vm.editor.setHidden(key, false)) vm.say(R.string.home_save_failed)
+                if (saved != null) undo(saved.before, saved.layout)
+            }
+        }
+    }
+
+    /** Renames placed item [id] ([original]: what it shows without an override). */
+    fun rename(id: String, label: String, original: String?) {
+        scope.launch { report(vm.editor.edit { layout, _ -> renameItem(layout, id, label, original) }) {} }
+    }
+
+    /**
+     * Makes folder [id] small, Large · 4 or Large · 9 (its menu's size choice), through `:core`'s fit and push logic.
+     * When its page has no room for a large folder nothing changes, and the snackbar says so.
+     */
+    fun setFolderStyle(id: String, style: FolderStyle) {
+        scope.launch {
+            val result = vm.editor.edit { layout, geometry -> resizeFolder(layout, id, style, geometry.grid) }
+            if (result is EditResult.NotPossible) vm.say(R.string.folder_size_no_room) else report(result) {}
+        }
+    }
+
+    /** Sets the drawer label of [key]'s app; blank restores its own label. */
+    fun renameApp(key: AppKey, label: String) {
+        scope.launch { if (!vm.editor.setAppLabel(key, label, vm.originalLabel(key))) vm.say(R.string.home_save_failed) }
+    }
+
+    /** The label [key]'s app shows in the drawer (its override, else its own). */
+    fun drawerLabel(key: AppKey): String = vm.appLabel(key) ?: vm.originalLabel(key) ?: key.packageName
+
+    fun originalLabel(key: AppKey): String? = vm.originalLabel(key)
+
+    // Edit mode.
+
+    /** The add-page slot: a new empty page after the last, kept until edit mode closes. */
+    fun addPage() {
+        val id = newPageKey
+        scope.launch {
+            val result = vm.editor.edit { layout, _ -> addPage(layout, id) }
+            report(result) {
+                addedPages = addedPages + id
+                state.goToPage(it.layout.pages.lastIndex, animate = true)
+            }
+        }
+    }
+
+    /** Edit mode closed: pages left empty go (never the last). */
+    fun onEditModeClosed() {
+        addedPages = emptySet()
+        scope.launch {
+            val result = vm.editor.edit { layout, _ -> removeEmptyPages(layout) }
+            if (result is EditResult.Refused) vm.say(R.string.home_save_failed)
+        }
+    }
+
+    // Widgets.
+
+    /** The home window's widgets: the add flow, Reconfigure, and the shared host with its views. */
+    val widgets: WidgetController get() = vm.widgets
+
+    /** A launchable activity of [packageName] in profile [userSerial], for its icon; null when it has none. */
+    fun appKeyFor(packageName: String, userSerial: Long): AppKey? =
+        vm.catalog.state.value.apps.firstOrNull { it.key.packageName == packageName && it.key.userSerial == userSerial }?.key
+
+    /**
+     * A long press on the placed widget [tile] at [at] (root pixels), whose view sits at [view] (spec §5.1): its menu
+     * opens and, when it can be resized, its resize handles show with it; moving on drags it instead (pushing others
+     * aside, the menu and the handles giving way); [picture] is a snapshot of the widget. The menu is on top, so Back
+     * closes it first and then the handles; a tap outside closes both; dragging a handle closes the menu.
+     */
+    fun onWidgetLongPress(tile: HomeTile, view: LayoutCoordinates, at: Offset, picture: @Composable () -> Unit) {
+        val item = vm.home.value?.layout?.item(tile.id) ?: return
+        val pageId = (item.container as? Container.Page)?.pageId
+        val handles = pageId != null && hasResizeHandles(tile)
+        val menu = widgetMenu(tile, view, clearOfHandles = handles, onOutsideTap = if (handles) state::stopResize else null)
+        val pickUp = PickUp(item, isNew = false, uninstall = null, icon = view, picture = picture, menu = menu, onDragStart = state::stopResize)
+        drag.longPress(pickUp, at)
+        if (handles && menu != null && state.menu === menu) {
+            state.startResize(WidgetResize(tile.id, pageId))
+            // The menu goes back on top of the handles' layer.
+            state.openMenu(menu)
+        }
+    }
+
+    /** True when [tile]'s widget can be resized here: its provider (loaded already: the tile shows it) allows it. */
+    private fun hasResizeHandles(tile: HomeTile): Boolean {
+        val id = tile.widget?.widgetId ?: return false
+        val info = widgets.host.cachedInfo(id) ?: return false
+        val limits = widgets.spansFor(widgets.host.sizeSpecOf(info))
+        return resizeEdges(tile.span, limits.minSpan, limits.maxSpan).isNotEmpty()
+    }
+
+    /** Opens a widget's menu without arming a drag (an accessibility action). */
+    fun showWidgetMenu(tile: HomeTile, view: LayoutCoordinates) {
+        widgetMenu(tile, view)?.let(state::openMenu)
+    }
+
+    /**
+     * [tile]'s menu, anchored to its widget; with [clearOfHandles], far enough from the widget's edges that the resize
+     * handles on them and the menu never cover each other.
+     */
+    private fun widgetMenu(
+        tile: HomeTile,
+        view: LayoutCoordinates,
+        clearOfHandles: Boolean = false,
+        onOutsideTap: (() -> Unit)? = null,
+    ): MenuRequest? {
+        val bounds = rootBoundsOrNull(view) ?: return null
+        val anchor = if (clearOfHandles) bounds.inflate(HANDLE_CLEARANCE_DP * resources.displayMetrics.density) else bounds
+        return MenuRequest(anchor, onOutsideTap = onOutsideTap) { WidgetMenu(this@HomeController, tile) }
+    }
+
+    /** True when the item [id] overlaps another on its page: its menu then offers Bring to front and Send to back. */
+    fun overlaps(id: String): Boolean = vm.home.value?.layout?.let { overlapsAnother(it, id) } ?: false
+
+    /** The widget's menu's Resize: its handles show (or stay, after a long press), over home. */
+    fun startResize(tile: HomeTile) {
+        val pageId = (vm.home.value?.layout?.item(tile.id)?.container as? Container.Page)?.pageId ?: return
+        state.startResize(WidgetResize(tile.id, pageId))
+    }
+
+    /**
+     * Writes a widget's new bounds (a resize handle let go); the widget then reports its new size to its provider. A
+     * refusal is told in the snackbar; [onResult] gets the outcome, so the frame can spring back when it wasn't saved.
+     */
+    fun resizeTo(id: String, bounds: CellBounds, onResult: (EditResult) -> Unit = {}) {
+        scope.launch {
+            val result = vm.editor.edit { layout, geometry -> resizeWidget(layout, id, bounds, geometry.grid) }
+            report(result) {}
+            onResult(result)
+        }
+    }
+
+    fun bringToFront(id: String) {
+        scope.launch { report(vm.editor.edit { layout, _ -> raisedAbove(layout, id) }) {} }
+    }
+
+    fun sendToBack(id: String) {
+        scope.launch { report(vm.editor.edit { layout, _ -> loweredBelow(layout, id) }) {} }
+    }
+
+    /** A tap on a widget in the picker: added to the picker's target (home: the page in view's first fitting spot). */
+    fun addWidget(provider: WidgetProvider) {
+        val target = when (val t = state.pickerTarget) {
+            PickerTarget.Home -> WidgetTarget.HomePage(currentRealPage())
+            is PickerTarget.PanelCard -> WidgetTarget.PanelCard(t.position)
+        }
+        state.closeWidgetPicker()
+        vm.widgets.add(provider, target)
+    }
+
+    /**
+     * A long press on a widget in the picker (adding to home): moving on closes the picker and drags the widget, at
+     * its size on home, to place it exactly; the drop runs the add flow there.
+     */
+    fun onPickerLongPress(provider: WidgetProvider, preview: LayoutCoordinates, at: Offset, picture: @Composable () -> Unit) {
+        if (state.pickerTarget != PickerTarget.Home) return
+        val spans = vm.widgets.spansFor(provider.size)
+        val item = newWidgetItem(newId(), 0, provider.choice.provider, provider.choice.userSerial, spans.span, spans.minSpan)
+        val size = cellSizePx()?.let { Size(it.width * spans.span.w, it.height * spans.span.h) }
+        val pickUp = PickUp(
+            item = item,
+            isNew = true,
+            uninstall = null,
+            icon = preview,
+            picture = picture,
+            menu = null,
+            onDragStart = { state.closeWidgetPicker() },
+            size = size,
+            place = { drop, newPageId -> placeDropped(provider, drop, newPageId) },
+        )
+        drag.longPress(pickUp, at)
+    }
+
+    private fun placeDropped(provider: WidgetProvider, drop: Drop, newPageId: String) {
+        val target = when (drop) {
+            is Drop.OnPage -> WidgetTarget.HomeCell(drop.pageId, drop.cell.x, drop.cell.y)
+            is Drop.OnNewPage -> WidgetTarget.HomeNewPage(newPageId, drop.cell.x, drop.cell.y)
+            else -> return
+        }
+        vm.widgets.add(provider, target)
+    }
+
+    /** One cell of the page in view, as drawn now (root pixels). */
+    private fun cellSizePx(): Size? {
+        val model = vm.home.value ?: return null
+        val page = model.pages.getOrNull(currentRealPage()) ?: return null
+        val bounds = drag.targetBounds("page:${page.id}") ?: return null
+        val grid = model.geometry.grid
+        return Size(bounds.width / grid.columns, bounds.height / grid.rows)
+    }
+
+    // Accessibility: a simple alternative to dragging.
+
+    /** The custom accessibility actions of a placed tile: moves, Remove, App info and Hide. */
+    fun tileActions(tile: HomeTile, icon: () -> LayoutCoordinates?): List<CustomAccessibilityAction> {
+        val model = vm.home.value ?: return emptyList()
+        val item = model.layout.item(tile.id) ?: return emptyList()
+        val actions = ArrayList<CustomAccessibilityAction>()
+        val pageIndex = (item.container as? Container.Page)?.let { model.layout.pageIndex(it.pageId) }
+        if (item.container !is Container.Folder) {
+            if (pageIndex != null && pageIndex > 0) actions += action(R.string.a11y_move_previous_page) { move(tile.id, pageIndex - 1) }
+            if (pageIndex != null) actions += action(R.string.a11y_move_next_page) { move(tile.id, pageIndex + 1) }
+            if (item.container == Container.Dock) {
+                actions += action(R.string.a11y_move_to_page) { move(tile.id, currentRealPage()) }
+            } else if (item.kind != ItemKind.WIDGET && !item.folderStyle.isLarge) {
+                actions += action(R.string.a11y_move_to_dock) { moveToDock(tile.id) }
+            }
+        } else {
+            actions += action(R.string.a11y_move_out_of_folder) { move(tile.id, currentRealPage()) }
+        }
+        actions += action(if (tile.kind == ItemKind.FOLDER) R.string.menu_remove_folder else R.string.menu_remove) { remove(tile.id) }
+        tile.app?.let { key ->
+            actions += action(R.string.menu_app_info) { openAppInfo(key, icon()) }
+            actions += action(R.string.menu_hide) { hide(key, tile.id) }
+        }
+        return actions
+    }
+
+    /** The custom accessibility actions of a drawer app: Add to home (instead of dragging), App info and Hide. */
+    fun drawerActions(entry: AppEntry, icon: () -> LayoutCoordinates?): List<CustomAccessibilityAction> = listOf(
+        action(R.string.menu_add_to_home) { addToHome(entry.key) },
+        action(R.string.menu_app_info) { openAppInfo(entry.key, icon()) },
+        action(R.string.menu_hide) { hide(entry.key, null) },
+    )
+
+    private fun move(id: String, pageIndex: Int) {
+        scope.launch {
+            val result = vm.editor.edit { layout, geometry -> moveToPage(layout, id, pageIndex, geometry.grid, ::newId) }
+            report(result) {
+                val page = it.layout.pages.indexOfFirst { p -> it.layout.itemsOnPage(p.id).any { i -> i.id == id } }
+                vm.say(R.string.a11y_moved_to_page, page + 1)
+                state.goToPage(page, animate = true)
+            }
+        }
+    }
+
+    private fun moveToDock(id: String) {
+        scope.launch {
+            val result = vm.editor.edit { layout, geometry -> moveToDock(layout, id, geometry.dock) }
+            if (result is EditResult.NotPossible) vm.say(R.string.a11y_dock_full) else report(result) { vm.say(R.string.a11y_moved_to_dock) }
+        }
+    }
+
+    private fun action(label: Int, run: () -> Unit) = CustomAccessibilityAction(resources.getString(label)) {
+        run()
+        true
+    }
+
+    // Helpers.
+
+    private suspend fun report(result: EditResult, onSaved: (EditResult.Saved) -> Unit) {
+        when (result) {
+            is EditResult.Saved -> onSaved(result)
+            is EditResult.Refused -> vm.say(R.string.home_save_failed)
+            is EditResult.NotPossible -> vm.say(R.string.home_no_room)
+            is EditResult.Unchanged -> Unit
+        }
+    }
+
+    /**
+     * Offers Undo for the removal from [before] to [after]. Widgets it removed keep their ids until the offer is
+     * decided; then the ids of those that didn't come back are freed.
+     */
+    private fun offerUndo(message: Int, before: Layout, after: Layout) =
+        offerUndo(message, undo = { undo(before, after) }, decided = { vm.editor.releaseWidgets(before, after) })
+
+    /**
+     * Shows [message] with Undo in home's snackbar: [undo] runs when it is tapped, and [decided] runs once the offer is
+     * over either way (tapped, lapsed or dismissed, even if the window goes meanwhile), which is where a removal frees
+     * the widget ids it held. Home's removals and the panel's cards share it.
+     */
+    fun offerUndo(message: Int, undo: suspend () -> Unit, decided: suspend () -> Unit) {
+        scope.launch {
+            try {
+                val choice = snackbar.showSnackbar(resources.getString(message), actionLabel = resources.getString(R.string.home_undo), duration = SnackbarDuration.Short)
+                if (choice == SnackbarResult.ActionPerformed) undo()
+            } finally {
+                withContext(NonCancellable) { decided() }
+            }
+        }
+    }
+
+    private suspend fun undo(before: Layout, after: Layout) {
+        val result = vm.editor.edit { current, geometry -> undoRemoval(before, after, current, geometry.grid, geometry.dock, ::newId) }
+        if (result is EditResult.Refused) vm.say(R.string.home_save_failed)
+    }
+
+    /** The real page in view (not the trailing new page). */
+    private fun currentRealPage(): Int {
+        val pages = vm.home.value?.pages?.size ?: 1
+        return currentPage().coerceIn(0, (pages - 1).coerceAtLeast(0))
+    }
+
+    private fun placeOf(item: LayoutItem): ItemPlace = when (item.container) {
+        is Container.Page -> ItemPlace.HOME
+        Container.Dock -> ItemPlace.DOCK
+        is Container.Folder -> ItemPlace.FOLDER
+    }
+
+    private fun newAppItem(key: AppKey) = LayoutItem(
+        id = UUID.randomUUID().toString(),
+        kind = ItemKind.APP,
+        container = Container.Page(""),
+        target = ItemTarget.app(key),
+    )
+
+    private fun newId(): String = UUID.randomUUID().toString()
+
+    /** [coordinates]' bounds in root pixels, or null once they have left the screen (asking then would throw). */
+    private fun rootBoundsOrNull(coordinates: LayoutCoordinates): Rect? =
+        coordinates.takeIf { it.isAttached }?.let { it.findRootCoordinates().localBoundingBoxOf(it, clipBounds = false) }
+
+    /** Bounds of [coordinates] in root pixels, rounded, for an action's launch animation; null when detached. */
+    fun boundsOf(coordinates: LayoutCoordinates?): IntRect? = coordinates?.let(::rootBoundsOrNull)?.roundToIntRect()
+
+    private companion object {
+        const val SHOW_TIMEOUT_MS = 700L
+
+        /** Half a resize handle's touch target: the menu keeps this far from a resizable widget's edges. */
+        const val HANDLE_CLEARANCE_DP = 24f
+    }
+}
+
+/** The home window's [HomeController]; null outside home (tests that build parts alone, the settings preview). */
+val LocalHomeController = staticCompositionLocalOf<HomeController?> { null }

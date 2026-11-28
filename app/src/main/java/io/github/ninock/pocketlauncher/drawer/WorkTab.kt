@@ -18,11 +18,17 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import io.github.ninock.pocketlauncher.R
+import io.github.ninock.pocketlauncher.apps.WorkToggleResult
 import io.github.ninock.pocketlauncher.core.drawer.DrawerModel
 import io.github.ninock.pocketlauncher.home.HomeViewModel
 
-/** The work-profile apps: greyed with a resume card while paused, otherwise with a pause button at the end. */
+/**
+ * The work-profile apps: greyed with a resume card while paused, otherwise with a pause button at the end.
+ * [onWorkToggled] receives every pause/resume outcome, so the drawer can explain a refusal.
+ */
 @Composable
 fun WorkTab(
     model: DrawerModel,
@@ -30,12 +36,12 @@ fun WorkTab(
     gridState: LazyGridState,
     vm: HomeViewModel,
     onLaunchFailed: () -> Unit,
-    onWorkToggleFailed: () -> Unit,
+    onWorkToggled: (WorkToggleResult) -> Unit,
     nestedScroll: NestedScrollConnection,
     modifier: Modifier = Modifier,
 ) {
     val paused = model.workPaused
-    val toggle: (Boolean) -> Unit = { target -> if (!vm.setWorkPaused(target)) onWorkToggleFailed() }
+    val toggle: (Boolean) -> Unit = { target -> onWorkToggled(vm.setWorkPaused(target)) }
     val currentToggle by rememberUpdatedState(toggle)
     val headers = remember(paused, vm) {
         GridHeaders(card = if (paused) ({ PausedCard(onResume = { currentToggle(false) }) }) else null)
@@ -52,6 +58,8 @@ fun WorkTab(
         headers = headers,
         greyAll = paused,
         footer = if (paused) null else ({ PauseButton(onPause = { toggle(true) }) }),
+        // Every app here is a work app: no badge needed.
+        workBadges = false,
     )
 }
 
@@ -68,8 +76,12 @@ private fun PausedCard(onResume: () -> Unit) {
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            Text("Work apps are paused", style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
-            Button(onClick = onResume) { Text("Resume") }
+            Text(
+                stringResource(R.string.work_paused_title),
+                style = MaterialTheme.typography.titleSmall,
+                modifier = Modifier.weight(1f),
+            )
+            Button(onClick = onResume) { Text(stringResource(R.string.work_resume)) }
         }
     }
 }
@@ -77,6 +89,6 @@ private fun PausedCard(onResume: () -> Unit) {
 @Composable
 private fun PauseButton(onPause: () -> Unit) {
     Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
-        TextButton(onClick = onPause) { Text("Pause work apps") }
+        TextButton(onClick = onPause) { Text(stringResource(R.string.work_pause)) }
     }
 }

@@ -1,6 +1,10 @@
 package io.github.ninock.pocketlauncher.ui.theme
 
+import android.content.Context
 import android.os.Build
+import androidx.activity.ComponentActivity
+import androidx.activity.SystemBarStyle
+import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.MaterialExpressiveTheme
@@ -11,11 +15,19 @@ import androidx.compose.material3.dynamicDarkColorScheme
 import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toArgb
+import androidx.core.graphics.drawable.toDrawable
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
+import io.github.ninock.pocketlauncher.PocketLauncherApp
+import io.github.ninock.pocketlauncher.prefs.Prefs
+import io.github.ninock.pocketlauncher.prefs.ThemeMode
 
 // Cool blue-violet brand seed (#4F5BD5), used when dynamic colour is unavailable (API < 31).
 private val LightColors = lightColorScheme(
@@ -133,22 +145,75 @@ private val PocketTypography = Typography(
     labelSmallEmphasized = base.labelSmall.copy(fontWeight = FontWeight.Bold),
 )
 
+/**
+ * The app's Material 3 Expressive theme. [dynamicColor] takes the colours from the wallpaper on API 31+; otherwise,
+ * and below API 31, the brand scheme is used. Changing either parameter recomposes; nothing is recreated.
+ */
 @Composable
 fun PocketLauncherTheme(
     darkTheme: Boolean = isSystemInDarkTheme(),
+    dynamicColor: Boolean = true,
     content: @Composable () -> Unit,
 ) {
     val context = LocalContext.current
-    val colors: ColorScheme = when {
-        Build.VERSION.SDK_INT >= Build.VERSION_CODES.S ->
-            if (darkTheme) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
-        darkTheme -> DarkColors
-        else -> LightColors
-    }
+    val colors: ColorScheme = colorSchemeFor(context, darkTheme, dynamicColor)
     MaterialExpressiveTheme(
         colorScheme = colors,
         motionScheme = MotionScheme.expressive(),
         typography = PocketTypography,
         content = content,
     )
+}
+
+/**
+ * The colour scheme [PocketLauncherTheme] uses: the wallpaper's (API 31+, with [dynamicColor]) or the brand's, light or
+ * [dark]. Not composable, so the icon cache can bake the same colours into icons off the main thread.
+ */
+fun colorSchemeFor(context: Context, dark: Boolean, dynamicColor: Boolean): ColorScheme = when {
+    dynamicColor && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S ->
+        if (dark) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
+    dark -> DarkColors
+    else -> LightColors
+}
+
+/** The user's theme settings as stored ([Prefs.ThemeMode], [Prefs.DynamicColor]). */
+@Immutable
+data class ThemeSettings(
+    val mode: ThemeMode = Prefs.ThemeMode.default,
+    val dynamicColor: Boolean = Prefs.DynamicColor.default,
+)
+
+/** [ThemeSettings] resolved against the system's dark setting: what [PocketLauncherTheme] should show. */
+@Immutable
+data class ResolvedTheme(val dark: Boolean, val dynamicColor: Boolean)
+
+/**
+ * The theme the user chose in Settings, followed live (from [io.github.ninock.pocketlauncher.AppGraph.theme]). Until
+ * the settings have loaded it is the default: follow the system, wallpaper colours on.
+ */
+@Composable
+fun rememberUserTheme(): ResolvedTheme {
+    val graph = (LocalContext.current.applicationContext as PocketLauncherApp).graph
+    val stored by graph.theme.collectAsState()
+    val settings = stored ?: ThemeSettings()
+    val systemDark = isSystemInDarkTheme()
+    return ResolvedTheme(dark = settings.mode.isDark(systemDark), dynamicColor = settings.dynamicColor)
+}
+
+/**
+ * The window's own background in the theme's [ColorScheme.surfaceContainer] (the settings screens' surface), light or
+ * [dark] as the user's theme is, not the system's night mode, which the user may have overridden: what shows before
+ * Compose draws the first frame, and behind it. Safe to call again on every change.
+ */
+fun ComponentActivity.applyWindowBackground(dark: Boolean, dynamicColor: Boolean) {
+    window.setBackgroundDrawable(colorSchemeFor(this, dark, dynamicColor).surfaceContainer.toArgb().toDrawable())
+}
+
+/**
+ * Edge to edge with transparent bars whose icons suit [dark] (not the system's night mode, which the user may have
+ * overridden). On 3-button navigation the system still draws its contrast scrim. Safe to call again on every change.
+ */
+fun ComponentActivity.applySystemBars(dark: Boolean) {
+    val style = SystemBarStyle.auto(android.graphics.Color.TRANSPARENT, android.graphics.Color.TRANSPARENT) { dark }
+    enableEdgeToEdge(statusBarStyle = style, navigationBarStyle = style)
 }

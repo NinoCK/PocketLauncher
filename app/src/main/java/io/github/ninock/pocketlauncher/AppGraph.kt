@@ -5,35 +5,166 @@ import android.content.Intent
 import android.util.Log
 import androidx.datastore.preferences.preferencesDataStore
 import io.github.ninock.pocketlauncher.apps.AppCatalog
+import io.github.ninock.pocketlauncher.apps.PackageRemoval
+import io.github.ninock.pocketlauncher.apps.Shortcuts
+import io.github.ninock.pocketlauncher.core.layout.PackageUser
+import io.github.ninock.pocketlauncher.core.layout.unlistedPackages
+import io.github.ninock.pocketlauncher.core.widgets.CellSize
+import io.github.ninock.pocketlauncher.core.widgets.cellSizeOf
+import io.github.ninock.pocketlauncher.data.EditResult
+import io.github.ninock.pocketlauncher.data.FirstRunLayout
+import io.github.ninock.pocketlauncher.data.LayoutRepository
+import io.github.ninock.pocketlauncher.data.LayoutSnapshots
+import io.github.ninock.pocketlauncher.data.RoomLayoutStore
+import io.github.ninock.pocketlauncher.home.GridArea
+import io.github.ninock.pocketlauncher.home.HomeEditor
+import io.github.ninock.pocketlauncher.home.PageSidePadding
 import io.github.ninock.pocketlauncher.icons.IconCache
+import io.github.ninock.pocketlauncher.icons.IconSettings
+import io.github.ninock.pocketlauncher.onboarding.OnboardingStepStore
+import io.github.ninock.pocketlauncher.prefs.Prefs
+import io.github.ninock.pocketlauncher.prefs.SettingsMigrations
 import io.github.ninock.pocketlauncher.prefs.SettingsStore
+import io.github.ninock.pocketlauncher.search.PocketSearch
+import io.github.ninock.pocketlauncher.system.SystemActions
+import io.github.ninock.pocketlauncher.ui.theme.ThemeSettings
 import io.github.ninock.pocketlauncher.usage.LaunchLog
 import io.github.ninock.pocketlauncher.usage.RecentsRepository
 import io.github.ninock.pocketlauncher.usage.SystemUsage
+import io.github.ninock.pocketlauncher.widgets.WidgetHost
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.io.File
+import java.util.concurrent.atomic.AtomicBoolean
 
-private val Application.settingsDataStore by preferencesDataStore("settings")
+private val Application.settingsDataStore by preferencesDataStore("settings", produceMigrations = { SettingsMigrations.all })
 private val Application.usageDataStore by preferencesDataStore("usage")
 
 /** Hand-wired singletons shared by the launcher UI. */
 class AppGraph(val app: Application) {
     val scope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
-    val catalog: AppCatalog by lazy { AppCatalog(app, scope) }
-    val icons: IconCache by lazy {
-        IconCache(app, catalog).also { cache ->
+    val catalog: AppCatalog by lazy {
+        AppCatalog(app, scope).also { catalog ->
+            // An item goes only when its app is confirmed uninstalled for that profile (spec §6.4). While the layout
+            // is read-only, removals are queued and applied once it is writable.
+            scope.launch {
+                catalog.packageRemovals.collect { removal -> removeUninstalled(removal.packageName, removal.userSerial) }
+            }
+            scope.launch { reconcileUninstalled(catalog) }
+        }
+    }
+    private val iconsHolder = lazy {
+        // The shape and themed icons, and the theme their colours come from (spec §5.6).
+        val iconSettings = combine(settings.flow(Prefs.IconShape), settings.flow(Prefs.ThemedIcons), theme.filterNotNull(), ::IconSettings)
+        IconCache(app, catalog, scope, iconSettings).also { cache ->
             scope.launch { catalog.packageChanges.collect { cache.evict(it) } }
         }
     }
+    val icons: IconCache by iconsHolder
     val settings: SettingsStore by lazy { SettingsStore(app.settingsDataStore) }
+
+    /** The first-run flow's step, the one place home's layer and the setup screen both read and write. */
+    val onboarding: OnboardingStepStore by lazy { OnboardingStepStore(settings, scope) }
+
+    /**
+     * The configuration changed (density, night mode, the language, the wallpaper's colours): icons are rendered again
+     * when their style changes. The language's app labels are rescanned by the catalog itself.
+     */
+    fun onConfigurationChanged() {
+        if (iconsHolder.isInitialized()) icons.refreshStyle()
+    }
+
+    /** The theme settings, shared by every window and followed live; null until they have loaded. */
+    val theme: StateFlow<ThemeSettings?> by lazy {
+        combine(settings.flow(Prefs.ThemeMode), settings.flow(Prefs.DynamicColor), ::ThemeSettings)
+            .stateIn(scope, SharingStarted.Eagerly, null)
+    }
+
+    /**
+     * The space home last measured for its grid, kept so the settings screen's preview resolves Auto columns and rows
+     * exactly as home does. Null until home has measured itself in this process.
+     */
+    val homeArea = MutableStateFlow<GridArea?>(null)
     val launchLog: LaunchLog by lazy { LaunchLog(app.usageDataStore) }
     val systemUsage: SystemUsage by lazy { SystemUsage(app) }
     val recents: RecentsRepository by lazy {
         RecentsRepository(catalog, launchLog, systemUsage, settings, scope) {
-            setOf(app.packageName) + packagesResolving("com.fastsearch.action.SEARCH")
+            setOf(app.packageName) + packagesResolving(PocketSearch.ACTION_SEARCH)
         }
+    }
+
+    /** The home layout and its single writer. */
+    val layout: LayoutRepository by lazy {
+        LayoutRepository(RoomLayoutStore(app), LayoutSnapshots({ File(app.filesDir, "layout-snapshots") }), scope)
+    }
+
+    /** The notification shade and the screen lock, for home's gestures (spec §5.5). */
+    val system: SystemActions by lazy { SystemActions(app) }
+
+    /** App shortcuts: the long-press menu's list, and the launcher's pinned shortcuts. */
+    val shortcuts: Shortcuts by lazy { Shortcuts(app) }
+
+    /** Every change home makes to the layout, hidden apps and labels (pins and widget ids kept in step). */
+    val editor: HomeEditor by lazy { HomeEditor(layout, shortcuts, settings, widgets = widgets) }
+
+    /** The one widget host, its views and the widgets' system calls, shared by home and the panel (spec §6.6). */
+    val widgets: WidgetHost by lazy { WidgetHost(app, catalog, scope, ::homeCellSize) { layout.geometry.value?.grid } }
+
+    /** The size of one home cell now, in dp, from home's measured grid area; null until home has measured itself. */
+    fun homeCellSize(): CellSize? {
+        val area = homeArea.value ?: return null
+        val grid = layout.geometry.value?.grid ?: return null
+        return cellSizeOf(area.widthDp, area.heightDp, PageSidePadding.value, grid)
+    }
+
+    /**
+     * The id of the home page showing now (settled), kept so a pin request lands on it. Null until home has shown a
+     * page in this process.
+     */
+    val currentPageId = MutableStateFlow<String?>(null)
+
+    /** Builds the first-run layout; also what a "reset home layout" rebuilds. */
+    val firstRun: FirstRunLayout by lazy { FirstRunLayout(app, catalog, layout) }
+
+    private val seeding = AtomicBoolean(false)
+
+    /** Stores the first-run layout once the home grid is known, if the layout is empty. Safe to call repeatedly. */
+    fun seedLayoutIfEmpty() {
+        if (seeding.compareAndSet(false, true)) scope.launch { firstRun.seedIfEmpty() }
+    }
+
+    /**
+     * Startup reconciliation (spec §6.4): uninstalls missed while the process was dead. Once the catalog has loaded,
+     * each placed item whose package the scan didn't list is checked for its own profile (running and unlocked
+     * profiles only); only a confirmed uninstall removes it. Archived, suspended and paused apps stay, greyed.
+     */
+    private suspend fun reconcileUninstalled(catalog: AppCatalog) {
+        val apps = catalog.state.first { it.loaded }.apps
+        val stored = layout.awaitLoaded()
+        val listed = apps.mapTo(HashSet()) { PackageUser(it.key.packageName, it.key.userSerial) }
+        val candidates = unlistedPackages(stored, listed).map { PackageRemoval(it.packageName, it.userSerial) }
+        if (candidates.isEmpty()) return
+        val gone = withContext(Dispatchers.IO) { catalog.confirmUninstalled(candidates) }
+        for (removal in gone) {
+            Log.i("AppGraph", "Removing items of ${removal.packageName}, uninstalled while the launcher was not running")
+            removeUninstalled(removal.packageName, removal.userSerial)
+        }
+    }
+
+    /** Removes an uninstalled package's items (a system edit), and frees the ids of its widgets that went with them. */
+    private suspend fun removeUninstalled(packageName: String, userSerial: Long) {
+        val result = layout.removeUninstalled(packageName, userSerial)
+        if (result is EditResult.Saved) editor.releaseWidgets(result.before, result.layout)
     }
 
     /** Packages with an activity for [action]; empty if the query fails, so callers keep at least the own package. */

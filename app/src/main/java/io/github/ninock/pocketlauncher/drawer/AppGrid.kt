@@ -1,11 +1,11 @@
 package io.github.ninock.pocketlauncher.drawer
 
-import android.app.ActivityOptions
 import android.content.ActivityNotFoundException
-import android.graphics.Rect
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.indication
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -22,6 +22,7 @@ import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ripple
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -36,19 +37,38 @@ import androidx.compose.ui.graphics.ColorMatrix
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.layout.LayoutCoordinates
-import androidx.compose.ui.layout.boundsInWindow
-import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.customActions
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.onLongClick
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.roundToIntRect
+import io.github.ninock.pocketlauncher.R
+import io.github.ninock.pocketlauncher.actions.Action
+import io.github.ninock.pocketlauncher.actions.LocalActionRunner
 import io.github.ninock.pocketlauncher.core.apps.AppEntry
 import io.github.ninock.pocketlauncher.core.apps.AppKey
 import io.github.ninock.pocketlauncher.core.drawer.Section
+import io.github.ninock.pocketlauncher.home.AppIcon
+import io.github.ninock.pocketlauncher.home.FadingLabel
+import io.github.ninock.pocketlauncher.home.LabelGap
+import io.github.ninock.pocketlauncher.home.appLabelStyle
 import io.github.ninock.pocketlauncher.home.HomeViewModel
+import io.github.ninock.pocketlauncher.home.LocalHomeController
+import io.github.ninock.pocketlauncher.home.drag.itemGestures
 import io.github.ninock.pocketlauncher.icons.rememberAppIcon
+import io.github.ninock.pocketlauncher.icons.rememberWorkBadge
+import io.github.ninock.pocketlauncher.core.apps.ProfileKind
+import io.github.ninock.pocketlauncher.home.workBadge
 
 const val DRAWER_GRID_TAG = "drawer_grid"
 const val APP_TILE_TAG_PREFIX = "app:"
@@ -82,8 +102,9 @@ fun AppGrid(
     headers: GridHeaders = GridHeaders(),
     greyAll: Boolean = false,
     footer: (@Composable () -> Unit)? = null,
+    workBadges: Boolean = true,
 ) {
-    val launch = rememberTileLauncher(vm, onLaunchFailed)
+    val launch = rememberTileLauncher(onLaunchFailed)
     val context = LocalContext.current
     Box(modifier) {
     LazyVerticalGrid(
@@ -102,6 +123,7 @@ fun AppGrid(
                             greyed = greyAll,
                             tagPrefix = RECENT_TILE_TAG_PREFIX,
                             onLaunch = launch,
+                            badge = workBadges,
                             modifier = Modifier.weight(1f),
                         )
                     }
@@ -129,7 +151,7 @@ fun AppGrid(
             item(key = "card", span = { GridItemSpan(maxLineSpan) }) { card() }
         }
         items(apps, key = { it.key.flatten() }) { entry ->
-            AppTile(entry = entry, greyed = greyAll, tagPrefix = APP_TILE_TAG_PREFIX, onLaunch = launch)
+            AppTile(entry = entry, greyed = greyAll, tagPrefix = APP_TILE_TAG_PREFIX, onLaunch = launch, badge = workBadges)
         }
         footer?.let { f ->
             item(key = "footer", span = { GridItemSpan(maxLineSpan) }) { f() }
@@ -149,73 +171,106 @@ private fun UsageHint(onOpen: () -> Unit, onDismiss: () -> Unit) {
     ) {
         Row(Modifier.clickable(onClick = onOpen).padding(start = 16.dp), verticalAlignment = Alignment.CenterVertically) {
             Text(
-                "Show apps opened from anywhere",
+                stringResource(R.string.usage_hint),
                 style = MaterialTheme.typography.bodyMedium,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f),
             )
-            TextButton(onClick = onDismiss) { Text("Hide") }
+            TextButton(onClick = onDismiss) { Text(stringResource(R.string.usage_hint_hide)) }
         }
     }
 }
 
-/** Returns a click handler that launches with a scale-up from the tile and reports a refusal. */
+/**
+ * Returns a click handler that launches through the window's [LocalActionRunner], scaling up from the tile, and
+ * reports a refusal. Bounds are root-relative, as the runner expects.
+ */
 @Composable
-private fun rememberTileLauncher(vm: HomeViewModel, onLaunchFailed: () -> Unit): (AppKey, LayoutCoordinates) -> Unit {
-    val view = LocalView.current
+private fun rememberTileLauncher(onLaunchFailed: () -> Unit): (AppKey, LayoutCoordinates) -> Unit {
+    val runner = LocalActionRunner.current
     return { key, coordinates ->
-        val inWindow = coordinates.boundsInWindow()
-        val origin = IntArray(2).also { view.getLocationOnScreen(it) }
-        val left = inWindow.left.toInt()
-        val top = inWindow.top.toInt()
-        val width = inWindow.width.toInt()
-        val height = inWindow.height.toInt()
-        val screenBounds = Rect(origin[0] + left, origin[1] + top, origin[0] + left + width, origin[1] + top + height)
-        val options = ActivityOptions.makeScaleUpAnimation(view, left, top, width, height).toBundle()
-        if (!vm.launch(key, screenBounds, options)) onLaunchFailed()
+        val bounds = coordinates.takeIf { it.isAttached }?.boundsInRoot()?.roundToIntRect()
+        if (!runner.run(Action.LaunchApp(key, bounds))) onLaunchFailed()
     }
 }
 
+/**
+ * One drawer app. A tap launches it. Inside the home window (a [LocalHomeController] is provided) a long press opens
+ * its menu, and moving on closes the drawer and drags the app onto home; its accessibility actions offer Add to home
+ * (instead of the drag), App info and Hide.
+ */
 @Composable
 private fun AppTile(
     entry: AppEntry,
     greyed: Boolean,
     tagPrefix: String,
     onLaunch: (AppKey, LayoutCoordinates) -> Unit,
+    badge: Boolean,
     modifier: Modifier = Modifier,
 ) {
     val icon = rememberAppIcon(entry.key)
-    val grey = greyed || entry.suspended
+    // A work app outside the Work tab (in the All tab's recents) carries the work badge.
+    val workBadge = if (badge && entry.profile == ProfileKind.WORK) rememberWorkBadge(entry.key.userSerial) else null
+    val grey = greyed || entry.suspended || entry.archived
     val coordinates = remember { arrayOfNulls<LayoutCoordinates>(1) }
+    val iconCoordinates = remember { arrayOfNulls<LayoutCoordinates>(1) }
+    val controller = LocalHomeController.current
+    val description = if (grey) stringResource(R.string.a11y_unavailable, entry.label) else entry.label
+    val openLabel = stringResource(R.string.a11y_open)
+    val menuLabel = stringResource(R.string.a11y_show_menu)
+    val interactions = if (controller != null) {
+        val picture: @Composable () -> Unit = { AppIcon(entry.key, grey, Modifier.fillMaxSize(), work = entry.profile == ProfileKind.WORK) }
+        val interaction = remember { MutableInteractionSource() }
+        Modifier
+            .indication(interaction, ripple())
+            .itemGestures(
+                interactionSource = interaction,
+                onTap = { coordinates[0]?.let { onLaunch(entry.key, it) } },
+                onLongPress = { at -> iconCoordinates[0]?.let { controller.onDrawerLongPress(entry, it, at, picture) } },
+            )
+            .semantics(mergeDescendants = true) {
+                contentDescription = description
+                role = Role.Button
+                onClick(label = openLabel) {
+                    coordinates[0]?.let { onLaunch(entry.key, it) }
+                    true
+                }
+                onLongClick(label = menuLabel) {
+                    iconCoordinates[0]?.let { controller.showDrawerMenu(entry, it) }
+                    true
+                }
+                customActions = controller.drawerActions(entry) { iconCoordinates[0] }
+            }
+    } else {
+        Modifier.clickable { coordinates[0]?.let { onLaunch(entry.key, it) } }
+    }
     Column(
         modifier
             .testTag(tagPrefix + entry.key.flatten())
             .clip(MaterialTheme.shapes.large)
-            .onGloballyPositioned { coordinates[0] = it }
-            .clickable { coordinates[0]?.let { onLaunch(entry.key, it) } }
+            .onPlaced { coordinates[0] = it }
+            .then(interactions)
             .padding(vertical = 8.dp, horizontal = 2.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        val iconModifier = Modifier.size(IconSize).alpha(if (grey) 0.5f else 1f)
+        val iconModifier = Modifier.size(IconSize).onPlaced { iconCoordinates[0] = it }.alpha(if (grey) 0.5f else 1f)
         if (icon != null) {
             Image(
                 bitmap = icon,
                 contentDescription = null,
-                modifier = iconModifier,
+                modifier = if (workBadge != null) iconModifier.workBadge(workBadge, if (grey) GreyFilter else null) else iconModifier,
                 colorFilter = if (grey) GreyFilter else null,
             )
         } else {
             Box(iconModifier.clip(CircleShape).background(MaterialTheme.colorScheme.surfaceVariant))
         }
-        Text(
-            entry.label,
-            style = MaterialTheme.typography.labelMedium,
-            color = MaterialTheme.colorScheme.onSurface.let { if (grey) it.copy(alpha = 0.6f) else it },
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            textAlign = TextAlign.Center,
-            modifier = Modifier.padding(top = 4.dp),
+        // One line that fades where it overflows, at home's label size (spec §5.6).
+        FadingLabel(
+            text = entry.label,
+            style = appLabelStyle().copy(color = MaterialTheme.colorScheme.onSurface),
+            greyed = grey,
+            modifier = Modifier.padding(top = LabelGap),
         )
     }
 }

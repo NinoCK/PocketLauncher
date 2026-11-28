@@ -1,15 +1,24 @@
 package io.github.ninock.pocketlauncher.drawer
 
+import android.view.View
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.shape.ZeroCornerSize
+import androidx.compose.foundation.text.input.clearText
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Settings
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.PrimaryTabRow
 import androidx.compose.material3.SnackbarHost
@@ -21,41 +30,77 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.focus.FocusManager
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.platform.LocalWindowInfo
+import androidx.compose.ui.platform.SoftwareKeyboardController
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.unit.dp
 import androidx.compose.runtime.collectAsState
 import androidx.compose.ui.res.stringResource
 import io.github.ninock.pocketlauncher.R
+import io.github.ninock.pocketlauncher.actions.Action
+import io.github.ninock.pocketlauncher.actions.LocalActionRunner
+import io.github.ninock.pocketlauncher.apps.WorkToggleResult
 import io.github.ninock.pocketlauncher.core.apps.AppKey
 import io.github.ninock.pocketlauncher.core.drawer.DrawerModel
 import io.github.ninock.pocketlauncher.core.drawer.DrawerTab
 import io.github.ninock.pocketlauncher.core.drawer.resolveTab
+import io.github.ninock.pocketlauncher.core.search.EnterAction
+import io.github.ninock.pocketlauncher.core.search.SearchResults
 import io.github.ninock.pocketlauncher.home.HomeState
 import io.github.ninock.pocketlauncher.home.HomeViewModel
+import io.github.ninock.pocketlauncher.home.search.CalculationRow
+import io.github.ninock.pocketlauncher.home.search.SearchField
+import io.github.ninock.pocketlauncher.home.search.PocketSearchRow
+import io.github.ninock.pocketlauncher.home.search.imeShowing
+import io.github.ninock.pocketlauncher.home.search.raiseKeyboard
+import io.github.ninock.pocketlauncher.home.search.WebSearchRow
+import io.github.ninock.pocketlauncher.prefs.SearchProvider
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
 import kotlin.math.max
 
 const val DRAWER_TAG = "drawer"
+const val DRAWER_SETTINGS_TAG = "drawer_settings"
+const val DRAWER_SEARCH_TAG = "drawer_search"
 
 private const val SCRIM_ALPHA = 0.32f
 
 /**
  * The app drawer, pulled up over home by [HomeState.drawerProgress]. It stays composed while closed, parked
  * below the screen and invisible, so opening never waits on composition.
+ *
+ * Its top is a search field (spec §5.2) that always filters the drawer itself, whatever "Search with" says: typing
+ * filters the tab showing in place (hidden apps are never in it), best match first, with the calculator's answer above,
+ * and Enter launches the top match. Below the matches is "Search the web", or, with PocketSearch installed and chosen,
+ * "Search with PocketSearch", which hands the text on ([Action.OpenSearch]): the drawer's only way into PocketSearch.
+ *
+ * The field empties when the drawer closes, and Back empties it before closing the drawer ([HomeState.onBack]). With
+ * Settings › Drawer's keyboard on, it takes focus and the keyboard comes up once the drawer has settled open
+ * ([HomeState.drawerSettledOpen]); the keyboard goes as soon as the drawer starts to close.
  */
 @Composable
 fun DrawerLayer(state: HomeState, vm: HomeViewModel) {
@@ -64,31 +109,78 @@ fun DrawerLayer(state: HomeState, vm: HomeViewModel) {
     val recentKeys by vm.recents.collectAsState()
     val showHint by vm.showUsageHint.collectAsState()
     val visible by remember(state) { derivedStateOf { state.drawerProgress > 0f } }
+    val runner = LocalActionRunner.current
+    val provider by vm.searchProvider.collectAsState()
+    val pocketSearch by vm.pocketSearch.collectAsState()
+    // PocketSearch installed and chosen: the results end in the row that hands the text on to it.
+    val handOff = provider == SearchProvider.POCKET_SEARCH && pocketSearch != null
+    val field = state.drawerField
+    val results by vm.drawerResults.collectAsState()
+    val web by vm.webSearchAvailable.collectAsState()
+    val focusManager = LocalFocusManager.current
+    val focus = remember { FocusRequester() }
+    val fieldFocused = remember { mutableStateOf(false) }
+    val keyboard = LocalSoftwareKeyboardController.current
+    val view = LocalView.current
+    val window = LocalWindowInfo.current
+    val keys = remember(view, keyboard, focusManager) { DrawerKeyboard(view, keyboard, focusManager) }
+    val keyboardOnOpen by rememberUpdatedState(vm.drawerKeyboard.collectAsState().value)
+    val webFailedMessage = stringResource(R.string.search_web_failed)
+    val copiedMessage = stringResource(R.string.search_calc_copied)
 
     var selected by rememberSaveable { mutableStateOf(DrawerTab.ALL) }
     val allGrid = rememberLazyGridState()
     val workGrid = rememberLazyGridState()
-    var heightPx by remember { mutableStateOf(1) }
-    val closeAll = remember(state, allGrid) { CloseDragConnection(state, allGrid) { heightPx } }
-    val closeWork = remember(state, workGrid) { CloseDragConnection(state, workGrid) { heightPx } }
+    var heightPx by remember { mutableIntStateOf(1) }
+    val closeAll = remember(state, allGrid, keys) { CloseDragConnection(state, allGrid, keys) { heightPx } }
+    val closeWork = remember(state, workGrid, keys) { CloseDragConnection(state, workGrid, keys) { heightPx } }
     val snackbar = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
+    val launchFailedMessage = stringResource(R.string.launch_failed)
     val onLaunchFailed: () -> Unit = {
-        scope.launch { snackbar.showSnackbar("This app can't be opened") }
+        scope.launch { snackbar.showSnackbar(launchFailedMessage) }
     }
-    val workToggleMessage = stringResource(R.string.work_toggle_needs_home)
-    val onWorkToggleFailed: () -> Unit = {
-        scope.launch { snackbar.showSnackbar(workToggleMessage) }
+    val needsHomeMessage = stringResource(R.string.work_toggle_needs_home)
+    val workGoneMessage = stringResource(R.string.work_profile_gone)
+    val onWorkToggled: (WorkToggleResult) -> Unit = { result ->
+        val message = when (result) {
+            WorkToggleResult.NOT_ALLOWED -> needsHomeMessage
+            WorkToggleResult.GONE -> workGoneMessage
+            // The system shows the work challenge itself; the tab updates once the profile resumes.
+            WorkToggleResult.OK, WorkToggleResult.CREDENTIALS_PENDING -> null
+        }
+        if (message != null) scope.launch { snackbar.showSnackbar(message) }
     }
 
-    // Reopen at the top of the All tab.
+    val resultsGrid = rememberLazyGridState()
+    val closeResults = remember(state, resultsGrid, keys) { CloseDragConnection(state, resultsGrid, keys) { heightPx } }
+
+    // Reopen at the top of the All tab, with an empty field.
     LaunchedEffect(visible) {
         if (!visible) {
             selected = DrawerTab.ALL
+            field.clearText()
+            focusManager.clearFocus(force = true)
             allGrid.scrollToItem(0)
             workGrid.scrollToItem(0)
         }
     }
+    LaunchedEffect(field, vm) { snapshotFlow { field.text.toString() }.collect { vm.drawerQuery.value = it } }
+    // Settled open, with the setting on: the field takes focus and the keyboard comes up. Never while it is dragged;
+    // and as soon as it starts to close (a close, a drag, an app dragged to home), the keyboard goes.
+    LaunchedEffect(state, focus, keys) {
+        snapshotFlow { state.drawerSettledOpen }.collectLatest { settled ->
+            when {
+                settled && keyboardOnOpen -> raiseKeyboard(focus, keyboard, window, view)
+                !settled && fieldFocused.value -> keys.hide()
+            }
+        }
+    }
+    val searching = field.text.isNotBlank()
+    val onSearchWeb: (String) -> Unit = { query ->
+        if (!runner.run(Action.SearchWeb(query))) scope.launch { snackbar.showSnackbar(webFailedMessage) }
+    }
+    val onHandOff: (String) -> Unit = { query -> runner.run(Action.OpenSearch(query)) }
 
     Box(Modifier.fillMaxSize().onSizeChanged { heightPx = it.height.coerceAtLeast(1) }) {
         Box(
@@ -109,22 +201,76 @@ fun DrawerLayer(state: HomeState, vm: HomeViewModel) {
                 },
         ) {
             Column(Modifier.statusBarsPadding().navigationBarsPadding()) {
-                model?.let { m ->
-                    val tab = resolveTab(selected, m)
-                    if (m.work != null) {
-                        PrimaryTabRow(
-                            selectedTabIndex = tab.ordinal,
-                            containerColor = Color.Transparent,
-                            modifier = Modifier.padding(horizontal = 16.dp),
-                        ) {
-                            Tab(selected = tab == DrawerTab.ALL, onClick = { selected = DrawerTab.ALL }, text = { Text("All") })
-                            Tab(selected = tab == DrawerTab.WORK, onClick = { selected = DrawerTab.WORK }, text = { Text("Work") })
-                        }
+                val tab = model?.let { resolveTab(selected, it) }
+                LaunchedEffect(tab) { vm.drawerTab.value = tab ?: DrawerTab.ALL }
+                // The filter's results arrive a moment behind the field and the tabs; until they are for its text in
+                // the tab showing, no stale tiles show.
+                val current = results.forText(field.text.toString(), tab ?: DrawerTab.ALL)
+                // The top row: the search field, and the settings button at the end.
+                Row(
+                    Modifier.fillMaxWidth().padding(start = 16.dp, end = 4.dp, top = 8.dp, bottom = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    SearchField(
+                        state = field,
+                        placeholder = stringResource(R.string.drawer_search_hint),
+                        onSearch = {
+                            when (val action = vm.enterFor(field.text.toString(), tab ?: DrawerTab.ALL)) {
+                                is EnterAction.Launch -> if (!runner.run(Action.LaunchApp(action.item.key))) onLaunchFailed()
+                                // With PocketSearch the results end in its row, not the web's, so Enter only launches.
+                                is EnterAction.Web -> if (!handOff) onSearchWeb(action.query)
+                                null -> Unit
+                            }
+                        },
+                        modifier = Modifier
+                            .weight(1f)
+                            .testTag(DRAWER_SEARCH_TAG)
+                            .onFocusChanged { fieldFocused.value = it.isFocused },
+                        focusRequester = focus,
+                        // Parked below the screen, the drawer's field takes no focus (a hardware keyboard's Tab).
+                        enabled = visible,
+                    )
+                    IconButton(
+                        onClick = { runner.run(Action.OpenSettings()) },
+                        modifier = Modifier.testTag(DRAWER_SETTINGS_TAG),
+                    ) {
+                        Icon(Icons.Rounded.Settings, contentDescription = stringResource(R.string.drawer_settings))
                     }
-                    Box(Modifier.weight(1f)) {
-                        when (tab) {
-                            DrawerTab.ALL -> AllTab(m, columns, recentKeys, showHint, allGrid, vm, onLaunchFailed, closeAll)
-                            DrawerTab.WORK -> WorkTab(m, columns, workGrid, vm, onLaunchFailed, onWorkToggleFailed, closeWork, Modifier.fillMaxSize())
+                }
+                // The All | Work tabs when there is a work profile; the filter searches the tab that is showing.
+                if (model?.work != null && tab != null) {
+                    PrimaryTabRow(selectedTabIndex = tab.ordinal, containerColor = Color.Transparent, modifier = Modifier.padding(horizontal = 16.dp)) {
+                        Tab(
+                            selected = tab == DrawerTab.ALL,
+                            onClick = { selected = DrawerTab.ALL },
+                            text = { Text(stringResource(R.string.drawer_tab_all)) },
+                        )
+                        Tab(
+                            selected = tab == DrawerTab.WORK,
+                            onClick = { selected = DrawerTab.WORK },
+                            text = { Text(stringResource(R.string.drawer_tab_work)) },
+                        )
+                    }
+                }
+                model?.let { m ->
+                    Box(Modifier.weight(1f).imePadding()) {
+                        when {
+                            searching && current == null -> Unit
+                            searching -> FilteredTab(
+                                results = current ?: results,
+                                columns = columns,
+                                gridState = resultsGrid,
+                                vm = vm,
+                                webAvailable = web,
+                                handOff = handOff,
+                                onSearchWeb = onSearchWeb,
+                                onHandOff = onHandOff,
+                                onCopied = { scope.launch { snackbar.showSnackbar(copiedMessage) } },
+                                onLaunchFailed = onLaunchFailed,
+                                closeDrag = closeResults,
+                            )
+                            (tab ?: DrawerTab.ALL) == DrawerTab.ALL -> AllTab(m, columns, recentKeys, showHint, allGrid, vm, onLaunchFailed, closeAll)
+                            else -> WorkTab(m, columns, workGrid, vm, onLaunchFailed, onWorkToggled, closeWork, Modifier.fillMaxSize())
                         }
                         SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter))
                     }
@@ -162,19 +308,104 @@ private fun AllTab(
 }
 
 /**
+ * The drawer filtered by its field: the calculator's answer, the tab's matching apps as tiles, best first, or a line
+ * saying nothing matched; then "Search with PocketSearch" while it is installed and chosen ([handOff]), otherwise
+ * "Search the web" (when an app handles it).
+ */
+@Composable
+private fun FilteredTab(
+    results: SearchResults<io.github.ninock.pocketlauncher.core.apps.AppEntry>,
+    columns: Int,
+    gridState: LazyGridState,
+    vm: HomeViewModel,
+    webAvailable: Boolean,
+    handOff: Boolean,
+    onSearchWeb: (String) -> Unit,
+    onHandOff: (String) -> Unit,
+    onCopied: () -> Unit,
+    onLaunchFailed: () -> Unit,
+    closeDrag: NestedScrollConnection,
+) {
+    val apps = remember(results) { results.apps.map { it.item } }
+    // The list starts again at the top for every new query.
+    LaunchedEffect(results.query) { gridState.scrollToItem(0) }
+    val calculation = results.calculation
+    val headers = GridHeaders(
+        card = when {
+            calculation != null -> { { CalculationRow(results.query, calculation, onCopied, Modifier.padding(horizontal = 8.dp).clip(MaterialTheme.shapes.large)) } }
+            apps.isEmpty() -> { { NoMatches(results.webQuery) } }
+            else -> null
+        },
+    )
+    AppGrid(
+        apps = apps,
+        columns = columns,
+        sections = emptyList(),
+        gridState = gridState,
+        vm = vm,
+        onLaunchFailed = onLaunchFailed,
+        nestedScroll = closeDrag,
+        modifier = Modifier.fillMaxSize(),
+        headers = headers,
+        footer = when {
+            handOff -> {
+                { PocketSearchRow(results.webQuery, onClick = { onHandOff(results.webQuery) }, modifier = Modifier.padding(horizontal = 8.dp).clip(MaterialTheme.shapes.large)) }
+            }
+            webAvailable -> {
+                { WebSearchRow(results.webQuery, onClick = { onSearchWeb(results.webQuery) }, modifier = Modifier.padding(horizontal = 8.dp).clip(MaterialTheme.shapes.large)) }
+            }
+            else -> null
+        },
+    )
+}
+
+@Composable
+private fun NoMatches(query: String) {
+    Text(
+        stringResource(R.string.search_no_apps, query),
+        style = MaterialTheme.typography.bodyMedium,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
+    )
+}
+
+/**
+ * The keyboard as the drawer sees it: whether it is up, read from the window's insets when asked (so nothing recomposes
+ * for it), and putting it away with the field's focus.
+ */
+private class DrawerKeyboard(
+    private val view: View,
+    private val keyboard: SoftwareKeyboardController?,
+    private val focusManager: FocusManager,
+) {
+    val isUp: Boolean get() = imeShowing(view)
+
+    fun hide() {
+        focusManager.clearFocus(force = true)
+        keyboard?.hide()
+    }
+}
+
+/**
  * Turns a downward drag on a grid already at its top into a drawer close drag. While that drag is live it also
- * takes upward movement, so the drawer follows the finger back up before the grid scrolls.
+ * takes upward movement, so the drawer follows the finger back up before the grid scrolls. With the keyboard up, that
+ * first swipe down only puts the keyboard away, and the next one closes the drawer, as launchers commonly do.
  */
 private class CloseDragConnection(
     private val state: HomeState,
     private val grid: LazyGridState,
+    private val keys: DrawerKeyboard,
     private val heightPx: () -> Int,
 ) : NestedScrollConnection {
     private var token: Int? = null
 
+    /** True through a swipe that put the keyboard away: its downward movement goes nowhere. */
+    private var hidingKeyboard = false
+
     override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
         if (source != NestedScrollSource.UserInput) return Offset.Zero
         val dy = available.y
+        if (hidingKeyboard) return Offset(0f, dy.coerceAtLeast(0f))
         val current = token
         val height = heightPx()
         if (current != null) {
@@ -193,12 +424,22 @@ private class CloseDragConnection(
         }
         val atTop = grid.firstVisibleItemIndex == 0 && grid.firstVisibleItemScrollOffset == 0
         if (dy <= 0f || !atTop) return Offset.Zero
+        if (keys.isUp) {
+            keys.hide()
+            hidingKeyboard = true
+            return Offset(0f, dy)
+        }
         val gesture = state.beginDrag().also { token = it }
         state.dragDrawerBy(-dy / height, gesture)
         return Offset(0f, dy)
     }
 
     override suspend fun onPreFling(available: Velocity): Velocity {
+        if (hidingKeyboard) {
+            hidingKeyboard = false
+            // A downward fling would only stretch the grid at its top; an upward one still scrolls it.
+            return if (available.y > 0f) Velocity(0f, available.y) else Velocity.Zero
+        }
         val gesture = token ?: return Velocity.Zero
         token = null
         state.settleDrawer(-available.y / heightPx(), gesture)

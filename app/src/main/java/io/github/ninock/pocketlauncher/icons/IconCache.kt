@@ -1,39 +1,98 @@
 package io.github.ninock.pocketlauncher.icons
 
+import android.appwidget.AppWidgetProviderInfo
 import android.content.Context
-import android.graphics.Bitmap
+import android.content.pm.LauncherApps
+import android.content.pm.ShortcutInfo
 import android.graphics.Canvas
+import android.graphics.drawable.Drawable
+import android.os.Process
+import android.os.UserManager
+import android.util.Log
 import android.util.LruCache
+import androidx.annotation.AnyThread
+import androidx.annotation.WorkerThread
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
+import androidx.core.graphics.createBitmap
+import androidx.core.graphics.drawable.toDrawable
 import io.github.ninock.pocketlauncher.PocketLauncherApp
 import io.github.ninock.pocketlauncher.apps.AppCatalog
 import io.github.ninock.pocketlauncher.core.apps.AppKey
+import io.github.ninock.pocketlauncher.core.icons.IconShape
+import io.github.ninock.pocketlauncher.core.icons.IconStyle
+import io.github.ninock.pocketlauncher.core.icons.ThemedIconMode
+import io.github.ninock.pocketlauncher.core.icons.opaqueBounds
+import io.github.ninock.pocketlauncher.prefs.Prefs
+import io.github.ninock.pocketlauncher.ui.theme.ThemeSettings
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.channels.BufferOverflow
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.filter
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.onSubscription
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.io.File
 import java.util.concurrent.ConcurrentHashMap
 
-/** Renders app icons off the main thread into a memory LRU. */
-class IconCache(context: Context, private val catalog: AppCatalog) {
-    private val densityDpi = context.resources.displayMetrics.densityDpi
+/**
+ * The icon settings the cache follows: the shape, which apps themed icons cover, and the theme their colours come
+ * from.
+ */
+@Immutable
+data class IconSettings(
+    val shape: IconShape = Prefs.IconShape.default,
+    val themed: ThemedIconMode = Prefs.ThemedIcons.default,
+    val theme: ThemeSettings = ThemeSettings(),
+)
 
-    /** 56dp in pixels: the largest icon size used in Plan 1. */
-    val sizePx: Int = (56 * context.resources.displayMetrics.density).toInt().coerceAtLeast(1)
+/**
+ * App, shortcut and widget icons (spec §5.6, §6.5), rendered off the main thread in the current [IconStyle] (the
+ * settings' shape and themed icons, the largest icon size in use, the screen's density, the theme's darkness and
+ * colours) by [IconRenderer], and kept in a memory LRU sized from the heap. App icons are also kept on disk
+ * ([IconDiskCache]), checked against each app's APK path and last update time, so a cold start reads them back.
+ *
+ * Every member is safe to call from any thread: the LRU is synchronized, renders and disk access run on one icon
+ * dispatcher, and [cached] only looks up memory. A style change (a setting, the theme, the density, a new size) drops
+ * the memory cache and announces [ALL_PACKAGES], so icons on screen render again; a package change evicts that
+ * package alone, in memory and on disk.
+ */
+class IconCache(
+    context: Context,
+    private val catalog: AppCatalog,
+    private val scope: CoroutineScope,
+    settings: Flow<IconSettings>,
+    diskRoot: () -> File = { File(context.applicationContext.cacheDir, DISK_FOLDER) },
+) {
+    private val app = context.applicationContext
+    private val launcherApps = app.getSystemService(LauncherApps::class.java)
+    private val userManager = app.getSystemService(UserManager::class.java)
+    private val renderer = IconRenderer()
+    private val resolver = IconStyleResolver(app)
+    private val stamps = IconStamps(app)
+
+    /** Made, and its folder looked up (a disk access), on the icon dispatcher only, which is the only user. */
+    private val disk by lazy { IconDiskCache(diskRoot()) }
 
     @OptIn(ExperimentalCoroutinesApi::class)
-    private val renderDispatcher = Dispatchers.Default.limitedParallelism(1)
+    private val renderDispatcher = Dispatchers.IO.limitedParallelism(1)
 
     private val cache = object : LruCache<String, ImageBitmap>(
         (Runtime.getRuntime().maxMemory() / 1024 / 8).toInt().coerceAtLeast(1),
@@ -42,30 +101,143 @@ class IconCache(context: Context, private val catalog: AppCatalog) {
             (value.asAndroidBitmap().byteCount / 1024).coerceAtLeast(1)
     }
 
+    /** Previews of other shapes for the settings' shape picker; small, and dropped with the style. */
+    private val samples = LruCache<String, ImageBitmap>(SAMPLES)
+
     private val lock = Any()
 
     private val _evictions = MutableSharedFlow<String>(extraBufferCapacity = 16, onBufferOverflow = BufferOverflow.DROP_OLDEST)
 
-    /** Package names whose icons were evicted; on-screen icons reload when theirs appears. */
+    /** Package names whose icons were evicted, or [ALL_PACKAGES]; on-screen icons reload when theirs appears. */
     val evictions: SharedFlow<String> = _evictions.asSharedFlow()
 
     /** Bumped by evict so a render that raced an eviction is not cached. */
     private val generations = ConcurrentHashMap<String, Int>()
 
-    /** Memory only; safe on the main thread. */
+    /** Bumped when the style changes. Guarded by [lock]. */
+    private var styleGeneration = 0
+
+    /** The work badge of each profile serial, at the current size; an empty bitmap means none. */
+    private val badges = ConcurrentHashMap<Long, ImageBitmap>()
+
+    @Volatile private var settingsNow: IconSettings? = null
+
+    @Volatile private var wantedSizeDp: Float = BASE_DP
+
+    private val _style = MutableStateFlow<IconStyle?>(null)
+
+    /** The style icons are rendered in now; null until the icon settings have loaded. */
+    val style: StateFlow<IconStyle?> = _style.asStateFlow()
+
+    /** Side of every rendered icon in pixels: the largest icon size on screen (see [ensureSizeDp]). */
+    val sizePx: Int get() = _style.value?.sizePx ?: resolver.basePx()
+
+    init {
+        scope.launch {
+            settings
+                .catch { e ->
+                    Log.e(TAG, "Icon settings unreadable; using the defaults", e)
+                    emit(IconSettings())
+                }
+                .collect {
+                    settingsNow = it
+                    refreshStyle()
+                }
+        }
+    }
+
+    @AnyThread
     fun cached(key: AppKey): ImageBitmap? = cache.get(key.flatten())
 
-    /** Returns the icon, rendering it on the icon dispatcher if needed; null if the app is unknown. */
+    @AnyThread
+    fun cachedShortcut(packageName: String, shortcutId: String, userSerial: Long): ImageBitmap? =
+        cache.get(shortcutKey(packageName, shortcutId, userSerial))
+
+    /**
+     * Returns the icon, from disk or rendered on the icon dispatcher if needed; null if the app is unknown. Before the
+     * catalog's first scan, and before the icon settings have loaded, it waits for them, so an icon asked for at
+     * startup is neither lost nor rendered in the wrong style.
+     */
     suspend fun load(key: AppKey): ImageBitmap? {
         cached(key)?.let { return it }
+        if (catalog.activityInfo(key) == null && !catalog.state.value.loaded) catalog.state.first { it.loaded }
+        _style.first { it != null }
         return withContext(renderDispatcher) {
-            cached(key) ?: run {
-                val generation = generations[key.packageName] ?: 0
-                render(key)?.also {
-                    synchronized(lock) {
-                        if ((generations[key.packageName] ?: 0) == generation) cache.put(key.flatten(), it)
-                    }
+            cached(key) ?: renderAndCache(key.flatten(), key.packageName) { style -> renderApp(key, style) }
+        }
+    }
+
+    /** The icon of a pinned or published shortcut; null when it can't be read (gone, or not the default home app). */
+    suspend fun loadShortcut(packageName: String, shortcutId: String, userSerial: Long): ImageBitmap? {
+        cachedShortcut(packageName, shortcutId, userSerial)?.let { return it }
+        _style.first { it != null }
+        return withContext(renderDispatcher) {
+            cachedShortcut(packageName, shortcutId, userSerial)
+                ?: renderAndCache(shortcutKey(packageName, shortcutId, userSerial), packageName) { style ->
+                    renderShortcut(packageName, shortcutId, userSerial, style)
                 }
+        }
+    }
+
+    /**
+     * The icon of a shortcut the menu already holds as [info] (so it isn't queried again), cached under the same
+     * shortcut key as [loadShortcut]; drawn with `LauncherApps.getShortcutIconDrawable` on the icon dispatcher.
+     */
+    suspend fun loadShortcut(info: ShortcutInfo, userSerial: Long): ImageBitmap? {
+        cachedShortcut(info.`package`, info.id, userSerial)?.let { return it }
+        _style.first { it != null }
+        return withContext(renderDispatcher) {
+            cachedShortcut(info.`package`, info.id, userSerial)
+                ?: renderAndCache(shortcutKey(info.`package`, info.id, userSerial), info.`package`) { style ->
+                    launcherApps.getShortcutIconDrawable(info, style.densityDpi)?.let { renderer.render(it, style).asImageBitmap() }
+                }
+        }
+    }
+
+    /** The icon a widget provider shows in the picker when it has no preview, in the icon shape; memory only. */
+    suspend fun loadWidgetIcon(info: AppWidgetProviderInfo): ImageBitmap? {
+        _style.first { it != null }
+        // The key needs the profile's serial, a binder call: worked out on the icon dispatcher, never on the caller's.
+        return withContext(renderDispatcher) {
+            val key = widgetKey(info)
+            cache.get(key) ?: renderAndCache(key, info.provider.packageName) { style ->
+                info.loadIcon(app, style.densityDpi)?.let { renderer.render(it, style).asImageBitmap() }
+            }
+        }
+    }
+
+    /**
+     * The platform's work badge for the profile [userSerial] at the icon size, to draw over an icon (never baked into
+     * it, so the Work tab can show the same icon without it); null for the personal profile, or a profile without a
+     * badge.
+     */
+    suspend fun workBadge(userSerial: Long): ImageBitmap? {
+        _style.first { it != null }
+        badges[userSerial]?.let { return it.takeIf { badge -> badge.width > 1 } }
+        return withContext(renderDispatcher) {
+            val badge = renderBadge(userSerial) ?: NO_BADGE
+            badges[userSerial] = badge
+            badge.takeIf { it.width > 1 }
+        }
+    }
+
+    /**
+     * [key]'s icon as it would look in [shape] (the rest of the current style kept), for the shape picker's preview;
+     * kept in a small cache of its own.
+     */
+    suspend fun sample(key: AppKey, shape: IconShape): ImageBitmap? {
+        val style = _style.first { it != null }!!.copy(shape = shape)
+        val sampleKey = "${key.flatten()}|${style.signature}"
+        samples.get(sampleKey)?.let { return it }
+        return withContext(renderDispatcher) {
+            samples.get(sampleKey) ?: try {
+                catalog.activityInfo(key)?.let { renderer.render(it.getIcon(style.densityDpi), style).asImageBitmap() }
+                    ?.also { samples.put(sampleKey, it) }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Log.w(TAG, "Couldn't render a sample of ${key.packageName}", e)
+                null
             }
         }
     }
@@ -74,39 +246,233 @@ class IconCache(context: Context, private val catalog: AppCatalog) {
         for (key in keys) load(key)
     }
 
+    @AnyThread
     fun evict(packageName: String) {
         synchronized(lock) {
             generations.merge(packageName, 1, Int::plus)
             val prefix = "$packageName/"
             cache.snapshot().keys.filter { it.startsWith(prefix) }.forEach { cache.remove(it) }
+            samples.snapshot().keys.filter { it.startsWith(prefix) }.forEach { samples.remove(it) }
+            stamps.forget(packageName)
         }
+        scope.launch(renderDispatcher) { disk.evict(packageName) }
         _evictions.tryEmit(packageName)
     }
 
-    private fun render(key: AppKey): ImageBitmap? {
-        val info = catalog.activityInfo(key) ?: return null
-        return try {
-            val drawable = info.getIcon(densityDpi)
-            val bitmap = Bitmap.createBitmap(sizePx, sizePx, Bitmap.Config.ARGB_8888)
-            val canvas = Canvas(bitmap)
-            drawable.setBounds(0, 0, sizePx, sizePx)
-            drawable.draw(canvas)
-            bitmap.asImageBitmap()
+    /**
+     * Renders icons at least [dp] wide from now on (never below 56dp). A change of size starts a new style: every
+     * cached icon is dropped and [ALL_PACKAGES] announced, so on-screen icons re-render sharp at the new size.
+     */
+    @AnyThread
+    fun ensureSizeDp(dp: Float) {
+        wantedSizeDp = dp
+        refreshStyle()
+    }
+
+    /**
+     * Works the style out again from the settings and the current configuration (density, night mode, the
+     * wallpaper's colours): call it when any of those may have changed. Nothing happens unless the pixels would differ.
+     */
+    @AnyThread
+    fun refreshStyle() {
+        val next = synchronized(lock) {
+            // Worked out under the lock, so two refreshes racing (a new size, a new setting) can't apply out of order.
+            val style = resolver.resolve(settingsNow ?: return, wantedSizeDp)
+            val now = _style.value
+            if (now != null && now.signature == style.signature) {
+                _style.value = style
+                return
+            }
+            styleGeneration++
+            cache.evictAll()
+            samples.evictAll()
+            badges.clear()
+            _style.value = style
+            style
+        }
+        scope.launch(renderDispatcher) { disk.use(next.signature) }
+        _evictions.tryEmit(ALL_PACKAGES)
+    }
+
+    private inline fun renderAndCache(cacheKey: String, packageName: String, render: (IconStyle) -> ImageBitmap?): ImageBitmap? {
+        val (generation, styleGen, style) = synchronized(lock) { Triple(generations[packageName] ?: 0, styleGeneration, _style.value) }
+        style ?: return null
+        val bitmap = try {
+            render(style)
         } catch (e: CancellationException) {
             throw e
-        } catch (_: Exception) {
+        } catch (e: Exception) {
+            Log.w(TAG, "Couldn't render an icon of $packageName", e)
             null
+        } ?: return null
+        synchronized(lock) {
+            if ((generations[packageName] ?: 0) == generation && styleGeneration == styleGen) cache.put(cacheKey, bitmap)
         }
+        return bitmap
+    }
+
+    @WorkerThread
+    private fun renderApp(key: AppKey, style: IconStyle): ImageBitmap? {
+        val info = catalog.activityInfo(key) ?: return null
+        val stamp = stamps.of(info.applicationInfo)
+        if (stamp != null) {
+            disk.read(style.signature, key.packageName, key.activityName, key.userSerial, stamp, style.sizePx)?.let { return it.asImageBitmap() }
+        }
+        val bitmap = renderer.render(info.getIcon(style.densityDpi), style)
+        if (stamp != null) disk.write(style.signature, key.packageName, key.activityName, key.userSerial, stamp, bitmap)
+        return bitmap.asImageBitmap()
+    }
+
+    @WorkerThread
+    private fun renderShortcut(packageName: String, shortcutId: String, userSerial: Long, style: IconStyle): ImageBitmap? {
+        val user = userManager.getUserForSerialNumber(userSerial) ?: return null
+        val query = LauncherApps.ShortcutQuery()
+            .setPackage(packageName)
+            .setShortcutIds(listOf(shortcutId))
+            .setQueryFlags(
+                LauncherApps.ShortcutQuery.FLAG_MATCH_PINNED or
+                    LauncherApps.ShortcutQuery.FLAG_MATCH_DYNAMIC or
+                    LauncherApps.ShortcutQuery.FLAG_MATCH_MANIFEST,
+            )
+        val info = launcherApps.getShortcuts(query, user)?.firstOrNull() ?: return null
+        val drawable = launcherApps.getShortcutIconDrawable(info, style.densityDpi) ?: return null
+        return renderer.render(drawable, style).asImageBitmap()
+    }
+
+    /**
+     * The platform's badge for [userSerial]'s profile, alone on a transparent square at the icon size (the platform
+     * draws it in the bottom corner, as on its own launcher's icons); null when the profile has none.
+     */
+    @WorkerThread
+    private fun renderBadge(userSerial: Long): ImageBitmap? = try {
+        val user = userManager.getUserForSerialNumber(userSerial)
+        if (user == null || user == Process.myUserHandle()) {
+            null
+        } else {
+            val size = sizePx
+            val blank: Drawable = createBitmap(size, size).toDrawable(app.resources)
+            val badged = app.packageManager.getUserBadgedIcon(blank, user)
+            val out = createBitmap(size, size)
+            badged.setBounds(0, 0, size, size)
+            badged.draw(Canvas(out))
+            val pixels = IntArray(size * size)
+            out.getPixels(pixels, 0, size, 0, 0, size, size)
+            if (opaqueBounds(pixels, size, size) == null) null else out.asImageBitmap()
+        }
+    } catch (e: RuntimeException) {
+        Log.w(TAG, "No work badge for profile $userSerial", e)
+        null
+    }
+
+    private fun shortcutKey(packageName: String, shortcutId: String, userSerial: Long) =
+        "$packageName/shortcut:$shortcutId#$userSerial"
+
+    @WorkerThread
+    private fun widgetKey(info: AppWidgetProviderInfo): String {
+        val serial = try {
+            userManager.getSerialNumberForUser(info.profile)
+        } catch (_: RuntimeException) {
+            -1L
+        }
+        return "${info.provider.packageName}/widget:${info.provider.className}#$serial"
+    }
+
+    companion object {
+        /** Sent on [evictions] when every icon was dropped. */
+        const val ALL_PACKAGES = "*"
+
+        const val BASE_DP = 56f
+
+        private const val TAG = "IconCache"
+
+        /** The disk cache's folder in the app's cache directory. */
+        const val DISK_FOLDER = "icons"
+
+        private const val SAMPLES = 24
+
+        /** Stands for "this profile has no badge" in [badges]. */
+        private val NO_BADGE = createBitmap(1, 1).asImageBitmap()
     }
 }
 
-/** Shows the cached icon immediately when present, then loads it off the main thread. */
+private val Context.icons: IconCache get() = (applicationContext as PocketLauncherApp).graph.icons
+
+/**
+ * Shows the cached icon immediately when present, then loads (or confirms) it off the main thread, and reloads it
+ * whenever its package's icons are evicted.
+ */
 @Composable
 fun rememberAppIcon(key: AppKey): ImageBitmap? {
-    val cache = (LocalContext.current.applicationContext as PocketLauncherApp).graph.icons
+    val cache = LocalContext.current.icons
     val icon by produceState(initialValue = cache.cached(key), key) {
-        if (value == null) value = cache.load(key)
-        cache.evictions.filter { it == key.packageName }.collect { value = cache.load(key) }
+        // Subscribed before the first load, so an eviction that races it is still seen.
+        cache.evictions
+            .onSubscription { value = cache.load(key) }
+            .filter { it == key.packageName || it == IconCache.ALL_PACKAGES }
+            .collect { value = cache.load(key) }
     }
     return icon
+}
+
+/** Like [rememberAppIcon], for a shortcut a menu lists, rendered from the [ShortcutInfo] it already has. */
+@Composable
+fun rememberShortcutIcon(info: ShortcutInfo, userSerial: Long): ImageBitmap? {
+    val cache = LocalContext.current.icons
+    val icon by produceState(initialValue = cache.cachedShortcut(info.`package`, info.id, userSerial), info.`package`, info.id, userSerial) {
+        value = cache.loadShortcut(info, userSerial)
+    }
+    return icon
+}
+
+/** Like [rememberAppIcon], for a shortcut placed on home. */
+@Composable
+fun rememberShortcutIcon(packageName: String, shortcutId: String, userSerial: Long): ImageBitmap? {
+    val cache = LocalContext.current.icons
+    val icon by produceState(initialValue = cache.cachedShortcut(packageName, shortcutId, userSerial), packageName, shortcutId, userSerial) {
+        cache.evictions
+            .onSubscription { value = cache.loadShortcut(packageName, shortcutId, userSerial) }
+            .filter { it == packageName || it == IconCache.ALL_PACKAGES }
+            .collect { value = cache.loadShortcut(packageName, shortcutId, userSerial) }
+    }
+    return icon
+}
+
+/** A widget provider's icon in the icon shape, for a picker card without a preview. */
+@Composable
+fun rememberWidgetIcon(info: AppWidgetProviderInfo): ImageBitmap? {
+    val cache = LocalContext.current.icons
+    val icon by produceState<ImageBitmap?>(initialValue = null, info) {
+        cache.evictions
+            .onSubscription { value = cache.loadWidgetIcon(info) }
+            .filter { it == info.provider.packageName || it == IconCache.ALL_PACKAGES }
+            .collect { value = cache.loadWidgetIcon(info) }
+    }
+    return icon
+}
+
+/** The work badge to draw over the icon of an app in profile [userSerial]; null for the personal profile. */
+@Composable
+fun rememberWorkBadge(userSerial: Long): ImageBitmap? {
+    val cache = LocalContext.current.icons
+    val badge by produceState<ImageBitmap?>(initialValue = null, userSerial) {
+        cache.evictions
+            .onSubscription { value = cache.workBadge(userSerial) }
+            .filter { it == IconCache.ALL_PACKAGES }
+            .collect { value = cache.workBadge(userSerial) }
+    }
+    return badge
+}
+
+/** [key]'s icon as it would look in [shape], for the shape picker; follows the theme and size like other icons. */
+@Composable
+fun rememberShapeSample(key: AppKey?, shape: IconShape): ImageBitmap? {
+    val cache = LocalContext.current.icons
+    val sample by produceState<ImageBitmap?>(initialValue = null, key, shape) {
+        if (key == null) return@produceState
+        cache.evictions
+            .onSubscription { value = cache.sample(key, shape) }
+            .filter { it == key.packageName || it == IconCache.ALL_PACKAGES }
+            .collect { value = cache.sample(key, shape) }
+    }
+    return sample
 }

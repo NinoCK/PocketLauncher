@@ -7,6 +7,17 @@
         <item name="android:navigationBarColor">@android:color/transparent</item>
     </style>
 
+    <!--
+        The home activity's starting theme (androidx core-splashscreen): the brand colour with the springing pocket
+        icon, held until home's first icons are warm. installSplashScreen() switches to Theme.PocketLauncher.
+    -->
+    <style name="Theme.PocketLauncher.Starting" parent="Theme.SplashScreen">
+        <item name="windowSplashScreenBackground">@color/splash_background</item>
+        <item name="windowSplashScreenAnimatedIcon">@drawable/splash_icon</item>
+        <item name="windowSplashScreenAnimationDuration">600</item>
+        <item name="postSplashScreenTheme">@style/Theme.PocketLauncher</item>
+    </style>
+
     <!-- Normal opaque screen for SetupActivity; follows the system light/dark setting. -->
     <style name="Theme.PocketLauncher.Setup" parent="@android:style/Theme.DeviceDefault.DayNight">
         <item name="android:windowNoTitle">true</item>
@@ -15,4 +26,15 @@
         <item name="android:statusBarColor">@android:color/transparent</item>
         <item name="android:navigationBarColor">@android:color/transparent</item>
     </style>
+
+    <!-- PinRequestActivity: a transparent window over whatever asked; Compose draws the scrim and the card. -->
+    <style name="Theme.PocketLauncher.PinRequest" parent="@android:style/Theme.Translucent.NoTitleBar">
+        <item name="android:windowBackground">@android:color/transparent</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
+        <item name="android:windowAnimationStyle">@android:style/Animation.Dialog</item>
+    </style>
+
+    <!-- SettingsActivity: the same opaque window as setup; Compose draws everything on top. -->
+    <style name="Theme.PocketLauncher.Settings" parent="Theme.PocketLauncher.Setup" />
 </resources>

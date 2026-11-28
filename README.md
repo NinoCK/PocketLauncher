@@ -1,20 +1,247 @@
 # PocketLauncher
 
-PocketLauncher is a minimal, fast Android home-screen app (launcher) written in Kotlin with
-Jetpack Compose and Material 3 Expressive. It declares no internet permission and keeps all data on the device.
+PocketLauncher is a fast, private home screen for Android phones, written from scratch in Kotlin with Jetpack Compose
+and Material 3 Expressive. It has what a full launcher needs (pages, a dock, folders, widgets, an app drawer, gestures
+and a side panel), declares no internet permission, and keeps everything it knows on the phone.
 
-It is part of the Pocket family of small, focused Android apps, alongside PocketNews.
+It is the home screen of the Pocket family of small Android apps: search opens PocketSearch, and the left panel can show
+PocketNews's headlines. It also stands on its own. Without the other Pocket apps it is a complete launcher with its own
+app search.
 
-## Build
+The app is in English, Greek and French. On Android 13 and later its language can also be set on its own, in the
+system's per-app language settings.
 
-Requires JDK 17 and the Android SDK (point `sdk.dir` at it in `local.properties`).
+## Features
 
-```bash
-./gradlew :core:build :app:assembleDebug
+### Home screen
+- Pages of icons and widgets, with a page indicator, a dock, and a search bar under the dock that can be turned off.
+- An adjustable grid: columns 3–8 and rows 3–10, or Auto from the screen size. Icon size goes from 70% to 130%, and
+  app names can be turned off or resized (80–130%).
+- Changing the grid never loses a layout. The layout is fitted to the new grid and shown, and going back to the old
+  grid before any edit restores it exactly. Nothing is ever hidden or dropped: what doesn't fit moves to new pages.
+- A default page, which the Home button returns to.
+- A first-run layout: phone, messages, browser and camera in the dock, and a few common apps on the first page.
+
+### Editing
+- **Long press an app** for its menu: its app shortcuts (tap to open, or pin to home), App info, Edit (rename),
+  Hide, Remove and Uninstall.
+- **Drag and drop** apps, shortcuts, folders and widgets across pages and the dock. Other items move out of the way,
+  holding at a screen edge flips the page, and *Remove* and *Uninstall* targets appear at the top. Removals offer Undo.
+- **Folders:** drop an app on an app to make one. A folder opens in place out of its icon; rename it, reorder its apps,
+  or drag them out. A folder left with one app turns back into that app.
+- **Edit mode:** long press empty space. Pages shrink, with buttons for Widgets, Wallpaper and Home settings, and a
+  slot that adds a page. Empty pages are removed automatically.
+- **Widgets:** a picker grouped by app, with search and a Work label for work-profile widgets. A placed widget can be
+  moved, resized with handles, reconfigured, brought to front or sent to back, and removed.
+- **"Add to home screen"** requests from other apps, for shortcuts and widgets.
+- Accessibility actions on icons: move to the previous or next page, to or from the dock, out of a folder.
+
+### App drawer
+- Swipe up for an A–Z grid with a fast scroller and letter bubble, a search field, and a row of recent apps at the top.
+  Drag an app out of it onto home.
+- With the optional **usage access**, the recent apps include those opened from notifications, PocketSearch or other
+  apps, not only from home.
+- **All | Work** tabs when there is a work profile. A paused work profile shows greyed, with a button to resume it.
+  Work apps outside the Work tab carry the system's work badge.
+- **Hidden apps** are left out of the drawer, its letters, the Work tab, recents and the built-in search. Settings
+  lists them, each with Unhide.
+- Its search field always filters the drawer in place, with the built-in search's matching, whatever search is used
+  elsewhere; Enter opens the top match. With PocketSearch installed and chosen, a last row passes the text on to it.
+- Optionally (Settings › Drawer), the keyboard comes up as soon as the drawer has opened.
+- A drawer column setting (3–7).
+
+### Search
+- Every way into search on home (the search bar, a swipe down when set to search, and typing on a hardware keyboard)
+  opens one search, with any typed text filled in.
+- With [PocketSearch](#pocketsearch) installed, that is PocketSearch's overlay.
+- Without it, or when chosen in Settings, the built-in search takes over and opens over home. It matches app names by
+  prefix, word start, substring and initials, then allows one typo, and ignores case and accents (Greek included).
+  Enter opens the top result. It also has a small calculator, and a "Search the web" row when an app on the phone
+  handles web searches.
+
+### Left panel
+- Swipe right on the first page, or from the left edge of any page. Back, Home or a swipe left closes it.
+- **Cards:** a media card (what's playing, with its controls), a calendar card (the next 7 days, up to 5 events) and any
+  widget as a card, with an adjustable height. Reorder cards by long-press drag; removing one offers Undo.
+- **News:** [PocketNews](#pocketnews)'s headlines.
+- Settings › Panel chooses *Cards only*, *News only* or *Cards and news* (two tabs).
+- The panel's sources connect only while it is showing.
+
+### Gestures and buttons
+| Input | What it does |
+|---|---|
+| Swipe up | Opens the drawer |
+| Swipe down | Opens the notifications (default) or search |
+| Double tap on empty space | Nothing (default), or locks the screen |
+| Swipe right on the first page, or from the left edge | Opens the panel |
+| Home, while on home | Closes what's open, else goes to the default page |
+| Back | Closes what's open |
+
+Locking, and opening the notifications on phones where the status bar can't be pulled down directly, need the
+launcher's own accessibility service. It is explained when one of those gestures needs it, and it is never required.
+
+### Look
+- Material 3 Expressive throughout: spring motion, shape morphing (a folder grows out of its icon, menus unfold from
+  a Material shape).
+- Wallpaper colours on Android 12 and later (a fixed brand scheme before that), and a light, dark or follow-system
+  theme.
+- Icon shapes: Device (the phone's own mask), Circle, Squircle, Rounded square, Cookie, Scallop, Clover and Sunny.
+  Adaptive icons are reshaped from their layers; older icons sit on a plate.
+- Themed icons on Android 13 and later: off, for the apps that provide a monochrome icon (the others keep their own),
+  or for all apps, where those without one get a themed icon made from their own artwork.
+
+### Settings
+- Its own screen, opened by a long press on the search bar, from the drawer, from edit mode, or from the system's
+  "app settings" link.
+- Sections: Home, Dock, Drawer, Search, Panel, Icons & look, Gestures, Hidden apps and About, with a search across all
+  of them.
+- A live preview of home while you drag the grid, icon-size and label-size sliders, and in the icon-shape picker.
+- Reset home layout, which saves a snapshot first.
+- About: the version, the MIT license, and the licenses of every library in the app.
+
+### First run
+A short, skippable introduction shown once: welcome, setting PocketLauncher as the home app, the optional usage access,
+and a few tips.
+
+### Keeping the layout safe
+- The layout is saved after every change, with rolling snapshots of the last few versions, and a snapshot before a
+  reset or before an edit replaces a layout fitted to a new grid.
+- A layout database the app can't read is kept aside, never overwritten, and the newest snapshot is restored.
+- An app's items are removed from home only when it is really uninstalled, not while it is updating, disabled,
+  suspended, archived or in a paused profile; those show greyed.
+
+## The Pocket family
+
+### PocketSearch
+Every search entry point opens PocketSearch's overlay, the same one its assistant gesture opens, with any typed text
+filled in. The launcher finds it through the `com.fastsearch.action.SEARCH` intent, checked again each time home comes
+back, so installing or removing PocketSearch takes effect straight away. Settings › Search shows whether it is installed
+and can switch to the built-in search even when it is.
+
+PocketSearch is a separate app, so it doesn't know about the launcher's hidden apps or renamed labels.
+
+### PocketNews
+The panel's News tab shows PocketNews's headlines, drawn by the launcher in its own style from data PocketNews shares:
+- topic chips (All, plus the topics turned on in PocketNews), and a list of headlines with thumbnails, sources and
+  times;
+- pull to refresh, and a refresh request when the headlines are more than 15 minutes old;
+- a tap opens the article in PocketNews's reader; a long press offers *Save for later* and *Share*.
+
+PocketNews shares its headlines through a read-only content provider, from version 1.3.0. Thumbnails come through it
+too, so the launcher shows images without any network access. The launcher's side of that contract (names, states,
+columns, calls and the open-article intent) is in [`docs/contracts/pocketnews-feed.md`](docs/contracts/pocketnews-feed.md).
+
+Without PocketNews the panel shows the cards alone, and Settings › Panel says *Install PocketNews* or *Update
+PocketNews* instead of offering the News modes. Android grants the feed permission when PocketLauncher is installed, so
+if PocketNews is installed later, reinstall or update PocketLauncher to connect them; the app says so when it happens.
+
+## Permissions and privacy
+
+PocketLauncher has **no `INTERNET` permission**. A launcher sees every app and every launch, so it should not be able
+to send anything anywhere. It also doesn't ask for `QUERY_ALL_PACKAGES`, contacts or phone permissions, and Android's
+backup is turned off for it, so its data stays on the phone.
+
+| Permission or service | What it's for |
+|---|---|
+| `PACKAGE_USAGE_STATS` (usage access) | Optional, granted in the system settings: recent apps include launches from anywhere |
+| `REQUEST_DELETE_PACKAGES` | Uninstall, through the system's own confirmation |
+| `EXPAND_STATUS_BAR` | Swipe down to open the notification shade |
+| `READ_CALENDAR` | The calendar card, asked for from the card |
+| `com.pocketnews.permission.READ_FEED` | The News tab (the debug PocketNews build uses `com.pocketnews.debug.permission.READ_FEED`) |
+| Notification listener, "PocketLauncher media card" | Turned on by you, from the media card or Settings › Panel: Android shows the playing media sessions only to an app with notification access. PocketLauncher reads no notifications |
+| Accessibility service, "PocketLauncher gestures" | Turned on by you: locking the screen with a double tap, and opening the notifications where the status bar can't be pulled down directly. It receives no events and can't read the screen |
+
+Being the home app is a role you grant through Android's own prompt. It also lets the launcher pause and resume the
+work profile and pin shortcuts.
+
+## Requirements
+
+- Android 10 or later (`minSdk 29`, target SDK 36).
+- Portrait phones. Home is locked to portrait. On tablets and unfolded foldables it stays usable, but it isn't designed
+  for them.
+
+## Building
+
+You need a JDK, 17 or newer (the code targets Java 17), and the Android SDK. Android Studio's bundled JBR works as the
+JDK: point `JAVA_HOME` at it when you build from a terminal, for example `"/c/Program Files/Android/Android Studio/jbr"`
+in Git Bash on Windows, or `"/Applications/Android Studio.app/Contents/jbr/Contents/Home"` on macOS. The build compiles
+against Android SDK platform 37, which Android Studio offers to install. The commands below use `./gradlew`; from cmd or
+PowerShell on Windows, use `gradlew.bat`.
+
+Tell Gradle where the SDK is in a `local.properties` file at the repository root (Android Studio writes it when it opens
+the project). It is git-ignored.
+
+```properties
+sdk.dir=/path/to/Android/Sdk
 ```
 
-The debug APK is written to `app/build/outputs/apk/debug/app-debug.apk`.
+### Debug build
+
+```bash
+./gradlew :app:assembleDebug
+```
+
+The APK is `app/build/outputs/apk/debug/app-debug.apk`. Its application ID is `io.github.ninock.pocketlauncher.debug`, so
+it installs beside a release build. Debug builds turn on StrictMode, and add a *Gesture Lab* launcher entry used to
+test gestures over widgets.
+
+### Preview build
+
+```bash
+./gradlew :app:assemblePreview
+```
+
+The release build (minified and resource-shrunk with R8), signed with the Android SDK's debug key so it installs
+without a keystore. It is for trying the real build on a phone: its application ID ends in `.preview` and its version
+name in `-preview`. The APK is `app/build/outputs/apk/preview/app-preview.apk`. Never publish it.
+
+### Signed release
+
+Release signing reads `keystore.properties` at the repository root. It holds four keys:
+
+```properties
+storeFile=keystore/pocketlauncher.jks
+storePassword=…
+keyAlias=…
+keyPassword=…
+```
+
+`storeFile` is resolved from the repository root. Keep the file and the keystore out of version control:
+`keystore.properties`, `keystore/`, `*.jks` and `*.keystore` are already in `.gitignore`. If you don't have a keystore
+yet, Android Studio's *Build › Generate Signed App Bundle or APK* can create one, as can the JDK's `keytool`.
+
+```bash
+./gradlew :app:assembleRelease
+```
+
+The signed APK is `app/build/outputs/apk/release/app-release.apk`. Without `keystore.properties` the build still runs
+and produces an unsigned `app-release-unsigned.apk`.
+
+## Tests
+
+```bash
+./gradlew :core:test                      # the pure-Kotlin logic: layout transforms, fitting, matching, ordering…
+./gradlew :app:testDebugUnitTest          # the app's JVM tests
+./gradlew :app:lintDebug                  # Android lint
+./gradlew :app:connectedDebugAndroidTest  # instrumented tests, on a connected phone or emulator
+```
+
+Most of the logic lives in the `:core` module, plain Kotlin with no Android, so it is tested on the JVM. The
+instrumented tests launch the debug build's real home screen. They back up the debug build's layout, panel cards and
+settings first and put them back afterwards, so they are safe to run on a phone you use (and the debug build is a
+separate app from a release build anyway).
+
+## Project layout
+
+- `core/`: pure Kotlin, JVM only. The layout model and its transforms, grid fitting, drag-and-drop rules, the app
+  matcher and calculator, drawer and panel ordering, and the PocketNews contract's names.
+- `app/`: the Android app. Activities, the Compose UI, Room (the layout) and DataStore (settings), icons, widgets, and
+  the PocketSearch and PocketNews seams.
+- `docs/`: the design spec, the PocketNews contract and the decision log.
 
 ## License
 
-MIT. See [LICENSE](LICENSE).
+MIT. See [LICENSE](LICENSE). Copyright (c) 2026 PocketLauncher Contributors.
+
+The libraries PocketLauncher uses are under the Apache-2.0 and BSD-3-Clause licenses. The app lists each one with its
+license text, under Settings › About › Open-source licenses.
