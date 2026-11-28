@@ -9,7 +9,6 @@ import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -186,7 +185,15 @@ fun HomeTileView(
         verticalArrangement = Arrangement.Center,
     ) {
         val iconModifier = Modifier
-            .then(if (large) largeFolderCardSize() else Modifier.size(iconSize))
+            .then(
+                if (large) {
+                    // A large folder's card: as much of the space above the label as a square allows, a little in
+                    // from the cells' edges.
+                    Modifier.weight(1f, fill = false).padding(horizontal = 6.dp, vertical = 4.dp).aspectRatio(1f, matchHeightConstraintsFirst = true)
+                } else {
+                    Modifier.size(iconSize)
+                },
+            )
             .onPlaced { icon[0] = it }
             .then(if (controller != null) Modifier.dragIcon(controller.drag, tile.id) else Modifier)
             .graphicsLayer {
@@ -297,13 +304,6 @@ fun Modifier.workBadge(badge: ImageBitmap, colorFilter: ColorFilter? = null): Mo
         filterQuality = FilterQuality.Medium,
     )
 }
-
-/**
- * A large folder's card in its 2×2 cells: as much of the space above the label as a square allows, a little in from
- * the cells' edges.
- */
-private fun ColumnScope.largeFolderCardSize(): Modifier =
-    Modifier.weight(1f, fill = false).padding(horizontal = 6.dp, vertical = 4.dp).aspectRatio(1f, matchHeightConstraintsFirst = true)
 
 /** A 2×2 preview of the folder's first apps on a rounded plate. */
 @Composable
