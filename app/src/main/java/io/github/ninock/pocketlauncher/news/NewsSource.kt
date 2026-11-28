@@ -93,7 +93,8 @@ class NewsSource(context: Context, private val scope: CoroutineScope) {
                 // Found and permitted, the same build: what its last `info` said (ready, or too old) still holds; the
                 // tab checks the version again whenever it connects.
                 val keep = found.status == FeedStatus.READY && current.packageName == found.packageName &&
-                    (current.status == FeedStatus.READY || current.status == FeedStatus.TOO_OLD)
+                    // While the tab is connected its session's own check is the one that counts.
+                    (users > 0 || current.status == FeedStatus.READY || current.status == FeedStatus.TOO_OLD)
                 when {
                     keep -> current
                     // Found and permitted, version not known yet.
