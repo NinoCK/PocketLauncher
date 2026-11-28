@@ -5,6 +5,11 @@ import android.content.Intent
 import android.util.Log
 import androidx.datastore.preferences.preferencesDataStore
 import io.github.ninock.pocketlauncher.apps.AppCatalog
+import io.github.ninock.pocketlauncher.core.layout.removePackage
+import io.github.ninock.pocketlauncher.data.FirstRunLayout
+import io.github.ninock.pocketlauncher.data.LayoutRepository
+import io.github.ninock.pocketlauncher.data.LayoutSnapshots
+import io.github.ninock.pocketlauncher.data.RoomLayoutStore
 import io.github.ninock.pocketlauncher.icons.IconCache
 import io.github.ninock.pocketlauncher.prefs.SettingsStore
 import io.github.ninock.pocketlauncher.usage.LaunchLog
@@ -14,6 +19,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
+import java.io.File
 
 private val Application.settingsDataStore by preferencesDataStore("settings")
 private val Application.usageDataStore by preferencesDataStore("usage")
@@ -21,7 +27,16 @@ private val Application.usageDataStore by preferencesDataStore("usage")
 /** Hand-wired singletons shared by the launcher UI. */
 class AppGraph(val app: Application) {
     val scope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
-    val catalog: AppCatalog by lazy { AppCatalog(app, scope) }
+    val catalog: AppCatalog by lazy {
+        AppCatalog(app, scope).also { catalog ->
+            // An item goes only when its app is confirmed uninstalled for that profile (spec §6.4).
+            scope.launch {
+                catalog.packageRemovals.collect { removal ->
+                    layout.editStored { removePackage(it, removal.packageName, removal.userSerial) }
+                }
+            }
+        }
+    }
     val icons: IconCache by lazy {
         IconCache(app, catalog).also { cache ->
             scope.launch { catalog.packageChanges.collect { cache.evict(it) } }
@@ -34,6 +49,16 @@ class AppGraph(val app: Application) {
         RecentsRepository(catalog, launchLog, systemUsage, settings, scope) {
             setOf(app.packageName) + packagesResolving("com.fastsearch.action.SEARCH")
         }
+    }
+
+    /** The home layout and its single writer. */
+    val layout: LayoutRepository by lazy {
+        LayoutRepository(RoomLayoutStore(app), LayoutSnapshots(File(app.filesDir, "layout-snapshots")), scope)
+    }
+
+    /** Builds the first-run layout; also what a "reset home layout" rebuilds. */
+    val firstRun: FirstRunLayout by lazy {
+        FirstRunLayout(app, catalog, layout).also { firstRun -> scope.launch { firstRun.seedIfEmpty() } }
     }
 
     /** Packages with an activity for [action]; empty if the query fails, so callers keep at least the own package. */
