@@ -65,8 +65,12 @@ data class HomeLook(
     val showLabels: Boolean = Prefs.ShowLabels.default,
     val searchPillVisible: Boolean = Prefs.SearchPillVisible.default,
     val defaultPage: Int = Prefs.DefaultPage.default,
+    val labelSizePercent: Int = Prefs.LabelSizePercent.default,
 ) {
     val iconSizeDp: Float get() = IconCache.BASE_DP * iconSizePercent / 100f
+
+    /** How much larger (or smaller) than the theme's label size app names are drawn, on home and in the drawer. */
+    val labelScale: Float get() = labelSizePercent / 100f
 }
 
 /** A short in-tree message: a string resource and its format arguments. */
@@ -110,24 +114,25 @@ class HomeViewModel(private val graph: AppGraph, savedState: SavedStateHandle) :
     val hiddenApps: StateFlow<Set<String>> = graph.settings.flow(Prefs.HiddenApps)
         .stateIn(viewModelScope, SharingStarted.Eagerly, emptySet())
 
-    /** null until the catalog has loaded. Hidden apps are left out and label overrides applied (spec §5.2). */
-    val drawer: StateFlow<DrawerModel?> = run {
-        val labelOrder = Collator.getInstance(Locale.getDefault()).apply { strength = Collator.PRIMARY }
-        combine(graph.catalog.state, hiddenApps, appLabels) { state, hidden, labels ->
-            if (!state.loaded) {
-                null
-            } else {
-                drawerModel(
-                    apps = drawerApps(state.apps, hidden, labels),
-                    hasWorkProfile = state.work != null,
-                    workPaused = state.work?.paused ?: false,
-                    labelOrder = labelOrder,
-                )
-            }
+    /**
+     * null until the catalog has loaded. Hidden apps are left out and label overrides applied (spec §5.2). Sorted with
+     * a collator for the language at each change, so after a language change (which rescans the labels) the drawer is
+     * in the new language's order.
+     */
+    val drawer: StateFlow<DrawerModel?> = combine(graph.catalog.state, hiddenApps, appLabels) { state, hidden, labels ->
+        if (!state.loaded) {
+            null
+        } else {
+            drawerModel(
+                apps = drawerApps(state.apps, hidden, labels),
+                hasWorkProfile = state.work != null,
+                workPaused = state.work?.paused ?: false,
+                labelOrder = Collator.getInstance(Locale.getDefault()).apply { strength = Collator.PRIMARY },
+            )
         }
-            .flowOn(Dispatchers.Default)
-            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), null)
     }
+        .flowOn(Dispatchers.Default)
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), null)
 
     val recents: StateFlow<List<AppKey>> get() = graph.recents.recents
 
@@ -140,7 +145,8 @@ class HomeViewModel(private val graph: AppGraph, savedState: SavedStateHandle) :
         graph.settings.flow(Prefs.ShowLabels),
         graph.settings.flow(Prefs.SearchPillVisible),
         graph.settings.flow(Prefs.DefaultPage),
-    ) { size, labels, pill, page -> HomeLook(size, labels, pill, page) }
+        graph.settings.flow(Prefs.LabelSizePercent),
+    ) { size, labels, pill, page, labelSize -> HomeLook(size, labels, pill, page, labelSize) }
         .stateIn(viewModelScope, SharingStarted.Eagerly, null)
 
     /** What home draws: null until the layout, the grid and the catalog are all known. */
@@ -347,7 +353,7 @@ class HomeViewModel(private val graph: AppGraph, savedState: SavedStateHandle) :
 
     /** The drawer's apps that match [drawerQuery], in its tab, best first; empty for a blank query. */
     val drawerResults: StateFlow<SearchResults<AppEntry>> = combine(searchIndex, drawerQuery, drawerTab) { index, query, tab ->
-        if (index == null) SearchResults.empty() else searchApps(query, index.forTab(tab))
+        if (index == null) SearchResults.empty() else searchApps(query, index.forTab(tab), scope = tab)
     }.flowOn(Dispatchers.Default).stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), SearchResults.empty())
 
     /**

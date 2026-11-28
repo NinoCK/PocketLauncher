@@ -144,6 +144,11 @@ class AppCatalog(context: Context, private val scope: CoroutineScope) {
             addAction(Intent.ACTION_MANAGED_PROFILE_UNLOCKED)
         }
         ContextCompat.registerReceiver(appContext, profileReceiver, filter, ContextCompat.RECEIVER_NOT_EXPORTED)
+        // A new language renames the apps: every label is read again (the drawer sorts them for the new language).
+        val localeReceiver = object : BroadcastReceiver() {
+            override fun onReceive(context: Context, intent: Intent) = requestRescan()
+        }
+        ContextCompat.registerReceiver(appContext, localeReceiver, IntentFilter(Intent.ACTION_LOCALE_CHANGED), ContextCompat.RECEIVER_NOT_EXPORTED)
         requestRescan()
     }
 
@@ -336,15 +341,22 @@ class AppCatalog(context: Context, private val scope: CoroutineScope) {
         return true
     }
 
+    /**
+     * What [user] is to the launcher: personal, work, or (null) a profile it never shows. From API 35 the profile's
+     * type says; a profile other than the launcher's own whose type can't be read is skipped, since it may be private
+     * space (spec §6.4: never shown or stored).
+     */
     private fun profileKind(user: UserHandle): ProfileKind? {
+        val own = user == Process.myUserHandle()
         if (Build.VERSION.SDK_INT >= 35) {
-            return when (launcherApps.getLauncherUserInfo(user)?.userType) {
+            val info = launcherApps.getLauncherUserInfo(user) ?: return if (own) ProfileKind.PERSONAL else null
+            return when (info.userType) {
                 UserManager.USER_TYPE_PROFILE_PRIVATE -> null
                 UserManager.USER_TYPE_PROFILE_MANAGED -> ProfileKind.WORK
                 else -> ProfileKind.PERSONAL
             }
         }
-        return if (user == Process.myUserHandle()) ProfileKind.PERSONAL else ProfileKind.WORK
+        return if (own) ProfileKind.PERSONAL else ProfileKind.WORK
     }
 
     private fun scan() {

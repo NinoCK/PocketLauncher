@@ -145,8 +145,6 @@ fun DrawerLayer(state: HomeState, vm: HomeViewModel) {
     // PocketSearch took over (installed, or chosen): the field turns into its button, so nothing stays typed in it.
     LaunchedEffect(filtering) { if (!filtering) field.clearText() }
     val searching = filtering && field.text.isNotBlank()
-    // The filter's results arrive a moment behind the field; until they are for its text, no stale tiles show.
-    val current = results.forText(field.text.toString())
     val onSearchWeb: (String) -> Unit = { query ->
         if (!runner.run(Action.SearchWeb(query))) scope.launch { snackbar.showSnackbar(webFailedMessage) }
     }
@@ -172,6 +170,9 @@ fun DrawerLayer(state: HomeState, vm: HomeViewModel) {
             Column(Modifier.statusBarsPadding().navigationBarsPadding()) {
                 val tab = model?.let { resolveTab(selected, it) }
                 LaunchedEffect(tab) { vm.drawerTab.value = tab ?: DrawerTab.ALL }
+                // The filter's results arrive a moment behind the field and the tabs; until they are for its text in
+                // the tab showing, no stale tiles show.
+                val current = results.forText(field.text.toString(), tab ?: DrawerTab.ALL)
                 // The top row: the search field, and the settings button at the end.
                 Row(
                     Modifier.fillMaxWidth().padding(start = 16.dp, end = 4.dp, top = 8.dp, bottom = 4.dp),
