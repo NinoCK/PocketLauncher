@@ -50,8 +50,10 @@ object SettingsCatalog {
     private val shadeWorks = ResumedCheck(true) { graph -> graph.system.shadeUsable }
 
     /**
-     * PocketNews as Settings › Panel shows it (null until the first check), one check per resume for both its rows:
-     * presence first (no provider call), then `info` only when PocketNews is there and lets the launcher in.
+     * PocketNews as Settings › Panel shows it (null until the first check): one check per resume for both its rows,
+     * and only while they are composed (the Panel section, or anywhere else its rows show), so the other settings
+     * screens never call into PocketNews. Presence first (no provider call), then `info` only when PocketNews is there
+     * and lets the launcher in.
      */
     private val pocketNews = ResumedCheck<FeedCheck?>(null) { graph -> PocketNews.check(graph.app) }
 
@@ -261,13 +263,13 @@ object SettingsCatalog {
                         title = R.string.settings_panel_mode,
                         summary = R.string.settings_panel_mode_summary,
                         setting = Prefs.PanelMode,
-                        options = { panelModeOptions(pocketNews.value) },
+                        options = { panelModeOptions(pocketNews.watch()) },
                     ),
                     InfoRow(
                         id = "pocketnews_state",
                         title = R.string.settings_pocketnews,
                         summary = R.string.settings_pocketnews_summary,
-                        value = { pocketNewsState(pocketNews.value) },
+                        value = { pocketNewsState(pocketNews.watch()) },
                     ),
                 ),
             ),
@@ -479,7 +481,7 @@ object SettingsCatalog {
      * The [ResumedCheck]s that rows' `available` reads; the settings screen refreshes each one on every resume. A row
      * whose availability depends on something outside the app (a permission, another app) declares its check here.
      */
-    val resumedChecks: List<ResumedCheck<*>> = listOf(serviceOn, shadeWorks, pocketNews)
+    val resumedChecks: List<ResumedCheck<*>> = listOf(serviceOn, shadeWorks)
 
     /** Every section, in root order. Each [SettingsSection] has exactly one. */
     val sections: List<SectionSpec> = listOf(home, dock, drawer, search, panel, iconsAndLook, gestures, hiddenApps, about)

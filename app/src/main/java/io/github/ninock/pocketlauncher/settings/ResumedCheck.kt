@@ -26,7 +26,10 @@ import kotlinx.coroutines.withContext
  *   [rememberResumedCheck];
  * - for a row's `available` (not composable), declare a [ResumedCheck] next to the row, register it in
  *   `SettingsCatalog.resumedChecks`, and read [ResumedCheck.value]. It is snapshot state, so the root list, the
- *   section screens and the search follow it live.
+ *   section screens and the search follow it live;
+ * - for one check several composable parts share, that matters only where they show (and may be costly, such as a
+ *   call into another app), declare a [ResumedCheck] and read it with [ResumedCheck.watch] in each part, without
+ *   registering it: it is refreshed on the resumes while one of them is composed, once per resume.
  */
 
 /**
@@ -55,9 +58,42 @@ class ResumedCheck<T>(initial: T, private val check: suspend (AppGraph) -> T) {
     var value: T by mutableStateOf(initial)
         private set
 
+    /** A refresh is running; set and cleared on the main thread. */
+    private var refreshing = false
+
     /** Runs the check on IO and publishes the result on the caller's thread. */
     suspend fun refresh(graph: AppGraph) {
         runCheck(graph, check)?.let { value = it.value }
+    }
+
+    /**
+     * Refreshes unless a refresh is running already: the parts of a screen that [watch] this check all see the same
+     * resume, and one check serves them all.
+     */
+    suspend fun refreshOnce(graph: AppGraph) {
+        if (refreshing) return
+        refreshing = true
+        try {
+            refresh(graph)
+        } finally {
+            refreshing = false
+        }
+    }
+
+    /**
+     * [value], refreshed when this part of a screen first shows and on every resume while it is composed (once per
+     * resume however many parts watch it). Unlike a check in `SettingsCatalog.resumedChecks`, it isn't refreshed on
+     * the resumes of screens that don't show it.
+     */
+    @Composable
+    fun watch(): T {
+        val graph = (LocalContext.current.applicationContext as PocketLauncherApp).graph
+        val scope = rememberCoroutineScope()
+        LifecycleResumeEffect(this, graph) {
+            val job = scope.launch { refreshOnce(graph) }
+            onPauseOrDispose { job.cancel() }
+        }
+        return value
     }
 }
 

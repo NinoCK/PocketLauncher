@@ -57,8 +57,9 @@ defaults PocketNews pinned (below).
 - **Settings.** In Settings › Panel, *News only* and *Cards and news* can't be chosen unless PocketNews is ready; they
   say which of the above is missing instead. In *Cards and news* mode with PocketNews not installed at all, the panel
   shows the cards alone, without a tab row; a PocketNews that is too old (or hasn't let the launcher in) keeps the News
-  tab, which says what to do. Settings › Panel checks once per resume (presence, then `info` only when PocketNews is
-  there and lets the launcher in), shared by its rows.
+  tab, which says what to do. Settings › Panel checks once per resume, and only while its rows show (the other
+  settings screens never call into PocketNews): presence, then `info` only when PocketNews is there and lets the
+  launcher in, one check shared by both rows.
 
 ## Talking to the provider
 
@@ -145,6 +146,8 @@ through the system's chooser.
 
 ## Dormant while hidden
 
-Nothing above runs while the News tab isn't shown: no provider is held or called, no observer is registered and no
-thumbnail is read, except the presence check on home's resume (package manager only). The ages shown ("2 h") come from
-a clock read whenever the panel shows and every minute while it does.
+Nothing above runs while the News tab isn't shown, or while home's window is stopped with the panel open (after a
+headline was tapped, say): no provider is held or called, no observer is registered and no thumbnail is read (a read
+in flight stops within a quarter of a second when the tab disconnects), except the presence check on home's resume
+(package manager only). The ages shown ("2 h") come from a clock read whenever the panel shows and every minute while
+it does.
