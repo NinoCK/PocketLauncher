@@ -51,6 +51,8 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.ninock.pocketlauncher.R
 import io.github.ninock.pocketlauncher.core.news.Headline
@@ -99,10 +101,12 @@ fun NewsTab(controller: PanelController, active: Boolean) {
 @Composable
 private fun Feed(controller: PanelController, news: NewsSource, state: NewsState, active: Boolean) {
     val pkg = state.packageName ?: return Loading()
-    // The clock the headlines' ages are worked out from: read afresh whenever the panel shows, then on every minute
-    // while it does; never per row (the panel stays composed, parked, between openings).
-    val now by produceState(System.currentTimeMillis(), active) {
-        while (active) {
+    // The clock the headlines' ages are worked out from: read afresh whenever the panel shows (and each time the tab
+    // connects again, after home's window was stopped), then on every minute while it shows; never per row (the panel
+    // stays composed, parked, between openings). It stops by itself once the window stops: composition is paused then.
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    val now by produceState(System.currentTimeMillis(), active, state.connection) {
+        while (active && lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) {
             value = System.currentTimeMillis()
             delay(ageTickDelay(value))
         }
@@ -142,7 +146,7 @@ private fun Feed(controller: PanelController, news: NewsSource, state: NewsState
             when {
                 headlines == null -> item(key = "loading") { Box(Modifier.fillMaxWidth().padding(48.dp), contentAlignment = Alignment.Center) { LoadingIndicator() } }
                 headlines.isEmpty() -> item(key = "empty") { NewsMessage(R.string.news_empty_title, R.string.news_empty_text) }
-                else -> items(headlines, key = { it.id }) { headline -> HeadlineRow(controller, news, pkg, headline, now, active) }
+                else -> items(headlines, key = { it.id }) { headline -> HeadlineRow(controller, news, pkg, headline, now, active, state.connection) }
             }
         }
     }
@@ -165,9 +169,20 @@ private fun Topics(topics: List<Topic>, selected: String?, onSelect: (String?) -
     }
 }
 
-/** A headline: its title, then its source and how long ago (as of [now]); its thumbnail is asked for only while [active]. */
+/**
+ * A headline: its title, then its source and how long ago (as of [now]); its thumbnail is asked for only while
+ * [active], again for each [connection] of the tab.
+ */
 @Composable
-private fun HeadlineRow(controller: PanelController, news: NewsSource, packageName: String, headline: Headline, now: Long, active: Boolean) {
+private fun HeadlineRow(
+    controller: PanelController,
+    news: NewsSource,
+    packageName: String,
+    headline: Headline,
+    now: Long,
+    active: Boolean,
+    connection: Int,
+) {
     val coordinates = remember { arrayOfNulls<LayoutCoordinates>(1) }
     val resources = LocalResources.current
     val context = LocalContext.current
@@ -205,19 +220,20 @@ private fun HeadlineRow(controller: PanelController, news: NewsSource, packageNa
                 )
             }
         }
-        if (headline.hasImage) Thumbnail(news, packageName, headline, active)
+        if (headline.hasImage) Thumbnail(news, packageName, headline, active, connection)
     }
 }
 
 /**
  * The headline's thumbnail, decoded off the main thread at its shown size; a quiet plate meanwhile, or without one.
- * It is asked for only while the panel shows ([active]): hiding it cancels the load, so nothing is read from
- * PocketNews while the panel is parked.
+ * It is asked for only while the panel shows and home's window is started ([active]): hiding the panel cancels the
+ * load, and the tab disconnecting (hidden, or the window stopped) ends any read in flight ([NewsSource]'s thumbnail
+ * gate), so nothing is read from PocketNews meanwhile. Each new [connection] asks again for one not yet loaded.
  */
 @Composable
-private fun Thumbnail(news: NewsSource, packageName: String, headline: Headline, active: Boolean) {
+private fun Thumbnail(news: NewsSource, packageName: String, headline: Headline, active: Boolean, connection: Int) {
     val side = with(LocalDensity.current) { ThumbnailSize.roundToPx() }
-    val image by produceState(news.thumbnails.cached(packageName, headline.id), packageName, headline.id, active) {
+    val image by produceState(news.thumbnails.cached(packageName, headline.id), packageName, headline.id, active, connection) {
         if (value == null && active) value = news.thumbnails.load(packageName, headline.id, side)
     }
     val bitmap = image

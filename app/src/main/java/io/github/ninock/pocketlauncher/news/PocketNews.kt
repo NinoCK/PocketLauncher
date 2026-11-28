@@ -13,12 +13,16 @@ import io.github.ninock.pocketlauncher.core.panel.FeedInfo
 import io.github.ninock.pocketlauncher.core.panel.FeedStatus
 import io.github.ninock.pocketlauncher.core.panel.feedStatus
 
-/** What the launcher found of PocketNews: its [status], the build's [packageName], and `info`'s refresh state. */
+/**
+ * What the launcher found of PocketNews: its [status], the build's [packageName], `info`'s refresh state, and whether
+ * the status is what the provider's `info` answered ([fromInfo]) rather than what presence alone could tell.
+ */
 data class FeedCheck(
     val status: FeedStatus,
     val packageName: String? = null,
     val lastRefreshedAt: Long = 0L,
     val refreshing: Boolean = false,
+    val fromInfo: Boolean = false,
 )
 
 /**
@@ -111,6 +115,7 @@ object PocketNews {
             packageName,
             lastRefreshedAt = bundle?.getLong(FeedContract.KEY_LAST_REFRESHED_AT, 0L) ?: 0L,
             refreshing = bundle?.getBoolean(FeedContract.KEY_REFRESHING, false) ?: false,
+            fromInfo = true,
         )
     }
 

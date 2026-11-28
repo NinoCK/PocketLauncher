@@ -47,6 +47,29 @@ class Thumbnails(context: Context) {
     /** Ids whose thumbnail failed, with when: not asked for again until [RETRY_AFTER_MS] has passed. */
     private val failed = ConcurrentHashMap<String, Long>()
 
+    /**
+     * Whether thumbnails may be read now: only while the News tab is connected (shown, and home's window started).
+     * [close] also ends every read in flight within a poll slice, and [generation] tells a load that started before a
+     * close from one after the next [open].
+     */
+    @Volatile
+    private var reading = false
+
+    @Volatile
+    private var generation = 0
+
+    /** The News tab connected: thumbnails may be read. */
+    fun open() {
+        generation++
+        reading = true
+    }
+
+    /** The News tab disconnected (hidden, or home's window stopped): no new read starts, and those in flight stop. */
+    fun close() {
+        reading = false
+        generation++
+    }
+
     private fun key(packageName: String, articleId: String) = "$packageName/$articleId"
 
     /** The thumbnail of [articleId] when it is in memory already. */
@@ -59,12 +82,15 @@ class Thumbnails(context: Context) {
     suspend fun load(packageName: String, articleId: String, sidePx: Int): ImageBitmap? {
         val key = key(packageName, articleId)
         cache[key]?.let { return it }
+        if (!reading) return null
+        val started = generation
         failed[key]?.let { at -> if (SystemClock.elapsedRealtime() - at < RETRY_AFTER_MS) return null else failed.remove(key) }
         return withContext(decoding) {
             cache[key]?.let { return@withContext it }
             val job = coroutineContext.job
+            val given = { !job.isActive || !reading || generation != started }
             val bitmap = try {
-                fetch(packageName, articleId, sidePx) { !job.isActive }
+                fetch(packageName, articleId, sidePx, given)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -75,8 +101,8 @@ class Thumbnails(context: Context) {
             }
             if (bitmap != null) {
                 cache.put(key, bitmap)
-            } else if (job.isActive) {
-                // A load given up because the panel hid isn't a failure: it is asked for again next time.
+            } else if (!given()) {
+                // A load given up because the panel hid (or home stopped) isn't a failure: it is asked for again next time.
                 failed[key] = SystemClock.elapsedRealtime()
             }
             bitmap

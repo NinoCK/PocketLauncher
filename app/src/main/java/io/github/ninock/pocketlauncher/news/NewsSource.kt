@@ -34,6 +34,8 @@ import kotlinx.coroutines.withContext
 /**
  * What the News tab shows: PocketNews's [status] (null until checked) and build ([packageName]), its [topics], the
  * chosen [topic] (null: All), the [headlines] of that topic (null while they load), and whether a refresh is running.
+ * [statusFromInfo] is true when [status] is what the provider's own `info` (or a read) said. [connection] counts the
+ * tab's connections, so what the tab asks for while shown (thumbnails, its clock) starts afresh after each one.
  */
 @Immutable
 data class NewsState(
@@ -44,6 +46,8 @@ data class NewsState(
     val headlines: List<Headline>? = null,
     val refreshing: Boolean = false,
     val lastRefreshedAt: Long = 0L,
+    val statusFromInfo: Boolean = false,
+    val connection: Int = 0,
 )
 
 /** What a pull to refresh got from PocketNews. */
@@ -99,13 +103,20 @@ class NewsSource(context: Context, private val scope: CoroutineScope) {
         scope.launch {
             val found = withContext(Dispatchers.IO) { PocketNews.presence(app) }
             _state.update { current ->
-                val known = FeedSeen(current.status, current.packageName)
+                val known = FeedSeen(current.status, current.packageName, current.statusFromInfo)
                 val merged = mergePresence(known, FeedSeen(found.status, found.packageName), connected = users > 0)
                 when {
                     merged == known -> current
                     // Found and permitted: the version is checked when the tab connects.
-                    merged.status == null -> current.copy(status = null, packageName = merged.packageName)
-                    else -> current.copy(status = merged.status, packageName = merged.packageName, headlines = null, topics = emptyList(), refreshing = false)
+                    merged.status == null -> current.copy(status = null, packageName = merged.packageName, statusFromInfo = false)
+                    else -> current.copy(
+                        status = merged.status,
+                        packageName = merged.packageName,
+                        statusFromInfo = false,
+                        headlines = null,
+                        topics = emptyList(),
+                        refreshing = false,
+                    )
                 }
             }
         }
@@ -114,7 +125,10 @@ class NewsSource(context: Context, private val scope: CoroutineScope) {
     /** The tab is shown: connect to PocketNews and load (refreshing when stale). */
     @MainThread
     fun connect() {
-        if (users++ == 0) session = scope.launch { runSession() }
+        if (users++ != 0) return
+        thumbnails.open()
+        _state.update { it.copy(connection = it.connection + 1) }
+        session = scope.launch { runSession() }
     }
 
     /** The tab is gone or hidden: let PocketNews go. */
@@ -122,6 +136,8 @@ class NewsSource(context: Context, private val scope: CoroutineScope) {
     fun disconnect() {
         if (users == 0) return
         if (--users == 0) {
+            // No thumbnail is read while the tab is hidden or home's window stopped: reads in flight stop now.
+            thumbnails.close()
             session?.cancel()
             session = null
             refreshWatch?.cancel()
@@ -163,6 +179,7 @@ class NewsSource(context: Context, private val scope: CoroutineScope) {
             it.copy(
                 status = found.status,
                 packageName = found.packageName,
+                statusFromInfo = found.fromInfo,
                 refreshing = found.refreshing,
                 lastRefreshedAt = found.lastRefreshedAt,
                 headlines = if (found.status == FeedStatus.READY && it.packageName == found.packageName) it.headlines else null,
@@ -262,6 +279,7 @@ class NewsSource(context: Context, private val scope: CoroutineScope) {
                     } else {
                         it.copy(
                             status = FeedStatus.READY,
+                            statusFromInfo = true,
                             topics = result.topics,
                             topic = result.topic,
                             headlines = result.headlines,
@@ -274,7 +292,7 @@ class NewsSource(context: Context, private val scope: CoroutineScope) {
                 true
             }
             is FeedStatus -> {
-                _state.update { it.copy(status = result, headlines = null, topics = emptyList(), refreshing = false) }
+                _state.update { it.copy(status = result, statusFromInfo = true, headlines = null, topics = emptyList(), refreshing = false) }
                 false
             }
             else -> false

@@ -105,22 +105,28 @@ fun panelTabs(mode: PanelMode, feed: FeedStatus?): List<PanelTab> = when (mode) 
 /** The tab to show among [tabs]: the last one used when it is there, else the first. */
 fun shownTab(tabs: List<PanelTab>, lastTab: PanelTab): PanelTab = if (lastTab in tabs) lastTab else tabs.first()
 
-/** PocketNews as the News tab knows it: its [status] (null: not known yet) and the build it is ([packageName]). */
-data class FeedSeen(val status: FeedStatus?, val packageName: String?)
+/**
+ * PocketNews as the News tab knows it: its [status] (null: not known yet), the build it is ([packageName]), and
+ * whether that status is what the provider's own `info` said ([fromInfo]), rather than what a presence check made of
+ * the provider being absent or the permission missing.
+ */
+data class FeedSeen(val status: FeedStatus?, val packageName: String?, val fromInfo: Boolean = false)
 
 /**
  * What the News tab keeps after the presence check home runs on every resume ([found]: `resolveContentProvider`,
  * the build's permission, and whether a PocketNews package is installed; no provider call) when it knew [current]:
- * - **found ready** (a provider, and permitted) for the same build: [current] is kept when its own `info` said ready
- *   or too old, and whenever the tab is [connected] (its session's check is the one that counts: a provider that
- *   resolves but throws stays missing until the tab connects again);
- * - **found ready** otherwise (another build, or the last status was missing, no permission, or unknown): the status
- *   becomes unknown, for the tab to check `info` when it connects;
+ * - **found ready** (a provider, and permitted) for the same build: [current] is kept when the provider's own `info`
+ *   said ready or too old ([FeedSeen.fromInfo]), and whenever the tab is [connected] (its session's check is the one
+ *   that counts: a provider that resolves but throws stays missing until the tab connects again);
+ * - **found ready** otherwise (another build, a verdict no `info` gave, such as too old because no provider existed
+ *   then, or missing, no permission, or unknown): the status becomes unknown, for the tab to check `info` when it
+ *   connects;
  * - **anything else** (missing, too old, no permission): that is the status now.
  */
 fun mergePresence(current: FeedSeen, found: FeedSeen, connected: Boolean): FeedSeen {
     if (found.status != FeedStatus.READY) return found
     val sameBuild = current.packageName == found.packageName
-    val keep = sameBuild && (connected || current.status == FeedStatus.READY || current.status == FeedStatus.TOO_OLD)
+    val infoSaid = current.fromInfo && (current.status == FeedStatus.READY || current.status == FeedStatus.TOO_OLD)
+    val keep = sameBuild && (connected || infoSaid)
     return if (keep) current else FeedSeen(null, found.packageName)
 }

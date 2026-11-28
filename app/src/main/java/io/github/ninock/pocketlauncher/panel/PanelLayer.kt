@@ -24,6 +24,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.ToggleButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -43,7 +44,9 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleStartEffect
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.ninock.pocketlauncher.R
 import io.github.ninock.pocketlauncher.core.gestures.SwipeOwner
@@ -82,9 +85,13 @@ fun PanelLayer(state: HomeState, controller: PanelController, widgetTouch: Widge
     val shown = state.panelShown
     var everShown by remember { mutableStateOf(false) }
     SideEffect { if (shown) everShown = true }
-    // The sources also follow home's window: they let go when it stops, and connect again (checking access) when it
-    // starts ([ConnectWhileShown]).
-    val active = shown
+    // Shown, and home's window started: what the tabs ask for while shown (thumbnails, the News tab's clock) follows
+    // both. Collected plainly, not "with lifecycle", which would stop at STARTED and never see the window stop. The
+    // sources themselves are driven by the lifecycle's own callbacks too ([ConnectWhileShown]), since composition is
+    // paused while the window is stopped.
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    val lifecycleState by lifecycle.currentStateFlow.collectAsState()
+    val active = shown && lifecycleState.isAtLeast(Lifecycle.State.STARTED)
     var widthPx by remember { mutableIntStateOf(1) }
     Box(Modifier.fillMaxSize().onSizeChanged { widthPx = it.width.coerceAtLeast(1) }) {
         Box(

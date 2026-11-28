@@ -74,18 +74,29 @@ class PanelModeTest {
     @Test fun presence_keepsTheSameBuildsOwnVerdict() {
         val found = FeedSeen(FeedStatus.READY, release)
         // What its last info said holds: ready, or too old.
-        assertEquals(FeedSeen(FeedStatus.READY, release), mergePresence(FeedSeen(FeedStatus.READY, release), found, connected = false))
-        assertEquals(FeedSeen(FeedStatus.TOO_OLD, release), mergePresence(FeedSeen(FeedStatus.TOO_OLD, release), found, connected = false))
+        val ready = FeedSeen(FeedStatus.READY, release, fromInfo = true)
+        val tooOld = FeedSeen(FeedStatus.TOO_OLD, release, fromInfo = true)
+        assertEquals(ready, mergePresence(ready, found, connected = false))
+        assertEquals(tooOld, mergePresence(tooOld, found, connected = false))
         // While connected, the session's check counts, even "missing" (its provider threw).
         assertEquals(FeedSeen(FeedStatus.MISSING, release), mergePresence(FeedSeen(FeedStatus.MISSING, release), found, connected = true))
         assertEquals(FeedSeen(null, release), mergePresence(FeedSeen(null, release), found, connected = true))
+    }
+
+    @Test fun presence_resetsATooOldThatNoInfoGave_onceTheProviderIsThere() {
+        // Too old because the installed build had no provider (presence's own verdict): now a permitted provider
+        // resolves for that build, so the version is checked afresh, not kept.
+        val noProviderThen = FeedSeen(FeedStatus.TOO_OLD, release, fromInfo = false)
+        assertEquals(FeedSeen(null, release), mergePresence(noProviderThen, FeedSeen(FeedStatus.READY, release), connected = false))
+        // Still no provider: it stays too old.
+        assertEquals(noProviderThen, mergePresence(noProviderThen, FeedSeen(FeedStatus.TOO_OLD, release), connected = false))
     }
 
     @Test fun presence_makesTheVersionUnknown_forAnotherBuildOrAStaleVerdict() {
         val found = FeedSeen(FeedStatus.READY, debug)
         val unknown = FeedSeen(null, debug)
         // Another build than the one known.
-        assertEquals(unknown, mergePresence(FeedSeen(FeedStatus.READY, release), found, connected = true))
+        assertEquals(unknown, mergePresence(FeedSeen(FeedStatus.READY, release, fromInfo = true), found, connected = true))
         // Nothing known yet.
         assertEquals(unknown, mergePresence(FeedSeen(null, null), found, connected = false))
         // Missing or without permission before, found and permitted now (installed, or the launcher reinstalled).
@@ -94,7 +105,7 @@ class PanelModeTest {
     }
 
     @Test fun presence_appliesWhatItFound_whenThatIsntReady() {
-        val ready = FeedSeen(FeedStatus.READY, release)
+        val ready = FeedSeen(FeedStatus.READY, release, fromInfo = true)
         listOf(
             FeedSeen(FeedStatus.MISSING, null),
             FeedSeen(FeedStatus.TOO_OLD, release),
