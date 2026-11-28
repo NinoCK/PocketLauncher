@@ -39,6 +39,7 @@ import io.github.ninock.pocketlauncher.core.layout.Container
 import io.github.ninock.pocketlauncher.core.widgets.CellBounds
 import io.github.ninock.pocketlauncher.core.widgets.ResizeEdge
 import io.github.ninock.pocketlauncher.core.widgets.resizeBounds
+import io.github.ninock.pocketlauncher.core.widgets.resizeEdges
 import io.github.ninock.pocketlauncher.home.HomeController
 import io.github.ninock.pocketlauncher.home.HomeModel
 import kotlinx.coroutines.Dispatchers
@@ -50,11 +51,17 @@ const val RESIZE_FRAME_TAG = "widget_resize"
 const val RESIZE_HANDLE_TAG_PREFIX = "resize:"
 
 /**
- * A widget's resize frame (spec §5.1), over home in the same tree: an outline around the widget with a handle on each
- * edge it can be resized along. Dragging a handle moves that edge in whole cells (`:core`'s [resizeBounds]: snapped,
- * limited by the provider's minimum and maximum spans, the grid, and the neighbours it would cover), the frame
- * springing from cell to cell; letting go writes the new bounds once, through the single writer, and the widget then
- * tells its provider its new size. A tap outside, Back and HOME close the frame.
+ * A widget's resize frame (spec §5.1: "a placed widget shows resize handles after a long press"), over home in the
+ * same tree: an outline around the widget with a handle on each edge it can be resized along ([resizeEdges]).
+ *
+ * A long press shows it together with the widget's menu. It is drawn above the menu, so its handles can be dragged at
+ * once; dragging one closes the menu. Only the handles take touches while the menu is up (the menu's scrim takes the
+ * rest); once the menu is gone a tap anywhere else closes the frame. Back and HOME close it too.
+ *
+ * Dragging a handle moves that edge in whole cells (`:core`'s [resizeBounds]: snapped, limited by the provider's
+ * minimum and maximum spans, the grid, and the neighbours it would cover), the frame springing from cell to cell;
+ * letting go writes the new bounds once, through the single writer, and the widget then tells its provider its new
+ * size. A write that isn't saved springs the frame back to the widget's bounds ([frameAfterResize]).
  */
 @Composable
 fun WidgetResizeLayer(controller: HomeController, model: HomeModel?) {
@@ -88,16 +95,8 @@ fun WidgetResizeLayer(controller: HomeController, model: HomeModel?) {
     val latestCurrent by rememberUpdatedState(current)
     val cell = Offset(page.width / grid.columns, page.height / grid.rows)
 
-    val edges = buildList {
-        if (limits != null && (limits.minSpan.w < limits.maxSpan.w || item.span.w !in limits.minSpan.w..limits.maxSpan.w)) {
-            add(ResizeEdge.LEFT)
-            add(ResizeEdge.RIGHT)
-        }
-        if (limits != null && (limits.minSpan.h < limits.maxSpan.h || item.span.h !in limits.minSpan.h..limits.maxSpan.h)) {
-            add(ResizeEdge.TOP)
-            add(ResizeEdge.BOTTOM)
-        }
-    }
+    val edges = limits?.let { resizeEdges(item.span, it.minSpan, it.maxSpan) }.orEmpty()
+    val menuUp = state.menu != null
     val scheme = MaterialTheme.colorScheme
     val handleLabels = mapOf(
         ResizeEdge.LEFT to stringResource(R.string.a11y_resize_left),
@@ -125,7 +124,11 @@ fun WidgetResizeLayer(controller: HomeController, model: HomeModel?) {
                         .pointerInput(request, edge, cell) {
                             var moved = 0f
                             detectDragGestures(
-                                onDragStart = { moved = 0f },
+                                onDragStart = {
+                                    moved = 0f
+                                    // The long press's menu gives way to the resize.
+                                    state.closeMenu()
+                                },
                                 onDrag = { change, delta ->
                                     change.consume()
                                     moved += if (edge == ResizeEdge.LEFT || edge == ResizeEdge.RIGHT) delta.x else delta.y
@@ -134,7 +137,14 @@ fun WidgetResizeLayer(controller: HomeController, model: HomeModel?) {
                                     val limit = latestLimits ?: return@detectDragGestures
                                     resizeBounds(latestLayout, request.itemId, edge, cells, limit.minSpan, limit.maxSpan, grid)?.let { preview = it }
                                 },
-                                onDragEnd = { if (preview != latestCurrent) controller.resizeTo(request.itemId, preview) },
+                                onDragEnd = {
+                                    val written = preview
+                                    if (written != latestCurrent) {
+                                        controller.resizeTo(request.itemId, written) { result ->
+                                            previewState.value = frameAfterResize(result, written, latestCurrent)
+                                        }
+                                    }
+                                },
                                 onDragCancel = { preview = latestCurrent },
                             )
                         },
@@ -151,8 +161,9 @@ fun WidgetResizeLayer(controller: HomeController, model: HomeModel?) {
         },
         modifier = Modifier
             .fillMaxSize()
-            // A tap anywhere but on a handle closes the frame (and doesn't reach home underneath).
-            .pointerInput(request) { detectTapGestures { state.stopResize() } },
+            // Without the menu, a tap anywhere but on a handle closes the frame (and doesn't reach home underneath).
+            // With it, only the handles take touches: the rest goes to the menu and its scrim below.
+            .then(if (menuUp) Modifier else Modifier.pointerInput(request) { detectTapGestures { state.stopResize() } }),
     ) { measurables, constraints ->
         // Read in the layout pass: the frame's spring never recomposes anything.
         val r = frame.value

@@ -44,6 +44,7 @@ import io.github.ninock.pocketlauncher.core.widgets.CellBounds
 import io.github.ninock.pocketlauncher.core.widgets.bringToFront as raisedAbove
 import io.github.ninock.pocketlauncher.core.widgets.newWidgetItem
 import io.github.ninock.pocketlauncher.core.widgets.overlapsAnother
+import io.github.ninock.pocketlauncher.core.widgets.resizeEdges
 import io.github.ninock.pocketlauncher.core.widgets.resizeWidget
 import io.github.ninock.pocketlauncher.core.widgets.sendToBack as loweredBelow
 import io.github.ninock.pocketlauncher.data.EditResult
@@ -346,12 +347,31 @@ class HomeController(
         vm.catalog.state.value.apps.firstOrNull { it.key.packageName == packageName && it.key.userSerial == userSerial }?.key
 
     /**
-     * A long press on the placed widget [tile] at [at] (root pixels), whose view sits at [view]: its menu opens, and
-     * moving on drags it (pushing others aside); [picture] is a snapshot of the widget.
+     * A long press on the placed widget [tile] at [at] (root pixels), whose view sits at [view] (spec §5.1): its menu
+     * opens and, when it can be resized, its resize handles show with it; moving on drags it instead (pushing others
+     * aside, the menu and the handles giving way); [picture] is a snapshot of the widget. The menu is on top, so Back
+     * closes it first and then the handles; a tap outside closes both; dragging a handle closes the menu.
      */
     fun onWidgetLongPress(tile: HomeTile, view: LayoutCoordinates, at: Offset, picture: @Composable () -> Unit) {
         val item = vm.home.value?.layout?.item(tile.id) ?: return
-        drag.longPress(PickUp(item, isNew = false, uninstall = null, icon = view, picture = picture, menu = widgetMenu(tile, view)), at)
+        val pageId = (item.container as? Container.Page)?.pageId
+        val handles = pageId != null && hasResizeHandles(tile)
+        val menu = widgetMenu(tile, view, clearOfHandles = handles, onOutsideTap = if (handles) state::stopResize else null)
+        val pickUp = PickUp(item, isNew = false, uninstall = null, icon = view, picture = picture, menu = menu, onDragStart = state::stopResize)
+        drag.longPress(pickUp, at)
+        if (handles && menu != null && state.menu === menu) {
+            state.startResize(WidgetResize(tile.id, pageId))
+            // The menu goes back on top of the handles' layer.
+            state.openMenu(menu)
+        }
+    }
+
+    /** True when [tile]'s widget can be resized here: its provider (loaded already: the tile shows it) allows it. */
+    private fun hasResizeHandles(tile: HomeTile): Boolean {
+        val id = tile.widget?.widgetId ?: return false
+        val info = widgets.host.cachedInfo(id) ?: return false
+        val limits = widgets.spansFor(widgets.host.sizeSpecOf(info))
+        return resizeEdges(tile.span, limits.minSpan, limits.maxSpan).isNotEmpty()
     }
 
     /** Opens a widget's menu without arming a drag (an accessibility action). */
@@ -359,23 +379,40 @@ class HomeController(
         widgetMenu(tile, view)?.let(state::openMenu)
     }
 
-    private fun widgetMenu(tile: HomeTile, view: LayoutCoordinates): MenuRequest? {
-        val anchor = rootBoundsOrNull(view) ?: return null
-        return MenuRequest(anchor) { WidgetMenu(this@HomeController, tile) }
+    /**
+     * [tile]'s menu, anchored to its widget; with [clearOfHandles], far enough from the widget's edges that the resize
+     * handles on them and the menu never cover each other.
+     */
+    private fun widgetMenu(
+        tile: HomeTile,
+        view: LayoutCoordinates,
+        clearOfHandles: Boolean = false,
+        onOutsideTap: (() -> Unit)? = null,
+    ): MenuRequest? {
+        val bounds = rootBoundsOrNull(view) ?: return null
+        val anchor = if (clearOfHandles) bounds.inflate(HANDLE_CLEARANCE_DP * resources.displayMetrics.density) else bounds
+        return MenuRequest(anchor, onOutsideTap = onOutsideTap) { WidgetMenu(this@HomeController, tile) }
     }
 
     /** True when the item [id] overlaps another on its page: its menu then offers Bring to front and Send to back. */
     fun overlaps(id: String): Boolean = vm.home.value?.layout?.let { overlapsAnother(it, id) } ?: false
 
-    /** The widget's menu's Resize: its handles show, over home. */
+    /** The widget's menu's Resize: its handles show (or stay, after a long press), over home. */
     fun startResize(tile: HomeTile) {
         val pageId = (vm.home.value?.layout?.item(tile.id)?.container as? Container.Page)?.pageId ?: return
         state.startResize(WidgetResize(tile.id, pageId))
     }
 
-    /** Writes a widget's new bounds (a resize handle let go); the widget then reports its new size to its provider. */
-    fun resizeTo(id: String, bounds: CellBounds) {
-        scope.launch { report(vm.editor.edit { layout, geometry -> resizeWidget(layout, id, bounds, geometry.grid) }) {} }
+    /**
+     * Writes a widget's new bounds (a resize handle let go); the widget then reports its new size to its provider. A
+     * refusal is told in the snackbar; [onResult] gets the outcome, so the frame can spring back when it wasn't saved.
+     */
+    fun resizeTo(id: String, bounds: CellBounds, onResult: (EditResult) -> Unit = {}) {
+        scope.launch {
+            val result = vm.editor.edit { layout, geometry -> resizeWidget(layout, id, bounds, geometry.grid) }
+            report(result) {}
+            onResult(result)
+        }
     }
 
     fun bringToFront(id: String) {
@@ -555,6 +592,9 @@ class HomeController(
 
     private companion object {
         const val SHOW_TIMEOUT_MS = 700L
+
+        /** Half a resize handle's touch target: the menu keeps this far from a resizable widget's edges. */
+        const val HANDLE_CLEARANCE_DP = 24f
     }
 }
 

@@ -49,9 +49,13 @@ class WidgetTouch {
     /** True while the current gesture is on a widget. */
     val onWidget: Boolean get() = view?.get() != null
 
-    /** Who takes a swipe in [direction] in the current gesture: home, unless it started on a widget that scrolls. */
+    /**
+     * Who takes a swipe in [direction] in the current gesture: home, unless it started on a widget that scrolls. A
+     * widget whose content is blocked (edit mode) never takes it: its content couldn't scroll.
+     */
     fun owner(direction: SwipeDirection): SwipeOwner {
         val widget = view?.get() ?: return SwipeOwner.HOME
+        if (widget.blockContent) return swipeOwnerOverWidget(scrolled, canScroll = false, contentBlocked = true)
         val scroll = contentScrollFor(direction)
         return swipeOwnerOverWidget(scrolled, widget.canScrollAt(x, y, scroll.vertical, scroll.direction))
     }

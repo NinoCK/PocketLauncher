@@ -24,9 +24,11 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
 /**
- * A placed widget's long-press menu (spec §5.1), in the same in-tree menu as an app's:
+ * A placed widget's long-press menu (spec §5.1), in the same in-tree menu as an app's. After a long press the resize
+ * handles already show with it (when the widget can be resized):
  * - Remove (Undo brings the very widget back; its id is freed once the offer lapses);
- * - Resize, when the provider lets it be resized: the widget shows its handles;
+ * - Resize, when the provider lets it be resized: the menu gives way and leaves the handles (it shows them when they
+ *   aren't up yet, as from the accessibility action);
  * - Reconfigure, when the provider supports it (`WIDGET_FEATURE_RECONFIGURABLE` with a configure activity);
  * - Bring to front and Send to back, only while it overlaps another item.
  */
@@ -44,6 +46,7 @@ fun MenuScope.WidgetMenu(controller: HomeController, tile: HomeTile) {
             rememberVectorPainter(Icons.Rounded.Close),
             onClick = {
                 dismiss()
+                controller.state.stopResize()
                 controller.remove(tile.id)
             },
             modifier = Modifier.testTag(MENU_ITEM_TAG_PREFIX + "remove"),
@@ -66,6 +69,7 @@ fun MenuScope.WidgetMenu(controller: HomeController, tile: HomeTile) {
                 rememberVectorPainter(Icons.Rounded.Settings),
                 onClick = {
                     dismiss()
+                    controller.state.stopResize()
                     controller.widgets.reconfigure(widgetId)
                 },
                 modifier = Modifier.testTag(MENU_ITEM_TAG_PREFIX + "reconfigure"),

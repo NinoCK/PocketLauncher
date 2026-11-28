@@ -91,7 +91,12 @@ private fun AnchoredMenu(request: MenuRequest, onDismiss: () -> Unit) {
     Box(
         Modifier
             .fillMaxSize()
-            .pointerInput(request) { detectTapGestures { onDismiss() } }
+            .pointerInput(request) {
+                detectTapGestures {
+                    onDismiss()
+                    request.onOutsideTap?.invoke()
+                }
+            }
             // The rename field's keyboard pushes the menu up instead of covering it.
             .imePadding(),
     ) {

@@ -160,9 +160,10 @@ fun HomeScreen(
             )
             DrawerLayer(state, viewModel)
             FolderLayer(controller, model, iconSize = (look ?: HomeLook()).iconSizeDp.dp, showLabels = (look ?: HomeLook()).showLabels)
-            WidgetResizeLayer(controller, model)
             WidgetPickerLayer(controller)
             MenuLayer(state)
+            // Above the menu: after a long press the widget's handles show with its menu and can be dragged at once.
+            WidgetResizeLayer(controller, model)
             DragOverlay(controller.drag)
             if (!roleHeld && !asked && state.layers.top == null) {
                 RolePromptCard(

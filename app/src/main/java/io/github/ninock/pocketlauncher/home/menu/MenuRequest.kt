@@ -18,6 +18,11 @@ class MenuRequest(
     val anchor: Rect,
     /** For tests and accessibility: the tag of the menu's surface. */
     val tag: String = MENU_TAG,
+    /**
+     * Also run when a tap outside closes the menu (not Back, nor an item that dismisses it): what was shown with the
+     * menu goes too (a widget's resize handles, say).
+     */
+    val onOutsideTap: (() -> Unit)? = null,
     val content: @Composable MenuScope.() -> Unit,
 )
 
