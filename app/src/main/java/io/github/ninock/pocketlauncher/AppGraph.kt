@@ -22,6 +22,7 @@ import io.github.ninock.pocketlauncher.home.PageSidePadding
 import io.github.ninock.pocketlauncher.icons.IconCache
 import io.github.ninock.pocketlauncher.icons.IconSettings
 import io.github.ninock.pocketlauncher.prefs.Prefs
+import io.github.ninock.pocketlauncher.prefs.SettingsMigrations
 import io.github.ninock.pocketlauncher.prefs.SettingsStore
 import io.github.ninock.pocketlauncher.search.PocketSearch
 import io.github.ninock.pocketlauncher.system.SystemActions
@@ -45,7 +46,7 @@ import kotlinx.coroutines.withContext
 import java.io.File
 import java.util.concurrent.atomic.AtomicBoolean
 
-private val Application.settingsDataStore by preferencesDataStore("settings")
+private val Application.settingsDataStore by preferencesDataStore("settings", produceMigrations = { SettingsMigrations.all })
 private val Application.usageDataStore by preferencesDataStore("usage")
 
 /** Hand-wired singletons shared by the launcher UI. */

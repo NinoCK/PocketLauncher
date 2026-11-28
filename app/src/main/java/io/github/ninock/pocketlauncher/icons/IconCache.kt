@@ -27,6 +27,7 @@ import io.github.ninock.pocketlauncher.apps.AppCatalog
 import io.github.ninock.pocketlauncher.core.apps.AppKey
 import io.github.ninock.pocketlauncher.core.icons.IconShape
 import io.github.ninock.pocketlauncher.core.icons.IconStyle
+import io.github.ninock.pocketlauncher.core.icons.ThemedIconMode
 import io.github.ninock.pocketlauncher.core.icons.opaqueBounds
 import io.github.ninock.pocketlauncher.prefs.Prefs
 import io.github.ninock.pocketlauncher.ui.theme.ThemeSettings
@@ -51,11 +52,14 @@ import kotlinx.coroutines.withContext
 import java.io.File
 import java.util.concurrent.ConcurrentHashMap
 
-/** The icon settings the cache follows: the shape and themed icons, and the theme their colours come from. */
+/**
+ * The icon settings the cache follows: the shape, which apps themed icons cover, and the theme their colours come
+ * from.
+ */
 @Immutable
 data class IconSettings(
     val shape: IconShape = Prefs.IconShape.default,
-    val themed: Boolean = Prefs.ThemedIcons.default,
+    val themed: ThemedIconMode = Prefs.ThemedIcons.default,
     val theme: ThemeSettings = ThemeSettings(),
 )
 

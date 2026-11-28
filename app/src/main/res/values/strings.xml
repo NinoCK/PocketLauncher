@@ -220,7 +220,7 @@
     <string name="settings_section_search">Search</string>
     <string name="settings_section_search_summary">PocketSearch or built-in search</string>
     <string name="settings_search_with">Search with</string>
-    <string name="settings_search_with_summary">What the search bar, the drawer\'s search and the search gesture open</string>
+    <string name="settings_search_with_summary">What the search bar and the search gesture open. The drawer\'s search always filters your apps.</string>
     <string name="settings_search_pocketsearch">PocketSearch</string>
     <string name="settings_search_pocketsearch_summary">Used when it is installed; otherwise built-in search</string>
     <string name="settings_search_pocketsearch_missing">Not installed, so the built-in search is used until it is</string>
@@ -425,4 +425,10 @@
         <item quantity="one">%d d</item>
         <item quantity="other">%d d</item>
     </plurals>
+    <!-- H1: themed icons for every app, the drawer's own search, the keyboard when the drawer opens -->
+    <string name="settings_themed_icons_choice_summary">Draw app icons in the theme’s colours</string>
+    <string name="settings_themed_icons_off">Off</string>
+    <string name="settings_themed_icons_supported">Apps that support it</string>
+    <string name="settings_themed_icons_all">All apps</string>
+    <string name="settings_themed_icons_all_summary">Apps without a themed icon get one made from their own icon</string>
 </resources>

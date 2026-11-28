@@ -13,15 +13,15 @@ import kotlin.math.max
 enum class IconShape { SYSTEM, CIRCLE, SQUIRCLE, ROUNDED_SQUARE, COOKIE_4, COOKIE_9, CLOVER, SUNNY }
 
 /**
- * Everything a rendered icon's pixels depend on, besides the app itself: the shape, themed icons (Android 13+), the
- * size in pixels and the screen density it was rendered for, whether the theme is dark, and the theme colours used
- * (the plate behind legacy icons; the background and tint of themed ones). Colours are ARGB. [maskFingerprint] is the
- * device's adaptive-icon mask ([pathFingerprint] of it), which the [IconShape.SYSTEM] shape draws in: a system icon-
- * shape overlay changes it without any other setting changing.
+ * Everything a rendered icon's pixels depend on, besides the app itself: the shape, which apps themed icons cover
+ * (Android 13+), the size in pixels and the screen density it was rendered for, whether the theme is dark, and the
+ * theme colours used (the plate behind legacy icons; the background and tint of themed ones). Colours are ARGB.
+ * [maskFingerprint] is the device's adaptive-icon mask ([pathFingerprint] of it), which the [IconShape.SYSTEM] shape
+ * draws in: a system icon-shape overlay changes it without any other setting changing.
  */
 data class IconStyle(
     val shape: IconShape,
-    val themed: Boolean,
+    val themed: ThemedIconMode,
     val sizePx: Int,
     val densityDpi: Int,
     val night: Boolean,
@@ -33,8 +33,8 @@ data class IconStyle(
     /**
      * The name of the disk cache folder for icons rendered in this style: one folder per signature, so a change of
      * any setting renders into a new folder instead of overwriting the old one. Only what the pixels depend on is in
-     * it: the themed colours only while themed icons are on, the device's mask only for the System shape. Safe as a
-     * file name.
+     * it: the themed colours only while themed icons are on (and whether they cover every app), the device's mask only
+     * for the System shape. Safe as a file name.
      */
     val signature: String
         get() = buildString {
@@ -45,7 +45,9 @@ data class IconStyle(
             append("_d").append(densityDpi)
             append(if (night) "_n" else "_l")
             append("_p").append(hex(plateColor))
-            if (themed) append("_t").append(hex(themedBackground)).append(hex(themedForeground))
+            // Apps that support it keep the folder name themed icons always had; All apps adds its own mark.
+            if (themed != ThemedIconMode.OFF) append("_t").append(hex(themedBackground)).append(hex(themedForeground))
+            if (themed == ThemedIconMode.ALL) append("_all")
         }
 
     private fun hex(color: Int) = "%08x".format(color)

@@ -14,6 +14,7 @@ import io.github.ninock.pocketlauncher.R
 import io.github.ninock.pocketlauncher.actions.SettingsSection
 import io.github.ninock.pocketlauncher.core.gestures.DoubleTapAction
 import io.github.ninock.pocketlauncher.core.gestures.SwipeDownAction
+import io.github.ninock.pocketlauncher.core.icons.ThemedIconMode
 import io.github.ninock.pocketlauncher.core.layout.GridLimits
 import io.github.ninock.pocketlauncher.core.news.FeedContract
 import io.github.ninock.pocketlauncher.core.panel.FeedStatus
@@ -309,8 +310,8 @@ object SettingsCatalog {
     )
 
     /**
-     * The icons' shape and themed icons (spec §5.6), then the theme. The home preview above them follows a new shape
-     * as soon as it is picked: the icon cache renders every icon again in it.
+     * The icons' shape and themed icons (spec §5.6), then the theme. The home preview above them follows a new shape or
+     * themed-icons choice as soon as it is picked: the icon cache renders every icon again in it.
      */
     private val iconsAndLook = SectionSpec(
         section = SettingsSection.ICONS_AND_LOOK,
@@ -328,11 +329,27 @@ object SettingsCatalog {
                         cells = { listOf(CustomCell("picker") { shapes, highlighted -> IconShapePicker(shapes, highlighted) }) },
                         edits = listOf(Prefs.IconShape),
                     ),
-                    SwitchRow(
+                    ChoiceRow(
                         id = "themed_icons",
                         title = R.string.settings_themed_icons,
-                        summary = R.string.settings_themed_icons_summary,
+                        summary = R.string.settings_themed_icons_choice_summary,
                         setting = Prefs.ThemedIcons,
+                        options = {
+                            listOf(
+                                ChoiceOption(ThemedIconMode.OFF, stringResource(R.string.settings_themed_icons_off)),
+                                ChoiceOption(
+                                    ThemedIconMode.SUPPORTED,
+                                    stringResource(R.string.settings_themed_icons_supported),
+                                    // What the on/off switch of 1.0.0 said: this option draws exactly what on did.
+                                    stringResource(R.string.settings_themed_icons_summary),
+                                ),
+                                ChoiceOption(
+                                    ThemedIconMode.ALL,
+                                    stringResource(R.string.settings_themed_icons_all),
+                                    stringResource(R.string.settings_themed_icons_all_summary),
+                                ),
+                            )
+                        },
                         // Monochrome icon layers exist from Android 13.
                         available = { Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU },
                     ),
