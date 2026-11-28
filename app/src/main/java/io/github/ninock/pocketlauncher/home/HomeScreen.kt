@@ -145,9 +145,10 @@ fun HomeScreen(
     LaunchedEffect(viewModel, snackbar, resources) {
         viewModel.messages.collect { snackbar.showSnackbar(resources.getString(it.text, *it.args.toTypedArray())) }
     }
-    // Edit mode closing (Back, HOME, a tap on a page) removes the pages left empty.
+    // Edit mode having gone (Back, HOME, a tap on a page: the leave has run out, not merely begun, so a turnaround
+    // keeps the pages just added) removes the pages left empty.
     LaunchedEffect(state, controller) {
-        snapshotFlow { state.editMode }.drop(1).filter { !it }.collect { controller.onEditModeClosed() }
+        snapshotFlow { Layer.EDIT in state.layers.layers }.drop(1).filter { !it }.collect { controller.onEditModeClosed() }
     }
     val appsLabel = stringResource(R.string.a11y_apps)
     val panelLabel = stringResource(R.string.a11y_panel)

@@ -10,7 +10,9 @@ import androidx.test.platform.app.InstrumentationRegistry
 import io.github.ninock.pocketlauncher.apps.AppCatalog
 import io.github.ninock.pocketlauncher.core.icons.IconShape
 import io.github.ninock.pocketlauncher.core.icons.IconStyle
+import io.github.ninock.pocketlauncher.core.icons.ThemedArtwork
 import io.github.ninock.pocketlauncher.core.icons.ThemedIconMode
+import io.github.ninock.pocketlauncher.core.icons.themedGlyph
 import androidx.core.graphics.createBitmap
 import androidx.core.graphics.drawable.toDrawable
 import kotlinx.coroutines.Dispatchers
@@ -120,11 +122,22 @@ class IconCacheTest {
         // A real monochrome layer still wins.
         val withMonochrome = AdaptiveIconDrawable(ColorDrawable(Color.RED), ColorDrawable(Color.RED), ColorDrawable(Color.WHITE))
         assertEquals(ink, renderer.render(withMonochrome, all).getPixel(size / 2, size / 2))
-        // A white mark on red, with no monochrome layer: the mark in the ink, the red as the plate.
-        val adaptive = AdaptiveIconDrawable(ColorDrawable(Color.RED), InsetDrawable(ColorDrawable(Color.WHITE), 0.4f))
+        // A white plus on transparency over red, with no monochrome layer: the usual adaptive icon. The mark in the ink,
+        // the red as the plate. The foreground is a shape on transparency, so it takes the glyph path, not the duotone.
+        val mark = createBitmap(108, 108).apply {
+            val paint = android.graphics.Paint().apply { color = Color.WHITE }
+            android.graphics.Canvas(this).apply {
+                drawRect(45f, 18f, 63f, 90f, paint)
+                drawRect(18f, 45f, 90f, 63f, paint)
+            }
+        }
+        val markPixels = IntArray(108 * 108).also { mark.getPixels(it, 0, 108, 0, 0, 108, 108) }
+        assertTrue("a glyph, not a duotone", themedGlyph(markPixels, 108, 108) is ThemedArtwork.Glyph)
+        val adaptive = AdaptiveIconDrawable(ColorDrawable(Color.RED), mark.toDrawable(context.resources))
         val generated = renderer.render(adaptive, all)
         assertEquals("the mark", ink, generated.getPixel(size / 2, size / 2))
         assertEquals("the plate", plate, generated.getPixel(size / 2, size / 8))
+        assertEquals("the plate beside its arms", plate, generated.getPixel(size * 3 / 10, size * 3 / 10))
         // A legacy icon with a white plus on blue: the plus alone, in the ink, on the plate.
         val plus = createBitmap(48, 48).apply {
             eraseColor(Color.BLUE)

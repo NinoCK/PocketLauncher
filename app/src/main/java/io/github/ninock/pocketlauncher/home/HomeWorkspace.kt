@@ -170,7 +170,6 @@ fun HomeWorkspace(
             },
     ) {
         model ?: return@Box
-        val editMode = state.editMode
         // Edit mode's parts are here from the moment it starts coming in until it has gone; this changes only then, so
         // the transition itself, read from state.editProgress while drawing, never recomposes.
         val editShown = Layer.EDIT in state.layers.layers
@@ -183,7 +182,7 @@ fun HomeWorkspace(
         val newPageKey = controller?.newPageKey ?: NEW_PAGE_KEY
         val madeReal = model.pages.any { it.id == newPageKey }
         if (controller != null && madeReal) LaunchedEffect(newPageKey) { controller.renewNewPageKey() }
-        val newPage = controller != null && !madeReal && (editMode || controller.drag.session != null)
+        val newPage = controller != null && !madeReal && (editShown || controller.drag.session != null)
         val pages by rememberUpdatedState(model.pages)
         val extra by rememberUpdatedState(if (newPage) 1 else 0)
         val ghostKey by rememberUpdatedState(newPageKey)
@@ -302,8 +301,8 @@ fun HomeWorkspace(
                         }
                         controller != null -> {
                             val target = Modifier.dropTarget(controller.drag, "page:new", DropTarget.NewPage(grid))
-                            if (editMode) {
-                                // Fading and sliding in with edit mode, from the side the pages go on to. After the
+                            if (editShown) {
+                                // Fading and sliding with edit mode, in and out, from the side the pages go on to. After the
                                 // drop target, which keeps the slot's place.
                                 val slide = target.graphicsLayer {
                                     val shown = editFade(state.editProgress)

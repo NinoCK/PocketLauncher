@@ -207,7 +207,7 @@ private fun edgeColor(pixels: IntArray, width: Int, box: IntArray): Int? {
     val reds = LongArray(BUCKETS)
     val greens = LongArray(BUCKETS)
     val blues = LongArray(BUCKETS)
-    val ringPixels = ArrayList<Int>()
+    var ringPixels = 0
     for (y in top until bottom) {
         for (x in left until right) {
             val onEdge = x < left + ring || x >= right - ring || y < top + ring || y >= bottom - ring
@@ -221,15 +221,23 @@ private fun edgeColor(pixels: IntArray, width: Int, box: IntArray): Int? {
             reds[bucket] += r.toLong()
             greens[bucket] += g.toLong()
             blues[bucket] += b.toLong()
-            ringPixels += pixel
+            ringPixels++
         }
     }
-    if (ringPixels.isEmpty()) return null
+    if (ringPixels == 0) return null
     val most = counts.indices.maxBy { counts[it] }
     val n = counts[most]
     val color = (0xFF shl 24) or ((reds[most] / n).toInt() shl 16) or ((greens[most] / n).toInt() shl 8) or (blues[most] / n).toInt()
-    val alike = ringPixels.count { toneDistance(it, color) < CONTRAST_LOW }
-    return color.takeIf { alike >= ringPixels.size * EDGE_SHARE }
+    // A second pass over the ring, on primitives: no list of boxed pixels.
+    var alike = 0
+    for (y in top until bottom) {
+        for (x in left until right) {
+            val onEdge = x < left + ring || x >= right - ring || y < top + ring || y >= bottom - ring
+            val pixel = pixels[y * width + x]
+            if (onEdge && pixel ushr 24 >= VISIBLE_ALPHA && toneDistance(pixel, color) < CONTRAST_LOW) alike++
+        }
+    }
+    return color.takeIf { alike >= ringPixels * EDGE_SHARE }
 }
 
 /** Of a mask's inked pixels, the share that are solid ink: a clean glyph is mostly solid, a gradient mostly half tones. */

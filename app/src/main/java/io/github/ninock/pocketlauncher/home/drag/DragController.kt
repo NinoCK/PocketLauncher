@@ -216,6 +216,9 @@ class DragController(
 
     private val shifts = mutableStateMapOf<String, PreviewShift>()
     private var highlighted by mutableStateOf<String?>(null)
+
+    /** How much the highlighted tile grows: less for a large folder, so it doesn't climb over its neighbours. */
+    private var highlightGrowth = HIGHLIGHT_GROWTH
     private val highlight = Animatable(0f)
 
     /** The drop the push preview shows now, if any. */
@@ -293,7 +296,7 @@ class DragController(
     }
 
     /** 1 for most tiles; a little larger for the icon or folder a drop would merge into. */
-    override fun scaleOf(id: String): Float = if (highlighted == id) 1f + HIGHLIGHT_GROWTH * highlight.value else 1f
+    override fun scaleOf(id: String): Float = if (highlighted == id) 1f + highlightGrowth * highlight.value else 1f
 
     // Input.
 
@@ -415,10 +418,10 @@ class DragController(
         when (drop) {
             is Drop.Merge, is Drop.Join -> {
                 clearShifts()
-                setHighlight(if (drop is Drop.Merge) drop.targetId else (drop as Drop.Join).folderId)
+                setHighlight(if (drop is Drop.Merge) drop.targetId else (drop as Drop.Join).folderId, model.layout)
             }
             is Drop.OnPage, is Drop.InDock, is Drop.InFolder -> {
-                setHighlight(null)
+                setHighlight(null, null)
                 dwellJob = scope.launch {
                     delay(DWELL_MS)
                     applyShifts(model, previewDrop(model.layout, s.item, drop, model.geometry, isNew = s.pickUp.isNew))
@@ -426,14 +429,15 @@ class DragController(
                 }
             }
             else -> {
-                setHighlight(null)
+                setHighlight(null, null)
                 clearShifts()
             }
         }
     }
 
-    private fun setHighlight(id: String?) {
+    private fun setHighlight(id: String?, layout: Layout?) {
         if (highlighted == id) return
+        highlightGrowth = HIGHLIGHT_GROWTH / (id?.let { layout?.item(it)?.span?.w } ?: 1).coerceAtLeast(1)
         highlighted = id
         scope.launch {
             highlight.snapTo(0f)
@@ -610,7 +614,7 @@ class DragController(
         if (session !== s) return
         // Nothing was written: whatever moved aside goes back while the picture does.
         clearShifts()
-        setHighlight(null)
+        setHighlight(null, null)
         stopHoverJobs()
         s.phase = DragPhase.SETTLING
         if (reject) haptics.performHapticFeedback(HapticFeedbackType.Reject)
@@ -652,7 +656,7 @@ class DragController(
     private fun end(s: DragSession) {
         if (session !== s) return
         session = null
-        setHighlight(null)
+        setHighlight(null, null)
         // The tiles stand at their new cells now (or never moved): their shifts no longer apply.
         shifts.clear()
         previewed = null
