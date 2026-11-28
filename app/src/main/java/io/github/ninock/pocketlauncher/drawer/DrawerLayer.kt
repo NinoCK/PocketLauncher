@@ -3,6 +3,8 @@ package io.github.ninock.pocketlauncher.drawer
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
@@ -10,6 +12,10 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.shape.ZeroCornerSize
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Settings
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.PrimaryTabRow
 import androidx.compose.material3.SnackbarHost
@@ -41,6 +47,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.runtime.collectAsState
 import androidx.compose.ui.res.stringResource
 import io.github.ninock.pocketlauncher.R
+import io.github.ninock.pocketlauncher.actions.Action
+import io.github.ninock.pocketlauncher.actions.LocalActionRunner
 import io.github.ninock.pocketlauncher.apps.WorkToggleResult
 import io.github.ninock.pocketlauncher.core.apps.AppKey
 import io.github.ninock.pocketlauncher.core.drawer.DrawerModel
@@ -52,6 +60,7 @@ import kotlinx.coroutines.launch
 import kotlin.math.max
 
 const val DRAWER_TAG = "drawer"
+const val DRAWER_SETTINGS_TAG = "drawer_settings"
 
 private const val SCRIM_ALPHA = 0.32f
 
@@ -66,6 +75,7 @@ fun DrawerLayer(state: HomeState, vm: HomeViewModel) {
     val recentKeys by vm.recents.collectAsState()
     val showHint by vm.showUsageHint.collectAsState()
     val visible by remember(state) { derivedStateOf { state.drawerProgress > 0f } }
+    val runner = LocalActionRunner.current
 
     var selected by rememberSaveable { mutableStateOf(DrawerTab.ALL) }
     val allGrid = rememberLazyGridState()
@@ -119,28 +129,38 @@ fun DrawerLayer(state: HomeState, vm: HomeViewModel) {
                 },
         ) {
             Column(Modifier.statusBarsPadding().navigationBarsPadding()) {
-                model?.let { m ->
-                    val tab = resolveTab(selected, m)
-                    if (m.work != null) {
-                        PrimaryTabRow(
-                            selectedTabIndex = tab.ordinal,
-                            containerColor = Color.Transparent,
-                            modifier = Modifier.padding(horizontal = 16.dp),
-                        ) {
-                            Tab(
-                                selected = tab == DrawerTab.ALL,
-                                onClick = { selected = DrawerTab.ALL },
-                                text = { Text(stringResource(R.string.drawer_tab_all)) },
-                            )
-                            Tab(
-                                selected = tab == DrawerTab.WORK,
-                                onClick = { selected = DrawerTab.WORK },
-                                text = { Text(stringResource(R.string.drawer_tab_work)) },
-                            )
+                val tab = model?.let { resolveTab(selected, it) }
+                // The top row: the All | Work tabs when there is a work profile, and the settings button at the end.
+                Row(
+                    Modifier.fillMaxWidth().padding(start = 16.dp, end = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Box(Modifier.weight(1f)) {
+                        if (model?.work != null && tab != null) {
+                            PrimaryTabRow(selectedTabIndex = tab.ordinal, containerColor = Color.Transparent) {
+                                Tab(
+                                    selected = tab == DrawerTab.ALL,
+                                    onClick = { selected = DrawerTab.ALL },
+                                    text = { Text(stringResource(R.string.drawer_tab_all)) },
+                                )
+                                Tab(
+                                    selected = tab == DrawerTab.WORK,
+                                    onClick = { selected = DrawerTab.WORK },
+                                    text = { Text(stringResource(R.string.drawer_tab_work)) },
+                                )
+                            }
                         }
                     }
+                    IconButton(
+                        onClick = { runner.run(Action.OpenSettings()) },
+                        modifier = Modifier.testTag(DRAWER_SETTINGS_TAG),
+                    ) {
+                        Icon(Icons.Rounded.Settings, contentDescription = stringResource(R.string.drawer_settings))
+                    }
+                }
+                model?.let { m ->
                     Box(Modifier.weight(1f)) {
-                        when (tab) {
+                        when (tab ?: DrawerTab.ALL) {
                             DrawerTab.ALL -> AllTab(m, columns, recentKeys, showHint, allGrid, vm, onLaunchFailed, closeAll)
                             DrawerTab.WORK -> WorkTab(m, columns, workGrid, vm, onLaunchFailed, onWorkToggled, closeWork, Modifier.fillMaxSize())
                         }

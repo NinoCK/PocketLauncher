@@ -11,6 +11,7 @@ import androidx.compose.ui.unit.IntRect
 import io.github.ninock.pocketlauncher.R
 import io.github.ninock.pocketlauncher.home.HomeState
 import io.github.ninock.pocketlauncher.home.HomeViewModel
+import io.github.ninock.pocketlauncher.settings.SettingsActivity
 
 /**
  * The [ActionRunner] of the home window. [view] is the root Compose view, so bounds from `boundsInRoot` are relative
@@ -43,7 +44,7 @@ class HomeActionRunner(
             val (sourceBounds, options) = launchAnimation(action.bounds)
             vm.launchShortcut(action.packageName, action.shortcutId, action.userSerial, sourceBounds, options)
         }
-        is Action.OpenSettings -> false // Milestone C
+        is Action.OpenSettings -> openSettings(action.section)
         Action.OpenWallpaperPicker -> openWallpaperPicker()
         is Action.GoToPage -> {
             state.goToPage(action.index, animate = true)
@@ -57,6 +58,14 @@ class HomeActionRunner(
         val screen = Rect(origin[0] + bounds.left, origin[1] + bounds.top, origin[0] + bounds.right, origin[1] + bounds.bottom)
         val options = ActivityOptions.makeScaleUpAnimation(view, bounds.left, bounds.top, bounds.width, bounds.height).toBundle()
         return screen to options
+    }
+
+    /** Settings is its own activity in its own task (spec §5.7), started fresh at [section]. */
+    private fun openSettings(section: SettingsSection?): Boolean = try {
+        context.startActivity(SettingsActivity.intent(context, section))
+        true
+    } catch (_: ActivityNotFoundException) {
+        false
     }
 
     private fun openWallpaperPicker(): Boolean = try {

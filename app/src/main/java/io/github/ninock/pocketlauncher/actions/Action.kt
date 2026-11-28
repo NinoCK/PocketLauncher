@@ -34,7 +34,11 @@ sealed interface Action {
         val bounds: IntRect? = null,
     ) : Action
 
-    /** Opens the settings screen, at [section] when given. */
+    /**
+     * Opens the settings screen, at [section] when given (the root when null, or when that section has no rows yet).
+     * The drawer's settings button and the search pill's long press open the root; edit mode's "Home settings" opens
+     * [SettingsSection.HOME].
+     */
     data class OpenSettings(val section: SettingsSection? = null) : Action
 
     /** The system's wallpaper picker. */

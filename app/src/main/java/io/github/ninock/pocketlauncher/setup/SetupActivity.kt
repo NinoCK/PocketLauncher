@@ -12,24 +12,42 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import io.github.ninock.pocketlauncher.R
 import io.github.ninock.pocketlauncher.home.HomeRole
+import io.github.ninock.pocketlauncher.settings.SettingsActivity
 import io.github.ninock.pocketlauncher.ui.theme.PocketLauncherTheme
+import io.github.ninock.pocketlauncher.ui.theme.applySystemBars
+import io.github.ninock.pocketlauncher.ui.theme.rememberUserTheme
 
-/** The only entry in other launchers' app lists: explains the app and requests the home role. */
+const val SETUP_SETTINGS_TAG = "setup_settings"
+
+/**
+ * The only entry in other launchers' app lists: explains the app and requests the home role. Once the role is held it
+ * also leads to the settings screen.
+ */
 class SetupActivity : ComponentActivity() {
     private var held by mutableStateOf(false)
 
@@ -38,8 +56,14 @@ class SetupActivity : ComponentActivity() {
         enableEdgeToEdge()
         held = HomeRole.isHeld(this)
         setContent {
-            PocketLauncherTheme {
-                SetupScreen(held = held, onFinish = { finish() })
+            val theme = rememberUserTheme()
+            LaunchedEffect(theme.dark) { applySystemBars(theme.dark) }
+            PocketLauncherTheme(darkTheme = theme.dark, dynamicColor = theme.dynamicColor) {
+                SetupScreen(
+                    held = held,
+                    onFinish = { finish() },
+                    onSettings = { startActivity(SettingsActivity.intent(this)) },
+                )
             }
         }
     }
@@ -51,7 +75,7 @@ class SetupActivity : ComponentActivity() {
 }
 
 @Composable
-private fun SetupScreen(held: Boolean, onFinish: () -> Unit) {
+private fun SetupScreen(held: Boolean, onFinish: () -> Unit, onSettings: () -> Unit) {
     val context = LocalContext.current
     val request = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) {
         if (it.resultCode == Activity.RESULT_OK) {
@@ -71,6 +95,13 @@ private fun SetupScreen(held: Boolean, onFinish: () -> Unit) {
                 if (held) HomeRole.goHome(context) else request.launch(HomeRole.requestIntent(context))
             }) {
                 Text(stringResource(if (held) R.string.setup_go_home else R.string.setup_set_default))
+            }
+            if (held) {
+                FilledTonalButton(onClick = onSettings, modifier = Modifier.testTag(SETUP_SETTINGS_TAG)) {
+                    Icon(Icons.Rounded.Settings, contentDescription = null, modifier = Modifier.size(ButtonDefaults.IconSize))
+                    Spacer(Modifier.width(ButtonDefaults.IconSpacing))
+                    Text(stringResource(R.string.setup_settings))
+                }
             }
         }
     }
