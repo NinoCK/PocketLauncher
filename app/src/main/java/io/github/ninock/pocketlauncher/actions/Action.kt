@@ -1,0 +1,60 @@
+package io.github.ninock.pocketlauncher.actions
+
+import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.unit.IntRect
+import io.github.ninock.pocketlauncher.core.apps.AppKey
+
+/**
+ * Everything a gesture, button, menu item or card can do (spec §6.2). Home, the drawer and later the gestures,
+ * menus and panel cards all run these through one [ActionRunner].
+ *
+ * Bounds are in the coordinates of the root Compose view (`boundsInRoot`); the runner turns them into screen
+ * coordinates for the launch animation.
+ */
+sealed interface Action {
+    data object OpenDrawer : Action
+
+    /** Opens search, prefilled with [text] when given. */
+    data class OpenSearch(val text: String? = null) : Action
+
+    data object OpenPanel : Action
+
+    data object OpenNotifications : Action
+
+    data object LockScreen : Action
+
+    /** Starts [key]'s app, scaling up from [bounds] when given. */
+    data class LaunchApp(val key: AppKey, val bounds: IntRect? = null) : Action
+
+    /** Starts a pinned or published app shortcut. */
+    data class LaunchShortcut(
+        val packageName: String,
+        val shortcutId: String,
+        val userSerial: Long,
+        val bounds: IntRect? = null,
+    ) : Action
+
+    /** Opens the settings screen, at [section] when given. */
+    data class OpenSettings(val section: SettingsSection? = null) : Action
+
+    /** The system's wallpaper picker. */
+    data object OpenWallpaperPicker : Action
+
+    /** Scrolls home to page [index] (clamped to the pages that exist). */
+    data class GoToPage(val index: Int) : Action
+}
+
+/** The sections of the settings screen (spec §5.7), for [Action.OpenSettings]. */
+enum class SettingsSection { HOME, DOCK, DRAWER, SEARCH, PANEL, ICONS_AND_LOOK, GESTURES, HIDDEN_APPS, ABOUT }
+
+/** Carries out [Action]s. */
+fun interface ActionRunner {
+    /**
+     * Runs [action]. Returns true when it was carried out, false when it was refused (an app that can't be opened)
+     * or isn't available in this build yet.
+     */
+    fun run(action: Action): Boolean
+}
+
+/** The runner of the home window; provided at the root of `HomeScreen`. */
+val LocalActionRunner = staticCompositionLocalOf<ActionRunner> { error("No ActionRunner provided") }
