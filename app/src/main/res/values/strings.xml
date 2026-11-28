@@ -9,4 +9,13 @@
     <string name="role_prompt_make_default">Make default</string>
     <string name="role_prompt_dismiss">Not now</string>
     <string name="work_toggle_needs_home">Set PocketLauncher as your home app to pause or resume work apps</string>
+    <string name="work_profile_gone">Work profile not available</string>
+    <string name="work_paused_title">Work apps are paused</string>
+    <string name="work_resume">Resume</string>
+    <string name="work_pause">Pause work apps</string>
+    <string name="drawer_tab_all">All</string>
+    <string name="drawer_tab_work">Work</string>
+    <string name="usage_hint">Show apps opened from anywhere</string>
+    <string name="usage_hint_hide">Hide</string>
+    <string name="launch_failed">This app can\'t be opened</string>
 </resources>

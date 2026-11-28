@@ -39,6 +39,21 @@ data class WorkProfileState(val userSerial: Long, val paused: Boolean)
 
 data class CatalogState(val loaded: Boolean, val apps: List<AppEntry>, val work: WorkProfileState?)
 
+/** The outcome of [AppCatalog.setWorkPaused]. */
+enum class WorkToggleResult {
+    /** The profile was paused or resumed. */
+    OK,
+
+    /** The system is showing the work challenge; the profile resumes once the user unlocks it. */
+    CREDENTIALS_PENDING,
+
+    /** Refused: only the foreground default home app may pause the work profile. */
+    NOT_ALLOWED,
+
+    /** There is no work profile (any more). */
+    GONE,
+}
+
 /** Launchable apps across profiles, kept current by one coalescing rescan loop. */
 class AppCatalog(context: Context, scope: CoroutineScope) {
     private val appContext = context.applicationContext
@@ -124,19 +139,17 @@ class AppCatalog(context: Context, scope: CoroutineScope) {
         }
     }
 
-    /**
-     * Returns the result of requestQuietModeEnabled; false when there is no work profile, the profile vanished,
-     * or the system refuses because this app is not the foreground default home app.
-     */
-    fun setWorkPaused(paused: Boolean): Boolean {
-        val serial = _state.value.work?.userSerial ?: return false
-        val user = userManager.getUserForSerialNumber(serial) ?: return false
+    /** Pauses or resumes the work profile. Safe to call from any thread. */
+    fun setWorkPaused(paused: Boolean): WorkToggleResult {
+        val serial = _state.value.work?.userSerial ?: return WorkToggleResult.GONE
+        val user = userManager.getUserForSerialNumber(serial) ?: return WorkToggleResult.GONE
         return try {
-            userManager.requestQuietModeEnabled(paused, user)
+            // false means the system is asking for the work challenge first, not that the call failed.
+            if (userManager.requestQuietModeEnabled(paused, user)) WorkToggleResult.OK else WorkToggleResult.CREDENTIALS_PENDING
         } catch (_: SecurityException) {
-            false
+            WorkToggleResult.NOT_ALLOWED
         } catch (_: IllegalArgumentException) {
-            false
+            WorkToggleResult.GONE
         }
     }
 

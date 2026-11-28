@@ -110,8 +110,8 @@ class HomeActivity : ComponentActivity() {
             }
         }
 
-        // Light status-bar icons until the wallpaper says otherwise.
-        WindowCompat.getInsetsController(window, window.decorView).isAppearanceLightStatusBars = false
+        // Light bar icons until the wallpaper says otherwise.
+        updateStatusBarIcons()
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
             val wallpapers = getSystemService(WallpaperManager::class.java)
             wallpapers.addOnColorsChangedListener(wallpaperListener, Handler(Looper.getMainLooper()))
@@ -128,9 +128,13 @@ class HomeActivity : ComponentActivity() {
         updateStatusBarIcons()
     }
 
+    /** Status-bar and navigation-bar icons always share one appearance, so 3-button navigation stays readable. */
     private fun updateStatusBarIcons() {
-        WindowCompat.getInsetsController(window, window.decorView).isAppearanceLightStatusBars =
-            drawerDarkIcons ?: wallpaperDarkText
+        val dark = drawerDarkIcons ?: wallpaperDarkText
+        WindowCompat.getInsetsController(window, window.decorView).apply {
+            isAppearanceLightStatusBars = dark
+            isAppearanceLightNavigationBars = dark
+        }
     }
 
     override fun onResume() {

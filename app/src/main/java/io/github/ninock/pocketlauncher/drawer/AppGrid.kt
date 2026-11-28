@@ -41,9 +41,11 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import io.github.ninock.pocketlauncher.R
 import io.github.ninock.pocketlauncher.core.apps.AppEntry
 import io.github.ninock.pocketlauncher.core.apps.AppKey
 import io.github.ninock.pocketlauncher.core.drawer.Section
@@ -149,13 +151,13 @@ private fun UsageHint(onOpen: () -> Unit, onDismiss: () -> Unit) {
     ) {
         Row(Modifier.clickable(onClick = onOpen).padding(start = 16.dp), verticalAlignment = Alignment.CenterVertically) {
             Text(
-                "Show apps opened from anywhere",
+                stringResource(R.string.usage_hint),
                 style = MaterialTheme.typography.bodyMedium,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f),
             )
-            TextButton(onClick = onDismiss) { Text("Hide") }
+            TextButton(onClick = onDismiss) { Text(stringResource(R.string.usage_hint_hide)) }
         }
     }
 }

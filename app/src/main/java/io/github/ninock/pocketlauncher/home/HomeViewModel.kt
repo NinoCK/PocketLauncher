@@ -6,6 +6,7 @@ import android.os.Bundle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import io.github.ninock.pocketlauncher.AppGraph
+import io.github.ninock.pocketlauncher.apps.WorkToggleResult
 import io.github.ninock.pocketlauncher.core.apps.AppKey
 import io.github.ninock.pocketlauncher.core.drawer.DrawerModel
 import io.github.ninock.pocketlauncher.core.drawer.drawerModel
@@ -55,8 +56,7 @@ class HomeViewModel(private val graph: AppGraph) : ViewModel() {
         return started
     }
 
-    /** False when the system refused, for example while this is not the default home app. */
-    fun setWorkPaused(paused: Boolean): Boolean = graph.catalog.setWorkPaused(paused)
+    fun setWorkPaused(paused: Boolean): WorkToggleResult = graph.catalog.setWorkPaused(paused)
 
     // Assumed granted until the first check, so the hint never flashes.
     private val usageAccess = MutableStateFlow(true)

@@ -40,6 +40,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.runtime.collectAsState
 import androidx.compose.ui.res.stringResource
 import io.github.ninock.pocketlauncher.R
+import io.github.ninock.pocketlauncher.apps.WorkToggleResult
 import io.github.ninock.pocketlauncher.core.apps.AppKey
 import io.github.ninock.pocketlauncher.core.drawer.DrawerModel
 import io.github.ninock.pocketlauncher.core.drawer.DrawerTab
@@ -73,12 +74,20 @@ fun DrawerLayer(state: HomeState, vm: HomeViewModel) {
     val closeWork = remember(state, workGrid) { CloseDragConnection(state, workGrid) { heightPx } }
     val snackbar = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
+    val launchFailedMessage = stringResource(R.string.launch_failed)
     val onLaunchFailed: () -> Unit = {
-        scope.launch { snackbar.showSnackbar("This app can't be opened") }
+        scope.launch { snackbar.showSnackbar(launchFailedMessage) }
     }
-    val workToggleMessage = stringResource(R.string.work_toggle_needs_home)
-    val onWorkToggleFailed: () -> Unit = {
-        scope.launch { snackbar.showSnackbar(workToggleMessage) }
+    val needsHomeMessage = stringResource(R.string.work_toggle_needs_home)
+    val workGoneMessage = stringResource(R.string.work_profile_gone)
+    val onWorkToggled: (WorkToggleResult) -> Unit = { result ->
+        val message = when (result) {
+            WorkToggleResult.NOT_ALLOWED -> needsHomeMessage
+            WorkToggleResult.GONE -> workGoneMessage
+            // The system shows the work challenge itself; the tab updates once the profile resumes.
+            WorkToggleResult.OK, WorkToggleResult.CREDENTIALS_PENDING -> null
+        }
+        if (message != null) scope.launch { snackbar.showSnackbar(message) }
     }
 
     // Reopen at the top of the All tab.
@@ -117,14 +126,22 @@ fun DrawerLayer(state: HomeState, vm: HomeViewModel) {
                             containerColor = Color.Transparent,
                             modifier = Modifier.padding(horizontal = 16.dp),
                         ) {
-                            Tab(selected = tab == DrawerTab.ALL, onClick = { selected = DrawerTab.ALL }, text = { Text("All") })
-                            Tab(selected = tab == DrawerTab.WORK, onClick = { selected = DrawerTab.WORK }, text = { Text("Work") })
+                            Tab(
+                                selected = tab == DrawerTab.ALL,
+                                onClick = { selected = DrawerTab.ALL },
+                                text = { Text(stringResource(R.string.drawer_tab_all)) },
+                            )
+                            Tab(
+                                selected = tab == DrawerTab.WORK,
+                                onClick = { selected = DrawerTab.WORK },
+                                text = { Text(stringResource(R.string.drawer_tab_work)) },
+                            )
                         }
                     }
                     Box(Modifier.weight(1f)) {
                         when (tab) {
                             DrawerTab.ALL -> AllTab(m, columns, recentKeys, showHint, allGrid, vm, onLaunchFailed, closeAll)
-                            DrawerTab.WORK -> WorkTab(m, columns, workGrid, vm, onLaunchFailed, onWorkToggleFailed, closeWork, Modifier.fillMaxSize())
+                            DrawerTab.WORK -> WorkTab(m, columns, workGrid, vm, onLaunchFailed, onWorkToggled, closeWork, Modifier.fillMaxSize())
                         }
                         SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter))
                     }
