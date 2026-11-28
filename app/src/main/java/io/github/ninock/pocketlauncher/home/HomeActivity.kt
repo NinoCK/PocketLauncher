@@ -104,7 +104,7 @@ class HomeActivity : ComponentActivity(), WidgetScreens {
         // The theme settings are waited for too, so a forced light or dark theme never flips after the reveal, and the
         // first-run flag, so the first-run flow is there from the first frame (or not at all).
         splash.setKeepOnScreenCondition {
-            val waiting = !viewModel.ready.value || graph.theme.value == null || viewModel.onboardingDone.value == null
+            val waiting = !viewModel.ready.value || graph.theme.value == null || onboardingPending()
             waiting && SystemClock.uptimeMillis() - createdAt < WARM_CAP_MS
         }
         enableEdgeToEdge()
@@ -181,6 +181,17 @@ class HomeActivity : ComponentActivity(), WidgetScreens {
                 launch(Dispatchers.Main) { applyStatusBarIcons(colors) }
             }
         }
+    }
+
+    /**
+     * The first-run flag hasn't loaded yet, or the flow it calls for isn't in home's layer stack yet: home is held back
+     * until the flow covers it, so it never flashes first.
+     */
+    private fun onboardingPending(): Boolean {
+        val done = viewModel.onboardingDone.value ?: return true
+        if (done) return false
+        val state = homeState ?: return true
+        return Layer.ONBOARDING !in state.layers.layers && !state.onboardingDismissed
     }
 
     private fun applyStatusBarIcons(colors: WallpaperColors?) {

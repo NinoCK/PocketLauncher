@@ -264,12 +264,12 @@ class HomeState(
         private set
 
     /**
-     * Shows the first-run flow (spec §5.1) at once, over everything, from its first step: it is there before the
-     * splash screen goes, so home never flashes first.
+     * Shows the first-run flow (spec §5.1) at once, over everything, at step [from] (its first, or the one a recreated
+     * window had reached): it is in the stack before the splash screen goes, so home never flashes first.
      */
-    fun showOnboarding() {
+    fun showOnboarding(from: OnboardingStep = OnboardingStep.WELCOME) {
         if (onboardingDismissed || Layer.ONBOARDING in layers.layers) return
-        onboardingStep = OnboardingStep.WELCOME
+        onboardingStep = from
         onboarding.snapOpen()
     }
 

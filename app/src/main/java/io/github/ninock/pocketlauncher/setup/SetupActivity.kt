@@ -47,6 +47,7 @@ import io.github.ninock.pocketlauncher.AppGraph
 import io.github.ninock.pocketlauncher.PocketLauncherApp
 import io.github.ninock.pocketlauncher.R
 import io.github.ninock.pocketlauncher.core.onboarding.OnboardingStep
+import io.github.ninock.pocketlauncher.core.onboarding.declinesHomeRole
 import io.github.ninock.pocketlauncher.home.HomeRole
 import io.github.ninock.pocketlauncher.onboarding.OnboardingFlow
 import io.github.ninock.pocketlauncher.onboarding.onboardingSurface
@@ -122,13 +123,21 @@ private fun SetupFlow(graph: AppGraph, held: Boolean, usageAccess: Boolean?, onR
     val failed = stringResource(R.string.home_save_failed)
     val noApp = stringResource(R.string.settings_no_app)
     BackHandler(enabled = step.previous != null) { step.previous?.let { step = it } }
-    Surface(Modifier.fillMaxSize(), color = onboardingSurface()) {
+    // Leaving the home-app step without the role: the in-home prompt won't ask again at once.
+    val leaving = {
+        if (declinesHomeRole(step, held)) scope.launch { graph.settings.set(Prefs.HomeRoleAsked, true) }
+    }
+    Surface(Modifier.fillMaxSize(), color = onboardingSurface(), contentColor = MaterialTheme.colorScheme.onSurface) {
         OnboardingFlow(
             step = step,
             roleHeld = held,
             usageAccess = usageAccess,
-            onNext = { step.next?.let { step = it } },
+            onNext = {
+                leaving()
+                step.next?.let { step = it }
+            },
             onFinish = {
+                leaving()
                 scope.launch {
                     if (graph.settings.set(Prefs.OnboardingDone, true)) onDone() else Toast.makeText(context, failed, Toast.LENGTH_SHORT).show()
                 }

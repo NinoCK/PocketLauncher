@@ -221,7 +221,10 @@ class HomeViewModel(private val graph: AppGraph, savedState: SavedStateHandle) :
         viewModelScope.launch { if (!graph.settings.set(Prefs.OnboardingDone, true)) say(R.string.home_save_failed) }
     }
 
-    /** The flow's home-app step asked for the role: the in-home prompt (the "Just once" safety) won't ask again. */
+    /**
+     * The home role was asked for (the first-run flow's request, or the in-home prompt's), or declined in the flow:
+     * the in-home prompt (the "Just once" safety) won't ask again.
+     */
     fun markHomeRoleAsked() {
         viewModelScope.launch { if (!graph.settings.set(Prefs.HomeRoleAsked, true)) say(R.string.home_save_failed) }
     }

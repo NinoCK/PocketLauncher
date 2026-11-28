@@ -12,6 +12,12 @@ import io.github.ninock.pocketlauncher.R
 import io.github.ninock.pocketlauncher.home.HomeActivity
 import io.github.ninock.pocketlauncher.home.OwnerHomeGuard
 import io.github.ninock.pocketlauncher.prefs.Prefs
+import io.github.ninock.pocketlauncher.prefs.ThemeMode
+import io.github.ninock.pocketlauncher.home.HOME_DOCK_TAG
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.graphics.toPixelMap
+import androidx.compose.ui.test.captureToImage
+import org.junit.Assert.assertTrue
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertFalse
@@ -45,6 +51,26 @@ class OnboardingTest {
         rule.activityRule.scenario.recreate()
         rule.waitForIdle()
         assertFalse("shown again after it was skipped", shown())
+    }
+
+    @Test fun inTheDarkTheme_theTextIsLightOnTheFlowsDarkSurface() {
+        rule.waitUntil(10_000) { shown() }
+        // The theme switches live; the guard puts the owner's theme back.
+        runBlocking { check(app.graph.settings.set(Prefs.ThemeMode, ThemeMode.DARK)) }
+        rule.waitForIdle()
+        val title = rule.onNodeWithText(app.getString(R.string.onboarding_welcome_title)).captureToImage().toPixelMap()
+        var lightest = 0f
+        var darkest = 1f
+        for (y in 0 until title.height) {
+            for (x in 0 until title.width) {
+                val l = title[x, y].luminance()
+                if (l > lightest) lightest = l
+                if (l < darkest) darkest = l
+            }
+        }
+        // A dark background, and text light enough to read on it (black text was the bug).
+        assertTrue("background $darkest", darkest < 0.2f)
+        assertTrue("text $lightest", lightest > 0.6f)
     }
 
     @Test fun everyStep_leadsToTheNext_andTheLastFinishesIt() {
@@ -91,7 +117,11 @@ class OnboardedHomeTest {
     @get:Rule val rules: RuleChain = RuleChain.outerRule(guard).around(rule)
 
     @Test fun afterCompletion_theFlowDoesntShow() {
+        // Home's dock is laid out only once the settings (the first-run flag among them) have loaded, so the flow
+        // had every chance to show by then.
+        rule.waitUntil(10_000) { rule.onAllNodesWithTag(HOME_DOCK_TAG).fetchSemanticsNodes().isNotEmpty() }
         rule.waitForIdle()
+        assertTrue(onboardingDone())
         assertFalse(rule.onAllNodesWithTag(ONBOARDING_TAG).fetchSemanticsNodes().isNotEmpty())
     }
 }

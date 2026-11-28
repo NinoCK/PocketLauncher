@@ -16,6 +16,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
@@ -35,6 +36,7 @@ import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.LocalViewConfiguration
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
@@ -71,7 +73,6 @@ import io.github.ninock.pocketlauncher.prefs.Prefs
 import io.github.ninock.pocketlauncher.prefs.SettingsStore
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.filter
-import kotlinx.coroutines.launch
 
 const val HOME_ROOT_TAG = "home_root"
 
@@ -109,7 +110,7 @@ fun HomeScreen(
     // recomposition (a new flow would restart the collection).
     val askedFlow = remember(settings) { settings.flow(Prefs.HomeRoleAsked) }
     val asked by askedFlow.collectAsState(initial = true)
-    val markAsked: () -> Unit = { scope.launch { if (!settings.set(Prefs.HomeRoleAsked, true)) viewModel.say(R.string.home_save_failed) } }
+    val markAsked: () -> Unit = viewModel::markHomeRoleAsked
     val onboardingDone by viewModel.onboardingDone.collectAsStateWithLifecycle()
     val request = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) {
         onRoleHeldChanged(it.resultCode == Activity.RESULT_OK || HomeRole.isHeld(context))
@@ -246,61 +247,67 @@ fun HomeScreen(
                     onStart = widgetTouch::onGestureStart,
                 ),
         ) {
-            // The home content fades out as the drawer rises, or as the panel comes in (giving way to the right).
-            HomeWorkspace(
-                // Nothing is laid out until the real settings are in, so the first page shown is the default page.
-                model = model.takeIf { look != null },
-                look = look ?: HomeLook(),
-                state = state,
-                labelStyle = labelStyle,
-                onGridArea = viewModel::onGridArea,
-                onLaunchFailed = { viewModel.say(R.string.launch_failed) },
-                doubleTapLocks = doubleTap == DoubleTapAction.LOCK_SCREEN,
-                modifier = Modifier.graphicsLayer {
-                    val panelIn = state.panelProgress
-                    alpha = (1f - state.drawerProgress) * (1f - panelIn)
-                    translationX = panelIn * PANEL_HOME_SHIFT * size.width
-                },
-            )
-            // A layer of its own over home, never a page of the pager; below the drawer and everything opened over it.
-            PanelLayer(state, panel, widgetTouch)
-            DrawerLayer(state, viewModel)
-            FolderLayer(controller, model, iconSize = (look ?: HomeLook()).iconSizeDp.dp, showLabels = (look ?: HomeLook()).showLabels)
-            WidgetPickerLayer(controller)
-            // Above the drawer (spec §5.3: it opens over it); opening it closes a menu or folder first.
-            SearchLayer(state, viewModel)
-            MenuLayer(state)
-            // Above the menu: after a long press the widget's handles show with its menu and can be dragged at once.
-            WidgetResizeLayer(controller, model)
-            DragOverlay(controller.drag)
-            val hint = serviceHint
-            if (hint != null && state.layers.top == null) {
-                ServiceHintCard(
-                    need = hint,
-                    onTurnOn = {
-                        viewModel.dismissServiceHint()
-                        if (!actions.run(Action.OpenAccessibilitySettings)) viewModel.say(R.string.settings_no_app)
+            // Everything of home below the first-run flow; hidden from screen readers while the flow covers it.
+            val onboardingShown by remember(state) { derivedStateOf { Layer.ONBOARDING in state.layers.layers } }
+            Box(Modifier.fillMaxSize().then(if (onboardingShown) Modifier.clearAndSetSemantics {} else Modifier)) {
+                // The home content fades out as the drawer rises, or as the panel comes in (giving way to the right).
+                HomeWorkspace(
+                    // Nothing is laid out until the real settings are in, so the first page shown is the default page.
+                    model = model.takeIf { look != null },
+                    look = look ?: HomeLook(),
+                    state = state,
+                    labelStyle = labelStyle,
+                    onGridArea = viewModel::onGridArea,
+                    onLaunchFailed = { viewModel.say(R.string.launch_failed) },
+                    doubleTapLocks = doubleTap == DoubleTapAction.LOCK_SCREEN,
+                    modifier = Modifier.graphicsLayer {
+                        val panelIn = state.panelProgress
+                        alpha = (1f - state.drawerProgress) * (1f - panelIn)
+                        translationX = panelIn * PANEL_HOME_SHIFT * size.width
                     },
-                    onDismiss = viewModel::dismissServiceHint,
-                    modifier = Modifier
-                        .align(Alignment.BottomCenter)
-                        .navigationBarsPadding()
-                        .padding(16.dp),
                 )
-            } else if (!roleHeld && !asked && onboardingDone == true && state.layers.top == null) {
-                // The "Just once" safety: home picked once from the system's chooser, after a first-run flow that never
-                // asked for the role (skipped before its home-app step), offers it once more.
-                RolePromptCard(
-                    onMakeDefault = {
-                        markAsked()
-                        request.launch(HomeRole.requestIntent(context))
-                    },
-                    onDismiss = markAsked,
-                    modifier = Modifier
-                        .align(Alignment.BottomCenter)
-                        .navigationBarsPadding()
-                        .padding(16.dp),
-                )
+                // A layer of its own over home, never a page of the pager; below the drawer and everything opened over
+                // it.
+                PanelLayer(state, panel, widgetTouch)
+                DrawerLayer(state, viewModel)
+                FolderLayer(controller, model, iconSize = (look ?: HomeLook()).iconSizeDp.dp, showLabels = (look ?: HomeLook()).showLabels)
+                WidgetPickerLayer(controller)
+                // Above the drawer (spec §5.3: it opens over it); opening it closes a menu or folder first.
+                SearchLayer(state, viewModel)
+                MenuLayer(state)
+                // Above the menu: after a long press the widget's handles show with its menu and can be dragged at
+                // once.
+                WidgetResizeLayer(controller, model)
+                DragOverlay(controller.drag)
+                val hint = serviceHint
+                if (hint != null && state.layers.top == null) {
+                    ServiceHintCard(
+                        need = hint,
+                        onTurnOn = {
+                            viewModel.dismissServiceHint()
+                            if (!actions.run(Action.OpenAccessibilitySettings)) viewModel.say(R.string.settings_no_app)
+                        },
+                        onDismiss = viewModel::dismissServiceHint,
+                        modifier = Modifier
+                            .align(Alignment.BottomCenter)
+                            .navigationBarsPadding()
+                            .padding(16.dp),
+                    )
+                } else if (!roleHeld && !asked && onboardingDone == true && state.layers.top == null) {
+                    // The "Just once" safety: home picked once from the system's chooser, after a first-run flow that
+                    // never asked for the role (skipped before its home-app step), offers it once more.
+                    RolePromptCard(
+                        onMakeDefault = {
+                            markAsked()
+                            request.launch(HomeRole.requestIntent(context))
+                        },
+                        onDismiss = markAsked,
+                        modifier = Modifier
+                            .align(Alignment.BottomCenter)
+                            .navigationBarsPadding()
+                            .padding(16.dp),
+                    )
+                }
             }
             // The first-run flow, over everything but the messages (spec §5.1).
             OnboardingLayer(
