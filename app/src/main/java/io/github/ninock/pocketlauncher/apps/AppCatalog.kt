@@ -30,6 +30,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicReference
 
 data class WorkProfileState(val userSerial: Long, val paused: Boolean)
@@ -49,11 +50,17 @@ class AppCatalog(context: Context, scope: CoroutineScope) {
     val packageChanges: SharedFlow<String> = _packageChanges.asSharedFlow()
 
     private val infos = AtomicReference<Map<AppKey, LauncherActivityInfo>>(emptyMap())
+    /** Package names changed but not yet announced; announced only once a scan has published them. */
+    private val pendingChanges = ConcurrentHashMap.newKeySet<String>()
     private val rescanRequests = Channel<Unit>(Channel.CONFLATED)
 
     init {
         scope.launch {
             for (ignored in rescanRequests) {
+                // Only names pending before this scan starts are covered by it.
+                val covered = ArrayList<String>()
+                val iterator = pendingChanges.iterator()
+                while (iterator.hasNext()) covered += iterator.next().also { iterator.remove() }
                 try {
                     scan()
                 } catch (e: CancellationException) {
@@ -62,6 +69,7 @@ class AppCatalog(context: Context, scope: CoroutineScope) {
                     Log.w(TAG, "Rescan failed; keeping previous state", e)
                     if (!_state.value.loaded) _state.value = _state.value.copy(loaded = true)
                 }
+                covered.forEach { _packageChanges.tryEmit(it) }
             }
         }
         launcherApps.registerCallback(object : LauncherApps.Callback() {
@@ -122,7 +130,7 @@ class AppCatalog(context: Context, scope: CoroutineScope) {
     }
 
     private fun changed(vararg packageNames: String) {
-        packageNames.forEach { _packageChanges.tryEmit(it) }
+        pendingChanges.addAll(packageNames)
         requestRescan()
     }
 

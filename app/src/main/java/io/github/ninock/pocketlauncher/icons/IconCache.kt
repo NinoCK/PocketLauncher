@@ -5,11 +5,8 @@ import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.util.LruCache
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
+import androidx.compose.runtime.produceState
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.graphics.asImageBitmap
@@ -20,6 +17,11 @@ import io.github.ninock.pocketlauncher.core.apps.AppKey
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.channels.BufferOverflow
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.SharedFlow
+import kotlinx.coroutines.flow.asSharedFlow
+import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.withContext
 import java.util.concurrent.ConcurrentHashMap
 
@@ -40,6 +42,13 @@ class IconCache(context: Context, private val catalog: AppCatalog) {
             (value.asAndroidBitmap().byteCount / 1024).coerceAtLeast(1)
     }
 
+    private val lock = Any()
+
+    private val _evictions = MutableSharedFlow<String>(extraBufferCapacity = 16, onBufferOverflow = BufferOverflow.DROP_OLDEST)
+
+    /** Package names whose icons were evicted; on-screen icons reload when theirs appears. */
+    val evictions: SharedFlow<String> = _evictions.asSharedFlow()
+
     /** Bumped by evict so a render that raced an eviction is not cached. */
     private val generations = ConcurrentHashMap<String, Int>()
 
@@ -53,7 +62,9 @@ class IconCache(context: Context, private val catalog: AppCatalog) {
             cached(key) ?: run {
                 val generation = generations[key.packageName] ?: 0
                 render(key)?.also {
-                    if ((generations[key.packageName] ?: 0) == generation) cache.put(key.flatten(), it)
+                    synchronized(lock) {
+                        if ((generations[key.packageName] ?: 0) == generation) cache.put(key.flatten(), it)
+                    }
                 }
             }
         }
@@ -64,9 +75,12 @@ class IconCache(context: Context, private val catalog: AppCatalog) {
     }
 
     fun evict(packageName: String) {
-        generations.merge(packageName, 1, Int::plus)
-        val prefix = "$packageName/"
-        cache.snapshot().keys.filter { it.startsWith(prefix) }.forEach { cache.remove(it) }
+        synchronized(lock) {
+            generations.merge(packageName, 1, Int::plus)
+            val prefix = "$packageName/"
+            cache.snapshot().keys.filter { it.startsWith(prefix) }.forEach { cache.remove(it) }
+        }
+        _evictions.tryEmit(packageName)
     }
 
     private fun render(key: AppKey): ImageBitmap? {
@@ -90,9 +104,9 @@ class IconCache(context: Context, private val catalog: AppCatalog) {
 @Composable
 fun rememberAppIcon(key: AppKey): ImageBitmap? {
     val cache = (LocalContext.current.applicationContext as PocketLauncherApp).graph.icons
-    var icon by remember(key) { mutableStateOf(cache.cached(key)) }
-    LaunchedEffect(key) {
-        if (icon == null) icon = cache.load(key)
+    val icon by produceState(initialValue = cache.cached(key), key) {
+        if (value == null) value = cache.load(key)
+        cache.evictions.filter { it == key.packageName }.collect { value = cache.load(key) }
     }
     return icon
 }
