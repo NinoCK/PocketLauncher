@@ -1,6 +1,6 @@
 package io.github.ninock.pocketlauncher.core.home
 
-enum class Layer { DRAWER, PANEL, FOLDER, MENU, WIDGET_PICKER, EDIT, SEARCH }
+enum class Layer { DRAWER, PANEL, FOLDER, MENU, WIDGET_PICKER, WIDGET_RESIZE, EDIT, SEARCH }
 
 data class LayerStack(val layers: List<Layer> = emptyList()) {
     val top: Layer? get() = layers.lastOrNull()

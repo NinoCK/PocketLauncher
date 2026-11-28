@@ -1,0 +1,131 @@
+package io.github.ninock.pocketlauncher.core.widgets
+
+import io.github.ninock.pocketlauncher.core.layout.Cell
+import io.github.ninock.pocketlauncher.core.layout.Container
+import io.github.ninock.pocketlauncher.core.layout.Grid
+import io.github.ninock.pocketlauncher.core.layout.ItemKind
+import io.github.ninock.pocketlauncher.core.layout.ItemTarget
+import io.github.ninock.pocketlauncher.core.layout.Layout
+import io.github.ninock.pocketlauncher.core.layout.LayoutItem
+import io.github.ninock.pocketlauncher.core.layout.Span
+import io.github.ninock.pocketlauncher.core.layout.app
+import io.github.ninock.pocketlauncher.core.layout.layout
+import io.github.ninock.pocketlauncher.core.layout.pages
+import io.github.ninock.pocketlauncher.core.layout.removeItem
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertSame
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class WidgetLayoutTest {
+    private val grid = Grid(5, 5)
+    private val any = Span(1, 1)
+    private val big = Span(5, 5)
+
+    private fun widget(id: String, x: Int, y: Int, w: Int, h: Int, widgetId: Int = 7, page: String = "p1", z: Int = 0) = LayoutItem(
+        id,
+        ItemKind.WIDGET,
+        Container.Page(page),
+        Cell(x, y),
+        Span(w, h),
+        z = z,
+        target = ItemTarget.widget(widgetId, "pkg/pkg.W", 0),
+    )
+
+    // Resizing.
+
+    @Test fun rightEdge_growsAndShrinks_snappingToCells() {
+        val l = layout(widget("w", 1, 1, 2, 2))
+        assertEquals(CellBounds(Cell(1, 1), Span(4, 2)), resizeBounds(l, "w", ResizeEdge.RIGHT, 2, any, big, grid))
+        assertEquals(CellBounds(Cell(1, 1), Span(1, 2)), resizeBounds(l, "w", ResizeEdge.RIGHT, -1, any, big, grid))
+    }
+
+    @Test fun leftAndTopEdges_moveTheCorner_keepingTheOppositeEdge() {
+        val l = layout(widget("w", 2, 2, 2, 2))
+        assertEquals(CellBounds(Cell(0, 2), Span(4, 2)), resizeBounds(l, "w", ResizeEdge.LEFT, -2, any, big, grid))
+        assertEquals(CellBounds(Cell(3, 2), Span(1, 2)), resizeBounds(l, "w", ResizeEdge.LEFT, 1, any, big, grid))
+        assertEquals(CellBounds(Cell(2, 1), Span(2, 3)), resizeBounds(l, "w", ResizeEdge.TOP, -1, any, big, grid))
+        assertEquals(CellBounds(Cell(2, 2), Span(2, 3)), resizeBounds(l, "w", ResizeEdge.BOTTOM, 1, any, big, grid))
+    }
+
+    @Test fun resizing_isLimitedByTheGrid() {
+        val l = layout(widget("w", 3, 3, 2, 2))
+        assertEquals(Span(2, 2), resizeBounds(l, "w", ResizeEdge.RIGHT, 3, any, big, grid)!!.span)
+        assertEquals(Span(2, 2), resizeBounds(l, "w", ResizeEdge.BOTTOM, 4, any, big, grid)!!.span)
+        val atOrigin = layout(widget("w", 0, 0, 2, 2))
+        assertEquals(CellBounds(Cell(0, 0), Span(2, 2)), resizeBounds(atOrigin, "w", ResizeEdge.LEFT, -3, any, big, grid))
+    }
+
+    @Test fun resizing_isLimitedByTheMinimumAndMaximumSpans() {
+        val l = layout(widget("w", 0, 0, 3, 2))
+        assertEquals(Span(2, 2), resizeBounds(l, "w", ResizeEdge.RIGHT, -2, Span(2, 1), big, grid)!!.span)
+        assertEquals(Span(4, 2), resizeBounds(l, "w", ResizeEdge.RIGHT, 2, any, Span(4, 3), grid)!!.span)
+        assertEquals(Span(3, 3), resizeBounds(l, "w", ResizeEdge.BOTTOM, 3, any, Span(4, 3), grid)!!.span)
+    }
+
+    @Test fun aSpanOutsideTheLimits_isNeverForced() {
+        // Fitted smaller than its declared minimum, or larger than its maximum: resizing the other axis leaves it be.
+        val l = layout(widget("w", 0, 0, 1, 3))
+        val bounds = resizeBounds(l, "w", ResizeEdge.RIGHT, 1, Span(2, 2), Span(4, 2), grid)!!
+        assertEquals(Span(2, 3), bounds.span)
+        assertEquals("shrinking stops at what it is", Span(1, 3), resizeBounds(l, "w", ResizeEdge.RIGHT, -1, Span(2, 2), Span(4, 2), grid)!!.span)
+    }
+
+    @Test fun growth_stopsAtNeighbours() {
+        val l = layout(widget("w", 0, 0, 2, 2), app("a", x = 3, y = 1), app("b", x = 0, y = 3))
+        assertEquals("column 2 is free, column 3 isn't (row 1)", Span(3, 2), resizeBounds(l, "w", ResizeEdge.RIGHT, 3, any, big, grid)!!.span)
+        assertEquals("row 2 is free, row 3 isn't (column 0)", Span(2, 3), resizeBounds(l, "w", ResizeEdge.BOTTOM, 3, any, big, grid)!!.span)
+    }
+
+    @Test fun resizeWidget_writesTheBounds_orRefusesAnOverlap() {
+        val l = layout(widget("w", 0, 0, 2, 2), app("a", x = 3, y = 0))
+        val grown = resizeWidget(l, "w", CellBounds(Cell(0, 0), Span(3, 2)), grid)!!
+        assertEquals(Span(3, 2), grown.item("w")!!.span)
+        assertNull("covers a", resizeWidget(l, "w", CellBounds(Cell(0, 0), Span(4, 2)), grid))
+        assertNull("leaves the grid", resizeWidget(l, "w", CellBounds(Cell(4, 0), Span(2, 2)), grid))
+        assertNull("not a widget", resizeWidget(l, "a", CellBounds(Cell(3, 0), Span(2, 1)), grid))
+        assertSame("unchanged", l, resizeWidget(l, "w", CellBounds(Cell(0, 0), Span(2, 2)), grid))
+    }
+
+    // Stacking.
+
+    @Test fun overlapsAnother_onlyForItemsSharingCells_onTheSamePage() {
+        val l = Layout(
+            pages("p1", "p2"),
+            listOf(widget("a", 0, 0, 3, 3), widget("b", 2, 2, 2, 2), widget("c", 4, 4, 1, 1), widget("d", 0, 0, 2, 2, page = "p2")),
+        )
+        assertTrue(overlapsAnother(l, "a"))
+        assertTrue(overlapsAnother(l, "b"))
+        assertFalse(overlapsAnother(l, "c"))
+        assertFalse("alone on its page", overlapsAnother(l, "d"))
+    }
+
+    @Test fun bringToFront_andSendToBack_moveZPastWhatItOverlaps() {
+        val l = layout(widget("a", 0, 0, 3, 3, z = 0), widget("b", 2, 2, 2, 2, z = 1), widget("c", 4, 4, 1, 1, z = 9))
+        val front = bringToFront(l, "a")
+        assertEquals(2, front.item("a")!!.z)
+        assertSame("already on top", front, bringToFront(front, "a"))
+        val back = sendToBack(l, "b")
+        assertEquals(-1, back.item("b")!!.z)
+        assertSame("nothing overlaps c", l, bringToFront(l, "c"))
+    }
+
+    // Widget ids and the orphan sweep.
+
+    @Test fun widgetIds_andWhatAnEditRemoved() {
+        val before = layout(widget("a", 0, 0, 2, 2, widgetId = 11), widget("b", 2, 0, 2, 2, widgetId = 12), app("x", x = 4))
+        assertEquals(setOf(11, 12), widgetIds(before))
+        assertEquals(setOf(12), widgetIdsRemoved(before, removeItem(before, "b")))
+        assertTrue(widgetIdsRemoved(before, removeItem(before, "x")).isEmpty())
+    }
+
+    @Test fun orphans_areHostIdsNothingReferences_exceptTheSpared() {
+        val l = layout(widget("a", 0, 0, 2, 2, widgetId = 11), widget("b", 2, 0, 2, 2, widgetId = 12))
+        val orphans = orphanWidgetIds(hostIds = listOf(11, 12, 13, 14, 15, 16), layout = l, panelIds = listOf(13), spare = listOf(15))
+        assertEquals(setOf(14, 16), orphans)
+        assertTrue(orphanWidgetIds(emptyList(), l, emptyList(), emptyList()).isEmpty())
+        assertTrue("a referenced id the host lost is not the sweep's business", orphanWidgetIds(listOf(11), l, emptyList(), emptyList()).isEmpty())
+    }
+}
