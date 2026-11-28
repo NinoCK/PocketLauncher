@@ -12,6 +12,8 @@ import android.content.pm.LauncherApps
 import android.graphics.Rect
 import android.os.Build
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import android.os.Process
 import android.os.UserHandle
 import android.os.UserManager
@@ -84,7 +86,7 @@ class AppCatalog(context: Context, scope: CoroutineScope) {
                 changed(*packageNames)
             override fun onPackagesUnsuspended(packageNames: Array<out String>, user: UserHandle) =
                 changed(*packageNames)
-        })
+        }, Handler(Looper.getMainLooper()))
         val profileReceiver = object : BroadcastReceiver() {
             override fun onReceive(context: Context, intent: Intent) = requestRescan()
         }
@@ -122,11 +124,20 @@ class AppCatalog(context: Context, scope: CoroutineScope) {
         }
     }
 
-    /** Returns the result of requestQuietModeEnabled; false when there is no work profile. */
+    /**
+     * Returns the result of requestQuietModeEnabled; false when there is no work profile, the profile vanished,
+     * or the system refuses because this app is not the foreground default home app.
+     */
     fun setWorkPaused(paused: Boolean): Boolean {
         val serial = _state.value.work?.userSerial ?: return false
         val user = userManager.getUserForSerialNumber(serial) ?: return false
-        return userManager.requestQuietModeEnabled(paused, user)
+        return try {
+            userManager.requestQuietModeEnabled(paused, user)
+        } catch (_: SecurityException) {
+            false
+        } catch (_: IllegalArgumentException) {
+            false
+        }
     }
 
     private fun changed(vararg packageNames: String) {

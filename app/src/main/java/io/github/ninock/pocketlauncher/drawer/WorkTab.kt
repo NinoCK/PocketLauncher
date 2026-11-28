@@ -12,7 +12,9 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
@@ -28,12 +30,15 @@ fun WorkTab(
     gridState: LazyGridState,
     vm: HomeViewModel,
     onLaunchFailed: () -> Unit,
+    onWorkToggleFailed: () -> Unit,
     nestedScroll: NestedScrollConnection,
     modifier: Modifier = Modifier,
 ) {
     val paused = model.workPaused
+    val toggle: (Boolean) -> Unit = { target -> if (!vm.setWorkPaused(target)) onWorkToggleFailed() }
+    val currentToggle by rememberUpdatedState(toggle)
     val headers = remember(paused, vm) {
-        GridHeaders(card = if (paused) ({ PausedCard(onResume = { vm.setWorkPaused(false) }) }) else null)
+        GridHeaders(card = if (paused) ({ PausedCard(onResume = { currentToggle(false) }) }) else null)
     }
     AppGrid(
         apps = model.work.orEmpty(),
@@ -46,7 +51,7 @@ fun WorkTab(
         modifier = modifier,
         headers = headers,
         greyAll = paused,
-        footer = if (paused) null else ({ PauseButton(onPause = { vm.setWorkPaused(true) }) }),
+        footer = if (paused) null else ({ PauseButton(onPause = { toggle(true) }) }),
     )
 }
 

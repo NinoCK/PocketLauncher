@@ -55,9 +55,8 @@ class HomeViewModel(private val graph: AppGraph) : ViewModel() {
         return started
     }
 
-    fun setWorkPaused(paused: Boolean) {
-        graph.catalog.setWorkPaused(paused)
-    }
+    /** False when the system refused, for example while this is not the default home app. */
+    fun setWorkPaused(paused: Boolean): Boolean = graph.catalog.setWorkPaused(paused)
 
     // Assumed granted until the first check, so the hint never flashes.
     private val usageAccess = MutableStateFlow(true)
@@ -67,8 +66,17 @@ class HomeViewModel(private val graph: AppGraph) : ViewModel() {
         !access && !shown
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), false)
 
+    init {
+        // Decided before the first drawer open, so the grid does not jump when the hint appears.
+        refreshUsageAccess()
+    }
+
     fun onDrawerOpened() {
         graph.recents.refreshSystem()
+        refreshUsageAccess()
+    }
+
+    private fun refreshUsageAccess() {
         viewModelScope.launch(Dispatchers.IO) { usageAccess.value = graph.systemUsage.hasAccess() }
     }
 

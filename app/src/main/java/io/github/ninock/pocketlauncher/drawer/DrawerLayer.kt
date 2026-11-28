@@ -38,6 +38,8 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.unit.dp
 import androidx.compose.runtime.collectAsState
+import androidx.compose.ui.res.stringResource
+import io.github.ninock.pocketlauncher.R
 import io.github.ninock.pocketlauncher.core.apps.AppKey
 import io.github.ninock.pocketlauncher.core.drawer.DrawerModel
 import io.github.ninock.pocketlauncher.core.drawer.DrawerTab
@@ -73,6 +75,10 @@ fun DrawerLayer(state: HomeState, vm: HomeViewModel) {
     val scope = rememberCoroutineScope()
     val onLaunchFailed: () -> Unit = {
         scope.launch { snackbar.showSnackbar("This app can't be opened") }
+    }
+    val workToggleMessage = stringResource(R.string.work_toggle_needs_home)
+    val onWorkToggleFailed: () -> Unit = {
+        scope.launch { snackbar.showSnackbar(workToggleMessage) }
     }
 
     // Reopen at the top of the All tab.
@@ -118,7 +124,7 @@ fun DrawerLayer(state: HomeState, vm: HomeViewModel) {
                     Box(Modifier.weight(1f)) {
                         when (tab) {
                             DrawerTab.ALL -> AllTab(m, columns, recentKeys, showHint, allGrid, vm, onLaunchFailed, closeAll)
-                            DrawerTab.WORK -> WorkTab(m, columns, workGrid, vm, onLaunchFailed, closeWork, Modifier.fillMaxSize())
+                            DrawerTab.WORK -> WorkTab(m, columns, workGrid, vm, onLaunchFailed, onWorkToggleFailed, closeWork, Modifier.fillMaxSize())
                         }
                         SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter))
                     }

@@ -8,4 +8,5 @@
     <string name="role_prompt_body">Pressing Home will open PocketLauncher every time.</string>
     <string name="role_prompt_make_default">Make default</string>
     <string name="role_prompt_dismiss">Not now</string>
+    <string name="work_toggle_needs_home">Set PocketLauncher as your home app to pause or resume work apps</string>
 </resources>
