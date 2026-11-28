@@ -234,9 +234,13 @@ class AppCatalog(context: Context, private val scope: CoroutineScope) {
     @AnyThread
     fun userFor(userSerial: Long): UserHandle? = userManager.getUserForSerialNumber(userSerial)
 
-    /** The serial number of [user], or null when it is gone. */
-    @AnyThread
-    fun serialOf(user: UserHandle): Long? = userManager.getSerialNumberForUser(user).takeIf { it >= 0 }
+    /**
+     * The serial number of [user] when it is a profile the launcher shows ([profiles]: personal or work); null for
+     * private space, a profile that is gone, or any other. What a pin request may store (spec §6.4: private space is
+     * never shown or stored). Binder calls: call it off the main thread.
+     */
+    @WorkerThread
+    fun shownSerialOf(user: UserHandle): Long? = profiles().firstOrNull { it.user == user }?.serial
 
     /**
      * The profiles the launcher shows: the personal one and a work profile, never private space (spec §6.4). Binder

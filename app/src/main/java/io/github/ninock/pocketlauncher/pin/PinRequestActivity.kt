@@ -8,7 +8,6 @@ import android.content.pm.LauncherApps
 import android.content.pm.ShortcutInfo
 import android.os.Bundle
 import android.os.Process
-import android.os.UserManager
 import android.util.Log
 import android.widget.Toast
 import androidx.activity.ComponentActivity
@@ -61,21 +60,18 @@ import io.github.ninock.pocketlauncher.AppGraph
 import io.github.ninock.pocketlauncher.PocketLauncherApp
 import io.github.ninock.pocketlauncher.R
 import io.github.ninock.pocketlauncher.core.layout.Container
-import io.github.ninock.pocketlauncher.core.layout.Grid
 import io.github.ninock.pocketlauncher.core.layout.ItemKind
 import io.github.ninock.pocketlauncher.core.layout.ItemTarget
 import io.github.ninock.pocketlauncher.core.layout.LayoutItem
 import io.github.ninock.pocketlauncher.core.layout.placeOnPage
 import io.github.ninock.pocketlauncher.core.layout.removeItem
 import io.github.ninock.pocketlauncher.core.layout.resolveGeometry
-import io.github.ninock.pocketlauncher.core.widgets.CellSize
 import io.github.ninock.pocketlauncher.core.widgets.HomeSpot
 import io.github.ninock.pocketlauncher.core.widgets.WidgetChoice
 import io.github.ninock.pocketlauncher.core.widgets.WidgetSpans
 import io.github.ninock.pocketlauncher.core.widgets.hasRoomFor
 import io.github.ninock.pocketlauncher.core.widgets.newWidgetItem
 import io.github.ninock.pocketlauncher.core.widgets.placeWidget
-import io.github.ninock.pocketlauncher.core.widgets.widgetSpans
 import io.github.ninock.pocketlauncher.data.EditResult
 import io.github.ninock.pocketlauncher.home.GridArea
 import io.github.ninock.pocketlauncher.home.gridAreaFor
@@ -171,7 +167,8 @@ class PinRequestActivity : ComponentActivity() {
 
     /** Places [shortcut] on home, then accepts [request]; reports the outcome and closes. */
     private suspend fun addShortcut(request: LauncherApps.PinItemRequest, shortcut: ShortcutInfo) {
-        val serial = withContext(Dispatchers.IO) { userSerial(shortcut) }
+        // Only the personal and work profiles: a request from private space is never stored.
+        val serial = withContext(Dispatchers.IO) { graph.catalog.shownSerialOf(shortcut.userHandle ?: Process.myUserHandle()) }
         if (serial == null) {
             done(getString(R.string.pin_failed))
             return
@@ -231,11 +228,8 @@ class PinRequestActivity : ComponentActivity() {
         }
     }
 
-    /** The spans [info]'s widget gets on home's grid (estimated when home hasn't measured itself in this process). */
-    private fun spansOf(info: AppWidgetProviderInfo): WidgetSpans {
-        val grid = graph.layout.geometry.value?.grid ?: FALLBACK_GRID
-        return widgetSpans(graph.widgets.sizeSpecOf(info), graph.homeCellSize() ?: FALLBACK_CELL, grid)
-    }
+    /** The spans [info]'s widget gets on home's grid: the widget host's, as for every other add. */
+    private fun spansOf(info: AppWidgetProviderInfo): WidgetSpans = graph.widgets.spansFor(graph.widgets.sizeSpecOf(info))
 
     /**
      * Binds [info]'s widget under the launcher's host id, places it on the page home shows (its first fitting spot,
@@ -243,7 +237,8 @@ class PinRequestActivity : ComponentActivity() {
      */
     private suspend fun addWidget(request: LauncherApps.PinItemRequest, info: AppWidgetProviderInfo) {
         val widgets = graph.widgets
-        val serial = graph.catalog.serialOf(info.profile)
+        // Only the personal and work profiles: a widget from private space is never bound or stored.
+        val serial = withContext(Dispatchers.IO) { graph.catalog.shownSerialOf(info.profile) }
         if (serial == null) {
             done(getString(R.string.pin_failed))
             return
@@ -373,12 +368,6 @@ class PinRequestActivity : ComponentActivity() {
     /** This window's estimate of home's grid area, measured by the card's layout. */
     private var windowArea: GridArea? = null
 
-    private fun userSerial(shortcut: ShortcutInfo): Long? {
-        val users = getSystemService(UserManager::class.java)
-        val user = shortcut.userHandle ?: Process.myUserHandle()
-        return users.getSerialNumberForUser(user).takeIf { it >= 0 }
-    }
-
     @Composable
     private fun ShortcutCard(shortcut: ShortcutInfo, adding: Boolean, onAdd: () -> Unit, onCancel: () -> Unit) {
         val icon by produceState<ImageBitmap?>(null, shortcut) { value = withContext(Dispatchers.IO) { shortcutIcon(shortcut) } }
@@ -404,7 +393,7 @@ class PinRequestActivity : ComponentActivity() {
     private fun WidgetCard(info: AppWidgetProviderInfo, adding: Boolean, onAdd: () -> Unit, onCancel: () -> Unit) {
         val widgets = graph.widgets
         val spans = remember(info) { spansOf(info) }
-        val cell = remember { graph.homeCellSize() ?: FALLBACK_CELL }
+        val cell = remember { widgets.cellSizeNow() }
         val labels by produceState<Pair<String, String>?>(null, info) {
             value = withContext(Dispatchers.IO) { widgetLabel(info) to widgetAppLabel(info) }
         }
@@ -504,8 +493,6 @@ class PinRequestActivity : ComponentActivity() {
         private const val TAG = "PinRequest"
         private const val GEOMETRY_WAIT_MS = 1_500L
         private const val KEY_PENDING_WIDGET = "pending_widget_id"
-        private val FALLBACK_GRID = Grid(5, 6)
-        private val FALLBACK_CELL = CellSize(75f, 90f)
         private val WidgetPreviewHeight = 140.dp
         const val PIN_CARD_TAG = "pin_card"
         const val PIN_ADD_TAG = "pin_add"
