@@ -5,6 +5,7 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.Rect
 import android.os.Bundle
+import androidx.annotation.VisibleForTesting
 import androidx.compose.runtime.Immutable
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
@@ -357,6 +358,12 @@ class HomeViewModel(private val graph: AppGraph, savedState: SavedStateHandle) :
     /** Starting the overlay failed (it was removed since the last check): built-in search until the next resume. */
     fun pocketSearchGone() {
         _pocketSearch.value = null
+    }
+
+    /** As a resume check finding PocketSearch's overlay at [target]: for tests, whose view model never resumes. */
+    @VisibleForTesting
+    internal fun pocketSearchFound(target: ComponentName) {
+        _pocketSearch.value = target
     }
 
     /** The drawer's apps, indexed for search; null until the catalog has loaded. */

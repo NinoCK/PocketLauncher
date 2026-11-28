@@ -411,4 +411,5 @@
     <string name="settings_themed_icons_supported">Εφαρμογές που το υποστηρίζουν</string>
     <string name="settings_themed_icons_all">Όλες οι εφαρμογές</string>
     <string name="settings_themed_icons_all_summary">Οι εφαρμογές χωρίς εικονίδιο με θέμα παίρνουν ένα, φτιαγμένο από το δικό τους εικονίδιο</string>
+    <string name="drawer_search_pocketsearch">Αναζήτηση για «%1$s» με το PocketSearch</string>
 </resources>

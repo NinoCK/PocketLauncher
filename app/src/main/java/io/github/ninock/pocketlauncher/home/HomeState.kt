@@ -104,6 +104,12 @@ class HomeState(
 
     fun openDrawer() = animateTo(1f, 0f)
 
+    /**
+     * The drawer's search field (spec §5.2). Its text filters the drawer; it is emptied when the drawer closes, and Back
+     * empties it before it closes the drawer.
+     */
+    val drawerField = TextFieldState()
+
     fun closeDrawer(animate: Boolean = true) {
         if (animate) {
             animateTo(0f, 0f)
@@ -360,6 +366,11 @@ class HomeState(
     fun onBack() {
         generation++
         if (interrupt?.invoke() == true) return
+        // Typed in the drawer's field: Back empties it first, and closes the drawer the next time.
+        if (layers.top == Layer.DRAWER && drawerField.text.isNotEmpty()) {
+            drawerField.clearText()
+            return
+        }
         closeTop()
     }
 

@@ -34,6 +34,7 @@ import kotlinx.coroutines.launch
 
 const val SEARCH_CALC_TAG = "search_calc"
 const val SEARCH_WEB_TAG = "search_web"
+const val SEARCH_POCKETSEARCH_TAG = "search_pocketsearch"
 
 /** [label] with the matched [ranges] in the emphasised weight and the primary colour. */
 @Composable
@@ -85,6 +86,22 @@ fun WebSearchRow(query: String, onClick: () -> Unit, modifier: Modifier = Modifi
         colors = ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
     ) {
         Text(stringResource(R.string.search_web, query.trim()), maxLines = 2, overflow = TextOverflow.Ellipsis)
+    }
+}
+
+/**
+ * "Search for “…” with PocketSearch": the end of the drawer's results while PocketSearch is installed and chosen, the
+ * drawer's only way into it; it hands the typed text on.
+ */
+@Composable
+fun PocketSearchRow(query: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    ListItem(
+        onClick = onClick,
+        modifier = modifier.testTag(SEARCH_POCKETSEARCH_TAG),
+        leadingContent = { ShapeBadge(MaterialShapes.Cookie4Sided.toShape(), R.drawable.ic_search) },
+        colors = ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
+    ) {
+        Text(stringResource(R.string.drawer_search_pocketsearch, query.trim()), maxLines = 2, overflow = TextOverflow.Ellipsis)
     }
 }
 

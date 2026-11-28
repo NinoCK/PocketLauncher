@@ -415,4 +415,5 @@
     <string name="settings_themed_icons_supported">Applis compatibles</string>
     <string name="settings_themed_icons_all">Toutes les applis</string>
     <string name="settings_themed_icons_all_summary">Les applis sans icône à thème en reçoivent une, créée à partir de leur propre icône</string>
+    <string name="drawer_search_pocketsearch">Rechercher « %1$s » avec PocketSearch</string>
 </resources>

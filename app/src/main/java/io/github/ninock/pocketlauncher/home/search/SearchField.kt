@@ -5,15 +5,10 @@ import android.content.Context
 import android.content.ContextWrapper
 import android.view.View
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.input.TextFieldLineLimits
@@ -28,14 +23,11 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextField
 import androidx.compose.material3.TextFieldDefaults
-import androidx.compose.material3.ripple
 import androidx.compose.material3.toShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.withFrameNanos
-import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -47,9 +39,10 @@ import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.LocalWindowInfo
+import androidx.compose.ui.platform.SoftwareKeyboardController
+import androidx.compose.ui.platform.WindowInfo
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.Dp
@@ -61,7 +54,7 @@ import io.github.ninock.pocketlauncher.R
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 
-/** The height of search fields, and of the drawer's search button, which looks the same. */
+/** The height of search fields. */
 val SearchFieldHeight: Dp = 56.dp
 
 /**
@@ -113,30 +106,6 @@ fun SearchField(
     )
 }
 
-/**
- * Looks like [SearchField] but doesn't edit: the drawer's field while search goes to PocketSearch, where a tap opens
- * the overlay ([onClick]).
- */
-@Composable
-fun SearchFieldButton(label: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
-    val interaction = remember { MutableInteractionSource() }
-    Box(
-        modifier
-            .fillMaxWidth()
-            .height(SearchFieldHeight)
-            .clip(CircleShape)
-            .background(MaterialTheme.colorScheme.surfaceContainerHigh)
-            .clickable(interactionSource = interaction, indication = ripple(), role = Role.Button, onClick = onClick),
-        contentAlignment = Alignment.CenterStart,
-    ) {
-        Row(Modifier.padding(start = 12.dp, end = 16.dp), verticalAlignment = Alignment.CenterVertically) {
-            SearchBadge()
-            Spacer(Modifier.width(12.dp))
-            Text(label, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
-        }
-    }
-}
-
 /** The search pill's badge: the magnifier on a cookie-shaped plate. */
 @Composable
 private fun SearchBadge() {
@@ -174,21 +143,30 @@ fun KeyboardWhileOpen(focusRequester: FocusRequester, open: Boolean) {
             keyboard?.hide()
             return@LaunchedEffect
         }
-        // The field is attached from the next frame on.
-        withFrameNanos { }
-        focusRequester.requestFocus()
-        keyboard?.show()
-        snapshotFlow { window.isWindowFocused }.first { it }
-        delay(KEYBOARD_CHECK_MS)
-        if (!imeShowing(view)) {
-            focusRequester.requestFocus()
-            val shown = view.context.findActivity()?.window?.let { WindowCompat.getInsetsController(it, view).show(WindowInsetsCompat.Type.ime()) }
-            if (shown == null) keyboard?.show()
-        }
+        raiseKeyboard(focusRequester, keyboard, window, view)
     }
 }
 
-private fun imeShowing(view: View): Boolean = ViewCompat.getRootWindowInsets(view)?.isVisible(WindowInsetsCompat.Type.ime()) == true
+/**
+ * Focuses the field behind [focusRequester] and brings the keyboard up, from the next frame (when the field is
+ * attached). Once the window has focus and the keyboard has had a moment, it checks the keyboard is really showing,
+ * and asks once more if not.
+ */
+internal suspend fun raiseKeyboard(focusRequester: FocusRequester, keyboard: SoftwareKeyboardController?, window: WindowInfo, view: View) {
+    withFrameNanos { }
+    focusRequester.requestFocus()
+    keyboard?.show()
+    snapshotFlow { window.isWindowFocused }.first { it }
+    delay(KEYBOARD_CHECK_MS)
+    if (!imeShowing(view)) {
+        focusRequester.requestFocus()
+        val shown = view.context.findActivity()?.window?.let { WindowCompat.getInsetsController(it, view).show(WindowInsetsCompat.Type.ime()) }
+        if (shown == null) keyboard?.show()
+    }
+}
+
+/** Whether the keyboard is showing in [view]'s window now (read from its insets, so nothing recomposes for it). */
+internal fun imeShowing(view: View): Boolean = ViewCompat.getRootWindowInsets(view)?.isVisible(WindowInsetsCompat.Type.ime()) == true
 
 private tailrec fun Context.findActivity(): Activity? = when (this) {
     is Activity -> this
