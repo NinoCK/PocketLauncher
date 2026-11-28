@@ -20,6 +20,7 @@ import io.github.ninock.pocketlauncher.core.layout.ItemTarget
 import io.github.ninock.pocketlauncher.core.layout.Layout
 import io.github.ninock.pocketlauncher.core.layout.LayoutItem
 import io.github.ninock.pocketlauncher.core.layout.Page
+import io.github.ninock.pocketlauncher.core.panel.FeedStatus
 import io.github.ninock.pocketlauncher.core.panel.PanelCardKind
 import io.github.ninock.pocketlauncher.core.panel.PanelMode
 import io.github.ninock.pocketlauncher.core.panel.PanelTab
@@ -137,10 +138,12 @@ class PanelTest {
         set(Prefs.PanelMode, PanelMode.NEWS)
         rule.waitUntil(5_000) { exists(PANEL_NEWS_TAG) && !exists(PANEL_CARDS_TAG) }
         assertTrue(!exists(PANEL_TAB_TAG_PREFIX + PanelTab.NEWS.name))
-        // Both: the tab row, unless PocketNews isn't installed at all (then the cards alone).
+        // Both: the tab row, unless PocketNews isn't installed at all (then the cards alone). Any installed PocketNews
+        // counts, also one too old for the feed (no provider: "Update PocketNews") or without the permission.
         set(Prefs.PanelMode, PanelMode.BOTH)
-        val pocketNews = PocketNews.findPackage(app) != null
-        if (pocketNews) {
+        val pocketNewsInstalled = PocketNews.presence(app).status != FeedStatus.MISSING
+        if (pocketNewsInstalled) {
+            // Whichever tab shows first (the owner's last one may be News), the row is there.
             rule.waitUntil(5_000) { exists(PANEL_TAB_TAG_PREFIX + PanelTab.NEWS.name) }
             rule.onNodeWithTag(PANEL_TAB_TAG_PREFIX + PanelTab.NEWS.name).performClick()
             rule.waitUntil(5_000) { exists(PANEL_NEWS_TAG) }
@@ -149,8 +152,9 @@ class PanelTest {
             rule.onNodeWithTag(PANEL_TAB_TAG_PREFIX + PanelTab.CARDS.name).performClick()
             rule.waitUntil(5_000) { exists(PANEL_CARDS_TAG) && !exists(PANEL_NEWS_TAG) }
         } else {
-            rule.waitUntil(5_000) { exists(PANEL_CARDS_TAG) }
-            assertTrue("no tab row without PocketNews", !exists(PANEL_TAB_TAG_PREFIX + PanelTab.CARDS.name))
+            // The cards alone, whatever the last tab was, once the panel knows PocketNews is missing.
+            rule.waitUntil(5_000) { exists(PANEL_CARDS_TAG) && !exists(PANEL_TAB_TAG_PREFIX + PanelTab.CARDS.name) }
+            assertTrue("no News tab without PocketNews", !exists(PANEL_NEWS_TAG))
         }
         back()
         rule.waitUntil(5_000) { !displayed(PANEL_TAG) }
