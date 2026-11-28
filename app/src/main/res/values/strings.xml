@@ -1,4 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">PocketLauncher</string>
+    <string name="setup_tagline">A fast, private home screen and app drawer. No ads, no internet access.</string>
+    <string name="setup_set_default">Set as home app</string>
+    <string name="setup_go_home">Go to home screen</string>
+    <string name="role_prompt_title">Make PocketLauncher your home app</string>
+    <string name="role_prompt_body">Pressing Home will open PocketLauncher every time.</string>
+    <string name="role_prompt_make_default">Make default</string>
+    <string name="role_prompt_dismiss">Not now</string>
 </resources>
