@@ -1,0 +1,79 @@
+package io.github.ninock.pocketlauncher.core.gestures
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class HomeGestureRulesTest {
+    private val home = SwipeContext(panelAvailable = true)
+
+    @Test fun swipeDown_followsTheSetting() {
+        assertEquals(HomeSwipe.NOTIFICATIONS, resolveHomeSwipe(SwipeDirection.DOWN, SwipeDownAction.NOTIFICATIONS, home))
+        assertEquals(HomeSwipe.SEARCH, resolveHomeSwipe(SwipeDirection.DOWN, SwipeDownAction.SEARCH, home))
+    }
+
+    @Test fun swipeUp_opensTheDrawer_whateverSwipeDownDoes() {
+        SwipeDownAction.entries.forEach { assertEquals(HomeSwipe.DRAWER, resolveHomeSwipe(SwipeDirection.UP, it, home)) }
+    }
+
+    @Test fun nothingIsClaimed_whileALayerIsOpen_orADragOwnsTheStream() {
+        SwipeDirection.entries.forEach { direction ->
+            assertEquals(HomeSwipe.NONE, resolveHomeSwipe(direction, SwipeDownAction.SEARCH, home.copy(layerOpen = true)))
+            assertEquals(HomeSwipe.NONE, resolveHomeSwipe(direction, SwipeDownAction.NOTIFICATIONS, home.copy(dragging = true)))
+        }
+    }
+
+    @Test fun swipeRight_opensThePanel_onTheFirstPage_orFromTheLeftEdge() {
+        val down = SwipeDownAction.NOTIFICATIONS
+        assertEquals(HomeSwipe.PANEL, resolveHomeSwipe(SwipeDirection.RIGHT, down, home.copy(onFirstPage = true)))
+        assertEquals(HomeSwipe.PANEL, resolveHomeSwipe(SwipeDirection.RIGHT, down, home.copy(fromLeftEdge = true)))
+        // Mid-pager the pager pages back; sideways left always pages.
+        assertEquals(HomeSwipe.NONE, resolveHomeSwipe(SwipeDirection.RIGHT, down, home))
+        assertEquals(HomeSwipe.NONE, resolveHomeSwipe(SwipeDirection.LEFT, down, home.copy(onFirstPage = true, fromLeftEdge = true)))
+        // A build without the panel leaves the swipe to the pager.
+        assertEquals(HomeSwipe.NONE, resolveHomeSwipe(SwipeDirection.RIGHT, down, SwipeContext(onFirstPage = true, fromLeftEdge = true)))
+    }
+
+    @Test fun aClaimedSwipeDown_firesAfterThreeSlops() {
+        assertFalse(downSwipeFires(20f, touchSlop = 8f))
+        assertTrue(downSwipeFires(24f, touchSlop = 8f))
+        assertFalse("upwards never fires", downSwipeFires(-30f, touchSlop = 8f))
+    }
+
+    @Test fun notifications_tryThePlatform_thenTheService_thenHintOnce_thenAMessage() {
+        assertEquals(SystemRoute.PLATFORM, notificationsRoute(platformUsable = true, serviceOn = false, hintShown = false))
+        assertEquals(SystemRoute.SERVICE, notificationsRoute(platformUsable = false, serviceOn = true, hintShown = true))
+        assertEquals(SystemRoute.HINT, notificationsRoute(platformUsable = false, serviceOn = false, hintShown = false))
+        assertEquals(SystemRoute.MESSAGE, notificationsRoute(platformUsable = false, serviceOn = false, hintShown = true))
+    }
+
+    @Test fun locking_needsTheService() {
+        assertEquals(SystemRoute.SERVICE, lockRoute(serviceOn = true, hintShown = false))
+        assertEquals(SystemRoute.HINT, lockRoute(serviceOn = false, hintShown = false))
+        assertEquals(SystemRoute.MESSAGE, lockRoute(serviceOn = false, hintShown = true))
+    }
+
+    @Test fun doubleTap_locksOnlyWhenSet_andWithNothingOpen() {
+        assertTrue(doubleTapLocks(DoubleTapAction.LOCK_SCREEN, layerOpen = false))
+        assertFalse(doubleTapLocks(DoubleTapAction.LOCK_SCREEN, layerOpen = true))
+        assertFalse(doubleTapLocks(DoubleTapAction.OFF, layerOpen = false))
+    }
+
+    @Test fun typing_startsSearchWithPrintableCharactersOnly() {
+        assertEquals("a", typedSearchText('a'.code, ctrl = false, meta = false, repeatCount = 0))
+        assertEquals("Ω", typedSearchText('Ω'.code, ctrl = false, meta = false, repeatCount = 0))
+        assertEquals("7", typedSearchText('7'.code, ctrl = false, meta = false, repeatCount = 0))
+        assertEquals("€", typedSearchText('€'.code, ctrl = false, meta = false, repeatCount = 0))
+        assertEquals("😀", typedSearchText(0x1F600, ctrl = false, meta = false, repeatCount = 0))
+        assertNull("no character", typedSearchText(0, ctrl = false, meta = false, repeatCount = 0))
+        assertNull("a dead key's accent", typedSearchText(0x80000000.toInt() or 0x301, ctrl = false, meta = false, repeatCount = 0))
+        assertNull("space", typedSearchText(' '.code, ctrl = false, meta = false, repeatCount = 0))
+        assertNull("enter", typedSearchText('\n'.code, ctrl = false, meta = false, repeatCount = 0))
+        assertNull("tab", typedSearchText('\t'.code, ctrl = false, meta = false, repeatCount = 0))
+        assertNull("ctrl+a", typedSearchText('a'.code, ctrl = true, meta = false, repeatCount = 0))
+        assertNull("meta+a", typedSearchText('a'.code, ctrl = false, meta = true, repeatCount = 0))
+        assertNull("a held key repeating", typedSearchText('a'.code, ctrl = false, meta = false, repeatCount = 1))
+    }
+}
