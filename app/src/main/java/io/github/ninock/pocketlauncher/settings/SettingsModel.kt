@@ -95,16 +95,31 @@ class InfoRow(
 ) : SettingRow(id, title, summary, available)
 
 /**
- * Anything else, drawn by [content] in the row's place in its group ([shapes] gives its rounded corners). Searchable
- * by [title] and [summary] like any other row.
+ * Anything else, as one or more list items of its own ([cells]); each cell is drawn with the rounded corners of its
+ * place in the group. [cells] is composable, so it can follow state: a list of apps with a switch each, say, one cell
+ * per app (each a lazy list item). Searchable by [title] and [summary] like any other row.
  */
 class CustomRow(
     id: String,
     @StringRes title: Int,
     @StringRes summary: Int?,
-    val content: @Composable (shapes: ListItemShapes, highlighted: Boolean) -> Unit,
+    val cells: @Composable () -> List<CustomCell>,
     available: () -> Boolean = Always,
-) : SettingRow(id, title, summary, available)
+) : SettingRow(id, title, summary, available) {
+    companion object {
+        /** A custom row that is a single list item. */
+        fun single(
+            id: String,
+            @StringRes title: Int,
+            @StringRes summary: Int?,
+            available: () -> Boolean = Always,
+            content: @Composable (shapes: ListItemShapes, highlighted: Boolean) -> Unit,
+        ): CustomRow = CustomRow(id, title, summary, cells = { listOf(CustomCell(id, content)) }, available = available)
+    }
+}
+
+/** One list item of a [CustomRow]; [key] must be unique within the row. */
+class CustomCell(val key: String, val content: @Composable (shapes: ListItemShapes, highlighted: Boolean) -> Unit)
 
 /** Where a [NavRow] leads. */
 sealed interface SettingsTarget {

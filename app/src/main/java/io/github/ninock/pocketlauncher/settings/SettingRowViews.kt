@@ -60,7 +60,7 @@ internal fun cellsOf(row: SettingRow, highlighted: Boolean): List<RowCell> = whe
     is ChoiceRow<*> -> choiceCells(row, highlighted)
     is NavRow -> listOf(RowCell(row.id, row.id) { NavCell(row, it, highlighted) })
     is InfoRow -> listOf(RowCell(row.id, row.id) { InfoCell(row, it, highlighted) })
-    is CustomRow -> listOf(RowCell(row.id, row.id) { row.content(it, highlighted) })
+    is CustomRow -> row.cells().map { cell -> RowCell("${row.id}:${cell.key}", row.id) { cell.content(it, highlighted) } }
 }
 
 /** The stored value of [setting], or null until it has loaded. */
