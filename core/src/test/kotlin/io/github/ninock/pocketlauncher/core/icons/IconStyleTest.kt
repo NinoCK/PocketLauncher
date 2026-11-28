@@ -86,9 +86,20 @@ class IconStyleTest {
         assertEquals(listOf("v1_a"), iconFoldersToPrune(mapOf("v1_a" to 1L, "v1_b" to 2L), current = "v1_c"))
     }
 
+    @Test fun opaqueBounds_findTheVisiblePart() {
+        val w = 6
+        val pixels = IntArray(w * 4)
+        // Two opaque pixels at (1, 1) and (4, 2), a nearly transparent one at (5, 3).
+        pixels[1 * w + 1] = 0xFF000000.toInt()
+        pixels[2 * w + 4] = 0x80FFFFFF.toInt()
+        pixels[3 * w + 5] = 0x05FFFFFF
+        assertArrayEquals(intArrayOf(1, 1, 5, 3), opaqueBounds(pixels, w, 4)!!)
+        assertNull(opaqueBounds(IntArray(w * 4), w, 4))
+    }
+
     @Test fun legacyContent_isScaledToTheFraction_andCentred() {
         // A full-bleed square icon: its longer side becomes 70 % of the plate.
-        assertArrayEquals(floatArrayOf(15f, 15f, 85f, 85f), legacyContentRect(0, 0, 100, 100, 100, 0.7f), 0.001f)
+        assertArrayEquals(floatArrayOf(15f, 15f, 85f, 85f), legacyContentRect(0, 0, 100, 100, 100, 0.7f)!!, 0.001f)
         // A wide icon with transparent margins: only the visible part counts, centred.
         val wide = legacyContentRect(10, 30, 90, 70, 100, 0.7f)!!
         assertEquals(70f, wide[2] - wide[0], 0.001f)

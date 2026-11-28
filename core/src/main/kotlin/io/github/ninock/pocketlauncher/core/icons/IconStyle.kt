@@ -108,6 +108,29 @@ fun iconFoldersToPrune(folders: Map<String, Long>, current: String): List<String
 }
 
 /**
+ * The box of [pixels] (ARGB, [width] × [height], row by row) whose alpha is above [threshold]: left, top, right and
+ * bottom, right and bottom exclusive. Null when nothing is that opaque.
+ */
+fun opaqueBounds(pixels: IntArray, width: Int, height: Int, threshold: Int = 8): IntArray? {
+    var left = width
+    var top = height
+    var right = -1
+    var bottom = -1
+    for (y in 0 until height) {
+        val row = y * width
+        for (x in 0 until width) {
+            if (pixels[row + x] ushr 24 > threshold) {
+                if (x < left) left = x
+                if (x > right) right = x
+                if (y < top) top = y
+                bottom = y
+            }
+        }
+    }
+    return if (right < 0) null else intArrayOf(left, top, right + 1, bottom + 1)
+}
+
+/**
  * Where a legacy icon's visible content goes on its plate: the content's box ([left], [top], [right], [bottom] in
  * pixels of a square [size] wide, its non-transparent pixels) scaled so its longer side is [fraction] of [size],
  * centred. Returns left, top, right, bottom; null when there is no visible content.
