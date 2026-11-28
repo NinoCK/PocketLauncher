@@ -29,6 +29,12 @@ enum class OnboardingStep {
  */
 enum class GrantState { CHECKING, NEEDED, DONE }
 
+/**
+ * Leaving [step] (to the next one, or skipping the rest) without the home role, the user has declined it: the in-home
+ * prompt, the "Just once" safety, mustn't ask again at once.
+ */
+fun declinesHomeRole(step: OnboardingStep, roleHeld: Boolean): Boolean = step == OnboardingStep.HOME_APP && !roleHeld
+
 fun grantState(granted: Boolean?): GrantState = when (granted) {
     null -> GrantState.CHECKING
     true -> GrantState.DONE

@@ -29,6 +29,14 @@ class OnboardingTest {
         assertEquals(OnboardingStep.WELCOME, OnboardingStep.parse("SOMETHING_NEWER"))
     }
 
+    @Test fun leavingTheHomeAppStep_withoutTheRole_declinesIt() {
+        assertTrue(declinesHomeRole(OnboardingStep.HOME_APP, roleHeld = false))
+        assertFalse(declinesHomeRole(OnboardingStep.HOME_APP, roleHeld = true))
+        // Skipped at the welcome: never asked, so the in-home prompt may still offer it once.
+        assertFalse(declinesHomeRole(OnboardingStep.WELCOME, roleHeld = false))
+        assertFalse(declinesHomeRole(OnboardingStep.USAGE_ACCESS, roleHeld = false))
+    }
+
     @Test fun aGrantedPermission_readsAsDone() {
         assertEquals(GrantState.DONE, grantState(true))
         assertEquals(GrantState.NEEDED, grantState(false))

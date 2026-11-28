@@ -15,7 +15,9 @@ enum class IconShape { SYSTEM, CIRCLE, SQUIRCLE, ROUNDED_SQUARE, COOKIE_4, COOKI
 /**
  * Everything a rendered icon's pixels depend on, besides the app itself: the shape, themed icons (Android 13+), the
  * size in pixels and the screen density it was rendered for, whether the theme is dark, and the theme colours used
- * (the plate behind legacy icons; the background and tint of themed ones). Colours are ARGB.
+ * (the plate behind legacy icons; the background and tint of themed ones). Colours are ARGB. [maskFingerprint] is the
+ * device's adaptive-icon mask ([pathFingerprint] of it), which the [IconShape.SYSTEM] shape draws in: a system icon-
+ * shape overlay changes it without any other setting changing.
  */
 data class IconStyle(
     val shape: IconShape,
@@ -26,16 +28,19 @@ data class IconStyle(
     val plateColor: Int,
     val themedBackground: Int,
     val themedForeground: Int,
+    val maskFingerprint: Int = 0,
 ) {
     /**
      * The name of the disk cache folder for icons rendered in this style: one folder per signature, so a change of
      * any setting renders into a new folder instead of overwriting the old one. Only what the pixels depend on is in
-     * it: the themed colours only while themed icons are on. Safe as a file name.
+     * it: the themed colours only while themed icons are on, the device's mask only for the System shape. Safe as a
+     * file name.
      */
     val signature: String
         get() = buildString {
             append(FORMAT)
             append('_').append(shape.name.lowercase())
+            if (shape == IconShape.SYSTEM) append("_m").append(hex(maskFingerprint))
             append("_s").append(sizePx)
             append("_d").append(densityDpi)
             append(if (night) "_n" else "_l")
@@ -47,8 +52,22 @@ data class IconStyle(
 
     companion object {
         /** Bumped whenever the rendering or the entry format changes, so old folders are never read. */
-        const val FORMAT = "v1"
+        const val FORMAT = "v2"
     }
+}
+
+/**
+ * A checksum of an outline given as numbers ([points]: what `Path.approximate` gives, or plain x, y pairs), each
+ * rounded to a hundredth so float noise never changes it: two masks of the same shape have the same fingerprint, two
+ * different shapes (almost certainly) not.
+ */
+fun pathFingerprint(points: FloatArray): Int {
+    val crc = CRC32()
+    for (value in points) {
+        val rounded = Math.round(value * 100.0)
+        for (shift in 0 until 64 step 8) crc.update((rounded shr shift).toInt() and 0xFF)
+    }
+    return crc.value.toInt()
 }
 
 /**
@@ -57,25 +76,48 @@ data class IconStyle(
  */
 data class IconStamp(val apkPath: String, val lastUpdateTime: Long)
 
-/** The header of a disk cache entry, before the image: a magic number, a version, then the [IconStamp]. */
+/** What a disk cache entry's header says: the [stamp] the icon was rendered from, and the image's length in bytes. */
+data class IconEntry(val stamp: IconStamp, val imageLength: Int)
+
+/**
+ * The header of a disk cache entry, before the image: a magic number, a version, the [IconStamp], then the image's
+ * length, so an entry cut short (a power loss while it was written) is rejected instead of decoding half an icon.
+ */
 object IconEntryHeader {
     private const val MAGIC = 0x504C4943 // "PLIC"
-    private const val VERSION = 1
+    private const val VERSION = 2
 
-    fun write(out: DataOutput, stamp: IconStamp) {
+    /** No icon image is ever this large; a length beyond it means the header is garbage. */
+    const val MAX_IMAGE_BYTES = 8 * 1024 * 1024
+
+    fun write(out: DataOutput, stamp: IconStamp, imageLength: Int) {
+        require(imageLength in 1..MAX_IMAGE_BYTES) { "An icon image of $imageLength bytes" }
         out.writeInt(MAGIC)
         out.writeByte(VERSION)
         out.writeUTF(stamp.apkPath)
         out.writeLong(stamp.lastUpdateTime)
+        out.writeInt(imageLength)
     }
 
-    /** The stamp of an entry; null when the bytes aren't an entry of this version (truncated, foreign, older). */
-    fun read(input: DataInput): IconStamp? = try {
+    /** The header of an entry; null when the bytes aren't an entry of this version (truncated, foreign, older). */
+    fun read(input: DataInput): IconEntry? = try {
         if (input.readInt() != MAGIC || input.readUnsignedByte() != VERSION) {
             null
         } else {
-            IconStamp(input.readUTF(), input.readLong())
+            val stamp = IconStamp(input.readUTF(), input.readLong())
+            val length = input.readInt()
+            if (length in 1..MAX_IMAGE_BYTES) IconEntry(stamp, length) else null
         }
+    } catch (_: IOException) {
+        null
+    }
+
+    /**
+     * The image of an entry whose header [read] gave [entry]: exactly its length in bytes; null when the entry is
+     * shorter (cut short while it was written).
+     */
+    fun readImage(input: DataInput, entry: IconEntry): ByteArray? = try {
+        ByteArray(entry.imageLength).also { input.readFully(it) }
     } catch (_: IOException) {
         null
     }
@@ -128,6 +170,21 @@ fun opaqueBounds(pixels: IntArray, width: Int, height: Int, threshold: Int = 8):
         }
     }
     return if (right < 0) null else intArrayOf(left, top, right + 1, bottom + 1)
+}
+
+/**
+ * Where a legacy drawable is drawn in a square [size] wide before its margins are trimmed: the whole square, or, for
+ * a drawable whose intrinsic size ([width] × [height]) isn't square, the largest box of its own aspect, centred, so
+ * it is never stretched. Returns left, top, right, bottom.
+ */
+fun legacyBounds(width: Int, height: Int, size: Int): IntArray {
+    if (width <= 0 || height <= 0 || width == height) return intArrayOf(0, 0, size, size)
+    val scale = size.toFloat() / max(width, height)
+    val w = Math.round(width * scale).coerceIn(1, size)
+    val h = Math.round(height * scale).coerceIn(1, size)
+    val left = (size - w) / 2
+    val top = (size - h) / 2
+    return intArrayOf(left, top, left + w, top + h)
 }
 
 /**

@@ -44,6 +44,25 @@ class IconStyleTest {
         IconShape.entries.map { base.copy(shape = it).signature }.let { assertEquals(it.size, it.toSet().size) }
     }
 
+    @Test fun theDevicesMask_isPartOfTheSystemShapesSignature_only() {
+        // A system icon-shape overlay changes the mask: the System folder must change with it.
+        val squircleMask = base.copy(maskFingerprint = 0x1234)
+        val circleMask = base.copy(maskFingerprint = 0x5678)
+        assertNotEquals(squircleMask.signature, circleMask.signature)
+        assertEquals(squircleMask.signature, squircleMask.copy().signature)
+        // Every other shape is drawn without the device's mask.
+        assertEquals(squircleMask.copy(shape = IconShape.CIRCLE).signature, circleMask.copy(shape = IconShape.CIRCLE).signature)
+    }
+
+    @Test fun pathFingerprints_followTheShape_notFloatNoise() {
+        val square = floatArrayOf(0f, 0f, 0f, 0.25f, 64f, 0f, 0.5f, 64f, 64f, 0.75f, 0f, 64f, 1f, 0f, 0f)
+        val noisy = square.map { it + 0.0004f }.toFloatArray()
+        val other = square.copyOf().also { it[4] = 60f }
+        assertEquals(pathFingerprint(square), pathFingerprint(noisy))
+        assertNotEquals(pathFingerprint(square), pathFingerprint(other))
+        assertNotEquals(pathFingerprint(square), pathFingerprint(FloatArray(0)))
+    }
+
     @Test fun themedColours_countOnlyWhileThemedIconsAreOn() {
         val otherTint = base.copy(themedBackground = 0xFF3040B1.toInt(), themedForeground = 0xFFE0E0FF.toInt())
         assertEquals(base.signature, otherTint.signature)
@@ -52,11 +71,31 @@ class IconStyleTest {
 
     @Test fun entryHeader_roundTrips_andRejectsAnythingElse() {
         val stamp = IconStamp("/data/app/~~x/com.example-1/base.apk", 1_732_000_000_000L)
-        val bytes = ByteArrayOutputStream().also { IconEntryHeader.write(DataOutputStream(it), stamp) }.toByteArray()
-        assertEquals(stamp, IconEntryHeader.read(DataInputStream(ByteArrayInputStream(bytes + byteArrayOf(1, 2, 3)))))
+        val bytes = ByteArrayOutputStream().also { IconEntryHeader.write(DataOutputStream(it), stamp, imageLength = 3) }.toByteArray()
+        assertEquals(IconEntry(stamp, 3), IconEntryHeader.read(DataInputStream(ByteArrayInputStream(bytes + byteArrayOf(1, 2, 3)))))
         assertNull("truncated", IconEntryHeader.read(DataInputStream(ByteArrayInputStream(bytes.copyOf(bytes.size - 3)))))
         assertNull("not an entry", IconEntryHeader.read(DataInputStream(ByteArrayInputStream("\u0089PNG\r\n".toByteArray()))))
         assertNull("empty", IconEntryHeader.read(DataInputStream(ByteArrayInputStream(ByteArray(0)))))
+    }
+
+    @Test fun anEntryCutShort_isRejected_aWholeOneRead() {
+        val stamp = IconStamp("/data/app/base.apk", 1L)
+        val image = byteArrayOf(9, 8, 7, 6, 5)
+        val out = ByteArrayOutputStream()
+        DataOutputStream(out).let {
+            IconEntryHeader.write(it, stamp, image.size)
+            it.write(image)
+        }
+        val whole = out.toByteArray()
+        DataInputStream(ByteArrayInputStream(whole)).let { input ->
+            val entry = IconEntryHeader.read(input)!!
+            assertArrayEquals(image, IconEntryHeader.readImage(input, entry))
+        }
+        // A power loss after the header and part of the image.
+        DataInputStream(ByteArrayInputStream(whole.copyOf(whole.size - 2))).let { input ->
+            val entry = IconEntryHeader.read(input)!!
+            assertNull(IconEntryHeader.readImage(input, entry))
+        }
     }
 
     @Test fun stamp_changesWhenTheAppIsUpdated() {
@@ -95,6 +134,15 @@ class IconStyleTest {
         pixels[3 * w + 5] = 0x05FFFFFF
         assertArrayEquals(intArrayOf(1, 1, 5, 3), opaqueBounds(pixels, w, 4)!!)
         assertNull(opaqueBounds(IntArray(w * 4), w, 4))
+    }
+
+    @Test fun aNonSquareLegacyDrawable_keepsItsAspect() {
+        assertArrayEquals(intArrayOf(0, 0, 100, 100), legacyBounds(48, 48, 100))
+        // No intrinsic size (a colour, say): the whole square.
+        assertArrayEquals(intArrayOf(0, 0, 100, 100), legacyBounds(-1, -1, 100))
+        // Twice as wide as tall: full width, half height, centred.
+        assertArrayEquals(intArrayOf(0, 25, 100, 75), legacyBounds(96, 48, 100))
+        assertArrayEquals(intArrayOf(25, 0, 75, 100), legacyBounds(48, 96, 100))
     }
 
     @Test fun legacyContent_isScaledToTheFraction_andCentred() {
