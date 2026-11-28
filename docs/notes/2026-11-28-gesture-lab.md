@@ -62,7 +62,9 @@ classifies the swipe at touch slop (`core swipeOwnerOverWidget`, `WidgetTouch`):
   and the pager can't page on that gesture;
 - otherwise the root claims the vertical swipes it wants, and sideways swipes page;
 - a long press is detected in the host view (a timer from each down) and reported to Compose: the widget's menu opens
-  and a drag is armed; from then on the root consumes, and the widget's content gets a cancel.
+  (with its resize handles, when it can be resized) and a drag is armed; from then on the root consumes, and the
+  widget's content gets a cancel;
+- in edit mode the widget's content is blocked, and it never keeps a swipe.
 
 What the protocol should confirm: answers 1 to 4 below, with question 1 now "does a list widget keep vertical swipes
 while it can scroll, and give them back at its end?", and question 4 "does the reported long press open the menu, and
