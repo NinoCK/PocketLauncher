@@ -17,6 +17,10 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performImeAction
 import androidx.compose.ui.test.performTextInput
 import androidx.lifecycle.SavedStateHandle
+import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.ViewModelStore
+import androidx.lifecycle.viewmodel.initializer
+import androidx.lifecycle.viewmodel.viewModelFactory
 import androidx.test.core.app.ApplicationProvider
 import io.github.ninock.pocketlauncher.PocketLauncherApp
 import io.github.ninock.pocketlauncher.actions.Action
@@ -44,14 +48,13 @@ import io.github.ninock.pocketlauncher.home.OwnerHomeGuard
 import io.github.ninock.pocketlauncher.home.SEARCH_PILL_TAG
 import io.github.ninock.pocketlauncher.home.buildHomeModel
 import io.github.ninock.pocketlauncher.home.rememberHomeState
-import io.github.ninock.pocketlauncher.prefs.Prefs
-import io.github.ninock.pocketlauncher.prefs.SearchProvider
 import io.github.ninock.pocketlauncher.ui.theme.PocketLauncherTheme
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
@@ -59,10 +62,13 @@ import org.junit.Test
 import org.junit.rules.RuleChain
 
 /**
- * The built-in search (spec §5.3) with "Search with" set to Built-in: the pill opens the search layer, typing filters
- * the apps, Enter launches the top hit, Back closes the layer; and the drawer's field filters the drawer in place.
- * Launches go to a recording runner; everything else runs through the window's real runner. The setting is put back
- * afterwards, and [OwnerHomeGuard] keeps the owner's home safe.
+ * The built-in search (spec §5.3) when PocketSearch is off: the pill opens the search layer, typing filters the apps,
+ * Enter launches the top hit, Back closes the layer; and the drawer's field filters the drawer in place. Launches go to
+ * a recording runner; everything else runs through the window's real runner.
+ *
+ * Nothing of the owner's is changed: "Search with" is left as it is. PocketSearch is off for this test's own view
+ * model (it has never resolved the overlay, and is told it is gone), so search takes the built-in path whatever the
+ * setting says. [OwnerHomeGuard] still wraps the tests, for anything the view model's start-up writes.
  */
 class BuiltInSearchTest {
     private val guard = OwnerHomeGuard()
@@ -71,8 +77,10 @@ class BuiltInSearchTest {
     @get:Rule val rules: RuleChain = RuleChain.outerRule(guard).around(rule)
 
     private val graph = ApplicationProvider.getApplicationContext<PocketLauncherApp>().graph
+
+    /** Owns the test's view model, so its collectors stop when the test ends. */
+    private val store = ViewModelStore()
     private lateinit var vm: HomeViewModel
-    private lateinit var ownersProvider: SearchProvider
     private lateinit var apps: List<AppEntry>
 
     /** Records launches and web searches instead of starting anything; the rest goes to the real runner. */
@@ -91,18 +99,19 @@ class BuiltInSearchTest {
     }
 
     @Before fun setUp() = runBlocking {
+        vm = ViewModelProvider.create(store, viewModelFactory { initializer { HomeViewModel(graph, SavedStateHandle()) } })[HomeViewModel::class]
+        // PocketSearch off: the overlay is gone for this view model (it never checked for it on a resume either).
+        vm.pocketSearchGone()
+        assertNull("search takes the built-in path", vm.pocketSearchTarget())
         withTimeout(15_000) {
-            ownersProvider = graph.settings.flow(Prefs.SearchProvider).first()
-            check(graph.settings.set(Prefs.SearchProvider, SearchProvider.BUILT_IN)) { "the setting could not be stored" }
-            vm = HomeViewModel(graph, SavedStateHandle())
-            vm.searchProvider.first { it == SearchProvider.BUILT_IN }
             apps = vm.drawer.first { it != null }!!.all
             check(apps.size >= 2) { "needs two apps in the drawer" }
         }
     }
 
-    @After fun tearDown() = runBlocking {
-        check(graph.settings.set(Prefs.SearchProvider, ownersProvider)) { "the owner's Search with could not be put back" }
+    @After fun tearDown() {
+        // Cancels the view model's scope: its collectors on the real graph stop with the test.
+        store.clear()
     }
 
     /** A query matching [target], and an app it doesn't match, to check the filtering. */

@@ -3,8 +3,12 @@ package io.github.ninock.pocketlauncher.prefs
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
+import androidx.datastore.preferences.core.byteArrayPreferencesKey
+import androidx.datastore.preferences.core.doublePreferencesKey
 import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.floatPreferencesKey
 import androidx.datastore.preferences.core.intPreferencesKey
+import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.core.stringSetPreferencesKey
 import android.util.Log
@@ -15,6 +19,7 @@ import io.github.ninock.pocketlauncher.core.layout.GridLimits
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 
 sealed class Setting<T>(val key: String, val default: T)
@@ -199,6 +204,36 @@ class SettingsStore(private val dataStore: DataStore<Preferences>) {
         dataStore.edit {
             val k = stringSetPreferencesKey(s.key)
             it[k] = s.encode(change(s.decode(it[k])))
+        }
+    }
+
+    /**
+     * Everything stored, by key, as it is stored: Boolean, Int, Long, Float, Double, String, `Set<String>` or
+     * ByteArray values. Unknown keys (from a newer version) are included. For whole-store backups, such as the test
+     * guard's, which puts the owner's settings back after a test.
+     */
+    suspend fun readAll(): Map<String, Any> = dataStore.data.first().asMap().mapKeys { it.key.name }
+
+    /**
+     * Replaces everything stored with [values] (as [readAll] gives them), in one transaction: keys not in [values] are
+     * removed. False, changing nothing, when it couldn't be written or a value has a type the store doesn't hold.
+     */
+    suspend fun replaceAll(values: Map<String, Any>): Boolean = guarded("(all)") {
+        dataStore.edit { stored ->
+            stored.clear()
+            values.forEach { (key, value) ->
+                when (value) {
+                    is Boolean -> stored[booleanPreferencesKey(key)] = value
+                    is Int -> stored[intPreferencesKey(key)] = value
+                    is Long -> stored[longPreferencesKey(key)] = value
+                    is Float -> stored[floatPreferencesKey(key)] = value
+                    is Double -> stored[doublePreferencesKey(key)] = value
+                    is String -> stored[stringPreferencesKey(key)] = value
+                    is ByteArray -> stored[byteArrayPreferencesKey(key)] = value
+                    is Set<*> -> stored[stringSetPreferencesKey(key)] = value.mapTo(HashSet()) { it as String }
+                    else -> throw IllegalArgumentException("Setting $key has a value of an unknown type")
+                }
+            }
         }
     }
 

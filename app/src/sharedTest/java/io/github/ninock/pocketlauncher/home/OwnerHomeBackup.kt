@@ -4,20 +4,39 @@ import android.util.Log
 import io.github.ninock.pocketlauncher.core.layout.Layout
 import io.github.ninock.pocketlauncher.data.LayoutSnapshots
 import io.github.ninock.pocketlauncher.widgets.WidgetHost
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.boolean
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.double
+import kotlinx.serialization.json.float
+import kotlinx.serialization.json.int
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
+import kotlinx.serialization.json.long
 import org.junit.runners.model.MultipleFailureException
 import java.io.File
+import java.util.Base64
+import java.util.UUID
 
-/** The phone owner's home as [OwnerHomeBackup] sees it: read it, and put it back. */
+/**
+ * The phone owner's home as [OwnerHomeBackup] sees it: its layout and its settings (the whole settings store, which
+ * holds the hidden apps, label overrides, "Search with", the gestures and the rest), to read and to put back.
+ */
 interface OwnerHome {
     suspend fun layout(): Layout
 
-    suspend fun hidden(): Set<String>
+    /** Everything in the settings store, by key (`SettingsStore.readAll`). */
+    suspend fun settings(): Map<String, Any>
 
     /** Stores [layout] as home's layout; false when it could not be stored. */
     suspend fun putLayout(layout: Layout): Boolean
 
-    /** Stores [hidden] as the hidden apps; false when they could not be stored. */
-    suspend fun putHidden(hidden: Set<String>): Boolean
+    /** Replaces the whole settings store with [settings]; false when it could not be stored. */
+    suspend fun putSettings(settings: Map<String, Any>): Boolean
 }
 
 /** Runs a suspending block to its end from a test thread: the guard's `runBlocking`, with a timeout. */
@@ -26,7 +45,7 @@ interface Blocking {
 }
 
 /** What the owner's home was before a test: put back afterwards. */
-class OwnerHomeState(val layout: Layout, val hidden: Set<String>)
+class OwnerHomeState(val layout: Layout, val settings: Map<String, Any>)
 
 /** A backup left by an earlier run could not be put back. It is kept, untouched, for the next run to retry. */
 class LeftOverBackupException(message: String) : IllegalStateException(message)
@@ -39,13 +58,17 @@ class OwnerHomeNotRestoredException(message: String, cause: Throwable? = null) :
 
 /**
  * The backup logic of `OwnerHomeGuard` (androidTest), kept apart so the JVM tests cover it too: the owner's layout and
- * hidden apps are written to [dir] before a test that replaces them, and put back after it.
+ * settings are written to [dir] before a test that may change them, and put back after it.
  *
  * A backup still in [dir] when a test starts was left by a run that died midway (a crash, a timeout, a killed
- * process). It, not what home shows now (the dead run's test layout), is the owner's. So it is put back first, and
- * it is never replaced or pruned while it may be the only copy of the owner's home:
+ * process). It, not what home shows now (the dead run's test layout and settings), is the owner's. So it is put back
+ * first, and it is never replaced or pruned while it may be the only copy of the owner's home:
  * - put back fine: it stays as the backup, and the test runs;
  * - can't be read or put back: the test setup fails loudly, and the backup stays exactly as it was.
+ *
+ * The layout is backed up first and the settings second, each file written whole before it counts (a part file,
+ * then a rename). So a leftover layout without settings means the earlier run died before its test began: the
+ * settings as they are now are the owner's, and are backed up beside it.
  *
  * While a test layout may be stored, the launcher's widget sweep is held ([hold], a file named
  * [WidgetHost.SWEEP_HOLD_FILE] in [dir], the app's files folder): a process started meanwhile (the run died, and
@@ -53,33 +76,33 @@ class OwnerHomeNotRestoredException(message: String, cause: Throwable? = null) :
  * reference them. The hold is written before anything else and removed only once the owner's home is back, so a dead
  * run leaves it until a later run puts the owner's home back.
  */
-class OwnerHomeBackup(dir: File, private val home: OwnerHome, private val hold: File = File(dir, WidgetHost.SWEEP_HOLD_FILE)) {
+class OwnerHomeBackup(private val dir: File, private val home: OwnerHome, private val hold: File = File(dir, WidgetHost.SWEEP_HOLD_FILE)) {
     private val layoutBackup = LayoutSnapshots(File(dir, "test-owner-layout"), keep = 1)
-    private val hiddenBackup = File(dir, "test-owner-hidden.txt")
+    private val settingsBackup = File(dir, SETTINGS_FILE)
 
     /** Before a test: the owner's home, backed up (or restored from a leftover backup, which then stays the backup). */
     suspend fun backUp(): OwnerHomeState {
         hold.writeText("Held by OwnerHomeGuard until the owner's home is put back\n")
         if (layoutBackup.files().isNotEmpty()) return restoreLeftOver()
-        val owner = OwnerHomeState(home.layout(), home.hidden())
+        val owner = OwnerHomeState(home.layout(), home.settings())
         layoutBackup.write(owner.layout)
-        writeHidden(owner.hidden)
+        writeSettings(owner.settings)
         return owner
     }
 
     /**
-     * After a test: puts [owner] back. The backup is deleted only once both the layout and the hidden apps are back;
+     * After a test: puts [owner] back. The backup is deleted only once both the layout and the settings are back;
      * otherwise it is kept for the next run, and this returns false.
      */
     suspend fun restore(owner: OwnerHomeState): Boolean {
         val layoutBack = home.putLayout(owner.layout)
-        val hiddenBack = home.putHidden(owner.hidden)
-        if (!layoutBack || !hiddenBack) {
+        val settingsBack = home.putSettings(owner.settings)
+        if (!layoutBack || !settingsBack) {
             Log.e(TAG, "The owner's home could not be put back; the next test run will retry")
             return false
         }
         layoutBackup.files().forEach { it.delete() }
-        hiddenBackup.delete()
+        settingsBackup.delete()
         hold.delete()
         return true
     }
@@ -112,31 +135,87 @@ class OwnerHomeBackup(dir: File, private val home: OwnerHome, private val hold: 
     }
 
     private fun notRestored(test: String) =
-        "$test: the owner's home could not be put back. Its backup (${layoutBackup.files().firstOrNull()?.parent}) and the " +
-            "widget-sweep hold are kept; the next guarded run puts it back"
+        "$test: the owner's home could not be put back. Its backup (in $dir) and the widget-sweep hold are kept; the " +
+            "next guarded run puts it back"
 
     private suspend fun restoreLeftOver(): OwnerHomeState {
         Log.w(TAG, "Restoring the owner's home left behind by an interrupted test run")
         val layout = layoutBackup.newest()
             ?: throw LeftOverBackupException("The owner's home backup in ${layoutBackup.files().first().parent} can't be read; it was kept")
-        // Without a hidden-apps backup the earlier run died before its test started, so the hidden apps are the
-        // owner's as they are: they are backed up now, beside the leftover layout.
-        val savedHidden = if (hiddenBackup.exists()) readHidden() else null
+        // Without a settings backup the earlier run died before its test began, so the settings are the owner's as
+        // they are: they are backed up now, beside the leftover layout. Both are read before anything is put back.
+        val savedSettings = if (settingsBackup.exists()) readSettings() else null
         if (!home.putLayout(layout)) {
             throw LeftOverBackupException("The owner's home left by an interrupted run could not be put back; the backup was kept")
         }
-        if (savedHidden != null && !home.putHidden(savedHidden)) {
-            throw LeftOverBackupException("The owner's hidden apps left by an interrupted run could not be put back; the backup was kept")
+        if (savedSettings != null && !home.putSettings(savedSettings)) {
+            throw LeftOverBackupException("The owner's settings left by an interrupted run could not be put back; the backup was kept")
         }
-        val hidden = savedHidden ?: home.hidden().also(::writeHidden)
-        return OwnerHomeState(layout, hidden)
+        val settings = savedSettings ?: home.settings().also(::writeSettings)
+        return OwnerHomeState(layout, settings)
     }
 
-    private fun writeHidden(hidden: Set<String>) = hiddenBackup.writeText(hidden.joinToString("\n"))
+    /** Writes [settings] whole: to a part file first, renamed into place once complete. */
+    private fun writeSettings(settings: Map<String, Any>) {
+        val part = File(dir, "$SETTINGS_FILE.${UUID.randomUUID()}.part")
+        try {
+            part.writeText(encodeSettings(settings))
+            if (!part.renameTo(settingsBackup)) {
+                settingsBackup.delete()
+                check(part.renameTo(settingsBackup)) { "The owner's settings backup could not be written" }
+            }
+        } finally {
+            part.delete()
+        }
+    }
 
-    private fun readHidden(): Set<String> = hiddenBackup.readLines().filter { it.isNotBlank() }.toSet()
+    private fun readSettings(): Map<String, Any> = try {
+        decodeSettings(settingsBackup.readText())
+    } catch (e: Exception) {
+        throw LeftOverBackupException("The owner's settings backup $settingsBackup can't be read (${e.message}); it was kept")
+    }
 
-    private companion object {
-        const val TAG = "OwnerHomeGuard"
+    companion object {
+        private const val TAG = "OwnerHomeGuard"
+
+        /** The settings backup's file name, in the guard's folder. */
+        const val SETTINGS_FILE = "test-owner-settings.json"
+
+        /**
+         * [settings] as JSON, each value with its type, so it reads back exactly (an Int stays an Int, a set a set):
+         * `{"key": {"type": "int", "value": 3}, …}`.
+         */
+        fun encodeSettings(settings: Map<String, Any>): String = buildJsonObject {
+            settings.toSortedMap().forEach { (key, value) ->
+                val (type, json) = when (value) {
+                    is Boolean -> "boolean" to JsonPrimitive(value)
+                    is Int -> "int" to JsonPrimitive(value)
+                    is Long -> "long" to JsonPrimitive(value)
+                    is Float -> "float" to JsonPrimitive(value)
+                    is Double -> "double" to JsonPrimitive(value)
+                    is String -> "string" to JsonPrimitive(value)
+                    is ByteArray -> "bytes" to JsonPrimitive(Base64.getEncoder().encodeToString(value))
+                    is Set<*> -> "strings" to JsonArray(value.map { JsonPrimitive(it as String) })
+                    else -> throw IllegalArgumentException("Setting $key has a value of an unknown type")
+                }
+                put(key, JsonObject(mapOf("type" to JsonPrimitive(type), "value" to json)))
+            }
+        }.toString()
+
+        /** The inverse of [encodeSettings]; throws on anything it can't read. */
+        fun decodeSettings(text: String): Map<String, Any> = Json.parseToJsonElement(text).jsonObject.mapValues { (key, entry) ->
+            val value = entry.jsonObject.getValue("value")
+            when (val type = entry.jsonObject.getValue("type").jsonPrimitive.content) {
+                "boolean" -> value.jsonPrimitive.boolean
+                "int" -> value.jsonPrimitive.int
+                "long" -> value.jsonPrimitive.long
+                "float" -> value.jsonPrimitive.float
+                "double" -> value.jsonPrimitive.double
+                "string" -> value.jsonPrimitive.content
+                "bytes" -> Base64.getDecoder().decode(value.jsonPrimitive.content)
+                "strings" -> value.jsonArray.mapTo(LinkedHashSet()) { it.jsonPrimitive.content }
+                else -> throw IllegalArgumentException("Setting $key has an unknown type $type")
+            }
+        }
     }
 }

@@ -48,7 +48,8 @@ import java.io.File
 /**
  * Home's interactions on the real home window, with a known layout: two installed apps on one page. The layout is
  * replaced through the real repository (which snapshots the old one first). [OwnerHomeGuard] wraps every test, so
- * the owner's layout and hidden apps always come back, even after a failure, and after a run that died midway.
+ * the owner's layout and settings (hidden apps included) always come back, even after a failure, and after a run that
+ * died midway.
  */
 class HomeInteractionsTest {
     private val guard = OwnerHomeGuard()

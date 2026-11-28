@@ -93,6 +93,41 @@ class SettingsStoreTest {
         assertFalse(s.update(Prefs.AppLabels) { it + ("a/b#0" to "x") })
     }
 
+    @Test fun readAll_thenReplaceAll_putsEveryValueBack_andDropsWhatCameLater() = runBlocking {
+        val s = store()
+        s.set(Prefs.SearchProvider, SearchProvider.BUILT_IN)
+        s.set(Prefs.HiddenApps, setOf("a/b#0"))
+        s.set(Prefs.IconSizePercent, 90)
+        s.set(Prefs.ShowLabels, false)
+        val saved = s.readAll()
+        assertEquals("BUILT_IN", saved["search_provider"])
+        assertEquals(setOf("a/b#0"), saved["hidden_apps"])
+        // What a test changes afterwards, including a key that wasn't stored before.
+        s.set(Prefs.SearchProvider, SearchProvider.POCKET_SEARCH)
+        s.set(Prefs.HiddenApps, emptySet())
+        s.set(Prefs.DoubleTap, io.github.ninock.pocketlauncher.core.gestures.DoubleTapAction.LOCK_SCREEN)
+        assertTrue(s.replaceAll(saved))
+        assertEquals(SearchProvider.BUILT_IN, s.flow(Prefs.SearchProvider).first())
+        assertEquals(setOf("a/b#0"), s.flow(Prefs.HiddenApps).first())
+        assertEquals(90, s.flow(Prefs.IconSizePercent).first())
+        assertFalse(s.flow(Prefs.ShowLabels).first())
+        assertEquals(Prefs.DoubleTap.default, s.flow(Prefs.DoubleTap).first())
+        assertEquals(saved.keys, s.readAll().keys)
+    }
+
+    @Test fun replaceAll_keepsEveryStoredType_andRefusesAnUnknownOne() = runBlocking {
+        val s = store()
+        val all = mapOf<String, Any>(
+            "b" to true, "i" to 3, "l" to 4_000_000_000L, "f" to 1.5f, "d" to 2.25, "s" to "x", "set" to setOf("p", "q"),
+        )
+        assertTrue(s.replaceAll(all + ("bytes" to byteArrayOf(1, 2))))
+        val back = s.readAll()
+        assertEquals(all, back - "bytes")
+        assertTrue((back["bytes"] as ByteArray).contentEquals(byteArrayOf(1, 2)))
+        assertFalse("a value of a type the store can't hold", s.replaceAll(mapOf("x" to listOf(1))))
+        assertEquals("a refused replace changes nothing", all.keys + "bytes", s.readAll().keys)
+    }
+
     @Test fun everySettingKey_isUnique() {
         val keys = allSettings().map { it.key }
         assertEquals(keys.size, keys.toSet().size)
