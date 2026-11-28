@@ -71,6 +71,8 @@ android {
         buildConfig = true
     }
 
+    androidResources { generateLocaleConfig = true }
+
     packaging {
         resources.excludes += setOf("/META-INF/{AL2.0,LGPL2.1}")
     }
