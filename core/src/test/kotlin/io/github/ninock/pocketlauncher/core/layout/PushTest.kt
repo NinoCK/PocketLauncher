@@ -129,6 +129,20 @@ class PushTest {
         assertEquals(setOf("a", "b", "c", "n"), out.items.map { it.id }.toSet())
     }
 
+    @Test fun applyMove_whenADisplacedItemMovedOnTheSamePage_plansAgain() {
+        val before = layout(app("a"), app("b", x = 1))
+        val plan = planMove(before, app("n"), "p1", Cell(0, 0), G4x4)!!
+        assertEquals(mapOf("a" to Cell(0, 0), "b" to Cell(1, 0)), plan.from)
+        // Meanwhile "b" moved to (3,3) on the same page. Writing the plan would still fit, but it would drag "b"
+        // back to (2,0), a place nobody asked for.
+        val now = before.copy(items = before.items.map { if (it.id == "b") it.copy(cell = Cell(3, 3)) else it })
+        val out = applyMove(now, app("n"), plan, G4x4)!!
+        out.assertValidOn(G4x4)
+        assertEquals(Cell(3, 3), out.cellOf("b"))
+        assertEquals(Cell(0, 0), out.cellOf("n"))
+        assertEquals(moveTo(now, app("n"), "p1", Cell(0, 0), G4x4), out)
+    }
+
     @Test fun applyMove_whenADisplacedItemIsGone_plansAgain() {
         val before = layout(app("a"), app("b", x = 1))
         val plan = planMove(before, app("n"), "p1", Cell(0, 0), G4x4)!!

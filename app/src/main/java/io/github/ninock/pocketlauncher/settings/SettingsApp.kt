@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBars
+import androidx.compose.foundation.layout.systemBarsIgnoringVisibility
 import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
@@ -131,7 +132,8 @@ fun SettingsApp(vm: SettingsViewModel, startSection: SettingsSection?, onExit: (
 
     val slide = MaterialTheme.motionScheme.defaultSpatialSpec<IntOffset>()
     val fade = MaterialTheme.motionScheme.defaultEffectsSpec<Float>()
-    val insets = WindowInsets.systemBars.union(WindowInsets.displayCutout)
+    // The same insets home measures its grid in (see HomeInsets).
+    val insets = WindowInsets.systemBarsIgnoringVisibility.union(WindowInsets.displayCutout)
     RefreshOnResume(SettingsCatalog.resumedChecks)
     CompositionLocalProvider(LocalSettingsViewModel provides vm, LocalSettingsHost provides host) {
         Box(

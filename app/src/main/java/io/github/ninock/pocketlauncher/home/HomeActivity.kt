@@ -156,6 +156,9 @@ class HomeActivity : ComponentActivity() {
         // The user may have changed the default home app in system settings.
         roleHeld = HomeRole.isHeld(this)
         stoppedSinceResume = false
+        // A read-only layout session (the database couldn't be opened for writing) tries again on every resume.
+        val layout = (application as PocketLauncherApp).graph.layout
+        if (!layout.writable) lifecycleScope.launch { layout.retryIfReadOnly() }
     }
 
     override fun onStop() {

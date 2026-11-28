@@ -47,9 +47,96 @@ class LayoutRepositoryTest {
     private val five = HomeGeometry(Grid(5, 5), DockSpec(5))
     private val four = HomeGeometry(Grid(4, 4), DockSpec(4))
 
-    private fun TestScope.repo(store: FakeStore, snapshots: LayoutSnapshots = LayoutSnapshots(tmp.newFolder())): LayoutRepository {
+    private fun TestScope.repo(
+        store: FakeStore,
+        snapshots: LayoutSnapshots = LayoutSnapshots(tmp.newFolder()),
+        retryDelaysMs: List<Long> = listOf(5_000L, 30_000L),
+    ): LayoutRepository {
         val dispatcher = StandardTestDispatcher(testScheduler)
-        return LayoutRepository(store, snapshots, backgroundScope, dispatcher, dispatcher, clock = { testScheduler.currentTime }, snapshotIntervalMs = 60_000)
+        return LayoutRepository(
+            store,
+            snapshots,
+            backgroundScope,
+            dispatcher,
+            dispatcher,
+            clock = { testScheduler.currentTime },
+            snapshotIntervalMs = 60_000,
+            retryDelaysMs = retryDelaysMs,
+        )
+    }
+
+    @Test fun editThatDeclines_isNotPossible_andWritesNothing() = runTest {
+        val store = FakeStore(stored)
+        val r = repo(store)
+        r.awaitLoaded()
+        assertEquals(EditResult.NotPossible(stored), r.edit { null })
+        assertTrue(store.writes.isEmpty())
+    }
+
+    @Test fun savedEdit_reportsTheLayoutBefore() = runTest {
+        val r = repo(FakeStore(stored))
+        r.awaitLoaded()
+        val result = r.edit { removeItem(it, "a") } as EditResult.Saved
+        assertEquals(stored, result.before)
+        assertEquals(listOf("b"), result.layout.items.map { it.id })
+    }
+
+    @Test fun readOnlySession_retriesAfterTheBackoff_andBecomesWritable() = runTest {
+        val snapshots = LayoutSnapshots(tmp.newFolder(), clock = { 1_000 })
+        snapshots.write(Layout(listOf(Page("old", 0)), emptyList()))
+        // The first read and its one quick retry fail; the database opens on the first backoff retry.
+        val store = FakeStore(stored).apply { passingFailures = 2 }
+        val r = repo(store, snapshots, retryDelaysMs = listOf(5_000L))
+        r.awaitLoaded()
+        assertFalse(r.writable)
+        assertEquals("the newest snapshot shows meanwhile", "old", r.layout.value!!.pages.single().id)
+        advanceTimeBy(5_001)
+        runCurrent()
+        assertTrue(r.writable)
+        assertEquals(stored, r.layout.value)
+        assertTrue(r.edit { removeItem(it, "a") } is EditResult.Saved)
+        assertEquals(0, store.quarantined)
+    }
+
+    @Test fun uninstallsWhileReadOnly_areQueued_andAppliedOnceWritable() = runTest {
+        val store = FakeStore(stored).apply { passingFailures = 2 }
+        val r = repo(store, retryDelaysMs = listOf(60_000L))
+        r.awaitLoaded()
+        assertFalse(r.writable)
+        val refused = r.removeUninstalled("pkg.a", 0)
+        assertEquals(Refusal.READ_ONLY, (refused as EditResult.Refused).reason)
+        assertTrue(store.writes.isEmpty())
+        // Home resumes: the database opens now, and the queued uninstall is applied.
+        assertTrue(r.retryIfReadOnly())
+        assertNull(store.layout.item("a"))
+        assertEquals(listOf("b"), r.layout.value!!.items.map { it.id })
+    }
+
+    @Test fun retryIfReadOnly_movesAsideADatabaseThatCouldNotBeMovedBefore() = runTest {
+        val snapshots = LayoutSnapshots(tmp.newFolder(), clock = { 1_000 })
+        snapshots.write(stored)
+        val store = FakeStore(Layout.EMPTY).apply {
+            failRead = true
+            failQuarantine = true
+        }
+        val r = repo(store, snapshots, retryDelaysMs = listOf(60_000L))
+        assertEquals(stored, r.awaitLoaded())
+        assertFalse(r.writable)
+        assertFalse("still stuck", r.retryIfReadOnly())
+        store.failQuarantine = false
+        assertTrue(r.retryIfReadOnly())
+        assertEquals(1, store.quarantined)
+        assertEquals(stored, store.layout)
+        assertTrue(r.edit { removeItem(it, "a") } is EditResult.Saved)
+    }
+
+    @Test fun writableSession_retryIsANoOp() = runTest {
+        val store = FakeStore(stored)
+        val r = repo(store)
+        r.awaitLoaded()
+        assertTrue(r.retryIfReadOnly())
+        assertEquals(1, store.reads)
+        assertTrue(r.removeUninstalled("pkg.a", 0) is EditResult.Saved)
     }
 
     @Test fun loadsTheStoredLayout() = runTest {
@@ -61,7 +148,7 @@ class LayoutRepositoryTest {
         val store = FakeStore(stored)
         val r = repo(store)
         r.awaitLoaded()
-        val out = r.edit { removeItem(it, "a") }
+        val out = r.edit { removeItem(it, "a") }.layout
         assertEquals(listOf("b"), out.items.map { it.id })
         assertEquals(1, store.writes.size)
         assertEquals(LayoutDiff(emptyList(), emptyList(), emptyList(), listOf("a")), store.writes.single())
@@ -73,7 +160,7 @@ class LayoutRepositoryTest {
         val r = repo(store)
         r.awaitLoaded()
         r.setGeometry(four)
-        assertEquals(stored, r.edit { it })
+        assertEquals(EditResult.Unchanged(stored), r.edit { it })
         assertTrue(store.writes.isEmpty())
     }
 
@@ -84,7 +171,7 @@ class LayoutRepositoryTest {
         r.setGeometry(four)
         runCurrent()
         // "b" at (4,4) is shown at (3,3) on 4×4; removing "a" saves that position too.
-        val out = r.edit { removeItem(it, "a") }
+        val out = r.edit { removeItem(it, "a") }.layout
         assertEquals(Cell(3, 3), out.item("b")!!.cell)
         assertEquals(Cell(3, 3), store.layout.item("b")!!.cell)
     }
@@ -117,14 +204,14 @@ class LayoutRepositoryTest {
         runCurrent()
         assertFalse(pending.isCompleted)
         r.setGeometry(five)
-        assertEquals(Cell(4, 0), pending.await().item("c")!!.cell)
+        assertEquals(Cell(4, 0), pending.await().layout.item("c")!!.cell)
     }
 
     @Test fun failedWrite_keepsThePreviousLayout() = runTest {
         val store = FakeStore(stored).apply { failWrites = true }
         val r = repo(store)
         r.awaitLoaded()
-        assertEquals(stored, r.edit { removeItem(it, "a") })
+        assertEquals(EditResult.Refused(stored, Refusal.WRITE_FAILED), r.edit { removeItem(it, "a") })
         assertEquals(stored, r.layout.value)
     }
 
@@ -147,7 +234,7 @@ class LayoutRepositoryTest {
         val r = repo(store)
         assertEquals(Layout.EMPTY, r.awaitLoaded())
         assertFalse(r.writable)
-        r.edit { Layout(listOf(Page("x", 0)), emptyList()) }
+        assertEquals(Refusal.READ_ONLY, (r.edit { Layout(listOf(Page("x", 0)), emptyList()) } as EditResult.Refused).reason)
         assertTrue(store.writes.isEmpty())
         assertEquals(0, store.replaced)
     }
@@ -212,7 +299,7 @@ class LayoutRepositoryTest {
         val r = repo(store, LayoutSnapshots(tmp.newFile("not-a-dir")))
         r.awaitLoaded()
         r.setGeometry(four)
-        assertEquals(stored, r.edit { removeItem(it, "a") })
+        assertEquals(EditResult.Refused(stored, Refusal.SNAPSHOT_FAILED), r.edit { removeItem(it, "a") })
         assertTrue(store.writes.isEmpty())
     }
 
@@ -221,7 +308,7 @@ class LayoutRepositoryTest {
         val r = repo(store, LayoutSnapshots(tmp.newFile("still-not-a-dir")))
         r.awaitLoaded()
         r.setGeometry(five)
-        assertEquals(listOf("b"), r.edit { removeItem(it, "a") }.items.map { it.id })
+        assertEquals(listOf("b"), r.edit { removeItem(it, "a") }.layout.items.map { it.id })
     }
 
     @Test fun restoredLayoutThatCantBeStored_makesTheSessionReadOnly() = runTest {
@@ -234,7 +321,7 @@ class LayoutRepositoryTest {
         val r = repo(store, snapshots)
         assertEquals(stored, r.awaitLoaded())
         assertFalse(r.writable)
-        r.edit { removeItem(it, "a") }
+        assertTrue(r.edit { removeItem(it, "a") } is EditResult.Refused)
         assertTrue(store.writes.isEmpty())
     }
 

@@ -20,7 +20,6 @@ import android.os.UserHandle
 import android.os.UserManager
 import android.util.Log
 import androidx.annotation.AnyThread
-import androidx.annotation.RequiresApi
 import androidx.annotation.WorkerThread
 import androidx.core.content.ContextCompat
 import io.github.ninock.pocketlauncher.core.apps.AppEntry
@@ -227,29 +226,46 @@ class AppCatalog(context: Context, private val scope: CoroutineScope) {
     }
 
     /**
-     * True only when [packageName] is certainly not installed for [user]. Anything uncertain (a paused or locked
-     * profile, an archived app, an error) counts as installed, so placed items are kept.
+     * Startup reconciliation (spec §6.4): of [candidates] (package and user serial of placed items whose package the
+     * last scan didn't list), the ones confirmed uninstalled. Only profiles that are running, unlocked and not paused
+     * are checked; anything uncertain counts as installed. Blocking binder calls: call it off the main thread.
+     */
+    @WorkerThread
+    fun confirmUninstalled(candidates: Collection<PackageRemoval>): List<PackageRemoval> = candidates.filter { candidate ->
+        try {
+            val user = userManager.getUserForSerialNumber(candidate.userSerial) ?: return@filter false
+            isUninstalled(candidate.packageName, user)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Log.w(TAG, "Removal check failed for ${candidate.packageName}; keeping its items", e)
+            false
+        }
+    }
+
+    /**
+     * True only when [packageName] is certainly not installed for [user]: `getApplicationInfo` for that user throws
+     * NameNotFoundException, or finds the package neither installed nor archived. Anything uncertain (a paused or
+     * locked profile, an archived app, an error) counts as installed, so placed items are kept.
      */
     @WorkerThread
     private fun isUninstalled(packageName: String, user: UserHandle): Boolean {
         if (!userManager.isUserRunning(user) || !userManager.isUserUnlocked(user) || userManager.isQuietModeEnabled(user)) return false
         if (launcherApps.getActivityList(packageName, user).isNotEmpty()) return false
         val info = try {
-            launcherApps.getApplicationInfo(packageName, PackageManager.MATCH_DISABLED_COMPONENTS, user)
+            // MATCH_UNINSTALLED_PACKAGES also returns archived packages (API 35), so their archived state is seen in
+            // the item's own profile, not just this one.
+            launcherApps.getApplicationInfo(
+                packageName,
+                PackageManager.MATCH_DISABLED_COMPONENTS or PackageManager.MATCH_UNINSTALLED_PACKAGES,
+                user,
+            )
         } catch (_: PackageManager.NameNotFoundException) {
             null
         }
         if (info != null && info.flags and ApplicationInfo.FLAG_INSTALLED != 0) return false
-        if (Build.VERSION.SDK_INT >= 35 && user == Process.myUserHandle() && isArchived(packageName)) return false
+        if (Build.VERSION.SDK_INT >= 35 && info != null && info.isArchived) return false
         return true
-    }
-
-    @RequiresApi(35)
-    private fun isArchived(packageName: String): Boolean = try {
-        val flags = PackageManager.ApplicationInfoFlags.of(PackageManager.MATCH_ARCHIVED_PACKAGES)
-        appContext.packageManager.getApplicationInfo(packageName, flags).isArchived
-    } catch (_: PackageManager.NameNotFoundException) {
-        false
     }
 
     private fun profileKind(user: UserHandle): ProfileKind? {

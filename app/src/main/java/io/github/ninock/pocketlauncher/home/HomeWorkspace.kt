@@ -9,7 +9,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.systemBars
+import androidx.compose.foundation.layout.systemBarsIgnoringVisibility
 import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.pager.HorizontalPager
@@ -56,11 +56,12 @@ val DockHeight: Dp = (IconCache.BASE_DP * Prefs.IconSizePercent.range.last / 100
 internal val ReservedBelowGrid = PageTopPadding + PageIndicatorHeight + DockHeight + PillTopPadding + SearchPillHeight + PillBottomPadding
 
 /**
- * The insets home lays out in: the system bars and the display cutout. Not the IME, so a keyboard over home never
- * re-measures the grid.
+ * The insets home lays out in: the system bars, whether or not they are showing at the moment, and the display
+ * cutout. Not the IME, so a keyboard over home never re-measures the grid, and not the bars' current visibility, so
+ * an app that hid them on its way out never changes it either.
  */
 internal val HomeInsets: WindowInsets
-    @Composable get() = WindowInsets.systemBars.union(WindowInsets.displayCutout)
+    @Composable get() = WindowInsets.systemBarsIgnoringVisibility.union(WindowInsets.displayCutout)
 
 /**
  * The [GridArea] of a window [widthPx] × [heightPx] whose [HomeInsets] are [topPx] and [bottomPx]: the full width, and

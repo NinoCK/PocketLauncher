@@ -5,7 +5,9 @@ import android.content.Intent
 import android.util.Log
 import androidx.datastore.preferences.preferencesDataStore
 import io.github.ninock.pocketlauncher.apps.AppCatalog
-import io.github.ninock.pocketlauncher.core.layout.removePackage
+import io.github.ninock.pocketlauncher.apps.PackageRemoval
+import io.github.ninock.pocketlauncher.core.layout.PackageUser
+import io.github.ninock.pocketlauncher.core.layout.unlistedPackages
 import io.github.ninock.pocketlauncher.data.FirstRunLayout
 import io.github.ninock.pocketlauncher.data.LayoutRepository
 import io.github.ninock.pocketlauncher.data.LayoutSnapshots
@@ -26,8 +28,10 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.io.File
 import java.util.concurrent.atomic.AtomicBoolean
 
@@ -39,12 +43,12 @@ class AppGraph(val app: Application) {
     val scope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     val catalog: AppCatalog by lazy {
         AppCatalog(app, scope).also { catalog ->
-            // An item goes only when its app is confirmed uninstalled for that profile (spec §6.4).
+            // An item goes only when its app is confirmed uninstalled for that profile (spec §6.4). While the layout
+            // is read-only, removals are queued and applied once it is writable.
             scope.launch {
-                catalog.packageRemovals.collect { removal ->
-                    layout.editStored { removePackage(it, removal.packageName, removal.userSerial) }
-                }
+                catalog.packageRemovals.collect { removal -> layout.removeUninstalled(removal.packageName, removal.userSerial) }
             }
+            scope.launch { reconcileUninstalled(catalog) }
         }
     }
     val icons: IconCache by lazy {
@@ -86,6 +90,24 @@ class AppGraph(val app: Application) {
     /** Stores the first-run layout once the home grid is known, if the layout is empty. Safe to call repeatedly. */
     fun seedLayoutIfEmpty() {
         if (seeding.compareAndSet(false, true)) scope.launch { firstRun.seedIfEmpty() }
+    }
+
+    /**
+     * Startup reconciliation (spec §6.4): uninstalls missed while the process was dead. Once the catalog has loaded,
+     * each placed item whose package the scan didn't list is checked for its own profile (running and unlocked
+     * profiles only); only a confirmed uninstall removes it. Archived, suspended and paused apps stay, greyed.
+     */
+    private suspend fun reconcileUninstalled(catalog: AppCatalog) {
+        val apps = catalog.state.first { it.loaded }.apps
+        val stored = layout.awaitLoaded()
+        val listed = apps.mapTo(HashSet()) { PackageUser(it.key.packageName, it.key.userSerial) }
+        val candidates = unlistedPackages(stored, listed).map { PackageRemoval(it.packageName, it.userSerial) }
+        if (candidates.isEmpty()) return
+        val gone = withContext(Dispatchers.IO) { catalog.confirmUninstalled(candidates) }
+        for (removal in gone) {
+            Log.i("AppGraph", "Removing items of ${removal.packageName}, uninstalled while the launcher was not running")
+            layout.removeUninstalled(removal.packageName, removal.userSerial)
+        }
     }
 
     /** Packages with an activity for [action]; empty if the query fails, so callers keep at least the own package. */

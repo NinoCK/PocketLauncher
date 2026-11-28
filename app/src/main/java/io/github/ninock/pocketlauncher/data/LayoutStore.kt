@@ -9,6 +9,8 @@ import android.database.sqlite.SQLiteDiskIOException
 import android.database.sqlite.SQLiteException
 import android.database.sqlite.SQLiteFullException
 import android.database.sqlite.SQLiteOutOfMemoryException
+import android.database.sqlite.SQLiteReadOnlyDatabaseException
+import android.database.sqlite.SQLiteTableLockedException
 import androidx.room.withTransaction
 import kotlinx.coroutines.CancellationException
 import io.github.ninock.pocketlauncher.core.layout.Layout
@@ -109,7 +111,8 @@ class RoomLayoutStore(
 
 /**
  * Sorts a failed read into "unreadable" ([LayoutUnreadableException]: corruption, a schema Room can't open, a bad
- * row) and "passing" (returned unchanged: disk full, locked, can't open, I/O, out of memory, anything unknown).
+ * row) and "passing" (returned unchanged: disk full, a locked database or table, a read-only file, can't open, I/O,
+ * out of memory, anything unknown).
  * Only the first kind may quarantine the database, so a healthy file is never moved aside by a passing problem.
  */
 internal fun classifyReadFailure(e: Exception): Exception {
@@ -118,6 +121,7 @@ internal fun classifyReadFailure(e: Exception): Exception {
     val passing = chain.any {
         it is SQLiteFullException || it is SQLiteDatabaseLockedException || it is SQLiteCantOpenDatabaseException ||
             it is SQLiteDiskIOException || it is SQLiteAccessPermException || it is SQLiteOutOfMemoryException ||
+            it is SQLiteTableLockedException || it is SQLiteReadOnlyDatabaseException ||
             it is java.io.IOException
     }
     if (passing) return e

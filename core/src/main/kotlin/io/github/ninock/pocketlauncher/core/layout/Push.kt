@@ -5,7 +5,13 @@ package io.github.ninock.pocketlauncher.core.layout
  * its new cell. [cell] differs from the asked-for cell only when nothing could be pushed aside and the item took the
  * nearest free cell instead. A drag preview can animate [displaced] without touching the layout.
  */
-data class MovePlan(val pageId: String, val cell: Cell, val displaced: Map<String, Cell>)
+data class MovePlan(
+    val pageId: String,
+    val cell: Cell,
+    val displaced: Map<String, Cell>,
+    /** Where each displaced item stood when the plan was made, so a plan gone stale can be told apart. */
+    val from: Map<String, Cell> = emptyMap(),
+)
 
 /** One of the four directions a push cascade moves blockers in. */
 enum class PushDirection(internal val dx: Int, internal val dy: Int) { RIGHT(1, 0), LEFT(-1, 0), DOWN(0, 1), UP(0, -1) }
@@ -38,9 +44,9 @@ fun planMove(layout: Layout, item: LayoutItem, pageId: String, cell: Cell, grid:
 
     for (direction in pushOrder(target, blockers)) {
         val pushed = push(others, target, blockers, direction, grid) ?: continue
-        return MovePlan(pageId, target.cell, pushed)
+        return MovePlan(pageId, target.cell, pushed, origins(others, pushed))
     }
-    relocate(others, target, blockers, grid)?.let { return MovePlan(pageId, target.cell, it) }
+    relocate(others, target, blockers, grid)?.let { return MovePlan(pageId, target.cell, it, origins(others, it)) }
 
     val occupancy = Occupancy(grid).apply { others.forEach { mark(it.id, it.cell, it.span) } }
     val nearest = nearestFreeCell(occupancy, target.cell, span) ?: return null
@@ -69,11 +75,16 @@ private fun writePlan(layout: Layout, item: LayoutItem, plan: MovePlan): Layout 
     return base.copy(items = moved + item.copy(container = Container.Page(plan.pageId), cell = plan.cell, rank = 0))
 }
 
-/** True when every displaced item was on the plan's page and the page holds no overlap involving what moved. */
+/**
+ * True when every displaced item is still on the plan's page, in the cell it stood in when the plan was made, and the
+ * page holds no overlap involving what moved.
+ */
 private fun planStillFits(before: Layout, after: Layout, item: LayoutItem, plan: MovePlan, grid: Grid): Boolean {
     if (before.page(plan.pageId) == null) return false
     val page = Container.Page(plan.pageId)
     if (plan.displaced.keys.any { before.item(it)?.container != page }) return false
+    // A displaced item that moved to another cell of the same page since: the plan no longer describes this page.
+    if (plan.displaced.keys.any { before.item(it)?.cell != plan.from[it] }) return false
     val moved = plan.displaced.keys + item.id
     val onPage = after.itemsOnPage(plan.pageId)
     for (a in onPage.filter { it.id in moved }) {
@@ -82,6 +93,10 @@ private fun planStillFits(before: Layout, after: Layout, item: LayoutItem, plan:
     }
     return true
 }
+
+/** The cells the items in [moved] stand in before the move. */
+private fun origins(others: List<LayoutItem>, moved: Map<String, Cell>): Map<String, Cell> =
+    others.filter { it.id in moved }.associate { it.id to it.cell }
 
 /** Directions in which the blockers already lie relative to the target come first. */
 private fun pushOrder(target: CellRect, blockers: List<LayoutItem>): List<PushDirection> {

@@ -7,6 +7,7 @@ import io.github.ninock.pocketlauncher.core.layout.Layout
 import io.github.ninock.pocketlauncher.core.layout.commitFitted
 import io.github.ninock.pocketlauncher.core.layout.diff
 import io.github.ninock.pocketlauncher.core.layout.fit
+import io.github.ninock.pocketlauncher.core.layout.removePackage
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
@@ -28,10 +29,40 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 
+/** Why an edit could not be saved. */
+enum class Refusal {
+    /** The session is read-only: the database could not be opened for writing (it is retried; see [LayoutRepository]). */
+    READ_ONLY,
+
+    /** The first edit on a changed grid needs a snapshot of the original first, and that snapshot failed. */
+    SNAPSHOT_FAILED,
+
+    /** The database refused the write (a full disk, say). */
+    WRITE_FAILED,
+}
+
+/** The outcome of a layout edit. [layout] is the stored layout afterwards (unchanged unless [Saved]). */
+sealed interface EditResult {
+    val layout: Layout
+
+    /** The edit changed the layout, and it was written. [before] is the stored layout the edit started from. */
+    data class Saved(override val layout: Layout, val before: Layout) : EditResult
+
+    /** The transform changed nothing, so nothing was written. */
+    data class Unchanged(override val layout: Layout) : EditResult
+
+    /** The transform declined (it returned null: there was no room, say). Nothing was written. */
+    data class NotPossible(override val layout: Layout) : EditResult
+
+    /** The change was valid but could not be saved; everything is as it was. The user should be told. */
+    data class Refused(override val layout: Layout, val reason: Refusal) : EditResult
+}
+
 /**
  * The home layout, with ONE writer (spec §6.3). Every change is a pure `:core` transform passed to [edit] (or
  * [editOnGrid], [editStored]); the transforms run one at a time under a mutex, on [io], against the latest committed
  * layout, and only the rows that changed are written, in one transaction. The UI never writes from its own copy.
+ * Every edit reports an [EditResult], so a change that could not be saved never fails silently.
  *
  * Grid changes: the home screen reports the [geometry] it shows; [fitted] is the stored layout fitted to it. The
  * stored layout is left alone until the first user edit, which first snapshots the original and then saves the
@@ -42,6 +73,10 @@ import kotlinx.coroutines.withContext
  * overwritten, and the newest snapshot restored. An empty database with snapshots around is restored from the newest
  * one instead of being seeded. A passing failure (disk full, locked, can't open) is retried once, then the session is
  * read-only: the newest snapshot is shown and nothing is written.
+ *
+ * A read-only session keeps trying to open for writing: after [retryDelaysMs] (the last delay repeats) and whenever
+ * [retryIfReadOnly] is called (home calls it on resume). Confirmed uninstalls that arrive meanwhile
+ * ([removeUninstalled]) are queued and applied once it is writable again.
  */
 class LayoutRepository(
     private val store: LayoutStore,
@@ -51,6 +86,7 @@ class LayoutRepository(
     compute: CoroutineDispatcher = Dispatchers.Default,
     private val clock: () -> Long = System::currentTimeMillis,
     private val snapshotIntervalMs: Long = SNAPSHOT_INTERVAL_MS,
+    private val retryDelaysMs: List<Long> = RETRY_DELAYS_MS,
 ) {
     private val writer = Mutex()
 
@@ -75,19 +111,28 @@ class LayoutRepository(
         private set
 
     /**
-     * False for the rest of the session once the database could not be read for a passing reason, could not be moved
-     * aside, or could not take the restored layout: then nothing is written, so nothing gets overwritten.
+     * False while the database could not be read for a passing reason, could not be moved aside, or could not take
+     * the restored layout: then nothing is written, so nothing gets overwritten. Opening is retried.
      */
     @Volatile
     var writable: Boolean = true
         private set
+
+    /** Confirmed uninstalls that arrived while read-only, applied once writable. Guarded by [writer]. */
+    private val queuedRemovals = LinkedHashSet<Pair<String, Long>>()
+
+    private var retryJob: Job? = null
+    private val retryLock = Any()
 
     private val snapshotLock = Any()
     private var lastSnapshotAt: Long = Long.MIN_VALUE
     private var pendingSnapshot: Job? = null
 
     init {
-        scope.launch(io) { writer.withLock { ensureLoaded() } }
+        scope.launch(io) {
+            writer.withLock { ensureLoaded() }
+            if (!writable) scheduleRetries()
+        }
     }
 
     /** Reports the grid and dock the home screen shows. */
@@ -99,26 +144,37 @@ class LayoutRepository(
     suspend fun awaitLoaded(): Layout = layout.filterNotNull().first()
 
     /**
-     * Applies a user edit and returns the layout now stored. While a fitted layout is showing, the edit applies to
-     * the fitted positions, and those are saved with it, but only when the edit changes something, and only after a
-     * snapshot of the original has been written (the edit is refused when that snapshot fails). A transform that
-     * returns its input unchanged writes nothing; a failed write leaves everything as it was.
+     * Applies a user edit. While a fitted layout is showing, the edit applies to the fitted positions, and those are
+     * saved with it, but only when the edit changes something, and only after a snapshot of the original has been
+     * written (the edit is refused when that snapshot fails). A transform that returns its input unchanged writes
+     * nothing; one that returns null declines; a failed write leaves everything as it was.
      */
-    suspend fun edit(transform: (Layout) -> Layout): Layout = write(commitFit = true, waitForGeometry = false) { l, _ -> transform(l) }
+    suspend fun edit(transform: (Layout) -> Layout?): EditResult =
+        write(commitFit = true, waitForGeometry = false) { l, _ -> transform(l) }
 
     /** Like [edit], for transforms that need the grid (placing, moving). Waits until the home screen has measured. */
-    suspend fun editOnGrid(transform: (Layout, HomeGeometry) -> Layout): Layout =
+    suspend fun editOnGrid(transform: (Layout, HomeGeometry) -> Layout?): EditResult =
         write(commitFit = true, waitForGeometry = true) { l, g -> transform(l, requireNotNull(g)) }
 
     /**
      * Applies a system edit (for example removing an uninstalled app) to the stored positions, without saving a fitted
      * layout: fitting stays reversible until the user's own first edit.
      */
-    suspend fun editStored(transform: (Layout) -> Layout): Layout = write(commitFit = false, waitForGeometry = false) { l, _ -> transform(l) }
+    suspend fun editStored(transform: (Layout) -> Layout?): EditResult =
+        write(commitFit = false, waitForGeometry = false) { l, _ -> transform(l) }
+
+    /**
+     * Removes every item of [packageName] in profile [userSerial], once the package is confirmed uninstalled there
+     * (spec §6.4). A system edit; while read-only it is queued and applied once the database is writable again.
+     */
+    suspend fun removeUninstalled(packageName: String, userSerial: Long): EditResult =
+        write(commitFit = false, waitForGeometry = false, onReadOnly = { queuedRemovals += packageName to userSerial }) { l, _ ->
+            removePackage(l, packageName, userSerial)
+        }
 
     /**
      * Replaces the whole layout with [layout], after a mandatory snapshot of the current one. Returns false, changing
-     * nothing, when that snapshot can't be written.
+     * nothing, when that snapshot can't be written or the session is read-only.
      */
     suspend fun reset(layout: Layout): Boolean = writer.withLock {
         withContext(io + NonCancellable) {
@@ -138,38 +194,76 @@ class LayoutRepository(
     /** Writes a snapshot now, regardless of the interval. False when it failed. */
     suspend fun snapshotNow(): Boolean = withContext(io) { _layout.value?.let { takeSnapshot(it) } ?: false }
 
+    /**
+     * When the session is read-only, tries once to open the database for writing again, exactly as at startup (a
+     * database that now reads fine is shown; one that turned out unreadable is moved aside and the snapshot restored),
+     * then applies the uninstalls queued meanwhile. True when the session is writable afterwards.
+     */
+    suspend fun retryIfReadOnly(): Boolean {
+        if (writable) return true
+        val reopened = writer.withLock {
+            withContext(io + NonCancellable) {
+                if (writable) return@withContext true
+                writable = true
+                val loaded = load(retries = 0)
+                if (!writable) return@withContext false
+                Log.i(TAG, "Layout database writable again")
+                _layout.value = loaded
+                // Uninstalls confirmed while read-only.
+                val queued = queuedRemovals.toList()
+                queuedRemovals.clear()
+                for ((packageName, serial) in queued) {
+                    writeLocked(commitFit = false, onReadOnly = { queuedRemovals += packageName to serial }) { l, _ ->
+                        removePackage(l, packageName, serial)
+                    }
+                }
+                true
+            }
+        }
+        return reopened
+    }
+
     private suspend fun write(
         commitFit: Boolean,
         waitForGeometry: Boolean,
-        transform: (Layout, HomeGeometry?) -> Layout,
-    ): Layout {
+        onReadOnly: () -> Unit = {},
+        transform: (Layout, HomeGeometry?) -> Layout?,
+    ): EditResult {
         if (waitForGeometry) geometry.filterNotNull().first()
-        return writer.withLock {
-            withContext(io) {
-                val current = ensureLoaded()
-                if (!writable) return@withContext current
-                val geometry = _geometry.value
-                val fitted = if (commitFit && geometry != null) fit(current, geometry) else null
-                val base = if (fitted != null) commitFitted(current, fitted) else current
-                val next = transform(base, geometry)
-                // An edit that changes nothing must not save a fitted layout either.
-                if (diff(base, next).isEmpty) return@withContext current
-                withContext(NonCancellable) {
-                    // The first edit on another grid replaces the stored positions: keep the original first (spec §5.1).
-                    if (fitted != null && !fitted.isExact && !takeSnapshot(current)) {
-                        Log.e(TAG, "Could not snapshot the layout before saving it for the new grid; edit refused")
-                        return@withContext current
-                    }
-                    try {
-                        store.write(diff(current, next))
-                        _layout.value = next
-                        scheduleSnapshot()
-                        next
-                    } catch (e: Exception) {
-                        Log.e(TAG, "Layout write failed; keeping the previous layout", e)
-                        current
-                    }
-                }
+        return writer.withLock { withContext(io) { writeLocked(commitFit, onReadOnly, transform) } }
+    }
+
+    /** One edit. Call only while holding [writer], on [io]. */
+    private suspend fun writeLocked(
+        commitFit: Boolean,
+        onReadOnly: () -> Unit,
+        transform: (Layout, HomeGeometry?) -> Layout?,
+    ): EditResult {
+        val current = ensureLoaded()
+        if (!writable) {
+            onReadOnly()
+            return EditResult.Refused(current, Refusal.READ_ONLY)
+        }
+        val geometry = _geometry.value
+        val fitted = if (commitFit && geometry != null) fit(current, geometry) else null
+        val base = if (fitted != null) commitFitted(current, fitted) else current
+        val next = transform(base, geometry) ?: return EditResult.NotPossible(current)
+        // An edit that changes nothing must not save a fitted layout either.
+        if (diff(base, next).isEmpty) return EditResult.Unchanged(current)
+        return withContext(NonCancellable) {
+            // The first edit on another grid replaces the stored positions: keep the original first (spec §5.1).
+            if (fitted != null && !fitted.isExact && !takeSnapshot(current)) {
+                Log.e(TAG, "Could not snapshot the layout before saving it for the new grid; edit refused")
+                return@withContext EditResult.Refused(current, Refusal.SNAPSHOT_FAILED)
+            }
+            try {
+                store.write(diff(current, next))
+                _layout.value = next
+                scheduleSnapshot()
+                EditResult.Saved(next, current)
+            } catch (e: Exception) {
+                Log.e(TAG, "Layout write failed; keeping the previous layout", e)
+                EditResult.Refused(current, Refusal.WRITE_FAILED)
             }
         }
     }
@@ -177,7 +271,7 @@ class LayoutRepository(
     /** Loads on first use. Call only while holding [writer]. */
     private suspend fun ensureLoaded(): Layout {
         _layout.value?.let { return it }
-        val loaded = load()
+        val loaded = load(TRANSIENT_RETRIES)
         synchronized(snapshotLock) {
             lastSnapshotAt = try {
                 snapshots.newestTime() ?: Long.MIN_VALUE
@@ -189,8 +283,9 @@ class LayoutRepository(
         return loaded
     }
 
-    private suspend fun load(): Layout {
-        var retries = TRANSIENT_RETRIES
+    /** Reads the database (or recovers it); sets [writable] to false, and returns the newest snapshot, when it can't. */
+    private suspend fun load(retries: Int): Layout {
+        var left = retries
         while (true) {
             try {
                 val read = store.read()
@@ -209,13 +304,13 @@ class LayoutRepository(
                 Log.e(TAG, "Layout database unreadable; moving it aside and restoring the newest snapshot", e)
                 return recover()
             } catch (e: Exception) {
-                if (retries-- > 0) {
+                if (left-- > 0) {
                     delay(TRANSIENT_RETRY_MS)
                     continue
                 }
-                Log.e(TAG, "Layout database unavailable; read-only for this session", e)
+                Log.e(TAG, "Layout database unavailable; read-only until it can be opened", e)
                 writable = false
-                return newestSnapshot() ?: Layout.EMPTY
+                return _layout.value ?: newestSnapshot() ?: Layout.EMPTY
             }
         }
     }
@@ -227,7 +322,7 @@ class LayoutRepository(
         } catch (e: Exception) {
             Log.e(TAG, "Could not move the unreadable database aside; not writing to it", e)
             writable = false
-            return restored
+            return _layout.value ?: restored
         }
         storeRestored(restored)
         return restored
@@ -238,8 +333,23 @@ class LayoutRepository(
         try {
             store.replaceAll(restored)
         } catch (e: Exception) {
-            Log.e(TAG, "Could not store the restored layout; read-only for this session", e)
+            Log.e(TAG, "Could not store the restored layout; read-only until it can be", e)
             writable = false
+        }
+    }
+
+    /** Retries opening for writing after each of [retryDelaysMs], repeating the last, until writable. */
+    private fun scheduleRetries() {
+        synchronized(retryLock) {
+            if (retryJob?.isActive == true || retryDelaysMs.isEmpty()) return
+            retryJob = scope.launch(io) {
+                var attempt = 0
+                while (!writable) {
+                    delay(retryDelaysMs[attempt.coerceAtMost(retryDelaysMs.lastIndex)])
+                    attempt++
+                    retryIfReadOnly()
+                }
+            }
         }
     }
 
@@ -281,5 +391,8 @@ class LayoutRepository(
         const val SNAPSHOT_INTERVAL_MS = 60_000L
         const val TRANSIENT_RETRIES = 1
         const val TRANSIENT_RETRY_MS = 500L
+
+        /** Read-only retries: 5 s, 30 s, 2 min, then every 10 min. */
+        val RETRY_DELAYS_MS = listOf(5_000L, 30_000L, 120_000L, 600_000L)
     }
 }
