@@ -32,27 +32,33 @@ defaults PocketNews pinned (below).
 - **Manifest.** Both packages are in `<queries>` (`<package>`), and both permissions are `<uses-permission>`. The
   launcher has no `INTERNET` and no `QUERY_ALL_PACKAGES`.
 - **Presence, on every home resume:** `PackageManager.resolveContentProvider("<pkg>.feed", 0)`, release first, then
-  debug, and `checkSelfPermission` with that build's permission. No provider call is made for this, so PocketNews isn't
-  started just because home came back.
+  debug, and `checkSelfPermission` with that build's permission. When no feed provider resolves,
+  `PackageManager.getPackageInfo(<pkg>, 0)` (release, then debug; visible through the same `<queries>`) tells an
+  installed PocketNews older than 1.3.0, which has no provider yet, from no PocketNews at all. No provider call is made
+  for any of this, so PocketNews isn't started just because home came back.
 - **The version, when the News tab connects:** `call("info")`. Its `contract_version` (Int) below 1, a missing key or
-  a `null` bundle (a provider without `info`) means *too old*.
+  a `null` bundle (a provider without `info`) means *too old*. Version 1 is the first with a provider, so in practice
+  *too old* is the installed-but-no-provider case above.
 - **The states the launcher shows** (`core` `feedStatus`):
 
-  | Found? | Permission? | `info` | State | The tab and settings say |
-  | --- | --- | --- | --- | --- |
-  | no | – | – | missing | *Install PocketNews* |
-  | yes | denied | – | permission missing | *Reinstall PocketLauncher to connect to PocketNews* |
-  | yes | granted | `SecurityException` | permission missing | the same |
-  | yes | granted | throws anything else | missing | *Install PocketNews* |
-  | yes | granted | version < 1 | too old | *Update PocketNews* |
-  | yes | granted | version ≥ 1 | ready | the headlines |
+  | Provider? | Package installed? | Permission? | `info` | State | The tab and settings say |
+  | --- | --- | --- | --- | --- | --- |
+  | no | no | – | – | missing | *Install PocketNews* |
+  | no | yes (older than 1.3.0) | – | – | too old | *Update PocketNews* |
+  | yes | yes | denied | – | permission missing | *Reinstall PocketLauncher to connect to PocketNews* |
+  | yes | yes | granted | `SecurityException` | permission missing | the same |
+  | yes | yes | granted | throws anything else | missing | *Install PocketNews* |
+  | yes | yes | granted | version < 1 | too old | *Update PocketNews* |
+  | yes | yes | granted | version ≥ 1 | ready | the headlines |
 
 - **Why "permission missing" happens:** a normal permission is granted when the requesting app is installed or
   updated. If PocketLauncher was installed before any PocketNews 1.3.0+, it doesn't hold `READ_FEED` until it is
   reinstalled or updated.
 - **Settings.** In Settings › Panel, *News only* and *Cards and news* can't be chosen unless PocketNews is ready; they
   say which of the above is missing instead. In *Cards and news* mode with PocketNews not installed at all, the panel
-  shows the cards alone, without a tab row.
+  shows the cards alone, without a tab row; a PocketNews that is too old (or hasn't let the launcher in) keeps the News
+  tab, which says what to do. Settings › Panel checks once per resume (presence, then `info` only when PocketNews is
+  there and lets the launcher in), shared by its rows.
 
 ## Talking to the provider
 
@@ -95,6 +101,8 @@ once.
 Opened with `ContentProviderClient.openFile(uri, "r")`. A cached thumbnail comes back as a file; otherwise as a pipe
 PocketNews fills when the image is ready (up to 30 s). The launcher:
 
+- asks for it only while the panel shows; hiding the panel cancels a load, and a read in progress stops within a
+  quarter of a second (it polls in slices);
 - reads it on a background dispatcher, at most four at a time, polling the descriptor with a 35 s deadline, at most
   2 MB, then calls `checkError()` (PocketNews closes the pipe with an error when an image can't be made);
 - decodes it with `ImageDecoder` at the size it is shown (72 dp, shorter side), and keeps it in a 16 MB memory cache;
@@ -109,8 +117,9 @@ PocketNews fills when the image is ready (up to 30 s). The launcher:
 - **`info`** → `contract_version` (Int), `last_refreshed_at` (Long, epoch ms, 0 = never), `refreshing` (Boolean).
 - **`refresh`** → the same bundle. Asked when the News tab opens and `last_refreshed_at` is more than 15 minutes old,
   and on pull to refresh. PocketNews refreshes only when its headlines are stale; when nothing was started
-  (`refreshing` false) the launcher says the headlines are up to date. While `refreshing` is true the pull indicator
-  shows, until a change notice says the refresh ended (or, at most, 45 s).
+  (`refreshing` false) the launcher says the headlines are up to date, and when the call itself failed, that PocketNews
+  couldn't be asked. While `refreshing` is true the pull indicator shows, until a change notice says the refresh ended
+  (or, at most, 45 s).
 - **`save`**, with the article id in `arg` → `saved` (Boolean). *Save for later* in a headline's long-press menu.
 
 ### Change notices
@@ -137,4 +146,5 @@ through the system's chooser.
 ## Dormant while hidden
 
 Nothing above runs while the News tab isn't shown: no provider is held or called, no observer is registered and no
-thumbnail is read, except the presence check on home's resume (package manager only).
+thumbnail is read, except the presence check on home's resume (package manager only). The ages shown ("2 h") come from
+a clock read whenever the panel shows and every minute while it does.

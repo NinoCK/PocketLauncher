@@ -340,6 +340,7 @@
     <string name="news_share_failed">No app can share this</string>
     <string name="news_up_to_date">Headlines are up to date</string>
     <string name="news_missing_title">PocketNews isn’t installed</string>
+    <string name="news_refresh_failed">PocketNews couldn’t be asked to refresh</string>
     <string name="news_missing_text">Install PocketNews to see its headlines here.</string>
     <string name="news_too_old_title">Update PocketNews</string>
     <string name="news_too_old_text">This version of PocketNews can’t share its headlines. Update PocketNews to see them here.</string>

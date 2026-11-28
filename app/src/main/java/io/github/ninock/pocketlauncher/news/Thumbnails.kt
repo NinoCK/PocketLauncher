@@ -16,6 +16,7 @@ import androidx.compose.ui.graphics.asImageBitmap
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.job
 import kotlinx.coroutines.withContext
 import java.io.ByteArrayOutputStream
 import java.io.FileInputStream
@@ -61,8 +62,9 @@ class Thumbnails(context: Context) {
         failed[key]?.let { at -> if (SystemClock.elapsedRealtime() - at < RETRY_AFTER_MS) return null else failed.remove(key) }
         return withContext(decoding) {
             cache[key]?.let { return@withContext it }
+            val job = coroutineContext.job
             val bitmap = try {
-                fetch(packageName, articleId, sidePx)
+                fetch(packageName, articleId, sidePx) { !job.isActive }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -71,17 +73,23 @@ class Thumbnails(context: Context) {
                 Log.d(TAG, "No thumbnail for $articleId: ${e.message}")
                 null
             }
-            if (bitmap != null) cache.put(key, bitmap) else failed[key] = SystemClock.elapsedRealtime()
+            if (bitmap != null) {
+                cache.put(key, bitmap)
+            } else if (job.isActive) {
+                // A load given up because the panel hid isn't a failure: it is asked for again next time.
+                failed[key] = SystemClock.elapsedRealtime()
+            }
             bitmap
         }
     }
 
     @WorkerThread
-    private fun fetch(packageName: String, articleId: String, sidePx: Int): ImageBitmap? {
+    private fun fetch(packageName: String, articleId: String, sidePx: Int, cancelled: () -> Boolean): ImageBitmap? {
+        if (cancelled()) return null
         val uri = PocketNews.thumbnailUri(packageName, articleId)
         // The descriptor outlives the (unstable) client, which is released at once.
         val pfd = PocketNews.withClient(app, packageName) { it.openFile(uri, "r") } ?: return null
-        val bytes = pfd.use { readWithDeadline(it, SystemClock.uptimeMillis() + READ_DEADLINE_MS) } ?: return null
+        val bytes = pfd.use { readWithDeadline(it, SystemClock.uptimeMillis() + READ_DEADLINE_MS, cancelled) } ?: return null
         if (bytes.isEmpty()) return null
         val bitmap = ImageDecoder.decodeBitmap(ImageDecoder.createSource(ByteBuffer.wrap(bytes))) { decoder, info, _ ->
             val shorter = min(info.size.width, info.size.height)
@@ -95,16 +103,18 @@ class Thumbnails(context: Context) {
 
     /**
      * Reads [pfd] to its end, waiting at most until [deadline] (uptime ms) for each chunk, and at most [MAX_BYTES];
-     * null when the deadline passed or it was too big. A pipe its writer closed with an error throws an
-     * [IOException] (`checkError`), as PocketNews does when an image can't be made.
+     * null when the deadline passed, it was too big, or the load was [cancelled] (checked between polls of at most
+     * [POLL_SLICE_MS]). A pipe its writer closed with an error throws an [IOException] (`checkError`), as PocketNews
+     * does when an image can't be made.
      */
     @WorkerThread
-    private fun readWithDeadline(pfd: ParcelFileDescriptor, deadline: Long): ByteArray? {
+    private fun readWithDeadline(pfd: ParcelFileDescriptor, deadline: Long, cancelled: () -> Boolean): ByteArray? {
         val fd = pfd.fileDescriptor
         val input = FileInputStream(fd)
         val out = ByteArrayOutputStream()
         val buffer = ByteArray(CHUNK)
         while (true) {
+            if (cancelled()) return null
             val left = deadline - SystemClock.uptimeMillis()
             if (left <= 0) return null
             val poll = StructPollfd().apply {
@@ -112,12 +122,13 @@ class Thumbnails(context: Context) {
                 events = OsConstants.POLLIN.toShort()
             }
             val ready = try {
-                Os.poll(arrayOf(poll), left.toInt())
+                Os.poll(arrayOf(poll), left.coerceAtMost(POLL_SLICE_MS).toInt())
             } catch (e: ErrnoException) {
                 if (e.errno == OsConstants.EINTR) continue
                 throw IOException("poll failed", e)
             }
-            if (ready == 0) return null
+            // Nothing yet: look again (the deadline and a cancel are checked at the top).
+            if (ready == 0) continue
             val n = input.read(buffer)
             if (n < 0) break
             out.write(buffer, 0, n)
@@ -138,6 +149,9 @@ class Thumbnails(context: Context) {
 
         /** PocketNews gives each image up to 30 s; a little more, then the row shows no image. */
         const val READ_DEADLINE_MS = 35_000L
+
+        /** The longest one wait for a pipe's next bytes, so a load cancelled meanwhile stops soon. */
+        const val POLL_SLICE_MS = 250L
 
         /** How long a failed thumbnail isn't asked for again (PocketNews remembers its own failures for 15 minutes). */
         const val RETRY_AFTER_MS = 5 * 60_000L

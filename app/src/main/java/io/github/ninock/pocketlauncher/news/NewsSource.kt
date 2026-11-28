@@ -13,7 +13,9 @@ import io.github.ninock.pocketlauncher.core.news.FeedContract
 import io.github.ninock.pocketlauncher.core.news.Headline
 import io.github.ninock.pocketlauncher.core.news.Topic
 import io.github.ninock.pocketlauncher.core.news.needsRefresh
+import io.github.ninock.pocketlauncher.core.panel.FeedSeen
 import io.github.ninock.pocketlauncher.core.panel.FeedStatus
+import io.github.ninock.pocketlauncher.core.panel.mergePresence
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -44,10 +46,23 @@ data class NewsState(
     val lastRefreshedAt: Long = 0L,
 )
 
+/** What a pull to refresh got from PocketNews. */
+enum class RefreshAsked {
+    /** PocketNews started a refresh (or one was running): its end comes as a change notice. */
+    STARTED,
+
+    /** PocketNews answered, and started nothing: its headlines are under 15 minutes old. */
+    UP_TO_DATE,
+
+    /** PocketNews couldn't be asked: the call failed, or the tab isn't connected to a ready PocketNews. */
+    UNAVAILABLE,
+}
+
 /**
  * The News tab's source (spec §5.4, §6.9), over [PocketNews]:
  * - **Presence** is checked on every home resume ([checkPresence]: `resolveContentProvider`, release first, then
- *   debug, and the build's permission), without calling the provider, so PocketNews isn't started for it.
+ *   debug, the build's permission, and without a provider whether PocketNews is installed at all), without calling
+ *   the provider, so PocketNews isn't started for it. `:core`'s [mergePresence] says what it changes.
  * - **While the tab is shown** ([connect] … [disconnect]) it holds an unstable client of the provider (which keeps
  *   PocketNews's process at the launcher's priority while a refresh runs, as the contract suggests), checks `info`'s
  *   contract version, loads the topics and the chosen topic's headlines, watches the headlines URI with a
@@ -75,14 +90,8 @@ class NewsSource(context: Context, private val scope: CoroutineScope) {
     private var session: Job? = null
     private var refreshWatch: Job? = null
 
-    /** Change notices from PocketNews, merged: the session loads again for each burst. */
+    /** Change notices from PocketNews (and a topic chosen), merged: the session loads again for each burst. */
     private val notices = Channel<Unit>(Channel.CONFLATED)
-
-    private val observer = object : ContentObserver(main) {
-        override fun onChange(selfChange: Boolean) {
-            notices.trySend(Unit)
-        }
-    }
 
     /** Checks again whether PocketNews is there and permitted (home's resume); the provider isn't called. */
     @MainThread
@@ -90,16 +99,13 @@ class NewsSource(context: Context, private val scope: CoroutineScope) {
         scope.launch {
             val found = withContext(Dispatchers.IO) { PocketNews.presence(app) }
             _state.update { current ->
-                // Found and permitted, the same build: what its last `info` said (ready, or too old) still holds; the
-                // tab checks the version again whenever it connects.
-                val keep = found.status == FeedStatus.READY && current.packageName == found.packageName &&
-                    // While the tab is connected its session's own check is the one that counts.
-                    (users > 0 || current.status == FeedStatus.READY || current.status == FeedStatus.TOO_OLD)
+                val known = FeedSeen(current.status, current.packageName)
+                val merged = mergePresence(known, FeedSeen(found.status, found.packageName), connected = users > 0)
                 when {
-                    keep -> current
-                    // Found and permitted, version not known yet.
-                    found.status == FeedStatus.READY -> current.copy(status = null, packageName = found.packageName)
-                    else -> current.copy(status = found.status, packageName = found.packageName, headlines = null, topics = emptyList(), refreshing = false)
+                    merged == known -> current
+                    // Found and permitted: the version is checked when the tab connects.
+                    merged.status == null -> current.copy(status = null, packageName = merged.packageName)
+                    else -> current.copy(status = merged.status, packageName = merged.packageName, headlines = null, topics = emptyList(), refreshing = false)
                 }
             }
         }
@@ -131,17 +137,15 @@ class NewsSource(context: Context, private val scope: CoroutineScope) {
         notices.trySend(Unit)
     }
 
-    /**
-     * Pull to refresh: asks PocketNews to refresh (it does when its headlines are stale). False when nothing was
-     * started (they are fresh, or PocketNews couldn't be asked).
-     */
-    suspend fun pullToRefresh(): Boolean {
-        val pkg = _state.value.packageName ?: return false
-        if (_state.value.status != FeedStatus.READY) return false
-        val answer = withContext(io) { PocketNews.refresh(app, pkg) } ?: return false
+    /** Pull to refresh: asks PocketNews to refresh (it does when its headlines are stale), and says what came of it. */
+    suspend fun pullToRefresh(): RefreshAsked {
+        val pkg = _state.value.packageName
+        if (pkg == null || _state.value.status != FeedStatus.READY || users == 0) return RefreshAsked.UNAVAILABLE
+        val answer = withContext(io) { PocketNews.refresh(app, pkg) } ?: return RefreshAsked.UNAVAILABLE
         _state.update { it.copy(refreshing = answer.refreshing, lastRefreshedAt = answer.lastRefreshedAt) }
-        if (answer.refreshing) watchRefresh(pkg)
-        return answer.refreshing
+        if (!answer.refreshing) return RefreshAsked.UP_TO_DATE
+        watchRefresh(pkg)
+        return RefreshAsked.STARTED
     }
 
     /** Saves [headline] for later in PocketNews; true when it is saved. */
@@ -150,7 +154,8 @@ class NewsSource(context: Context, private val scope: CoroutineScope) {
         return withContext(Dispatchers.IO) { PocketNews.save(app, pkg, headline.id) }
     }
 
-    // The keep-alive client is closed in the session's finally, off the main thread; lint can't follow it there.
+    // The keep-alive client is acquired and closed inside the session's try/finally, off the main thread; lint can't
+    // follow it there.
     @SuppressLint("Recycle")
     private suspend fun runSession() {
         val found = withContext(io) { PocketNews.check(app) }
@@ -165,17 +170,25 @@ class NewsSource(context: Context, private val scope: CoroutineScope) {
         }
         val pkg = found.packageName
         if (found.status != FeedStatus.READY || pkg == null) return
-        // Held while the tab is shown: PocketNews keeps the launcher's priority while a refresh runs.
-        val keepAlive: ContentProviderClient? = withContext(Dispatchers.IO) {
-            try {
-                app.contentResolver.acquireUnstableContentProviderClient(FeedContract.authority(pkg))
-            } catch (e: RuntimeException) {
-                Log.w(TAG, "PocketNews's provider can't be held", e)
-                null
+        // This session's own observer: a later session's registration is never the one this session's end removes.
+        val observer = object : ContentObserver(main) {
+            override fun onChange(selfChange: Boolean) {
+                notices.trySend(Unit)
             }
         }
+        var keepAlive: ContentProviderClient? = null
         var observing = false
         try {
+            // Held while the tab is shown: PocketNews keeps the launcher's priority while a refresh runs. Assigned
+            // inside the block, so a session cancelled just as it is acquired still closes it below.
+            withContext(Dispatchers.IO) {
+                keepAlive = try {
+                    app.contentResolver.acquireUnstableContentProviderClient(FeedContract.authority(pkg))
+                } catch (e: RuntimeException) {
+                    Log.w(TAG, "PocketNews's provider can't be held", e)
+                    null
+                }
+            }
             try {
                 app.contentResolver.registerContentObserver(PocketNews.uri(pkg, FeedContract.PATH_HEADLINES), true, observer)
                 observing = true
@@ -203,7 +216,8 @@ class NewsSource(context: Context, private val scope: CoroutineScope) {
             }
         } finally {
             if (observing) app.contentResolver.unregisterContentObserver(observer)
-            withContext(NonCancellable + Dispatchers.IO) { keepAlive?.close() }
+            val held = keepAlive
+            if (held != null) withContext(NonCancellable + Dispatchers.IO) { held.close() }
         }
     }
 

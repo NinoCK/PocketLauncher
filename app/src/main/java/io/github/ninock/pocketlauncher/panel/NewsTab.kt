@@ -39,7 +39,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.findRootCoordinates
@@ -57,6 +56,7 @@ import io.github.ninock.pocketlauncher.R
 import io.github.ninock.pocketlauncher.core.news.Headline
 import io.github.ninock.pocketlauncher.core.news.RelativeTime
 import io.github.ninock.pocketlauncher.core.news.Topic
+import io.github.ninock.pocketlauncher.core.news.ageTickDelay
 import io.github.ninock.pocketlauncher.core.news.relativeTime
 import io.github.ninock.pocketlauncher.core.panel.FeedStatus
 import io.github.ninock.pocketlauncher.news.NewsSource
@@ -91,14 +91,22 @@ fun NewsTab(controller: PanelController, active: Boolean) {
             FeedStatus.TOO_OLD -> NewsMessage(R.string.news_too_old_title, R.string.news_too_old_text)
             FeedStatus.NO_PERMISSION -> NewsMessage(R.string.news_no_permission_title, R.string.news_no_permission_text)
             null -> Loading()
-            FeedStatus.READY -> Feed(controller, news, state)
+            FeedStatus.READY -> Feed(controller, news, state, active)
         }
     }
 }
 
 @Composable
-private fun Feed(controller: PanelController, news: NewsSource, state: NewsState) {
+private fun Feed(controller: PanelController, news: NewsSource, state: NewsState, active: Boolean) {
     val pkg = state.packageName ?: return Loading()
+    // The clock the headlines' ages are worked out from: read afresh whenever the panel shows, then on every minute
+    // while it does; never per row (the panel stays composed, parked, between openings).
+    val now by produceState(System.currentTimeMillis(), active) {
+        while (active) {
+            value = System.currentTimeMillis()
+            delay(ageTickDelay(value))
+        }
+    }
     val scope = rememberCoroutineScope()
     var pulling by remember { mutableStateOf(false) }
     val refresh = rememberPullToRefreshState()
@@ -134,7 +142,7 @@ private fun Feed(controller: PanelController, news: NewsSource, state: NewsState
             when {
                 headlines == null -> item(key = "loading") { Box(Modifier.fillMaxWidth().padding(48.dp), contentAlignment = Alignment.Center) { LoadingIndicator() } }
                 headlines.isEmpty() -> item(key = "empty") { NewsMessage(R.string.news_empty_title, R.string.news_empty_text) }
-                else -> items(headlines, key = { it.id }) { headline -> HeadlineRow(controller, news, pkg, headline) }
+                else -> items(headlines, key = { it.id }) { headline -> HeadlineRow(controller, news, pkg, headline, now, active) }
             }
         }
     }
@@ -157,12 +165,12 @@ private fun Topics(topics: List<Topic>, selected: String?, onSelect: (String?) -
     }
 }
 
+/** A headline: its title, then its source and how long ago (as of [now]); its thumbnail is asked for only while [active]. */
 @Composable
-private fun HeadlineRow(controller: PanelController, news: NewsSource, packageName: String, headline: Headline) {
+private fun HeadlineRow(controller: PanelController, news: NewsSource, packageName: String, headline: Headline, now: Long, active: Boolean) {
     val coordinates = remember { arrayOfNulls<LayoutCoordinates>(1) }
     val resources = LocalResources.current
     val context = LocalContext.current
-    val now = remember(headline.id) { System.currentTimeMillis() }
     val ago = headline.publishedAt?.let { agoText(relativeTime(it, now), resources, context) }
     val line = listOfNotNull(headline.source.takeIf { it.isNotEmpty() }, ago).joinToString(" · ")
     Row(
@@ -197,16 +205,20 @@ private fun HeadlineRow(controller: PanelController, news: NewsSource, packageNa
                 )
             }
         }
-        if (headline.hasImage) Thumbnail(news, packageName, headline)
+        if (headline.hasImage) Thumbnail(news, packageName, headline, active)
     }
 }
 
-/** The headline's thumbnail, decoded off the main thread at its shown size; a quiet plate meanwhile, or without one. */
+/**
+ * The headline's thumbnail, decoded off the main thread at its shown size; a quiet plate meanwhile, or without one.
+ * It is asked for only while the panel shows ([active]): hiding it cancels the load, so nothing is read from
+ * PocketNews while the panel is parked.
+ */
 @Composable
-private fun Thumbnail(news: NewsSource, packageName: String, headline: Headline) {
+private fun Thumbnail(news: NewsSource, packageName: String, headline: Headline, active: Boolean) {
     val side = with(LocalDensity.current) { ThumbnailSize.roundToPx() }
-    val image by produceState<ImageBitmap?>(news.thumbnails.cached(packageName, headline.id), packageName, headline.id) {
-        if (value == null) value = news.thumbnails.load(packageName, headline.id, side)
+    val image by produceState(news.thumbnails.cached(packageName, headline.id), packageName, headline.id, active) {
+        if (value == null && active) value = news.thumbnails.load(packageName, headline.id, side)
     }
     val bitmap = image
     Box(

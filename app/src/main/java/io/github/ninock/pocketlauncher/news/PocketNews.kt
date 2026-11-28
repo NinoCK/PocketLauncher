@@ -34,7 +34,7 @@ object PocketNews {
 
     /**
      * The PocketNews build whose feed provider resolves now, release first, then debug (both are in the manifest's
-     * `<queries>`); null when neither is installed (or is older than 1.3.0).
+     * `<queries>`); null when neither has one (not installed, or older than 1.3.0: see [installedPackage]).
      */
     @WorkerThread
     fun findPackage(context: Context): String? = FeedContract.PACKAGES.firstOrNull { pkg ->
@@ -43,6 +43,30 @@ object PocketNews {
         } catch (_: RuntimeException) {
             false
         }
+    }
+
+    /**
+     * A PocketNews build that is installed at all, release first, then debug, whether or not it has the feed provider
+     * (`getPackageInfo`, visible through the manifest's `<queries>`; no provider is called). Without a provider, an
+     * installed PocketNews is one too old to share its feed: "Update PocketNews", not "Install".
+     */
+    @WorkerThread
+    fun installedPackage(context: Context): String? = FeedContract.PACKAGES.firstOrNull { pkg ->
+        try {
+            context.packageManager.getPackageInfo(pkg, 0)
+            true
+        } catch (_: PackageManager.NameNotFoundException) {
+            false
+        } catch (_: RuntimeException) {
+            false
+        }
+    }
+
+    /** No feed provider resolves: an installed PocketNews is too old for it, else none is installed. */
+    @WorkerThread
+    private fun withoutProvider(context: Context): FeedCheck {
+        val installed = installedPackage(context)
+        return FeedCheck(feedStatus(providerFound = false, permissionGranted = false, info = null, packageInstalled = installed != null), installed)
     }
 
     /** Whether the launcher holds the `READ_FEED` permission of the PocketNews build [packageName]. */
@@ -55,7 +79,7 @@ object PocketNews {
      */
     @WorkerThread
     fun presence(context: Context): FeedCheck {
-        val pkg = findPackage(context) ?: return FeedCheck(FeedStatus.MISSING)
+        val pkg = findPackage(context) ?: return withoutProvider(context)
         if (!permissionGranted(context, pkg)) return FeedCheck(FeedStatus.NO_PERMISSION, pkg)
         return FeedCheck(FeedStatus.READY, pkg)
     }
@@ -63,7 +87,7 @@ object PocketNews {
     /** The full check: presence, the permission, then `info` (its contract version and refresh state). */
     @WorkerThread
     fun check(context: Context): FeedCheck {
-        val pkg = findPackage(context) ?: return FeedCheck(FeedStatus.MISSING)
+        val pkg = findPackage(context) ?: return withoutProvider(context)
         if (!permissionGranted(context, pkg)) return FeedCheck(FeedStatus.NO_PERMISSION, pkg)
         return info(context, pkg)
     }

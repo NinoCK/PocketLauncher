@@ -20,6 +20,7 @@ import io.github.ninock.pocketlauncher.home.HomeState
 import io.github.ninock.pocketlauncher.home.HomeViewModel
 import io.github.ninock.pocketlauncher.home.PickerTarget
 import io.github.ninock.pocketlauncher.home.menu.MenuRequest
+import io.github.ninock.pocketlauncher.news.RefreshAsked
 import io.github.ninock.pocketlauncher.widgets.WidgetController
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
@@ -141,9 +142,13 @@ class PanelController(
         scope.launch { vm.say(if (sources.news.save(headline)) R.string.news_saved else R.string.news_save_failed) }
     }
 
-    /** Pull to refresh; says so when PocketNews's headlines were fresh already (nothing to do). */
+    /** Pull to refresh; says so when PocketNews's headlines were fresh already, or when it couldn't be asked. */
     suspend fun pullToRefresh() {
-        if (!sources.news.pullToRefresh()) vm.say(R.string.news_up_to_date)
+        when (sources.news.pullToRefresh()) {
+            RefreshAsked.STARTED -> Unit
+            RefreshAsked.UP_TO_DATE -> vm.say(R.string.news_up_to_date)
+            RefreshAsked.UNAVAILABLE -> vm.say(R.string.news_refresh_failed)
+        }
     }
 
     /** A headline's long-press menu at [anchor]: Save for later, and Share. */
