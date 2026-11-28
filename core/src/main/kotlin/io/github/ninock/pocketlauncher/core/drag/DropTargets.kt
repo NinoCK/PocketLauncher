@@ -56,12 +56,15 @@ data class TargetArea(val target: DropTarget, val bounds: Box)
 
 /**
  * The target a drop at this moment would use, or null. Remove and Uninstall are tested with the [finger] (the targets
- * sit at the top edge, where the picture's centre may never reach); the rest with the dragged picture's [centre],
- * so an icon lands where its picture is, not where it was grabbed. Priority when areas overlap: the top targets, the
- * open folder, the dock, then pages.
+ * sit at the top edge, where the picture's centre may never reach), and take everything above their bottom edge too,
+ * up to the screen's top; the rest are tested with the dragged picture's [centre], so an icon lands where its picture
+ * is, not where it was grabbed. Priority when areas overlap: the top targets, the open folder, the dock, then pages.
  */
 fun hitTest(areas: List<TargetArea>, finger: Point, centre: Point): TargetArea? {
-    areas.firstOrNull { (it.target == DropTarget.Remove || it.target == DropTarget.Uninstall) && finger in it.bounds }?.let { return it }
+    areas.firstOrNull { area ->
+        (area.target == DropTarget.Remove || area.target == DropTarget.Uninstall) &&
+            finger.x >= area.bounds.left && finger.x < area.bounds.right && finger.y < area.bounds.bottom
+    }?.let { return it }
     areas.firstOrNull { it.target is DropTarget.FolderGrid && centre in it.bounds }?.let { return it }
     areas.firstOrNull { it.target is DropTarget.Dock && centre in it.bounds }?.let { return it }
     return areas.firstOrNull { (it.target is DropTarget.Page || it.target is DropTarget.NewPage) && centre in it.bounds }

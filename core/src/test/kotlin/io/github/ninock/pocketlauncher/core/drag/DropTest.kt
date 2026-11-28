@@ -57,6 +57,9 @@ class DropTest {
     @Test fun hitTest_topTargetsUseTheFinger_theRestThePicturesCentre() {
         val areas = listOf(page, dock, remove, uninstall)
         assertEquals(remove, hitTest(areas, Point(50f, 40f), Point(50f, 120f)))
+        // The top targets reach up to the screen's edge, above their own bounds.
+        val lowered = TargetArea(DropTarget.Remove, Box(0f, 30f, 200f, 80f))
+        assertEquals(lowered, hitTest(listOf(page, lowered), Point(50f, 5f), Point(50f, 120f)))
         assertEquals(uninstall, hitTest(areas, Point(300f, 40f), Point(300f, 120f)))
         assertEquals(page, hitTest(areas, Point(50f, 90f), Point(50f, 150f)))
         assertEquals(dock, hitTest(areas, Point(50f, 450f), Point(50f, 550f)))

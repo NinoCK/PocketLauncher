@@ -81,6 +81,16 @@ class UndoAndMovesTest {
         assertNull("already docked", moveToDock(l, "d0", dock))
     }
 
+    @Test fun rename_setsTrimsAndClearsTheOverride() {
+        val l = layout(app("a"), folder("f", x = 1, label = "Work"), widget("w", x = 2, w = 2, h = 2))
+        assertEquals("Mail", renameItem(l, "a", "  Mail ").item("a")!!.label)
+        assertNull("blank clears", renameItem(renameItem(l, "a", "Mail"), "a", " ").item("a")!!.label)
+        assertNull("the app's own label clears", renameItem(l, "a", "pkg.a", original = "pkg.a").item("a")!!.label)
+        assertEquals("Games", renameItem(l, "f", "Games").item("f")!!.label)
+        assertEquals("widgets have no label", l, renameItem(l, "w", "Clock"))
+        assertEquals("missing item", l, renameItem(l, "nope", "x"))
+    }
+
     @Test fun placeOnPage_startsAtTheGivenPage_andAddsOneWhenAllAreFull() {
         val l = layout(*fullPage(G4x4).toTypedArray(), app("x", page = "p2"), pageIds = listOf("p1", "p2"))
         val shortcut = LayoutItem("s", ItemKind.SHORTCUT, Container.Page(""), target = ItemTarget.shortcut("pkg.s", "id", 0))
