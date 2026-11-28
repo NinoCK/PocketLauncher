@@ -76,7 +76,8 @@ import io.github.ninock.pocketlauncher.home.drag.DragPageClearance
 import io.github.ninock.pocketlauncher.home.HomeLabelStyle
 import io.github.ninock.pocketlauncher.home.HomeModel
 import io.github.ninock.pocketlauncher.home.HomeTileView
-import io.github.ninock.pocketlauncher.home.LabelHeight
+import io.github.ninock.pocketlauncher.home.LocalLabelScale
+import io.github.ninock.pocketlauncher.home.labelHeight
 import io.github.ninock.pocketlauncher.home.OpenFolder
 import kotlin.math.roundToInt
 
@@ -157,7 +158,7 @@ private fun FolderCard(
             // Slots fit the screen's width: with large icons and four columns, the icons shrink to fit.
             val slotWidth = min(iconSize + SlotPadding * 2, (maxWidth - margin * 2 - CardPadding * 2) / columns)
             val icon = (slotWidth - SlotPadding * 2).coerceAtLeast(24.dp)
-            val slotHeight = icon + SlotPadding * 2 + (if (showLabels) LabelHeight else 0.dp)
+            val slotHeight = icon + SlotPadding * 2 + (if (showLabels) labelHeight(LocalLabelScale.current) else 0.dp)
             val cardWidth = slotWidth * columns + CardPadding * 2
             val gridHeight = slotHeight * rows
             val maxGrid = (min(maxHeight * MAX_HEIGHT_FRACTION, usableHeight) - TitleHeight - CardPadding * 2).coerceAtLeast(slotHeight)

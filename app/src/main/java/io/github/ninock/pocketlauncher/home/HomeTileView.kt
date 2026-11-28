@@ -24,6 +24,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -69,9 +70,27 @@ import io.github.ninock.pocketlauncher.home.widget.WidgetPlaceholder
 import io.github.ninock.pocketlauncher.home.widget.WidgetTileView
 import io.github.ninock.pocketlauncher.icons.rememberAppIcon
 import io.github.ninock.pocketlauncher.icons.rememberShortcutIcon
+import io.github.ninock.pocketlauncher.icons.rememberWorkBadge
+import androidx.compose.ui.graphics.FilterQuality
+import androidx.compose.ui.unit.IntSize
+import kotlin.math.roundToInt
 
 /** Test tag of a home tile: this prefix plus the item id. */
 const val HOME_TILE_TAG_PREFIX = "home:"
+
+/**
+ * How large app names are drawn on home and in the drawer, relative to the theme's label style (Settings › Home ›
+ * App name size, spec §5.6). Provided by the home window and the settings preview.
+ */
+val LocalLabelScale = staticCompositionLocalOf { 1f }
+
+/** The style of an app name under an icon: the theme's medium label, at [LocalLabelScale]. */
+@Composable
+fun appLabelStyle(): TextStyle {
+    val base = MaterialTheme.typography.labelMedium
+    val scale = LocalLabelScale.current
+    return if (scale == 1f) base else base.copy(fontSize = base.fontSize * scale, lineHeight = base.lineHeight * scale)
+}
 
 /** How labels draw over the wallpaper: dark text where the wallpaper supports it, otherwise light text with a shadow. */
 @Immutable
@@ -170,10 +189,10 @@ fun HomeTileView(
             }
         ItemIcon(tile, iconModifier)
         if (showLabel) {
-            Spacer(Modifier.height(4.dp))
+            Spacer(Modifier.height(LabelGap))
             FadingLabel(
                 text = tile.label.ifEmpty { if (tile.kind == ItemKind.FOLDER) stringResource(R.string.folder_unnamed) else "" },
-                style = MaterialTheme.typography.labelMedium.copy(color = labelStyle.color, shadow = labelStyle.shadow),
+                style = appLabelStyle().copy(color = labelStyle.color, shadow = labelStyle.shadow),
                 greyed = tile.greyed,
                 modifier = Modifier.padding(horizontal = 2.dp),
             )
@@ -199,30 +218,52 @@ private fun tileDescription(tile: HomeTile): String {
 @Composable
 fun ItemIcon(tile: HomeTile, modifier: Modifier) {
     when (tile.kind) {
-        ItemKind.APP -> TileIcon(tile.app?.let { rememberAppIcon(it) }, tile.greyed, modifier)
-        ItemKind.SHORTCUT -> TileIcon(tile.shortcut?.let { rememberShortcutIcon(it.packageName, it.shortcutId, it.userSerial) }, tile.greyed, modifier)
+        ItemKind.APP -> TileIcon(tile.app?.let { rememberAppIcon(it) }, tile.greyed, modifier, tile.app?.userSerial?.takeIf { tile.work })
+        ItemKind.SHORTCUT -> TileIcon(
+            tile.shortcut?.let { rememberShortcutIcon(it.packageName, it.shortcutId, it.userSerial) },
+            tile.greyed,
+            modifier,
+            tile.shortcut?.userSerial?.takeIf { tile.work },
+        )
         ItemKind.FOLDER -> FolderIcon(tile.folderPreview, modifier)
         ItemKind.WIDGET -> WidgetPlaceholder(tile.label, unavailable = false, modifier = modifier)
     }
 }
 
-/** An app icon alone, for a drag that starts in the drawer. */
+/**
+ * An app icon alone (a drag that starts in the drawer, a search result, a list of apps). With [work], the work badge
+ * is drawn over it, as everywhere outside the drawer's Work tab.
+ */
 @Composable
-fun AppIcon(key: AppKey, greyed: Boolean, modifier: Modifier) = TileIcon(rememberAppIcon(key), greyed, modifier)
+fun AppIcon(key: AppKey, greyed: Boolean, modifier: Modifier, work: Boolean = false) =
+    TileIcon(rememberAppIcon(key), greyed, modifier, key.userSerial.takeIf { work })
 
+/**
+ * An icon, greyed for an app that can't be opened; with [badgeSerial] (a work profile's serial) the platform's work
+ * badge is drawn over it, never baked in, so the same cached icon serves the Work tab without one.
+ */
 @Composable
-private fun TileIcon(icon: ImageBitmap?, greyed: Boolean, modifier: Modifier) {
+private fun TileIcon(icon: ImageBitmap?, greyed: Boolean, modifier: Modifier, badgeSerial: Long? = null) {
     if (icon != null) {
+        val badge = badgeSerial?.let { rememberWorkBadge(it) }
         Image(
             bitmap = icon,
             contentDescription = null,
-            modifier = modifier.graphicsLayer { alpha = if (greyed) GREY_ALPHA else 1f },
+            modifier = modifier
+                .graphicsLayer { alpha = if (greyed) GREY_ALPHA else 1f }
+                .then(if (badge != null) Modifier.workBadge(badge) else Modifier),
             colorFilter = if (greyed) GreyFilter else null,
         )
     } else {
         // Until the icon is rendered, or for an app that is gone: a quiet placeholder.
         Box(modifier.clip(CircleShape).background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f)))
     }
+}
+
+/** Draws [badge] (an icon-sized picture with the badge in its corner) over the icon. */
+fun Modifier.workBadge(badge: ImageBitmap): Modifier = drawWithContent {
+    drawContent()
+    drawImage(badge, dstSize = IntSize(size.width.roundToInt(), size.height.roundToInt()), filterQuality = FilterQuality.Medium)
 }
 
 /** A 2×2 preview of the folder's first apps on a rounded plate. */
@@ -254,7 +295,7 @@ private fun FolderIcon(preview: List<AppKey>, modifier: Modifier) {
 
 /** One line of text; when it doesn't fit, the end fades out instead of being cut off with an ellipsis. */
 @Composable
-private fun FadingLabel(text: String, style: TextStyle, greyed: Boolean, modifier: Modifier = Modifier) {
+internal fun FadingLabel(text: String, style: TextStyle, greyed: Boolean, modifier: Modifier = Modifier) {
     var overflows by remember(text) { mutableStateOf(false) }
     val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
     Text(

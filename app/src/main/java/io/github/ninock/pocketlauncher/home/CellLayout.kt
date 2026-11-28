@@ -21,15 +21,21 @@ import io.github.ninock.pocketlauncher.core.layout.Span
 /** Room a tile keeps around its icon inside a cell. */
 private val CellPadding = 8.dp
 
-/** Height of a one-line label plus the gap above it. */
-val LabelHeight = 20.dp
+/** The gap between an icon and its label. */
+val LabelGap = 4.dp
+
+/** The height of a one-line label at the theme's label size (scale 1). */
+private val LabelLine = 16.dp
+
+/** Height of a one-line label drawn [scale] times the theme's size, plus the gap above it. */
+fun labelHeight(scale: Float): Dp = LabelGap + LabelLine * scale
 
 /**
  * The icon size that fits a cell of [cellWidth] × [cellHeight]: the configured [wantedSize], shrunk when the cell is
- * too small for it (and its label, when shown).
+ * too small for it (and its label, when shown, at [labelScale]).
  */
-fun fittedIconSize(wantedSize: Dp, cellWidth: Dp, cellHeight: Dp, showLabel: Boolean): Dp {
-    val label = if (showLabel) LabelHeight else 0.dp
+fun fittedIconSize(wantedSize: Dp, cellWidth: Dp, cellHeight: Dp, showLabel: Boolean, labelScale: Float = 1f): Dp {
+    val label = if (showLabel) labelHeight(labelScale) else 0.dp
     return min(wantedSize, min(cellWidth - CellPadding, cellHeight - label - CellPadding)).coerceAtLeast(16.dp)
 }
 

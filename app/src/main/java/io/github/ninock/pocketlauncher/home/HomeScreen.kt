@@ -152,7 +152,11 @@ fun HomeScreen(
     val doubleTap by viewModel.doubleTap.collectAsStateWithLifecycle()
     val serviceHint by viewModel.serviceHint.collectAsStateWithLifecycle()
 
-    CompositionLocalProvider(LocalActionRunner provides actions, LocalHomeController provides controller) {
+    CompositionLocalProvider(
+        LocalActionRunner provides actions,
+        LocalHomeController provides controller,
+        LocalLabelScale provides (look ?: HomeLook()).labelScale,
+    ) {
         Box(
             Modifier
                 .fillMaxSize()

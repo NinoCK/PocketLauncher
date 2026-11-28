@@ -45,6 +45,8 @@ data class HomeTile(
     val rank: Int = 0,
     val widget: WidgetRef? = null,
     val z: Int = 0,
+    /** An app or shortcut of the work profile: its icon carries the work badge. */
+    val work: Boolean = false,
 ) {
     /** The app icons this tile draws, so they can be warmed before home shows. */
     val iconKeys: List<AppKey> get() = listOfNotNull(app) + folderPreview
@@ -91,6 +93,7 @@ fun buildHomeModel(fitted: FittedLayout, catalog: CatalogState, labels: Map<Stri
     val apps = catalog.apps.associateBy { it.key }
     val packages = catalog.apps.groupBy { it.key.packageName to it.key.userSerial }
     val pausedSerial = catalog.work?.takeIf { it.paused }?.userSerial
+    val workSerial = catalog.work?.userSerial
 
     fun tile(item: LayoutItem): HomeTile {
         val target = item.target
@@ -109,6 +112,7 @@ fun buildHomeModel(fitted: FittedLayout, catalog: CatalogState, labels: Map<Stri
                         (entry.profile == ProfileKind.WORK && entry.key.userSerial == pausedSerial),
                     container = item.container,
                     rank = item.rank,
+                    work = entry?.profile == ProfileKind.WORK || (workSerial != null && key?.userSerial == workSerial),
                 )
             }
             ItemKind.SHORTCUT -> {
@@ -126,6 +130,7 @@ fun buildHomeModel(fitted: FittedLayout, catalog: CatalogState, labels: Map<Stri
                     greyed = ref == null || ownerApps.isEmpty() || ownerApps.all { it.suspended || it.archived } || serial == pausedSerial,
                     container = item.container,
                     rank = item.rank,
+                    work = workSerial != null && serial == workSerial,
                 )
             }
             ItemKind.FOLDER -> {

@@ -58,6 +58,8 @@ fun WorkTab(
         headers = headers,
         greyAll = paused,
         footer = if (paused) null else ({ PauseButton(onPause = { toggle(true) }) }),
+        // Every app here is a work app: no badge needed.
+        workBadges = false,
     )
 }
 

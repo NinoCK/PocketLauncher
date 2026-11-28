@@ -49,7 +49,6 @@ import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.onLongClick
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.roundToIntRect
@@ -60,10 +59,16 @@ import io.github.ninock.pocketlauncher.core.apps.AppEntry
 import io.github.ninock.pocketlauncher.core.apps.AppKey
 import io.github.ninock.pocketlauncher.core.drawer.Section
 import io.github.ninock.pocketlauncher.home.AppIcon
+import io.github.ninock.pocketlauncher.home.FadingLabel
+import io.github.ninock.pocketlauncher.home.LabelGap
+import io.github.ninock.pocketlauncher.home.appLabelStyle
 import io.github.ninock.pocketlauncher.home.HomeViewModel
 import io.github.ninock.pocketlauncher.home.LocalHomeController
 import io.github.ninock.pocketlauncher.home.drag.itemGestures
 import io.github.ninock.pocketlauncher.icons.rememberAppIcon
+import io.github.ninock.pocketlauncher.icons.rememberWorkBadge
+import io.github.ninock.pocketlauncher.core.apps.ProfileKind
+import io.github.ninock.pocketlauncher.home.workBadge
 
 const val DRAWER_GRID_TAG = "drawer_grid"
 const val APP_TILE_TAG_PREFIX = "app:"
@@ -97,6 +102,7 @@ fun AppGrid(
     headers: GridHeaders = GridHeaders(),
     greyAll: Boolean = false,
     footer: (@Composable () -> Unit)? = null,
+    workBadges: Boolean = true,
 ) {
     val launch = rememberTileLauncher(onLaunchFailed)
     val context = LocalContext.current
@@ -117,6 +123,7 @@ fun AppGrid(
                             greyed = greyAll,
                             tagPrefix = RECENT_TILE_TAG_PREFIX,
                             onLaunch = launch,
+                            badge = workBadges,
                             modifier = Modifier.weight(1f),
                         )
                     }
@@ -144,7 +151,7 @@ fun AppGrid(
             item(key = "card", span = { GridItemSpan(maxLineSpan) }) { card() }
         }
         items(apps, key = { it.key.flatten() }) { entry ->
-            AppTile(entry = entry, greyed = greyAll, tagPrefix = APP_TILE_TAG_PREFIX, onLaunch = launch)
+            AppTile(entry = entry, greyed = greyAll, tagPrefix = APP_TILE_TAG_PREFIX, onLaunch = launch, badge = workBadges)
         }
         footer?.let { f ->
             item(key = "footer", span = { GridItemSpan(maxLineSpan) }) { f() }
@@ -199,9 +206,12 @@ private fun AppTile(
     greyed: Boolean,
     tagPrefix: String,
     onLaunch: (AppKey, LayoutCoordinates) -> Unit,
+    badge: Boolean,
     modifier: Modifier = Modifier,
 ) {
     val icon = rememberAppIcon(entry.key)
+    // A work app outside the Work tab (in the All tab's recents) carries the work badge.
+    val workBadge = if (badge && entry.profile == ProfileKind.WORK) rememberWorkBadge(entry.key.userSerial) else null
     val grey = greyed || entry.suspended || entry.archived
     val coordinates = remember { arrayOfNulls<LayoutCoordinates>(1) }
     val iconCoordinates = remember { arrayOfNulls<LayoutCoordinates>(1) }
@@ -210,7 +220,7 @@ private fun AppTile(
     val openLabel = stringResource(R.string.a11y_open)
     val menuLabel = stringResource(R.string.a11y_show_menu)
     val interactions = if (controller != null) {
-        val picture: @Composable () -> Unit = { AppIcon(entry.key, grey, Modifier.fillMaxSize()) }
+        val picture: @Composable () -> Unit = { AppIcon(entry.key, grey, Modifier.fillMaxSize(), work = entry.profile == ProfileKind.WORK) }
         val interaction = remember { MutableInteractionSource() }
         Modifier
             .indication(interaction, ripple())
@@ -249,20 +259,18 @@ private fun AppTile(
             Image(
                 bitmap = icon,
                 contentDescription = null,
-                modifier = iconModifier,
+                modifier = if (workBadge != null) iconModifier.workBadge(workBadge) else iconModifier,
                 colorFilter = if (grey) GreyFilter else null,
             )
         } else {
             Box(iconModifier.clip(CircleShape).background(MaterialTheme.colorScheme.surfaceVariant))
         }
-        Text(
-            entry.label,
-            style = MaterialTheme.typography.labelMedium,
-            color = MaterialTheme.colorScheme.onSurface.let { if (grey) it.copy(alpha = 0.6f) else it },
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            textAlign = TextAlign.Center,
-            modifier = Modifier.padding(top = 4.dp),
+        // One line that fades where it overflows, at home's label size (spec §5.6).
+        FadingLabel(
+            text = entry.label,
+            style = appLabelStyle().copy(color = MaterialTheme.colorScheme.onSurface),
+            greyed = grey,
+            modifier = Modifier.padding(top = LabelGap),
         )
     }
 }

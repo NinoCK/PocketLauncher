@@ -242,7 +242,7 @@ fun HomeWorkspace(
             ) { index ->
                 val page = pages.getOrNull(index)
                 BoxWithConstraints(Modifier.fillMaxSize().padding(start = PageSidePadding, end = PageSidePadding, top = PageTopPadding)) {
-                    val iconSize = fittedIconSize(iconDp, maxWidth / grid.columns, maxHeight / grid.rows, look.showLabels)
+                    val iconSize = fittedIconSize(iconDp, maxWidth / grid.columns, maxHeight / grid.rows, look.showLabels, look.labelScale)
                     val outline = Modifier.graphicsLayer { alpha = editProgress.value }.border(1.5.dp, labelStyle.color.copy(alpha = 0.45f), MaterialTheme.shapes.extraLarge)
                     when {
                         page != null -> {

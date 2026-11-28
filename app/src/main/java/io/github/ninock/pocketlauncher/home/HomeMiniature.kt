@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.key
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.TransformOrigin
@@ -38,7 +39,9 @@ fun HomeMiniature(
     val height = area.heightDp.dp + ReservedBelowGrid
     Box(modifier) {
         Box(Modifier.scaledToFit(width, height)) {
-            HomeFrame(model, look, pageIndex, labelStyle)
+            CompositionLocalProvider(LocalLabelScale provides look.labelScale) {
+                HomeFrame(model, look, pageIndex, labelStyle)
+            }
         }
         // On top of the tiles, so presses never reach them.
         Box(
@@ -63,7 +66,7 @@ private fun HomeFrame(model: HomeModel, look: HomeLook, pageIndex: Int, labelSty
                 .padding(start = PageSidePadding, end = PageSidePadding, top = PageTopPadding),
         ) {
             val grid = model.geometry.grid
-            val iconSize = fittedIconSize(iconDp, maxWidth / grid.columns, maxHeight / grid.rows, look.showLabels)
+            val iconSize = fittedIconSize(iconDp, maxWidth / grid.columns, maxHeight / grid.rows, look.showLabels, look.labelScale)
             if (page != null) {
                 CellPage(page.tiles, grid, Modifier.fillMaxSize()) { tile ->
                     HomeTileView(tile, iconSize, look.showLabels, labelStyle, noClick)

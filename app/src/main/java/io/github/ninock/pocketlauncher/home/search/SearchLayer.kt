@@ -214,7 +214,7 @@ private fun AppRow(app: AppEntry, ranges: List<IntRange>, top: Boolean, onClick:
             .testTag(SEARCH_APP_TAG_PREFIX + app.key.flatten())
             .clip(MaterialTheme.shapes.large)
             .onPlaced(onPlaced),
-        leadingContent = { AppIcon(app.key, grey, Modifier.size(40.dp)) },
+        leadingContent = { AppIcon(app.key, grey, Modifier.size(40.dp), work = app.profile == ProfileKind.WORK) },
         supportingContent = if (app.profile == ProfileKind.WORK) {
             { Text(stringResource(R.string.drawer_tab_work)) }
         } else {
