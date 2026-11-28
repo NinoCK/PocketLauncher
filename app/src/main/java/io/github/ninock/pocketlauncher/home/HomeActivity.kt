@@ -101,9 +101,11 @@ class HomeActivity : ComponentActivity(), WidgetScreens {
         val splash = installSplashScreen()
         super.onCreate(savedInstanceState)
         val graph = (application as PocketLauncherApp).graph
-        // The theme settings are waited for too, so a forced light or dark theme never flips after the reveal.
+        // The theme settings are waited for too, so a forced light or dark theme never flips after the reveal, and the
+        // first-run flag, so the first-run flow is there from the first frame (or not at all).
         splash.setKeepOnScreenCondition {
-            (!viewModel.ready.value || graph.theme.value == null) && SystemClock.uptimeMillis() - createdAt < WARM_CAP_MS
+            val waiting = !viewModel.ready.value || graph.theme.value == null || viewModel.onboardingDone.value == null
+            waiting && SystemClock.uptimeMillis() - createdAt < WARM_CAP_MS
         }
         enableEdgeToEdge()
         window.isNavigationBarContrastEnforced = false

@@ -199,13 +199,32 @@ class HomeViewModel(private val graph: AppGraph, savedState: SavedStateHandle) :
     /** True once home has a page to show and the default page's and dock's icons are warm (spec §6.5). */
     val ready: StateFlow<Boolean> = _ready.asStateFlow()
 
-    // Assumed granted until the first check, so the hint never flashes.
-    private val usageAccess = MutableStateFlow(true)
+    private val _usageAccess = MutableStateFlow<Boolean?>(null)
 
-    /** True while usage access is missing and the user has not dismissed or followed the hint. */
-    val showUsageHint: StateFlow<Boolean> = combine(usageAccess, graph.settings.flow(Prefs.UsageHintShown)) { access, shown ->
-        !access && !shown
+    /** Whether usage access is given (the recents row's apps opened from anywhere); null until checked. */
+    val usageAccess: StateFlow<Boolean?> = _usageAccess.asStateFlow()
+
+    /** True while usage access is missing and the user has not dismissed or followed the hint (never before a check). */
+    val showUsageHint: StateFlow<Boolean> = combine(_usageAccess, graph.settings.flow(Prefs.UsageHintShown)) { access, shown ->
+        access == false && !shown
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), false)
+
+    /**
+     * Whether the first-run flow was finished or skipped (spec §5.1); null until the setting has loaded, and the
+     * splash waits for it, so the flow is either there from the first frame or not at all.
+     */
+    val onboardingDone: StateFlow<Boolean?> = graph.settings.flow(Prefs.OnboardingDone)
+        .stateIn(viewModelScope, SharingStarted.Eagerly, null)
+
+    /** The first-run flow was finished or skipped: it never shows again. */
+    fun finishOnboarding() {
+        viewModelScope.launch { if (!graph.settings.set(Prefs.OnboardingDone, true)) say(R.string.home_save_failed) }
+    }
+
+    /** The flow's home-app step asked for the role: the in-home prompt (the "Just once" safety) won't ask again. */
+    fun markHomeRoleAsked() {
+        viewModelScope.launch { if (!graph.settings.set(Prefs.HomeRoleAsked, true)) say(R.string.home_save_failed) }
+    }
 
     init {
         // Decided before the first drawer open, so the grid does not jump when the hint appears.
@@ -272,7 +291,10 @@ class HomeViewModel(private val graph: AppGraph, savedState: SavedStateHandle) :
     }
 
     private fun refreshUsageAccess() {
-        viewModelScope.launch(Dispatchers.IO) { usageAccess.value = graph.systemUsage.hasAccess() }
+        viewModelScope.launch(Dispatchers.IO) {
+            // A SecurityException (access revoked mid-check) counts as not allowed.
+            _usageAccess.value = runCatching { graph.systemUsage.hasAccess() }.getOrDefault(false)
+        }
     }
 
     fun dismissUsageHint() {
@@ -308,11 +330,13 @@ class HomeViewModel(private val graph: AppGraph, savedState: SavedStateHandle) :
     val webSearchAvailable: StateFlow<Boolean> = _webSearch.asStateFlow()
 
     /**
-     * Checks again what can change while home is away: PocketSearch installed or removed, a web-search app, and
-     * PocketNews installed, updated or removed (presence only).
+     * Checks again what can change while home is away: PocketSearch installed or removed, a web-search app, usage
+     * access, and PocketNews installed, updated or removed (presence only).
      */
     fun refreshOnResume() {
         panel.refreshOnResume()
+        // Usage access may have been given in the system screen the first-run flow or the drawer's hint opened.
+        refreshUsageAccess()
         viewModelScope.launch(Dispatchers.IO) {
             _pocketSearch.value = PocketSearch.resolve(graph.app)
             _webSearch.value = try {

@@ -63,6 +63,7 @@ import io.github.ninock.pocketlauncher.home.menu.MenuLayer
 import io.github.ninock.pocketlauncher.home.search.SearchLayer
 import io.github.ninock.pocketlauncher.home.widget.WidgetPickerLayer
 import io.github.ninock.pocketlauncher.home.widget.WidgetResizeLayer
+import io.github.ninock.pocketlauncher.onboarding.OnboardingLayer
 import io.github.ninock.pocketlauncher.panel.PANEL_HOME_SHIFT
 import io.github.ninock.pocketlauncher.panel.PanelController
 import io.github.ninock.pocketlauncher.panel.PanelLayer
@@ -104,9 +105,12 @@ fun HomeScreen(
     val context = LocalContext.current
     val view = LocalView.current
     val scope = rememberCoroutineScope()
-    // Starts as true so the card never flashes before DataStore has answered.
-    val asked by settings.flow(Prefs.HomeRoleAsked).collectAsState(initial = true)
+    // Starts as true so the card never flashes before DataStore has answered. The flow is made once, not on every
+    // recomposition (a new flow would restart the collection).
+    val askedFlow = remember(settings) { settings.flow(Prefs.HomeRoleAsked) }
+    val asked by askedFlow.collectAsState(initial = true)
     val markAsked: () -> Unit = { scope.launch { if (!settings.set(Prefs.HomeRoleAsked, true)) viewModel.say(R.string.home_save_failed) } }
+    val onboardingDone by viewModel.onboardingDone.collectAsStateWithLifecycle()
     val request = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) {
         onRoleHeldChanged(it.resultCode == Activity.RESULT_OK || HomeRole.isHeld(context))
     }
@@ -165,11 +169,16 @@ fun HomeScreen(
                     widthPx = it.width.coerceAtLeast(1)
                 }
                 .semantics {
-                    // The drawer and the panel without the swipes: a screen reader's ways in.
-                    customActions = listOf(
-                        CustomAccessibilityAction(appsLabel) { actions.run(Action.OpenDrawer) },
-                        CustomAccessibilityAction(panelLabel) { actions.run(Action.OpenPanel) },
-                    )
+                    // The drawer and the panel without the swipes: a screen reader's ways in (not under the first-run
+                    // flow, which covers home).
+                    customActions = if (Layer.ONBOARDING in state.layers.layers) {
+                        emptyList()
+                    } else {
+                        listOf(
+                            CustomAccessibilityAction(appsLabel) { actions.run(Action.OpenDrawer) },
+                            CustomAccessibilityAction(panelLabel) { actions.run(Action.OpenPanel) },
+                        )
+                    }
                 }
                 // The left edge's swipe opens the panel: keep the system's back gesture off a stretch of it (Android
                 // allows 200 dp per edge), while nothing is open over home.
@@ -278,7 +287,9 @@ fun HomeScreen(
                         .navigationBarsPadding()
                         .padding(16.dp),
                 )
-            } else if (!roleHeld && !asked && state.layers.top == null) {
+            } else if (!roleHeld && !asked && onboardingDone == true && state.layers.top == null) {
+                // The "Just once" safety: home picked once from the system's chooser, after a first-run flow that never
+                // asked for the role (skipped before its home-app step), offers it once more.
                 RolePromptCard(
                     onMakeDefault = {
                         markAsked()
@@ -291,6 +302,16 @@ fun HomeScreen(
                         .padding(16.dp),
                 )
             }
+            // The first-run flow, over everything but the messages (spec §5.1).
+            OnboardingLayer(
+                state = state,
+                viewModel = viewModel,
+                roleHeld = roleHeld,
+                onRequestRole = {
+                    markAsked()
+                    request.launch(HomeRole.requestIntent(context))
+                },
+            )
             // Above the keyboard too, so search's messages are seen.
             SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).navigationBarsPadding().imePadding().padding(bottom = 88.dp))
         }

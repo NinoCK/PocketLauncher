@@ -8,6 +8,32 @@
     <string name="role_prompt_body">Pressing Home will open PocketLauncher every time.</string>
     <string name="role_prompt_make_default">Make default</string>
     <string name="role_prompt_dismiss">Not now</string>
+
+    <!-- The first-run flow (spec 5.1), on home and in the setup screen. -->
+    <string name="onboarding_skip">Skip</string>
+    <string name="onboarding_start">Get started</string>
+    <string name="onboarding_next">Next</string>
+    <string name="onboarding_not_now">Not now</string>
+    <string name="onboarding_finish">Start</string>
+    <string name="onboarding_welcome_title">Welcome to PocketLauncher</string>
+    <string name="onboarding_welcome_text">A fast, private home screen and app drawer. No ads, no accounts, no internet access.</string>
+    <string name="onboarding_home_title">Make it your home app</string>
+    <string name="onboarding_home_text">Then pressing Home opens PocketLauncher every time, and it can pin shortcuts and pause the work profile.</string>
+    <string name="onboarding_home_action">Set as home app</string>
+    <string name="onboarding_home_held_title">PocketLauncher is your home app</string>
+    <string name="onboarding_home_held_text">Pressing Home brings you here.</string>
+    <string name="onboarding_home_done">Done</string>
+    <string name="onboarding_usage_title">Recent apps from anywhere</string>
+    <string name="onboarding_usage_held_title">Recent apps from anywhere are on</string>
+    <string name="onboarding_usage_text">Optional: with usage access, the drawer’s recent apps include the ones you open from notifications and other apps, not only from home. It stays on your phone.</string>
+    <string name="onboarding_usage_action">Allow usage access</string>
+    <string name="onboarding_usage_done">Allowed</string>
+    <string name="onboarding_done_title">You’re all set</string>
+    <string name="onboarding_done_text">A few things worth knowing:</string>
+    <string name="onboarding_tip_drawer">Swipe up for all your apps, with search at the top.</string>
+    <string name="onboarding_tip_panel">Swipe right on the first page for the panel: media, calendar and news.</string>
+    <string name="onboarding_tip_edit">Long press empty space to add widgets, change the wallpaper or move pages.</string>
+    <string name="onboarding_tip_settings">Long press the search bar for settings.</string>
     <string name="work_toggle_needs_home">Set PocketLauncher as your home app to pause or resume work apps</string>
     <string name="work_profile_gone">Work profile not available</string>
     <string name="work_paused_title">Work apps are paused</string>

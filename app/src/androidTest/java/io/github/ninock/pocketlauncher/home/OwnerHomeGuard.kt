@@ -6,6 +6,7 @@ import io.github.ninock.pocketlauncher.PocketLauncherApp
 import io.github.ninock.pocketlauncher.core.layout.Layout
 import io.github.ninock.pocketlauncher.core.panel.PanelCard
 import io.github.ninock.pocketlauncher.data.PanelEditResult
+import io.github.ninock.pocketlauncher.prefs.Prefs
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import org.junit.rules.TestRule
@@ -24,15 +25,22 @@ import org.junit.runners.model.Statement
  * - if putting the owner's home back fails at the end (refused, or timed out), the test fails loudly, even when its
  *   own body passed, and the backup and the widget-sweep hold stay for the next run.
  *
+ * The first-run flow (spec §5.1) would cover home in every test that launches it, so once the owner's home is backed
+ * up the guard marks the flow as finished ([onboarded], the default) before the test starts; the onboarding test asks
+ * for it unfinished instead. Either way the owner's own flag comes back with the rest of the settings.
+ *
  * The logic is [OwnerHomeBackup]'s (JVM-tested). Put this rule outside the activity rule (`RuleChain` or a lower
- * `order`), so it wraps the whole test.
+ * `order`), so it wraps the whole test, the activity's launch included.
  */
-class OwnerHomeGuard : TestRule {
+class OwnerHomeGuard(private val onboarded: Boolean = true) : TestRule {
     private val app = ApplicationProvider.getApplicationContext<PocketLauncherApp>()
     private val backup = OwnerHomeBackup(app.filesDir, GraphOwnerHome(app.graph))
 
     override fun apply(base: Statement, description: Description): Statement = object : Statement() {
-        override fun evaluate() = backup.guard(description.displayName, Timed) { base.evaluate() }
+        override fun evaluate() = backup.guard(description.displayName, Timed) {
+            check(Timed.run { app.graph.settings.set(Prefs.OnboardingDone, onboarded) }) { "the first-run flag couldn't be set" }
+            base.evaluate()
+        }
     }
 
     private object Timed : Blocking {

@@ -20,6 +20,7 @@ import androidx.compose.ui.geometry.Rect
 import io.github.ninock.pocketlauncher.core.home.HomeEvent
 import io.github.ninock.pocketlauncher.core.home.Layer
 import io.github.ninock.pocketlauncher.core.home.LayerStack
+import io.github.ninock.pocketlauncher.core.onboarding.OnboardingStep
 import io.github.ninock.pocketlauncher.home.menu.MenuRequest
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
@@ -175,8 +176,12 @@ class HomeState(
     /** How far the widget picker sheet is up: 0 = closed, 1 = open. Read it while drawing. */
     val pickerProgress: Float get() = picker.progress
 
-    /** Opens the widget picker, sliding up, to add to [target]. */
+    /**
+     * Opens the widget picker, sliding up, to add to [target]. A menu, a folder or a widget's resize frame closes
+     * first: the resize frame draws above the picker, and an accessibility action can open the picker while it shows.
+     */
     fun openWidgetPicker(target: PickerTarget = PickerTarget.Home) {
+        closeForSearch()
         pickerTarget = target
         picker.animateTo(1f, 0f)
     }
@@ -240,6 +245,48 @@ class HomeState(
     /** Ends a panel swipe: open if past halfway or flung right, closed if flung left. Velocity in widths per second. */
     fun settlePanel(velocityFractionPerSec: Float, gesture: Int = generation) {
         if (gesture == generation) panel.settle(velocityFractionPerSec)
+    }
+
+    private val onboarding = SheetProgress(Layer.ONBOARDING)
+
+    /** How far the first-run flow is in: 0 = gone, 1 = shown. Read it while drawing. */
+    val onboardingProgress: Float get() = onboarding.progress
+
+    /** The first-run flow's step showing now. */
+    var onboardingStep: OnboardingStep by mutableStateOf(OnboardingStep.WELCOME)
+        private set
+
+    /**
+     * True once the flow was finished or skipped in this window, so it never shows again while its stored flag is
+     * still being written.
+     */
+    var onboardingDismissed: Boolean by mutableStateOf(false)
+        private set
+
+    /**
+     * Shows the first-run flow (spec §5.1) at once, over everything, from its first step: it is there before the
+     * splash screen goes, so home never flashes first.
+     */
+    fun showOnboarding() {
+        if (onboardingDismissed || Layer.ONBOARDING in layers.layers) return
+        onboardingStep = OnboardingStep.WELCOME
+        onboarding.snapOpen()
+    }
+
+    /** The next step of the flow; nothing after the last (finishing is [dismissOnboarding]). */
+    fun onboardingNext() {
+        onboardingStep.next?.let { onboardingStep = it }
+    }
+
+    /** Back in the flow: the step before, or nothing on the first (Skip leaves it). */
+    private fun onboardingBack() {
+        onboardingStep.previous?.let { onboardingStep = it }
+    }
+
+    /** The flow was finished or skipped: it fades away, and doesn't come back in this window. */
+    fun dismissOnboarding() {
+        onboardingDismissed = true
+        onboarding.animateTo(0f, 0f)
     }
 
     private val search = SheetProgress(Layer.SEARCH)
@@ -320,14 +367,19 @@ class HomeState(
         generation++
         interrupt?.invoke()
         when (event) {
-            // Close the top layer; with none open, go to the default page (spec §5.5).
-            HomeEvent.PRESSED_ON_HOME -> if (layers.top == null) goToPage(defaultPage, animate = true) else closeTop()
-            // Coming back from an app: show home quietly, on the default page.
+            // Close the top layer; with none open, go to the default page (spec §5.5). The first-run flow stays.
+            HomeEvent.PRESSED_ON_HOME -> when (layers.top) {
+                null -> goToPage(defaultPage, animate = true)
+                Layer.ONBOARDING -> Unit
+                else -> closeTop()
+            }
+            // Coming back from an app (or a system screen the flow opened): home quietly, on the default page; the
+            // first-run flow, if it shows, stays where it was.
             HomeEvent.RETURNED_TO_HOME -> {
                 menu = null
                 folder = null
                 resize = null
-                layers = LayerStack()
+                layers = if (Layer.ONBOARDING in layers.layers) LayerStack(listOf(Layer.ONBOARDING)) else LayerStack()
                 snapClosed()
                 panel.snapClosed()
                 picker.snapClosed()
@@ -346,6 +398,8 @@ class HomeState(
             Layer.WIDGET_PICKER -> closeWidgetPicker()
             Layer.WIDGET_RESIZE -> stopResize()
             Layer.SEARCH -> closeSearch()
+            // Back goes a step back in the flow; it never leaves it (Skip does).
+            Layer.ONBOARDING -> onboardingBack()
             null -> Unit
             else -> layers = layers.back()
         }
@@ -438,6 +492,13 @@ class HomeState(
             known = 0f
             target = 0f
             run { anim.snapTo(0f) }
+        }
+
+        fun snapOpen() {
+            open()
+            known = 1f
+            target = 1f
+            run { anim.snapTo(1f) }
         }
 
         private fun open() {

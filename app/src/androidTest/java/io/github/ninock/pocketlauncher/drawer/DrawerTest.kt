@@ -13,16 +13,25 @@ import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeUp
 import io.github.ninock.pocketlauncher.home.HomeActivity
+import io.github.ninock.pocketlauncher.home.OwnerHomeGuard
 import org.junit.Rule
 import org.junit.Test
+import org.junit.rules.RuleChain
 
 private fun hasTestTagStartingWith(prefix: String) =
     SemanticsMatcher("test tag starts with $prefix") {
         it.config.getOrNull(SemanticsProperties.TestTag)?.startsWith(prefix) == true
     }
 
+/**
+ * The drawer on the real home window. [OwnerHomeGuard] wraps it: it marks the first-run flow finished (it would cover
+ * home) and puts the owner's settings back afterwards.
+ */
 class DrawerTest {
-    @get:Rule val rule = createAndroidComposeRule<HomeActivity>()
+    private val guard = OwnerHomeGuard()
+    private val rule = createAndroidComposeRule<HomeActivity>()
+
+    @get:Rule val rules: RuleChain = RuleChain.outerRule(guard).around(rule)
 
     @Test fun swipeUpOpensDrawer_listsSettings_backCloses() {
         rule.onRoot().performTouchInput { swipeUp(startY = bottom * 0.8f, endY = top + 10f) }

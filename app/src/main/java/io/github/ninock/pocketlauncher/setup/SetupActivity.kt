@@ -1,20 +1,23 @@
 package io.github.ninock.pocketlauncher.setup
 
 import android.app.Activity
+import android.content.ActivityNotFoundException
 import android.os.Bundle
+import android.widget.Toast
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material3.Button
@@ -26,8 +29,12 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -35,42 +42,109 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.lifecycleScope
+import io.github.ninock.pocketlauncher.AppGraph
+import io.github.ninock.pocketlauncher.PocketLauncherApp
 import io.github.ninock.pocketlauncher.R
+import io.github.ninock.pocketlauncher.core.onboarding.OnboardingStep
 import io.github.ninock.pocketlauncher.home.HomeRole
+import io.github.ninock.pocketlauncher.onboarding.OnboardingFlow
+import io.github.ninock.pocketlauncher.onboarding.onboardingSurface
+import io.github.ninock.pocketlauncher.prefs.Prefs
 import io.github.ninock.pocketlauncher.settings.SettingsActivity
 import io.github.ninock.pocketlauncher.ui.theme.PocketLauncherTheme
 import io.github.ninock.pocketlauncher.ui.theme.applySystemBars
 import io.github.ninock.pocketlauncher.ui.theme.rememberUserTheme
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 
 const val SETUP_SETTINGS_TAG = "setup_settings"
 
 /**
- * The only entry in other launchers' app lists: explains the app and requests the home role. Once the role is held it
- * also leads to the settings screen.
+ * The only entry in other launchers' app lists. Until the first-run flow has been finished or skipped it shows that
+ * flow (spec §5.1, the same one home shows), ending on the home screen when PocketLauncher has become the default home
+ * app; after that, a short screen that requests the home role or goes home, and leads to the settings.
  */
 class SetupActivity : ComponentActivity() {
     private var held by mutableStateOf(false)
+    private var usageAccess by mutableStateOf<Boolean?>(null)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         held = HomeRole.isHeld(this)
+        val graph = (application as PocketLauncherApp).graph
         setContent {
             val theme = rememberUserTheme()
             LaunchedEffect(theme.dark) { applySystemBars(theme.dark) }
             PocketLauncherTheme(darkTheme = theme.dark, dynamicColor = theme.dynamicColor) {
-                SetupScreen(
-                    held = held,
-                    onFinish = { finish() },
-                    onSettings = { startActivity(SettingsActivity.intent(this)) },
-                )
+                val doneFlow = remember(graph) { graph.settings.flow(Prefs.OnboardingDone) }
+                val done by doneFlow.collectAsState(initial = null)
+                when (done) {
+                    null -> Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surface) {}
+                    false -> SetupFlow(graph, held, usageAccess, onRoleResult = { held = HomeRole.isHeld(this) }, onDone = ::afterFlow)
+                    true -> SetupScreen(
+                        held = held,
+                        onFinish = { finish() },
+                        onSettings = { startActivity(SettingsActivity.intent(this)) },
+                    )
+                }
             }
+        }
+    }
+
+    /** The flow ended: with the home role, straight to the home screen; without it, the setup screen offers it. */
+    private fun afterFlow() {
+        if (HomeRole.isHeld(this)) {
+            HomeRole.goHome(this)
+            finish()
         }
     }
 
     override fun onResume() {
         super.onResume()
         held = HomeRole.isHeld(this)
+        val usage = (application as PocketLauncherApp).graph.systemUsage
+        lifecycleScope.launch(Dispatchers.IO) {
+            val allowed = runCatching { usage.hasAccess() }.getOrDefault(false)
+            launch(Dispatchers.Main) { usageAccess = allowed }
+        }
+    }
+}
+
+/** The first-run flow in the setup screen's own window; Back goes a step back, and leaves from the first. */
+@Composable
+private fun SetupFlow(graph: AppGraph, held: Boolean, usageAccess: Boolean?, onRoleResult: () -> Unit, onDone: () -> Unit) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var step by rememberSaveable { mutableStateOf(OnboardingStep.WELCOME) }
+    val request = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { onRoleResult() }
+    val failed = stringResource(R.string.home_save_failed)
+    val noApp = stringResource(R.string.settings_no_app)
+    BackHandler(enabled = step.previous != null) { step.previous?.let { step = it } }
+    Surface(Modifier.fillMaxSize(), color = onboardingSurface()) {
+        OnboardingFlow(
+            step = step,
+            roleHeld = held,
+            usageAccess = usageAccess,
+            onNext = { step.next?.let { step = it } },
+            onFinish = {
+                scope.launch {
+                    if (graph.settings.set(Prefs.OnboardingDone, true)) onDone() else Toast.makeText(context, failed, Toast.LENGTH_SHORT).show()
+                }
+            },
+            onRequestRole = {
+                scope.launch { graph.settings.set(Prefs.HomeRoleAsked, true) }
+                request.launch(HomeRole.requestIntent(context))
+            },
+            onOpenUsageAccess = {
+                try {
+                    context.startActivity(graph.systemUsage.accessSettingsIntent())
+                } catch (_: ActivityNotFoundException) {
+                    Toast.makeText(context, noApp, Toast.LENGTH_SHORT).show()
+                }
+            },
+        )
     }
 }
 

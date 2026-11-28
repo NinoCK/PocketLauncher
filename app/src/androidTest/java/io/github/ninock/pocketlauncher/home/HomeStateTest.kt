@@ -4,6 +4,7 @@ import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import io.github.ninock.pocketlauncher.core.home.HomeEvent
 import io.github.ninock.pocketlauncher.core.home.Layer
+import io.github.ninock.pocketlauncher.core.onboarding.OnboardingStep
 import io.github.ninock.pocketlauncher.home.menu.MenuRequest
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
@@ -375,6 +376,47 @@ class HomeStateTest {
         rule.waitForIdle()
         assertEquals(0f, s.searchProgress)
         assertEquals("", s.searchField.text.toString())
+        assertNull(s.layers.top)
+    }
+
+    @Test fun openingThePicker_closesTheResizeFrame() {
+        lateinit var s: HomeState
+        rule.setContent { s = rememberHomeState() }
+        rule.runOnIdle { s.startResize(WidgetResize("w", "p1")) }
+        // The edit bar's Widgets button, reached by an accessibility action while the frame shows.
+        rule.runOnIdle { s.openWidgetPicker() }
+        rule.waitForIdle()
+        assertNull(s.resize)
+        assertEquals(listOf(Layer.WIDGET_PICKER), s.layers.layers)
+    }
+
+    @Test fun theFirstRunFlow_isALayer_backStepsBack_andHomeLeavesIt() {
+        lateinit var s: HomeState
+        rule.setContent { s = rememberHomeState() }
+        rule.runOnIdle { s.showOnboarding() }
+        rule.waitForIdle()
+        assertEquals(Layer.ONBOARDING, s.layers.top)
+        assertEquals(1f, s.onboardingProgress)
+        rule.runOnIdle { s.onboardingNext() }
+        assertEquals(OnboardingStep.HOME_APP, s.onboardingStep)
+        rule.runOnIdle { s.onBack() }
+        assertEquals(OnboardingStep.WELCOME, s.onboardingStep)
+        // Back on the first step, HOME pressed, and a return to home all leave the flow showing.
+        rule.runOnIdle {
+            s.onBack()
+            s.onHome(HomeEvent.PRESSED_ON_HOME)
+            s.onHome(HomeEvent.RETURNED_TO_HOME)
+        }
+        rule.waitForIdle()
+        assertEquals(listOf(Layer.ONBOARDING), s.layers.layers)
+        assertEquals(1f, s.onboardingProgress)
+        // Finished or skipped: it goes, and showing it again in this window does nothing.
+        rule.runOnIdle { s.dismissOnboarding() }
+        rule.waitForIdle()
+        assertNull(s.layers.top)
+        assertEquals(0f, s.onboardingProgress)
+        rule.runOnIdle { s.showOnboarding() }
+        rule.waitForIdle()
         assertNull(s.layers.top)
     }
 }
