@@ -26,4 +26,7 @@
         <item name="android:statusBarColor">@android:color/transparent</item>
         <item name="android:navigationBarColor">@android:color/transparent</item>
     </style>
+
+    <!-- SettingsActivity: the same opaque window as setup; Compose draws everything on top. -->
+    <style name="Theme.PocketLauncher.Settings" parent="Theme.PocketLauncher.Setup" />
 </resources>

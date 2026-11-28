@@ -21,4 +21,109 @@
     <string name="search_pill_settings">Home settings</string>
     <string name="wallpaper_chooser_title">Choose wallpaper</string>
     <string name="launch_failed">This app can\'t be opened</string>
+    <string name="setup_settings">Settings</string>
+    <string name="drawer_settings">Settings</string>
+
+    <!-- Settings screen -->
+    <string name="settings_title">Settings</string>
+    <string name="settings_navigate_up">Navigate up</string>
+    <string name="settings_search_hint">Search settings</string>
+    <string name="settings_search_clear">Clear search</string>
+    <string name="settings_search_none">No settings match “%1$s”</string>
+    <string name="settings_cancel">Cancel</string>
+    <string name="settings_no_app">No app can open this</string>
+    <string name="settings_preview_description">Preview of your home screen</string>
+    <string name="settings_value_auto">Auto</string>
+    <string name="settings_value_auto_resolved">Auto (%1$d)</string>
+    <string name="settings_value_percent">%1$d%%</string>
+    <string name="settings_page_number">Page %1$d</string>
+    <string name="settings_state_allowed">Allowed</string>
+    <string name="settings_state_not_allowed">Not allowed</string>
+
+    <string name="settings_section_home">Home</string>
+    <string name="settings_section_home_summary">Grid, icons, labels and default page</string>
+    <string name="settings_group_grid">Grid</string>
+    <string name="settings_home_columns">Columns</string>
+    <string name="settings_home_columns_summary">Icons across each page</string>
+    <string name="settings_home_rows">Rows</string>
+    <string name="settings_home_rows_summary">Icons down each page</string>
+    <string name="settings_group_icons">Icons</string>
+    <string name="settings_icon_size">Icon size</string>
+    <string name="settings_icon_size_summary">Size of home and dock icons</string>
+    <string name="settings_show_labels">App names</string>
+    <string name="settings_show_labels_summary">Show a name under each icon on home</string>
+    <string name="settings_group_layout">Layout</string>
+    <string name="settings_search_pill">Search bar</string>
+    <string name="settings_search_pill_summary">Show the search bar under the dock</string>
+    <string name="settings_default_page">Default page</string>
+    <string name="settings_default_page_summary">The page the Home button takes you to</string>
+    <string name="settings_reset_layout">Reset home layout</string>
+    <string name="settings_reset_layout_summary">Start again from the first-run layout. A snapshot of the current one is kept.</string>
+    <string name="settings_reset_title">Reset home layout?</string>
+    <string name="settings_reset_text">Your pages, dock and folders are replaced by the first-run layout. A snapshot of the current layout is saved first.</string>
+    <string name="settings_reset_confirm">Reset</string>
+    <string name="settings_reset_done">Home layout reset</string>
+    <string name="settings_reset_failed">Couldn\'t reset the home layout. Nothing was changed.</string>
+
+    <string name="settings_section_dock">Dock</string>
+    <string name="settings_section_dock_summary">Slots in the dock</string>
+    <string name="settings_dock_slots">Dock slots</string>
+    <string name="settings_dock_slots_summary">Icons in the dock</string>
+
+    <string name="settings_section_drawer">Drawer</string>
+    <string name="settings_section_drawer_summary">Columns and recent apps</string>
+    <string name="settings_drawer_columns">Columns</string>
+    <string name="settings_drawer_columns_summary">Apps across each row of the drawer</string>
+    <string name="settings_group_recents">Recent apps</string>
+    <string name="settings_usage_access">Show apps opened from anywhere</string>
+    <string name="settings_usage_access_summary">With usage access, recent apps include apps opened from search, notifications or other apps</string>
+
+    <string name="settings_section_search">Search</string>
+    <string name="settings_section_search_summary">PocketSearch or built-in search</string>
+    <string name="settings_search_with">Search with</string>
+    <string name="settings_search_with_summary">What the search bar, the drawer\'s search and the search gesture open</string>
+    <string name="settings_search_pocketsearch">PocketSearch</string>
+    <string name="settings_search_pocketsearch_summary">Used when it is installed; otherwise built-in search</string>
+    <string name="settings_search_builtin">Built-in</string>
+    <string name="settings_search_builtin_summary">Searches your apps inside the launcher</string>
+    <string name="settings_search_state">PocketSearch</string>
+    <string name="settings_search_state_summary">Whether PocketSearch is installed</string>
+    <string name="settings_search_state_checking">Checking…</string>
+    <string name="settings_search_state_installed">Installed. Search opens PocketSearch.</string>
+    <string name="settings_search_state_installed_builtin">Installed. Search uses the built-in search, as chosen above.</string>
+    <string name="settings_search_state_missing">Not installed. Search uses the built-in search.</string>
+
+    <string name="settings_section_panel">Panel</string>
+    <string name="settings_section_panel_summary">Cards and news to the left of home</string>
+
+    <string name="settings_section_look">Icons &amp; look</string>
+    <string name="settings_section_look_summary">Theme and colours</string>
+    <string name="settings_group_theme">Theme</string>
+    <string name="settings_theme">Theme</string>
+    <string name="settings_theme_summary">Light, dark or the same as the system</string>
+    <string name="settings_theme_system">Follow system</string>
+    <string name="settings_theme_light">Light</string>
+    <string name="settings_theme_dark">Dark</string>
+    <string name="settings_dynamic_color">Wallpaper colours</string>
+    <string name="settings_dynamic_color_summary">Take the launcher\'s colours from your wallpaper</string>
+
+    <string name="settings_section_gestures">Gestures</string>
+    <string name="settings_section_gestures_summary">Swipes and double tap</string>
+
+    <string name="settings_section_hidden">Hidden apps</string>
+    <string name="settings_section_hidden_summary">Apps kept out of the drawer</string>
+
+    <string name="settings_section_about">About</string>
+    <string name="settings_section_about_summary">Version and licenses</string>
+    <string name="settings_version">Version</string>
+    <string name="settings_version_value">%1$s (%2$d)</string>
+    <string name="settings_license">MIT License</string>
+    <string name="settings_license_summary">PocketLauncher is free software</string>
+    <string name="settings_open_source">Open-source licenses</string>
+    <string name="settings_open_source_summary">The libraries PocketLauncher is built with</string>
+    <string name="settings_open_source_intro">PocketLauncher is built with these open-source libraries. Tap one to read its license.</string>
+    <string name="settings_source_code">Source code</string>
+    <string name="settings_source_code_url" translatable="false">github.com/NinoCK/PocketLauncher</string>
+    <string name="license_mit">MIT License</string>
+    <string name="license_apache_2_0" translatable="false">Apache License 2.0</string>
 </resources>

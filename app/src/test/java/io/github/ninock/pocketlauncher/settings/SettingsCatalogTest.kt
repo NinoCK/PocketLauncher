@@ -1,0 +1,115 @@
+package io.github.ninock.pocketlauncher.settings
+
+import io.github.ninock.pocketlauncher.R
+import io.github.ninock.pocketlauncher.actions.SettingsSection
+import io.github.ninock.pocketlauncher.core.settings.searchSettings
+import io.github.ninock.pocketlauncher.prefs.Prefs
+import io.github.ninock.pocketlauncher.prefs.Setting
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import java.io.File
+import javax.xml.parsers.DocumentBuilderFactory
+
+class SettingsCatalogTest {
+    private val catalog = SettingsCatalog
+
+    @Test fun everySection_hasExactlyOneSpec_andOneRootPlace() {
+        SettingsSection.entries.forEach { section ->
+            assertEquals("$section specs", 1, catalog.sections.count { it.section == section })
+            assertEquals("$section on the root", 1, catalog.rootGroups.flatten().count { it == section })
+        }
+    }
+
+    @Test fun sectionsWithoutRows_stayOffTheRoot_untilTheirMilestones() {
+        val hidden = catalog.sections.filterNot { it.isShown }.map { it.section }.toSet()
+        assertEquals(setOf(SettingsSection.PANEL, SettingsSection.GESTURES, SettingsSection.HIDDEN_APPS), hidden)
+    }
+
+    @Test fun rowIds_areUniqueAcrossTheCatalogue() {
+        val ids = catalog.sections.flatMap { spec -> spec.rows.map { it.id } }
+        assertEquals(ids.size, ids.toSet().size)
+        ids.forEach { assertEquals(it, catalog.sectionOfRow(it)?.rows?.single { row -> row.id == it }?.id) }
+    }
+
+    @Test fun sliderScales_matchTheirSettings() {
+        val sliders = catalog.sections.flatMap { it.rows }.filterIsInstance<SliderRow>()
+        assertTrue(sliders.size >= 5)
+        sliders.forEach { row ->
+            assertEquals("${row.id} range", row.setting.range, row.scale.range)
+            assertEquals("${row.id} auto", row.setting.auto, row.scale.auto)
+            // The default sits on a stop, so the slider never rewrites it by just showing it.
+            assertEquals("${row.id} default", row.setting.default, row.scale.snap(row.setting.default))
+        }
+    }
+
+    @Test fun pageTargets_exist_andPageIdsAreUnique() {
+        val pageIds = catalog.pages.map { it.id }
+        assertEquals(pageIds.size, pageIds.toSet().size)
+        val targets = catalog.sections.flatMap { it.rows }.filterIsInstance<NavRow>().mapNotNull { it.target as? SettingsTarget.Page }
+        assertTrue(targets.isNotEmpty())
+        targets.forEach { assertNotNull("page ${it.id}", catalog.page(it.id)) }
+        License.entries.forEach { assertNotNull(catalog.page(it.pageId)) }
+    }
+
+    @Test fun everyUserSetting_hasARow() {
+        val internal = setOf(Prefs.HomeRoleAsked.key, Prefs.UsageHintShown.key)
+        val shown = catalog.sections.flatMap { it.rows }.mapNotNull { row ->
+            when (row) {
+                is SwitchRow -> row.setting.key
+                is SliderRow -> row.setting.key
+                is ChoiceRow<*> -> row.setting.key
+                else -> null
+            }
+        }.toSet()
+        val missing = allSettings().map { it.key }.filter { it !in internal && it !in shown }
+        assertTrue("settings without a row: $missing", missing.isEmpty())
+    }
+
+    @Test fun search_findsRowsAcrossSections_byTheirRealTexts() {
+        val entries = searchEntries(::english)
+        fun rows(query: String) = searchSettings(entries, query).map { it.key.rowId ?: it.key.section.name }
+
+        // Both "Columns" rows by title, then the Drawer section, whose summary mentions columns.
+        assertEquals(listOf("home_columns", "drawer_columns", "DRAWER"), rows("columns"))
+        assertEquals(listOf("theme_mode"), rows("dark"))
+        assertTrue("about section", "ABOUT" in rows("about"))
+        assertTrue("usage access", "usage_access" in rows("anywhere"))
+        assertTrue("search provider via its summary", "search_provider" in rows("gesture"))
+        // Sections without rows, and rows unavailable here (wallpaper colours needs API 31), are not found.
+        assertTrue(rows("panel").none { it == "PANEL" })
+        assertFalse("dynamic_color" in rows("wallpaper"))
+    }
+
+    @Test fun search_entriesList_sectionsFirst_thenRowsInCatalogueOrder() {
+        val entries = searchEntries(::english)
+        val sectionEntries = entries.takeWhile { it.key.rowId == null }.map { it.key.section }
+        assertEquals(catalog.sections.filter { it.isShown }.map { it.section }, sectionEntries)
+        val rowIds = entries.drop(sectionEntries.size).map { it.key.rowId }
+        assertEquals(catalog.sections.filter { it.isShown }.flatMap { s -> s.availableGroups().flatMap { g -> g.rows.map { it.id } } }, rowIds)
+    }
+
+    private fun allSettings(): List<Setting<*>> =
+        Prefs::class.java.declaredFields.filter { Setting::class.java.isAssignableFrom(it.type) }.map {
+            it.isAccessible = true
+            it.get(Prefs) as Setting<*>
+        }
+
+    /** The English text of a string resource, read from `res/values/strings.xml` by the resource's field name. */
+    private fun english(id: Int): String {
+        val name = R.string::class.java.fields.first { it.getInt(null) == id }.name
+        return requireNotNull(strings[name]) { "no string $name" }
+    }
+
+    private val strings: Map<String, String> by lazy {
+        val file = File("src/main/res/values/strings.xml")
+        val document = DocumentBuilderFactory.newInstance().newDocumentBuilder().parse(file)
+        val nodes = document.getElementsByTagName("string")
+        (0 until nodes.length).associate { i ->
+            val node = nodes.item(i)
+            node.attributes.getNamedItem("name").nodeValue to node.textContent.replace("\\'", "'")
+        }
+    }
+}

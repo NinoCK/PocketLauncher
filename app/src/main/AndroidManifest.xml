@@ -95,6 +95,25 @@
             </intent-filter>
         </activity>
 
+        <!--
+            Settings (spec 5.7): its own task, a normal opaque window. Exported only for APPLICATION_PREFERENCES, the
+            system's "app settings" link (shown, for example, next to the default home app); it takes no data.
+        -->
+        <activity
+            android:name=".settings.SettingsActivity"
+            android:exported="true"
+            android:label="@string/settings_title"
+            android:taskAffinity="io.github.ninock.pocketlauncher.settings"
+            android:theme="@style/Theme.PocketLauncher.Settings"
+            android:windowSoftInputMode="adjustResize"
+            android:enableOnBackInvokedCallback="true"
+            tools:targetApi="33">
+            <intent-filter>
+                <action android:name="android.intent.action.APPLICATION_PREFERENCES" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+        </activity>
+
         <activity
             android:name=".setup.SetupActivity"
             android:exported="true"

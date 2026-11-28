@@ -1,0 +1,368 @@
+package io.github.ninock.pocketlauncher.settings
+
+import android.content.Intent
+import android.os.Build
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.res.stringResource
+import androidx.core.net.toUri
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import io.github.ninock.pocketlauncher.BuildConfig
+import io.github.ninock.pocketlauncher.R
+import io.github.ninock.pocketlauncher.actions.SettingsSection
+import io.github.ninock.pocketlauncher.core.layout.GridLimits
+import io.github.ninock.pocketlauncher.core.settings.IntScale
+import io.github.ninock.pocketlauncher.prefs.Prefs
+import io.github.ninock.pocketlauncher.prefs.SearchProvider
+import io.github.ninock.pocketlauncher.prefs.ThemeMode
+
+/**
+ * Every settings section, row and page, declared once (spec §5.7). The root list, each section's screen, the search
+ * and `Action.OpenSettings(section)` all read from here:
+ * - a new setting is a `Prefs` entry plus one row entry in its section's groups;
+ * - a section appears on the root as soon as it has an available row, so Panel, Gestures and Hidden apps stay out
+ *   until their milestones give them rows;
+ * - a sub-screen is a [PageSpec] in [pages] plus a [NavRow] pointing at it.
+ */
+object SettingsCatalog {
+    const val SOURCE_URL = "https://github.com/NinoCK/PocketLauncher"
+
+    private val home = SectionSpec(
+        section = SettingsSection.HOME,
+        title = R.string.settings_section_home,
+        summary = R.string.settings_section_home_summary,
+        header = { HomePreviewHeader() },
+        groups = listOf(
+            RowGroup(
+                R.string.settings_group_grid,
+                listOf(
+                    SliderRow(
+                        id = "home_columns",
+                        title = R.string.settings_home_columns,
+                        summary = R.string.settings_home_columns_summary,
+                        setting = Prefs.HomeColumns,
+                        scale = IntScale(GridLimits.COLUMNS, auto = Prefs.HomeColumns.auto),
+                        valueLabel = { gridValueLabel(it) { geometry -> geometry.grid.columns } },
+                    ),
+                    SliderRow(
+                        id = "home_rows",
+                        title = R.string.settings_home_rows,
+                        summary = R.string.settings_home_rows_summary,
+                        setting = Prefs.HomeRows,
+                        scale = IntScale(GridLimits.ROWS, auto = Prefs.HomeRows.auto),
+                        valueLabel = { gridValueLabel(it) { geometry -> geometry.grid.rows } },
+                    ),
+                ),
+            ),
+            RowGroup(
+                R.string.settings_group_icons,
+                listOf(
+                    SliderRow(
+                        id = "icon_size",
+                        title = R.string.settings_icon_size,
+                        summary = R.string.settings_icon_size_summary,
+                        setting = Prefs.IconSizePercent,
+                        scale = IntScale(Prefs.IconSizePercent.range, step = 5),
+                        valueLabel = { stringResource(R.string.settings_value_percent, it) },
+                    ),
+                    SwitchRow(
+                        id = "show_labels",
+                        title = R.string.settings_show_labels,
+                        summary = R.string.settings_show_labels_summary,
+                        setting = Prefs.ShowLabels,
+                    ),
+                ),
+            ),
+            RowGroup(
+                R.string.settings_group_layout,
+                listOf(
+                    SwitchRow(
+                        id = "search_pill",
+                        title = R.string.settings_search_pill,
+                        summary = R.string.settings_search_pill_summary,
+                        setting = Prefs.SearchPillVisible,
+                    ),
+                    ChoiceRow(
+                        id = "default_page",
+                        title = R.string.settings_default_page,
+                        summary = R.string.settings_default_page_summary,
+                        setting = Prefs.DefaultPage,
+                        options = { pageOptions() },
+                        // Home clamps the default page to the pages that exist; show the page it really uses.
+                        shownAs = { page, options -> page.coerceIn(0, (options.size - 1).coerceAtLeast(0)) },
+                    ),
+                ),
+            ),
+            RowGroup(
+                null,
+                listOf(
+                    NavRow(
+                        id = "reset_layout",
+                        title = R.string.settings_reset_layout,
+                        summary = R.string.settings_reset_layout_summary,
+                        target = SettingsTarget.Run(
+                            Confirmation(R.string.settings_reset_title, R.string.settings_reset_text, R.string.settings_reset_confirm),
+                        ) { vm -> if (vm.resetHomeLayout()) R.string.settings_reset_done else R.string.settings_reset_failed },
+                    ),
+                ),
+            ),
+        ),
+    )
+
+    private val dock = SectionSpec(
+        section = SettingsSection.DOCK,
+        title = R.string.settings_section_dock,
+        summary = R.string.settings_section_dock_summary,
+        header = { HomePreviewHeader() },
+        groups = listOf(
+            RowGroup(
+                null,
+                listOf(
+                    SliderRow(
+                        id = "dock_slots",
+                        title = R.string.settings_dock_slots,
+                        summary = R.string.settings_dock_slots_summary,
+                        setting = Prefs.DockSlots,
+                        scale = IntScale(GridLimits.DOCK_SLOTS, auto = Prefs.DockSlots.auto),
+                        valueLabel = { gridValueLabel(it) { geometry -> geometry.dock.slots } },
+                    ),
+                ),
+            ),
+        ),
+    )
+
+    private val drawer = SectionSpec(
+        section = SettingsSection.DRAWER,
+        title = R.string.settings_section_drawer,
+        summary = R.string.settings_section_drawer_summary,
+        groups = listOf(
+            RowGroup(
+                null,
+                listOf(
+                    SliderRow(
+                        id = "drawer_columns",
+                        title = R.string.settings_drawer_columns,
+                        summary = R.string.settings_drawer_columns_summary,
+                        setting = Prefs.DrawerColumns,
+                        scale = IntScale(Prefs.DrawerColumns.range),
+                        valueLabel = { it.toString() },
+                    ),
+                ),
+            ),
+            RowGroup(
+                R.string.settings_group_recents,
+                listOf(
+                    NavRow(
+                        id = "usage_access",
+                        title = R.string.settings_usage_access,
+                        summary = R.string.settings_usage_access_summary,
+                        target = SettingsTarget.External { _, vm -> vm.usageAccessIntent() },
+                        state = { usageAccessState() },
+                    ),
+                ),
+            ),
+        ),
+    )
+
+    private val search = SectionSpec(
+        section = SettingsSection.SEARCH,
+        title = R.string.settings_section_search,
+        summary = R.string.settings_section_search_summary,
+        groups = listOf(
+            RowGroup(
+                null,
+                listOf(
+                    ChoiceRow(
+                        id = "search_provider",
+                        title = R.string.settings_search_with,
+                        summary = R.string.settings_search_with_summary,
+                        setting = Prefs.SearchProvider,
+                        options = {
+                            listOf(
+                                ChoiceOption(
+                                    SearchProvider.POCKET_SEARCH,
+                                    stringResource(R.string.settings_search_pocketsearch),
+                                    stringResource(R.string.settings_search_pocketsearch_summary),
+                                ),
+                                ChoiceOption(
+                                    SearchProvider.BUILT_IN,
+                                    stringResource(R.string.settings_search_builtin),
+                                    stringResource(R.string.settings_search_builtin_summary),
+                                ),
+                            )
+                        },
+                    ),
+                    InfoRow(
+                        id = "search_state",
+                        title = R.string.settings_search_state,
+                        summary = R.string.settings_search_state_summary,
+                        value = { searchState() },
+                    ),
+                ),
+            ),
+        ),
+    )
+
+    /** Milestone F gives the panel its mode and cards rows. */
+    private val panel = SectionSpec(
+        section = SettingsSection.PANEL,
+        title = R.string.settings_section_panel,
+        summary = R.string.settings_section_panel_summary,
+        groups = emptyList(),
+    )
+
+    private val iconsAndLook = SectionSpec(
+        section = SettingsSection.ICONS_AND_LOOK,
+        title = R.string.settings_section_look,
+        summary = R.string.settings_section_look_summary,
+        groups = listOf(
+            RowGroup(
+                R.string.settings_group_theme,
+                listOf(
+                    ChoiceRow(
+                        id = "theme_mode",
+                        title = R.string.settings_theme,
+                        summary = R.string.settings_theme_summary,
+                        setting = Prefs.ThemeMode,
+                        options = {
+                            listOf(
+                                ChoiceOption(ThemeMode.SYSTEM, stringResource(R.string.settings_theme_system)),
+                                ChoiceOption(ThemeMode.LIGHT, stringResource(R.string.settings_theme_light)),
+                                ChoiceOption(ThemeMode.DARK, stringResource(R.string.settings_theme_dark)),
+                            )
+                        },
+                    ),
+                    SwitchRow(
+                        id = "dynamic_color",
+                        title = R.string.settings_dynamic_color,
+                        summary = R.string.settings_dynamic_color_summary,
+                        setting = Prefs.DynamicColor,
+                        available = { Build.VERSION.SDK_INT >= Build.VERSION_CODES.S },
+                    ),
+                ),
+            ),
+        ),
+    )
+
+    /** Milestone E gives the gestures their rows. */
+    private val gestures = SectionSpec(
+        section = SettingsSection.GESTURES,
+        title = R.string.settings_section_gestures,
+        summary = R.string.settings_section_gestures_summary,
+        groups = emptyList(),
+    )
+
+    /** Milestone B gives hidden apps their row (the list of apps to hide). */
+    private val hiddenApps = SectionSpec(
+        section = SettingsSection.HIDDEN_APPS,
+        title = R.string.settings_section_hidden,
+        summary = R.string.settings_section_hidden_summary,
+        groups = emptyList(),
+    )
+
+    private val about = SectionSpec(
+        section = SettingsSection.ABOUT,
+        title = R.string.settings_section_about,
+        summary = R.string.settings_section_about_summary,
+        groups = listOf(
+            RowGroup(
+                null,
+                listOf(
+                    InfoRow(
+                        id = "version",
+                        title = R.string.settings_version,
+                        summary = null,
+                        value = { stringResource(R.string.settings_version_value, BuildConfig.VERSION_NAME, BuildConfig.VERSION_CODE) },
+                    ),
+                    NavRow(
+                        id = "license",
+                        title = R.string.settings_license,
+                        summary = R.string.settings_license_summary,
+                        target = SettingsTarget.Page(License.MIT.pageId),
+                    ),
+                    NavRow(
+                        id = "open_source",
+                        title = R.string.settings_open_source,
+                        summary = R.string.settings_open_source_summary,
+                        target = SettingsTarget.Page(OPEN_SOURCE_PAGE),
+                    ),
+                    NavRow(
+                        id = "source_code",
+                        title = R.string.settings_source_code,
+                        summary = R.string.settings_source_code_url,
+                        // No INTERNET permission: the link is shown as text and handed to the browser.
+                        target = SettingsTarget.External { _, _ ->
+                            Intent(Intent.ACTION_VIEW, SOURCE_URL.toUri()).addCategory(Intent.CATEGORY_BROWSABLE)
+                        },
+                    ),
+                ),
+            ),
+        ),
+    )
+
+    /** Every section, in root order. Each [SettingsSection] has exactly one. */
+    val sections: List<SectionSpec> = listOf(home, dock, drawer, search, panel, iconsAndLook, gestures, hiddenApps, about)
+
+    /** How the root groups its sections; a section shows once it has rows. */
+    val rootGroups: List<List<SettingsSection>> = listOf(
+        listOf(SettingsSection.HOME, SettingsSection.DOCK, SettingsSection.DRAWER, SettingsSection.SEARCH, SettingsSection.PANEL),
+        listOf(SettingsSection.ICONS_AND_LOOK, SettingsSection.GESTURES, SettingsSection.HIDDEN_APPS),
+        listOf(SettingsSection.ABOUT),
+    )
+
+    const val OPEN_SOURCE_PAGE = "open_source"
+
+    /** Screens below the sections. */
+    val pages: List<PageSpec> = listOf(
+        PageSpec(OPEN_SOURCE_PAGE, R.string.settings_open_source) { padding -> OpenSourcePage(padding) },
+    ) + License.entries.map { license -> PageSpec(license.pageId, license.title) { padding -> LicenseTextPage(license, padding) } }
+
+    fun section(section: SettingsSection): SectionSpec = sections.first { it.section == section }
+
+    fun page(id: String): PageSpec? = pages.firstOrNull { it.id == id }
+
+    /** The section holding the row [rowId], if any. */
+    fun sectionOfRow(rowId: String): SectionSpec? = sections.firstOrNull { spec -> spec.rows.any { it.id == rowId } }
+}
+
+/** "Auto (5)" for the Auto value, showing what Auto currently resolves to; otherwise the number. */
+@Composable
+private fun gridValueLabel(value: Int, resolved: (io.github.ninock.pocketlauncher.core.layout.HomeGeometry) -> Int): String {
+    if (value != io.github.ninock.pocketlauncher.core.layout.AUTO) return value.toString()
+    val vm = LocalSettingsViewModel.current
+    val geometry by vm.previewGeometry.collectAsStateWithLifecycle()
+    return geometry?.let { stringResource(R.string.settings_value_auto_resolved, resolved(it)) }
+        ?: stringResource(R.string.settings_value_auto)
+}
+
+/** One option per home page, as "Page 1", "Page 2"… */
+@Composable
+private fun pageOptions(): List<ChoiceOption<Int>> {
+    val vm = LocalSettingsViewModel.current
+    val pages by vm.pageCount.collectAsStateWithLifecycle()
+    return List(pages.coerceAtLeast(1)) { ChoiceOption(it, stringResource(R.string.settings_page_number, it + 1)) }
+}
+
+@Composable
+private fun usageAccessState(): String? {
+    val vm = LocalSettingsViewModel.current
+    val access by vm.usageAccess.collectAsStateWithLifecycle()
+    return when (access) {
+        true -> stringResource(R.string.settings_state_allowed)
+        false -> stringResource(R.string.settings_state_not_allowed)
+        null -> null
+    }
+}
+
+@Composable
+private fun searchState(): String {
+    val vm = LocalSettingsViewModel.current
+    val installed by vm.pocketSearchInstalled.collectAsStateWithLifecycle()
+    val provider = rememberStored(Prefs.SearchProvider)
+    return when {
+        installed == null -> stringResource(R.string.settings_search_state_checking)
+        installed == false -> stringResource(R.string.settings_search_state_missing)
+        provider == SearchProvider.BUILT_IN -> stringResource(R.string.settings_search_state_installed_builtin)
+        else -> stringResource(R.string.settings_search_state_installed)
+    }
+}

@@ -24,6 +24,7 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntRect
 import androidx.compose.ui.unit.dp
@@ -36,10 +37,11 @@ import io.github.ninock.pocketlauncher.prefs.Prefs
 const val HOME_PAGER_TAG = "home_pager"
 const val HOME_DOCK_TAG = "home_dock"
 
-private val PageTopPadding = 8.dp
-private val PageSidePadding = 8.dp
-private val PillTopPadding = 8.dp
-private val PillBottomPadding = 12.dp
+internal val PageTopPadding = 8.dp
+internal val PageSidePadding = 8.dp
+internal val PillTopPadding = 8.dp
+internal val PillBottomPadding = 12.dp
+internal val PillSidePadding = 16.dp
 
 /**
  * The dock's height: room for the largest icon the icon-size setting allows, plus padding. Fixed, so the Auto rows
@@ -51,14 +53,27 @@ val DockHeight: Dp = (IconCache.BASE_DP * Prefs.IconSizePercent.range.last / 100
  * Space below the grid that the Auto rows count on: the page padding, indicator, dock and search pill. It is
  * counted even while the pill is hidden, so toggling the pill never changes the grid.
  */
-private val ReservedBelowGrid = PageTopPadding + PageIndicatorHeight + DockHeight + PillTopPadding + SearchPillHeight + PillBottomPadding
+internal val ReservedBelowGrid = PageTopPadding + PageIndicatorHeight + DockHeight + PillTopPadding + SearchPillHeight + PillBottomPadding
 
 /**
  * The insets home lays out in: the system bars and the display cutout. Not the IME, so a keyboard over home never
  * re-measures the grid.
  */
-private val HomeInsets: WindowInsets
+internal val HomeInsets: WindowInsets
     @Composable get() = WindowInsets.systemBars.union(WindowInsets.displayCutout)
+
+/**
+ * The [GridArea] of a window [widthPx] × [heightPx] whose [HomeInsets] are [topPx] and [bottomPx]: the full width, and
+ * the height between the bars less what the indicator, dock and pill reserve.
+ */
+fun Density.gridAreaFor(widthPx: Int, heightPx: Int, topPx: Int, bottomPx: Int): GridArea {
+    val usable = (heightPx - topPx - bottomPx).toDp()
+    return GridArea(
+        widthDp = widthPx.toDp().value,
+        heightDp = (usable - ReservedBelowGrid).value,
+        insetsKnown = topPx > 0 || bottomPx > 0,
+    )
+}
 
 /**
  * The home screen proper: pages of icons in a pager, the page indicator, the dock and the search pill, inside the
@@ -86,14 +101,7 @@ fun HomeWorkspace(
             .layout { measurable, constraints ->
                 val placeable = measurable.measure(constraints)
                 // Insets are read here, in the layout pass: a change re-runs layout only, never composition.
-                val top = insets.getTop(this)
-                val bottom = insets.getBottom(this)
-                val usable = (constraints.maxHeight - top - bottom).toDp()
-                val area = GridArea(
-                    widthDp = constraints.maxWidth.toDp().value,
-                    heightDp = (usable - ReservedBelowGrid).value,
-                    insetsKnown = top > 0 || bottom > 0,
-                )
+                val area = gridAreaFor(constraints.maxWidth, constraints.maxHeight, insets.getTop(this), insets.getBottom(this))
                 if (constraints.hasBoundedHeight && constraints.maxWidth > 0 && area != lastArea[0]) {
                     lastArea[0] = area
                     reportArea(area)
@@ -157,7 +165,7 @@ fun HomeWorkspace(
                 SearchPill(
                     onClick = { runner.run(Action.OpenSearch()) },
                     onLongClick = { runner.run(Action.OpenSettings()) },
-                    modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = PillTopPadding, bottom = PillBottomPadding),
+                    modifier = Modifier.padding(start = PillSidePadding, end = PillSidePadding, top = PillTopPadding, bottom = PillBottomPadding),
                 )
             }
         }
