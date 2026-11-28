@@ -50,6 +50,30 @@ class HomeActionRunner(
             state.goToPage(action.index, animate = true)
             true
         }
+        is Action.OpenAppInfo -> {
+            val (sourceBounds, options) = launchAnimation(action.bounds)
+            vm.openAppInfo(action.key, sourceBounds, options)
+        }
+        is Action.Uninstall -> uninstall(action)
+        Action.OpenWidgetPicker -> false // Milestone D
+    }
+
+    override fun supports(action: Action): Boolean = when (action) {
+        Action.OpenPanel, Action.OpenNotifications, Action.LockScreen, Action.OpenWidgetPicker -> false
+        else -> true
+    }
+
+    /** The system's uninstall confirmation (needs REQUEST_DELETE_PACKAGES); the item goes once it is confirmed gone. */
+    private fun uninstall(action: Action.Uninstall): Boolean {
+        val intent = vm.uninstallIntent(action.key) ?: return false
+        return try {
+            context.startActivity(intent)
+            true
+        } catch (_: ActivityNotFoundException) {
+            false
+        } catch (_: SecurityException) {
+            false
+        }
     }
 
     private fun launchAnimation(bounds: IntRect?): Pair<Rect?, Bundle?> {

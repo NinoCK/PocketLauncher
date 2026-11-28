@@ -46,22 +46,22 @@ class HomeModelTest {
     private fun model(vararg items: LayoutItem) =
         buildHomeModel(fit(Layout(listOf(Page("p1", 0)), items.toList()), Grid(5, 5), DockSpec(5)), catalog)
 
-    private fun HomeModel.tile(id: String) = (pages.flatMap { it.tiles } + dock).first { it.id == id }
+    private fun HomeModel.tileOf(id: String) = requireNotNull(tile(id)) { "no tile $id" }
 
     @Test fun labels_overrideThenAppThenPackage() {
         val m = model(app("a", mail, 0), app("b", maps, 1, label = "Directions"), app("c", gone, 2))
-        assertEquals("Mail", m.tile("a").label)
-        assertEquals("Directions", m.tile("b").label)
-        assertEquals("com.gone", m.tile("c").label)
+        assertEquals("Mail", m.tileOf("a").label)
+        assertEquals("Directions", m.tileOf("b").label)
+        assertEquals("com.gone", m.tileOf("c").label)
     }
 
     @Test fun greyed_forMissingSuspendedArchivedAndPausedWorkApps() {
         val m = model(app("a", mail, 0), app("g", gone, 1), app("s", frozen, 2), app("w", workMail, 3), app("o", offloaded, 4))
-        assertFalse(m.tile("a").greyed)
-        assertTrue(m.tile("o").greyed)
-        assertTrue(m.tile("g").greyed)
-        assertTrue(m.tile("s").greyed)
-        assertTrue(m.tile("w").greyed)
+        assertFalse(m.tileOf("a").greyed)
+        assertTrue(m.tileOf("o").greyed)
+        assertTrue(m.tileOf("g").greyed)
+        assertTrue(m.tileOf("s").greyed)
+        assertTrue(m.tileOf("w").greyed)
     }
 
     @Test fun folderPreview_takesTheFirstMembersInRankOrder() {
@@ -70,18 +70,32 @@ class HomeModelTest {
             LayoutItem("m$i", ItemKind.APP, Container.Folder("f"), rank = 5 - i, target = ItemTarget.app(AppKey("p$i", "p$i.M", 0)))
         }
         val m = model(folder, *members.toTypedArray())
-        val tile = m.tile("f")
+        val tile = m.tileOf("f")
         assertEquals("Work", tile.label)
         assertEquals(listOf("p5", "p4", "p3", "p2"), tile.folderPreview.map { it.packageName })
+        assertEquals(6, tile.folderSize)
         assertEquals(1, m.pages.single().tiles.size)
+        // The open folder lists every member in rank order, as tiles of their own.
+        val open = m.folders.getValue("f")
+        assertEquals("Work", open.title)
+        assertEquals(listOf("m5", "m4", "m3", "m2", "m1", "m0"), open.members.map { it.id })
+        assertEquals(Container.Folder("f"), m.tileOf("m0").container)
+    }
+
+    @Test fun drawerLabelOverrides_applyUnlessTheItemHasItsOwn() {
+        val layout = Layout(listOf(Page("p1", 0)), listOf(app("a", mail, 0), app("b", mail, 1, label = "Mine")))
+        val m = buildHomeModel(fit(layout, Grid(5, 5), DockSpec(5)), catalog, labels = mapOf(mail.flatten() to "Post"))
+        assertEquals("Post", m.tileOf("a").label)
+        assertEquals("Mine", m.tileOf("b").label)
+        assertEquals("the stored layout, by identity", true, m.source === layout)
     }
 
     @Test fun dockTilesComeInSlotOrder_andShortcutsKeepTheirTarget() {
         val shortcut = LayoutItem("s", ItemKind.SHORTCUT, Container.Dock, Cell(0, 0), target = ItemTarget.shortcut("com.mail", "compose", 0), label = "Compose")
         val m = model(app("d", maps, 3, container = Container.Dock), shortcut)
         assertEquals(listOf("s", "d"), m.dock.map { it.id })
-        assertEquals(ShortcutRef("com.mail", "compose", 0), m.tile("s").shortcut)
-        assertFalse(m.tile("s").greyed)
-        assertEquals(listOf(maps), m.tile("d").iconKeys)
+        assertEquals(ShortcutRef("com.mail", "compose", 0), m.tileOf("s").shortcut)
+        assertFalse(m.tileOf("s").greyed)
+        assertEquals(listOf(maps), m.tileOf("d").iconKeys)
     }
 }

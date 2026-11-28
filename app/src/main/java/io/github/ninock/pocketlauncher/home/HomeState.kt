@@ -11,9 +11,11 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.geometry.Rect
 import io.github.ninock.pocketlauncher.core.home.HomeEvent
 import io.github.ninock.pocketlauncher.core.home.Layer
 import io.github.ninock.pocketlauncher.core.home.LayerStack
+import io.github.ninock.pocketlauncher.home.menu.MenuRequest
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Job
@@ -26,9 +28,12 @@ import kotlinx.coroutines.launch
 /** A request to show home page [index]; see [HomeState.pageRequests]. */
 data class PageRequest(val index: Int, val animate: Boolean)
 
+/** A folder open in place: [folderId], growing out of its icon at [iconBounds] (root pixels). */
+data class OpenFolder(val folderId: String, val iconBounds: Rect)
+
 /**
- * The one holder of home-screen UI state: which layers are open, how far the drawer is pulled up, and requests to
- * change the home page. Every drag, settle, open, close or HOME cancels the running drawer animation first, so the
+ * The one holder of home-screen UI state: which layers are open (drawer, menu, folder, edit mode), how far the drawer
+ * is pulled up, and requests to change the home page. Every drag, settle, open, close or HOME cancels the running drawer animation first, so the
  * last request always wins. The current page itself lives in the pager, so paging never recomposes this holder's
  * readers.
  */
@@ -99,26 +104,84 @@ class HomeState(
         _pageRequests.tryEmit(PageRequest(index, animate))
     }
 
+    /** The in-tree menu showing now (an item's long-press menu, or its rename field); null when none is. */
+    var menu: MenuRequest? by mutableStateOf(null)
+        private set
+
+    /** Shows [request] as the MENU layer, replacing any menu already up. */
+    fun openMenu(request: MenuRequest) {
+        menu = request
+        layers = layers.push(Layer.MENU)
+    }
+
+    /** Closes the menu, if [request] (or any, when null) is the one showing. */
+    fun closeMenu(request: MenuRequest? = null) {
+        if (request != null && menu !== request) return
+        menu = null
+        if (Layer.MENU in layers.layers) layers = layers.close(Layer.MENU)
+    }
+
+    /** The folder open now, in place over home; null when none is. */
+    var folder: OpenFolder? by mutableStateOf(null)
+        private set
+
+    fun openFolder(open: OpenFolder) {
+        folder = open
+        layers = layers.push(Layer.FOLDER)
+    }
+
+    fun closeFolder() {
+        folder = null
+        if (Layer.FOLDER in layers.layers) layers = layers.close(Layer.FOLDER)
+    }
+
+    /** Edit mode: pages shrink, with the add-page slot and the Widgets, Wallpaper and Home settings bar. */
+    val editMode: Boolean get() = Layer.EDIT in layers.layers
+
+    fun enterEditMode() {
+        if (!editMode) layers = layers.push(Layer.EDIT)
+    }
+
+    fun exitEditMode() {
+        if (editMode) layers = layers.close(Layer.EDIT)
+    }
+
+    /**
+     * Asked first by Back and HOME: the drag controller cancels a drag in progress here (the item springs back) and
+     * returns true for Back, which then does nothing else.
+     */
+    var interrupt: (() -> Boolean)? = null
+
     fun onBack() {
         generation++
-        if (layers.top == Layer.DRAWER) closeDrawer() else layers = layers.back()
+        if (interrupt?.invoke() == true) return
+        closeTop()
     }
 
     fun onHome(event: HomeEvent) {
         generation++
+        interrupt?.invoke()
         when (event) {
             // Close the top layer; with none open, go to the default page (spec §5.5).
-            HomeEvent.PRESSED_ON_HOME -> when (layers.top) {
-                Layer.DRAWER -> closeDrawer()
-                null -> goToPage(defaultPage, animate = true)
-                else -> layers = layers.back()
-            }
+            HomeEvent.PRESSED_ON_HOME -> if (layers.top == null) goToPage(defaultPage, animate = true) else closeTop()
             // Coming back from an app: show home quietly, on the default page.
             HomeEvent.RETURNED_TO_HOME -> {
+                menu = null
+                folder = null
                 layers = LayerStack()
                 snapClosed()
                 goToPage(defaultPage, animate = false)
             }
+        }
+    }
+
+    private fun closeTop() {
+        when (layers.top) {
+            Layer.DRAWER -> closeDrawer()
+            Layer.MENU -> closeMenu()
+            Layer.FOLDER -> closeFolder()
+            null -> Unit
+            else -> layers = layers.back()
         }
     }
 

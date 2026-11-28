@@ -11,6 +11,7 @@ import android.content.pm.LauncherActivityInfo
 import android.content.pm.LauncherApps
 import android.content.pm.PackageManager
 import android.graphics.Rect
+import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.os.Handler
@@ -190,6 +191,45 @@ class AppCatalog(context: Context, private val scope: CoroutineScope) {
             false
         }
     }
+
+    /** Opens the system's App info screen for [key]'s app in its profile; false when it is gone or can't be shown. */
+    @AnyThread
+    fun openAppDetails(key: AppKey, sourceBounds: Rect?, options: Bundle?): Boolean {
+        val user = userManager.getUserForSerialNumber(key.userSerial) ?: return false
+        return try {
+            launcherApps.startAppDetailsActivity(ComponentName(key.packageName, key.activityName), user, sourceBounds, options)
+            true
+        } catch (_: ActivityNotFoundException) {
+            false
+        } catch (_: SecurityException) {
+            false
+        } catch (_: IllegalStateException) {
+            false
+        }
+    }
+
+    /**
+     * True when [key]'s app can be uninstalled by the user: it isn't a system app (an updated system app can only
+     * have its updates removed, which App info offers). Reads the cached scan, no binder call.
+     */
+    @AnyThread
+    fun canUninstall(key: AppKey): Boolean {
+        val info = activityInfo(key)?.applicationInfo ?: return false
+        return info.flags and ApplicationInfo.FLAG_SYSTEM == 0
+    }
+
+    /** The system's uninstall confirmation for [key]'s app, in its own profile; null when the profile is gone. */
+    @AnyThread
+    fun uninstallIntent(key: AppKey): Intent? {
+        val user = userManager.getUserForSerialNumber(key.userSerial) ?: return null
+        return Intent(Intent.ACTION_DELETE, Uri.fromParts("package", key.packageName, null))
+            .putExtra(Intent.EXTRA_USER, user)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_EXCLUDE_FROM_RECENTS)
+    }
+
+    /** The profile of [userSerial], or null when it is gone. */
+    @AnyThread
+    fun userFor(userSerial: Long): UserHandle? = userManager.getUserForSerialNumber(userSerial)
 
     /** Pauses or resumes the work profile. */
     @AnyThread

@@ -6,6 +6,7 @@ import android.util.Log
 import androidx.datastore.preferences.preferencesDataStore
 import io.github.ninock.pocketlauncher.apps.AppCatalog
 import io.github.ninock.pocketlauncher.apps.PackageRemoval
+import io.github.ninock.pocketlauncher.apps.Shortcuts
 import io.github.ninock.pocketlauncher.core.layout.PackageUser
 import io.github.ninock.pocketlauncher.core.layout.unlistedPackages
 import io.github.ninock.pocketlauncher.data.FirstRunLayout
@@ -13,6 +14,7 @@ import io.github.ninock.pocketlauncher.data.LayoutRepository
 import io.github.ninock.pocketlauncher.data.LayoutSnapshots
 import io.github.ninock.pocketlauncher.data.RoomLayoutStore
 import io.github.ninock.pocketlauncher.home.GridArea
+import io.github.ninock.pocketlauncher.home.HomeEditor
 import io.github.ninock.pocketlauncher.icons.IconCache
 import io.github.ninock.pocketlauncher.prefs.Prefs
 import io.github.ninock.pocketlauncher.prefs.SettingsStore
@@ -81,6 +83,18 @@ class AppGraph(val app: Application) {
     val layout: LayoutRepository by lazy {
         LayoutRepository(RoomLayoutStore(app), LayoutSnapshots({ File(app.filesDir, "layout-snapshots") }), scope)
     }
+
+    /** App shortcuts: the long-press menu's list, and the launcher's pinned shortcuts. */
+    val shortcuts: Shortcuts by lazy { Shortcuts(app) }
+
+    /** Every change home makes to the layout, hidden apps and labels (pins kept in step). */
+    val editor: HomeEditor by lazy { HomeEditor(layout, shortcuts, settings) }
+
+    /**
+     * The id of the home page showing now (settled), kept so a pin request lands on it. Null until home has shown a
+     * page in this process.
+     */
+    val currentPageId = MutableStateFlow<String?>(null)
 
     /** Builds the first-run layout; also what a "reset home layout" rebuilds. */
     val firstRun: FirstRunLayout by lazy { FirstRunLayout(app, catalog, layout) }

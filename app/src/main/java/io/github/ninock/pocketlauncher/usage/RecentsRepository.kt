@@ -3,6 +3,7 @@ package io.github.ninock.pocketlauncher.usage
 import android.util.Log
 import io.github.ninock.pocketlauncher.apps.AppCatalog
 import io.github.ninock.pocketlauncher.core.apps.AppKey
+import io.github.ninock.pocketlauncher.core.apps.drawerApps
 import io.github.ninock.pocketlauncher.core.usage.UsageEvent
 import io.github.ninock.pocketlauncher.core.usage.recentApps
 import io.github.ninock.pocketlauncher.prefs.Prefs
@@ -31,13 +32,15 @@ class RecentsRepository(
 ) {
     private val systemEvents = MutableStateFlow<List<UsageEvent>>(emptyList())
 
+    /** Hidden apps never show here (spec §5.2): they are left out before the row is cut to its length. */
     val recents: StateFlow<List<AppKey>> = combine(
         log.records,
         systemEvents,
         catalog.state,
         settings.flow(Prefs.DrawerColumns),
-    ) { own, system, state, columns ->
-        recentApps(own, system, state.apps, safeExcluded(), columns)
+        settings.flow(Prefs.HiddenApps),
+    ) { own, system, state, columns, hidden ->
+        recentApps(own, system, drawerApps(state.apps, hidden, emptyMap()), safeExcluded(), columns)
     }.stateIn(scope, SharingStarted.Eagerly, emptyList())
 
     /** Re-reads system usage; call when the drawer opens. */

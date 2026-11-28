@@ -46,6 +46,18 @@ sealed interface Action {
 
     /** Scrolls home to page [index] (clamped to the pages that exist). */
     data class GoToPage(val index: Int) : Action
+
+    /** The system's App info screen for [key]'s app, in its profile, scaling up from [bounds] when given. */
+    data class OpenAppInfo(val key: AppKey, val bounds: IntRect? = null) : Action
+
+    /**
+     * Asks the system to uninstall [key]'s app (in its profile). The system confirms with the user; placed items go
+     * only once the uninstall is confirmed (spec §6.4).
+     */
+    data class Uninstall(val key: AppKey) : Action
+
+    /** The in-tree widget picker. Milestone D adds it; until then it is not supported, and edit mode hides its button. */
+    data object OpenWidgetPicker : Action
 }
 
 /** The sections of the settings screen (spec §5.7), for [Action.OpenSettings]. */
@@ -58,6 +70,12 @@ fun interface ActionRunner {
      * or isn't available in this build yet.
      */
     fun run(action: Action): Boolean
+
+    /**
+     * False for an action this build can't carry out yet (it would only return false from [run]), so the UI can leave
+     * out the control that would run it, such as edit mode's Widgets button.
+     */
+    fun supports(action: Action): Boolean = true
 }
 
 /** The runner of the home window; provided at the root of `HomeScreen`. */

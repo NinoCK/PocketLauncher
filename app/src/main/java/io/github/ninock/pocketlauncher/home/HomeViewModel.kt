@@ -10,6 +10,7 @@ import io.github.ninock.pocketlauncher.AppGraph
 import io.github.ninock.pocketlauncher.R
 import io.github.ninock.pocketlauncher.apps.WorkToggleResult
 import io.github.ninock.pocketlauncher.core.apps.AppKey
+import io.github.ninock.pocketlauncher.core.apps.drawerApps
 import io.github.ninock.pocketlauncher.core.drawer.DrawerModel
 import io.github.ninock.pocketlauncher.core.drawer.drawerModel
 import io.github.ninock.pocketlauncher.core.layout.resolveGeometry
@@ -49,6 +50,9 @@ data class HomeLook(
     val iconSizeDp: Float get() = IconCache.BASE_DP * iconSizePercent / 100f
 }
 
+/** A short in-tree message: a string resource and its format arguments. */
+data class HomeMessage(val text: Int, val args: List<Any> = emptyList())
+
 /**
  * The window space the home grid gets, in dp: the full width, and the height above the dock. [insetsKnown] is false
  * while the system bars still measure zero (before the first insets dispatch).
@@ -57,22 +61,29 @@ data class GridArea(val widthDp: Float, val heightDp: Float, val insetsKnown: Bo
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class HomeViewModel(private val graph: AppGraph) : ViewModel() {
-    /** null until the catalog has loaded. */
+    /** The drawer's label overrides (flattened AppKey → label), also used by home items without their own. */
+    private val appLabels: StateFlow<Map<String, String>> = graph.settings.flow(Prefs.AppLabels)
+        .stateIn(viewModelScope, SharingStarted.Eagerly, emptyMap())
+
+    /** Hidden apps (flattened AppKeys): out of the drawer, its sections and recents; kept on home. */
+    val hiddenApps: StateFlow<Set<String>> = graph.settings.flow(Prefs.HiddenApps)
+        .stateIn(viewModelScope, SharingStarted.Eagerly, emptySet())
+
+    /** null until the catalog has loaded. Hidden apps are left out and label overrides applied (spec §5.2). */
     val drawer: StateFlow<DrawerModel?> = run {
         val labelOrder = Collator.getInstance(Locale.getDefault()).apply { strength = Collator.PRIMARY }
-        graph.catalog.state
-            .map { state ->
-                if (!state.loaded) {
-                    null
-                } else {
-                    drawerModel(
-                        apps = state.apps,
-                        hasWorkProfile = state.work != null,
-                        workPaused = state.work?.paused ?: false,
-                        labelOrder = labelOrder,
-                    )
-                }
+        combine(graph.catalog.state, hiddenApps, appLabels) { state, hidden, labels ->
+            if (!state.loaded) {
+                null
+            } else {
+                drawerModel(
+                    apps = drawerApps(state.apps, hidden, labels),
+                    hasWorkProfile = state.work != null,
+                    workPaused = state.work?.paused ?: false,
+                    labelOrder = labelOrder,
+                )
             }
+        }
             .flowOn(Dispatchers.Default)
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), null)
     }
@@ -92,9 +103,29 @@ class HomeViewModel(private val graph: AppGraph) : ViewModel() {
         .stateIn(viewModelScope, SharingStarted.Eagerly, null)
 
     /** What home draws: null until the layout, the grid and the catalog are all known. */
-    val home: StateFlow<HomeModel?> = combine(graph.layout.fitted, graph.catalog.state) { fitted, catalog ->
-        if (fitted == null || !catalog.loaded) null else buildHomeModel(fitted, catalog)
+    val home: StateFlow<HomeModel?> = combine(graph.layout.fitted, graph.catalog.state, appLabels) { fitted, catalog, labels ->
+        if (fitted == null || !catalog.loaded) null else buildHomeModel(fitted, catalog, labels)
     }.flowOn(Dispatchers.Default).stateIn(viewModelScope, SharingStarted.Eagerly, null)
+
+    /** Every change home makes: layout edits, hiding, renaming. */
+    val editor: HomeEditor get() = graph.editor
+
+    /** The catalog, for menus (shortcuts, whether an app can be uninstalled). */
+    val catalog get() = graph.catalog
+
+    /** App shortcuts for the long-press menus. */
+    val shortcuts get() = graph.shortcuts
+
+    /** The drawer label override of [key], or null. */
+    fun appLabel(key: AppKey): String? = appLabels.value[key.flatten()]
+
+    /** The app's own label (no override), or null when the catalog doesn't list it. */
+    fun originalLabel(key: AppKey): String? = graph.catalog.state.value.apps.firstOrNull { it.key == key }?.label
+
+    /** Home reports the page it shows, so a pin request lands there. */
+    fun onPageShown(pageId: String?) {
+        graph.currentPageId.value = pageId
+    }
 
     private val gridArea = MutableStateFlow<GridArea?>(null)
 
@@ -164,6 +195,10 @@ class HomeViewModel(private val graph: AppGraph) : ViewModel() {
 
     fun setWorkPaused(paused: Boolean): WorkToggleResult = graph.catalog.setWorkPaused(paused)
 
+    fun openAppInfo(key: AppKey, sourceBounds: Rect?, options: Bundle?): Boolean = graph.catalog.openAppDetails(key, sourceBounds, options)
+
+    fun uninstallIntent(key: AppKey): Intent? = graph.catalog.uninstallIntent(key)
+
     fun onDrawerOpened() {
         graph.recents.refreshSystem()
         refreshUsageAccess()
@@ -177,14 +212,14 @@ class HomeViewModel(private val graph: AppGraph) : ViewModel() {
         viewModelScope.launch { if (!graph.settings.set(Prefs.UsageHintShown, true)) say(R.string.home_save_failed) }
     }
 
-    private val _messages = MutableSharedFlow<Int>(extraBufferCapacity = 4, onBufferOverflow = BufferOverflow.DROP_OLDEST)
+    private val _messages = MutableSharedFlow<HomeMessage>(extraBufferCapacity = 4, onBufferOverflow = BufferOverflow.DROP_OLDEST)
 
-    /** Short messages (string resources) for home's in-tree snackbar, such as a change that couldn't be saved. */
-    val messages: SharedFlow<Int> = _messages.asSharedFlow()
+    /** Short messages for home's in-tree snackbar, such as a change that couldn't be saved. */
+    val messages: SharedFlow<HomeMessage> = _messages.asSharedFlow()
 
-    /** Shows [message] (a string resource) in home's snackbar. */
-    fun say(message: Int) {
-        _messages.tryEmit(message)
+    /** Shows [message] (a string resource, formatted with [args]) in home's snackbar. */
+    fun say(message: Int, vararg args: Any) {
+        _messages.tryEmit(HomeMessage(message, args.toList()))
     }
 
     fun usageAccessIntent(): Intent = graph.systemUsage.accessSettingsIntent()

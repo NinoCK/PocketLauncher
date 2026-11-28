@@ -4,6 +4,8 @@ import android.content.ActivityNotFoundException
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.indication
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -20,6 +22,7 @@ import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ripple
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -39,6 +42,13 @@ import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.customActions
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.onLongClick
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -49,7 +59,10 @@ import io.github.ninock.pocketlauncher.actions.LocalActionRunner
 import io.github.ninock.pocketlauncher.core.apps.AppEntry
 import io.github.ninock.pocketlauncher.core.apps.AppKey
 import io.github.ninock.pocketlauncher.core.drawer.Section
+import io.github.ninock.pocketlauncher.home.AppIcon
 import io.github.ninock.pocketlauncher.home.HomeViewModel
+import io.github.ninock.pocketlauncher.home.LocalHomeController
+import io.github.ninock.pocketlauncher.home.drag.itemGestures
 import io.github.ninock.pocketlauncher.icons.rememberAppIcon
 
 const val DRAWER_GRID_TAG = "drawer_grid"
@@ -175,6 +188,11 @@ private fun rememberTileLauncher(onLaunchFailed: () -> Unit): (AppKey, LayoutCoo
     }
 }
 
+/**
+ * One drawer app. A tap launches it. Inside the home window (a [LocalHomeController] is provided) a long press opens
+ * its menu, and moving on closes the drawer and drags the app onto home; its accessibility actions offer Add to home
+ * (instead of the drag), App info and Hide.
+ */
 @Composable
 private fun AppTile(
     entry: AppEntry,
@@ -186,16 +204,47 @@ private fun AppTile(
     val icon = rememberAppIcon(entry.key)
     val grey = greyed || entry.suspended || entry.archived
     val coordinates = remember { arrayOfNulls<LayoutCoordinates>(1) }
+    val iconCoordinates = remember { arrayOfNulls<LayoutCoordinates>(1) }
+    val controller = LocalHomeController.current
+    val description = if (grey) stringResource(R.string.a11y_unavailable, entry.label) else entry.label
+    val openLabel = stringResource(R.string.a11y_open)
+    val menuLabel = stringResource(R.string.a11y_show_menu)
+    val interactions = if (controller != null) {
+        val picture: @Composable () -> Unit = { AppIcon(entry.key, grey, Modifier.fillMaxSize()) }
+        val interaction = remember { MutableInteractionSource() }
+        Modifier
+            .indication(interaction, ripple())
+            .itemGestures(
+                interactionSource = interaction,
+                onTap = { coordinates[0]?.let { onLaunch(entry.key, it) } },
+                onLongPress = { at -> iconCoordinates[0]?.let { controller.onDrawerLongPress(entry, it, at, picture) } },
+            )
+            .semantics(mergeDescendants = true) {
+                contentDescription = description
+                role = Role.Button
+                onClick(label = openLabel) {
+                    coordinates[0]?.let { onLaunch(entry.key, it) }
+                    true
+                }
+                onLongClick(label = menuLabel) {
+                    iconCoordinates[0]?.let { controller.showDrawerMenu(entry, it) }
+                    true
+                }
+                customActions = controller.drawerActions(entry) { iconCoordinates[0] }
+            }
+    } else {
+        Modifier.clickable { coordinates[0]?.let { onLaunch(entry.key, it) } }
+    }
     Column(
         modifier
             .testTag(tagPrefix + entry.key.flatten())
             .clip(MaterialTheme.shapes.large)
             .onPlaced { coordinates[0] = it }
-            .clickable { coordinates[0]?.let { onLaunch(entry.key, it) } }
+            .then(interactions)
             .padding(vertical = 8.dp, horizontal = 2.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        val iconModifier = Modifier.size(IconSize).alpha(if (grey) 0.5f else 1f)
+        val iconModifier = Modifier.size(IconSize).onPlaced { iconCoordinates[0] = it }.alpha(if (grey) 0.5f else 1f)
         if (icon != null) {
             Image(
                 bitmap = icon,

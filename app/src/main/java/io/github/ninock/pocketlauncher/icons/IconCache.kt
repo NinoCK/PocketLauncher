@@ -2,6 +2,7 @@ package io.github.ninock.pocketlauncher.icons
 
 import android.content.Context
 import android.content.pm.LauncherApps
+import android.content.pm.ShortcutInfo
 import android.graphics.Canvas
 import android.graphics.drawable.Drawable
 import android.os.UserManager
@@ -104,6 +105,20 @@ class IconCache(context: Context, private val catalog: AppCatalog) {
         }
     }
 
+    /**
+     * The icon of a shortcut the menu already holds as [info] (so it isn't queried again), cached under the same
+     * shortcut key as [loadShortcut]; drawn with `LauncherApps.getShortcutIconDrawable` on the icon dispatcher.
+     */
+    suspend fun loadShortcut(info: ShortcutInfo, userSerial: Long): ImageBitmap? {
+        cachedShortcut(info.`package`, info.id, userSerial)?.let { return it }
+        return withContext(renderDispatcher) {
+            cachedShortcut(info.`package`, info.id, userSerial)
+                ?: renderAndCache(shortcutKey(info.`package`, info.id, userSerial), info.`package`) { size ->
+                    launcherApps.getShortcutIconDrawable(info, densityDpi)?.let { draw(it, size) }
+                }
+        }
+    }
+
     suspend fun warm(keys: List<AppKey>) {
         for (key in keys) load(key)
     }
@@ -200,6 +215,16 @@ fun rememberAppIcon(key: AppKey): ImageBitmap? {
             .onSubscription { value = cache.load(key) }
             .filter { it == key.packageName || it == IconCache.ALL_PACKAGES }
             .collect { value = cache.load(key) }
+    }
+    return icon
+}
+
+/** Like [rememberAppIcon], for a shortcut a menu lists, rendered from the [ShortcutInfo] it already has. */
+@Composable
+fun rememberShortcutIcon(info: ShortcutInfo, userSerial: Long): ImageBitmap? {
+    val cache = (LocalContext.current.applicationContext as PocketLauncherApp).graph.icons
+    val icon by produceState(initialValue = cache.cachedShortcut(info.`package`, info.id, userSerial), info.`package`, info.id, userSerial) {
+        value = cache.loadShortcut(info, userSerial)
     }
     return icon
 }

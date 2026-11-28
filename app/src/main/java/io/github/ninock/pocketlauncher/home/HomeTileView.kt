@@ -43,6 +43,15 @@ import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.customActions
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.onLongClick
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -51,8 +60,11 @@ import androidx.compose.ui.unit.IntRect
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.roundToIntRect
+import io.github.ninock.pocketlauncher.R
 import io.github.ninock.pocketlauncher.core.apps.AppKey
 import io.github.ninock.pocketlauncher.core.layout.ItemKind
+import io.github.ninock.pocketlauncher.home.drag.dragIcon
+import io.github.ninock.pocketlauncher.home.drag.itemGestures
 import io.github.ninock.pocketlauncher.icons.rememberAppIcon
 import io.github.ninock.pocketlauncher.icons.rememberShortcutIcon
 
@@ -68,12 +80,20 @@ data class HomeLabelStyle(val color: Color, val shadow: Shadow?) {
         } else {
             HomeLabelStyle(Color.White, Shadow(Color(0x99000000), Offset(0f, 1.5f), 6f))
         }
+
+        /** Labels on a surface of the theme (an open folder), not on the wallpaper. */
+        fun onSurface(color: Color) = HomeLabelStyle(color, null)
     }
 }
 
 /**
- * One app, shortcut or folder on home: the icon at [iconSize] and, with [showLabel], a one-line label that fades at
- * the overflow. Suspended, disabled, missing and paused apps draw greyed. A tap passes the tile's root bounds on.
+ * One app, shortcut or folder on home, in the dock or in an open folder: the icon at [iconSize] and, with [showLabel],
+ * a one-line label that fades at the overflow. Suspended, disabled, missing and paused apps draw greyed.
+ *
+ * Inside the home window (a [LocalHomeController] is provided) a tap opens it and a long press opens its menu, and a
+ * drag from there moves it; it also carries its label, an Open and a menu action, and the custom accessibility
+ * actions that stand in for dragging. Elsewhere (the settings preview, tests) a tap passes the tile's root bounds to
+ * [onClick].
  */
 @Composable
 fun HomeTileView(
@@ -89,6 +109,7 @@ fun HomeTileView(
         Box(modifier)
         return
     }
+    val controller = LocalHomeController.current
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
     val scale by animateFloatAsState(
@@ -97,46 +118,60 @@ fun HomeTileView(
         label = "press",
     )
     val coordinates = remember { arrayOfNulls<LayoutCoordinates>(1) }
-    val clickable = tile.kind == ItemKind.APP || tile.kind == ItemKind.SHORTCUT
+    val icon = remember { arrayOfNulls<LayoutCoordinates>(1) }
+    val description = tileDescription(tile)
+    val openLabel = stringResource(R.string.a11y_open)
+    val menuLabel = stringResource(R.string.a11y_show_menu)
+    val interactions = if (controller != null) {
+        val picture: @Composable () -> Unit = { ItemIcon(tile, Modifier.fillMaxSize()) }
+        Modifier
+            .itemGestures(
+                interactionSource = interaction,
+                onTap = { controller.onTileTap(tile, icon[0]) },
+                onLongPress = { at -> icon[0]?.let { controller.onTileLongPress(tile, it, at, picture) } },
+            )
+            .semantics(mergeDescendants = true) {
+                contentDescription = description
+                role = Role.Button
+                onClick(label = openLabel) {
+                    controller.onTileTap(tile, icon[0])
+                    true
+                }
+                onLongClick(label = menuLabel) {
+                    icon[0]?.let { controller.showMenu(tile, it) }
+                    true
+                }
+                customActions = controller.tileActions(tile) { icon[0] }
+            }
+    } else {
+        Modifier
+            .semantics(mergeDescendants = true) { contentDescription = description }
+            .clickable(interactionSource = interaction, indication = null, enabled = tile.kind != ItemKind.FOLDER) {
+                val bounds = coordinates[0]?.takeIf { it.isAttached }?.boundsInRoot()?.roundToIntRect()
+                onClick(tile, bounds ?: IntRect.Zero)
+            }
+    }
     Column(
         modifier
             .testTag(HOME_TILE_TAG_PREFIX + tile.id)
             .onPlaced { coordinates[0] = it }
-            .then(
-                if (clickable) {
-                    Modifier.clickable(interactionSource = interaction, indication = null) {
-                        val bounds = coordinates[0]?.takeIf { it.isAttached }?.boundsInRoot()?.roundToIntRect()
-                        onClick(tile, bounds ?: IntRect.Zero)
-                    }
-                } else {
-                    Modifier
-                },
-            ),
+            .then(interactions),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
     ) {
         val iconModifier = Modifier
             .size(iconSize)
+            .onPlaced { icon[0] = it }
+            .then(if (controller != null) Modifier.dragIcon(controller.drag, tile.id) else Modifier)
             .graphicsLayer {
                 scaleX = scale
                 scaleY = scale
             }
-        when (tile.kind) {
-            ItemKind.APP -> {
-                val key = tile.app
-                TileIcon(key?.let { rememberAppIcon(it) }, tile.greyed, if (showLabel) null else tile.label, iconModifier)
-            }
-            ItemKind.SHORTCUT -> {
-                val ref = tile.shortcut
-                TileIcon(ref?.let { rememberShortcutIcon(it.packageName, it.shortcutId, it.userSerial) }, tile.greyed, if (showLabel) null else tile.label, iconModifier)
-            }
-            ItemKind.FOLDER -> FolderIcon(tile.folderPreview, iconModifier)
-            ItemKind.WIDGET -> Unit
-        }
+        ItemIcon(tile, iconModifier)
         if (showLabel) {
             Spacer(Modifier.height(4.dp))
             FadingLabel(
-                text = tile.label,
+                text = tile.label.ifEmpty { if (tile.kind == ItemKind.FOLDER) stringResource(R.string.folder_unnamed) else "" },
                 style = MaterialTheme.typography.labelMedium.copy(color = labelStyle.color, shadow = labelStyle.shadow),
                 greyed = tile.greyed,
                 modifier = Modifier.padding(horizontal = 2.dp),
@@ -145,12 +180,41 @@ fun HomeTileView(
     }
 }
 
+/** What a screen reader says for [tile]: its label, and for a folder that it is one and how many apps it holds. */
 @Composable
-private fun TileIcon(icon: ImageBitmap?, greyed: Boolean, description: String?, modifier: Modifier) {
+private fun tileDescription(tile: HomeTile): String {
+    val name = tile.label.ifEmpty { stringResource(R.string.folder_unnamed) }
+    val base = when (tile.kind) {
+        ItemKind.FOLDER -> pluralStringResource(R.plurals.a11y_folder, tile.folderSize, name, tile.folderSize)
+        else -> tile.label
+    }
+    return if (tile.greyed) stringResource(R.string.a11y_unavailable, base) else base
+}
+
+/**
+ * The icon of [tile] alone: the app's or shortcut's icon, or a folder's 2×2 preview. Also what a drag shows under the
+ * finger.
+ */
+@Composable
+fun ItemIcon(tile: HomeTile, modifier: Modifier) {
+    when (tile.kind) {
+        ItemKind.APP -> TileIcon(tile.app?.let { rememberAppIcon(it) }, tile.greyed, modifier)
+        ItemKind.SHORTCUT -> TileIcon(tile.shortcut?.let { rememberShortcutIcon(it.packageName, it.shortcutId, it.userSerial) }, tile.greyed, modifier)
+        ItemKind.FOLDER -> FolderIcon(tile.folderPreview, modifier)
+        ItemKind.WIDGET -> Box(modifier)
+    }
+}
+
+/** An app icon alone, for a drag that starts in the drawer. */
+@Composable
+fun AppIcon(key: AppKey, greyed: Boolean, modifier: Modifier) = TileIcon(rememberAppIcon(key), greyed, modifier)
+
+@Composable
+private fun TileIcon(icon: ImageBitmap?, greyed: Boolean, modifier: Modifier) {
     if (icon != null) {
         Image(
             bitmap = icon,
-            contentDescription = description,
+            contentDescription = null,
             modifier = modifier.graphicsLayer { alpha = if (greyed) GREY_ALPHA else 1f },
             colorFilter = if (greyed) GreyFilter else null,
         )
@@ -160,7 +224,7 @@ private fun TileIcon(icon: ImageBitmap?, greyed: Boolean, description: String?, 
     }
 }
 
-/** A 2×2 preview of the folder's first apps on a rounded plate. Milestone B opens folders. */
+/** A 2×2 preview of the folder's first apps on a rounded plate. */
 @Composable
 private fun FolderIcon(preview: List<AppKey>, modifier: Modifier) {
     Box(

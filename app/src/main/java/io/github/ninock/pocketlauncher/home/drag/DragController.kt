@@ -1,0 +1,592 @@
+package io.github.ninock.pocketlauncher.home.drag
+
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.AnimationSpec
+import androidx.compose.animation.core.AnimationVector2D
+import androidx.compose.animation.core.VectorConverter
+import androidx.compose.animation.core.spring
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.Stable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.hapticfeedback.HapticFeedback
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.layout.findRootCoordinates
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.dp
+import io.github.ninock.pocketlauncher.R
+import io.github.ninock.pocketlauncher.core.apps.AppKey
+import io.github.ninock.pocketlauncher.core.drag.Box
+import io.github.ninock.pocketlauncher.core.drag.Drop
+import io.github.ninock.pocketlauncher.core.drag.DropPreview
+import io.github.ninock.pocketlauncher.core.drag.DropTarget
+import io.github.ninock.pocketlauncher.core.drag.Point
+import io.github.ninock.pocketlauncher.core.drag.TargetArea
+import io.github.ninock.pocketlauncher.core.drag.applyDrop
+import io.github.ninock.pocketlauncher.core.drag.edgeSide
+import io.github.ninock.pocketlauncher.core.drag.folderColumns
+import io.github.ninock.pocketlauncher.core.drag.hitTest
+import io.github.ninock.pocketlauncher.core.drag.previewDrop
+import io.github.ninock.pocketlauncher.core.drag.resolveDrop
+import io.github.ninock.pocketlauncher.core.layout.Cell
+import io.github.ninock.pocketlauncher.core.layout.Container
+import io.github.ninock.pocketlauncher.core.layout.HomeGeometry
+import io.github.ninock.pocketlauncher.core.layout.Layout
+import io.github.ninock.pocketlauncher.core.layout.LayoutItem
+import io.github.ninock.pocketlauncher.data.EditResult
+import io.github.ninock.pocketlauncher.home.HomeModel
+import io.github.ninock.pocketlauncher.home.HomeState
+import io.github.ninock.pocketlauncher.home.TileEffects
+import io.github.ninock.pocketlauncher.home.menu.MenuRequest
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import java.util.UUID
+import kotlin.math.hypot
+
+/**
+ * What a long press picked up: everything its menu and a drag that follows it need.
+ *
+ * @property item what lands on drop: a placed item (by its id) or, with [isNew], a new one (an app from the drawer).
+ * @property uninstall the app the Uninstall target would remove; null hides that target.
+ * @property icon the icon's coordinates: the picture lifts from them, and springs back to them.
+ * @property picture draws the dragged picture, filling the icon's size.
+ * @property menu the item's menu, shown at the long press; null for none.
+ * @property onDragStart called when a drag starts from this pick-up (the drawer closes itself, say).
+ */
+class PickUp(
+    val item: LayoutItem,
+    val isNew: Boolean,
+    val uninstall: AppKey?,
+    val icon: LayoutCoordinates,
+    val picture: @Composable () -> Unit,
+    val menu: MenuRequest?,
+    val onDragStart: () -> Unit = {},
+)
+
+/** What the drag controller needs from the rest of home: the layout on show, the one writer, and a few services. */
+interface DragHost {
+    /** What home shows now: its layout and grid. Null until it has loaded. */
+    fun shown(): HomeModel?
+
+    /** Writes a drop (once, on release) through the single writer. */
+    suspend fun edit(transform: (Layout, HomeGeometry) -> Layout?): EditResult
+
+    /** Suspends until home shows the stored layout [layout] (the one a write produced), or a short timeout. */
+    suspend fun awaitShown(layout: Layout)
+
+    /** Pages added in this edit-mode session, kept even while empty. */
+    fun keepPages(): Set<String>
+
+    /**
+     * The id the page after the last one gets when something is dropped on it: the pager shows that page under this
+     * key already, so the new page takes its place without the pager moving.
+     */
+    fun newPageId(): String
+
+    /** The pager's page in view, and how many pages it has (the trailing new page included). */
+    fun currentPage(): Int
+
+    fun pageCount(): Int
+
+    /** Shows page [index] (scrolling). */
+    fun showPage(index: Int)
+
+    /** Asks the system to uninstall [key]'s app. */
+    fun uninstall(key: AppKey)
+
+    /** Shows a short in-tree message (a string resource). */
+    fun say(message: Int)
+
+    /** An item was dropped on Remove: offer Undo for the edit from [before] to [after]. */
+    fun removed(before: Layout, after: Layout)
+}
+
+/** Where a drag is: following the finger, or flying to where it landed (or back). */
+enum class DragPhase { DRAGGING, SETTLING }
+
+/** A drag in progress. Its fast-changing parts (the finger, the settle flight) are read only while drawing. */
+@Stable
+class DragSession internal constructor(
+    val pickUp: PickUp,
+    /** The picture's size, in pixels: the icon's. */
+    val size: Size,
+    /** Where the finger holds the picture, from its top left. */
+    val grab: Offset,
+    finger: Offset,
+) {
+    val item: LayoutItem get() = pickUp.item
+
+    var phase: DragPhase by mutableStateOf(DragPhase.DRAGGING)
+        internal set
+
+    /** The finger, in root pixels. Read it in a graphics layer or draw lambda only. */
+    var finger: Offset by mutableStateOf(finger)
+        internal set
+
+    /** The target under the picture, for the Remove and Uninstall highlight. Changes only when the target does. */
+    var hovered: DropTarget? by mutableStateOf(null)
+        internal set
+
+    /** What a drop right now would do. */
+    var drop: Drop by mutableStateOf(Drop.Nowhere)
+        internal set
+
+    internal val lift = Animatable(1f)
+    internal val fade = Animatable(1f)
+    internal var flight: Animatable<Offset, AnimationVector2D>? by mutableStateOf(null)
+
+    /** The picture's top left, in root pixels: following the finger, or the settle flight. */
+    val topLeft: Offset get() = flight?.value ?: (finger - grab)
+
+    val scale: Float get() = lift.value
+
+    val alpha: Float get() = fade.value
+
+    /** The picture's centre: what a drop on a page or the dock is placed by. */
+    internal val centre: Offset get() = finger - grab + Offset(size.width / 2f, size.height / 2f)
+}
+
+/** One item moved aside by the push preview: shown [shift] cells away while it still stands at [from]. */
+private class PreviewShift(val from: Cell, val shift: Animatable<Offset, AnimationVector2D>)
+
+/**
+ * The one drag controller of the home window (spec §5.1, §6.2). It lives at the root of `HomeScreen`:
+ * - **Input**: the root's pointer input ([dragInput]) reports every pointer in the Initial pass and consumes the
+ *   stream only while a long press has armed a drag or a drag is in progress, so the pager, the drawer and the swipe
+ *   gestures never see it.
+ * - **Menu, then drag**: [longPress] opens the item's menu at once; moving the finger more than [DRAG_SLOP] from the
+ *   long-press point closes it and starts the drag, in the same gesture. Lifting the finger keeps the menu open.
+ * - **Targets**: pages, the dock, the open folder, the new page and the Remove / Uninstall targets register their
+ *   coordinates ([register], usually through [dropTarget]); a drop is resolved with `:core`'s [hitTest] and
+ *   [resolveDrop], so the rules are tested on the JVM.
+ * - **Preview**: other items move aside after a short dwell, as UI state only (an animated shift per item id, read
+ *   by the tiles while drawing). Holding at a side edge flips the page. Nothing is written while dragging.
+ * - **Drop**: the layout is written once, through [DragHost.edit], with `:core`'s [applyDrop]; then the picture flies
+ *   to where the item landed. A refused write says "Couldn't save the change" and the picture springs back, as it
+ *   does when nothing fits.
+ *
+ * Milestones D and F reuse it: a widget from the picker or a panel card is just another [PickUp].
+ */
+@Stable
+class DragController(
+    private val scope: CoroutineScope,
+    private val state: HomeState,
+    private val density: Density,
+    private val haptics: HapticFeedback,
+    private val host: DragHost,
+    private val flightSpec: AnimationSpec<Offset> = spring(),
+    private val liftSpec: AnimationSpec<Float> = spring(),
+) : TileEffects {
+    /** The drag in progress or settling; null when none is. Changes only when a drag starts or ends. */
+    var session: DragSession? by mutableStateOf(null)
+        private set
+
+    /** True while an item follows the finger. */
+    val dragging: Boolean get() = session?.phase == DragPhase.DRAGGING
+
+    private class Armed(val pickUp: PickUp, val press: Offset)
+
+    private var armed: Armed? = null
+    private var pointer: Offset = Offset.Zero
+    private var pointerDown = false
+
+    private val targets = LinkedHashMap<String, Pair<DropTarget, LayoutCoordinates>>()
+    private val icons = HashMap<String, LayoutCoordinates>()
+    private var folderCard: LayoutCoordinates? = null
+
+    private val shifts = mutableStateMapOf<String, PreviewShift>()
+    private var highlighted by mutableStateOf<String?>(null)
+    private val highlight = Animatable(0f)
+
+    private var dwellJob: Job? = null
+    private var edgeJob: Job? = null
+    private var leaveJob: Job? = null
+    private var settleJob: Job? = null
+
+    private val dragSlopPx get() = with(density) { DRAG_SLOP.toPx() }
+    private val edgePx get() = with(density) { EDGE.toPx() }
+
+    init {
+        // Back and HOME cancel a drag first; Back then does nothing else.
+        state.interrupt = {
+            val wasDragging = dragging
+            armed = null
+            if (wasDragging) springBack()
+            wasDragging
+        }
+    }
+
+    // Registration.
+
+    /** Registers [target] at [coordinates] under [key], replacing what was there. */
+    fun register(key: String, target: DropTarget, coordinates: LayoutCoordinates) {
+        targets[key] = target to coordinates
+    }
+
+    /** Forgets the target [key], if [coordinates] (when given) are still the ones registered. */
+    fun unregister(key: String, coordinates: LayoutCoordinates? = null) {
+        if (coordinates == null || targets[key]?.second === coordinates) targets.remove(key)
+    }
+
+    /** Tracks the icon of item [id], so a drop can fly to it and a menu can anchor to it. */
+    fun trackIcon(id: String, coordinates: LayoutCoordinates) {
+        icons[id] = coordinates
+    }
+
+    fun untrackIcon(id: String, coordinates: LayoutCoordinates) {
+        if (icons[id] === coordinates) icons.remove(id)
+    }
+
+    /** The open folder card, so a drag that leaves it closes the folder. */
+    fun trackFolderCard(coordinates: LayoutCoordinates?) {
+        folderCard = coordinates
+    }
+
+    /** The root bounds of item [id]'s icon, when it is on screen. */
+    fun iconBounds(id: String): Rect? = icons[id]?.takeIf { it.isAttached }?.let(::rootBounds)
+
+    // What tiles read while drawing.
+
+    /** True for the item whose picture is being dragged: its own tile stays hidden until the drag ends. */
+    override fun isHidden(id: String): Boolean = session?.item?.id == id
+
+    /**
+     * How far, in cells, the push preview shows item [id] away from [cell], where it stands. Zero once the item is
+     * somewhere else (the layout was written), so a tile never moves twice.
+     */
+    override fun shiftOf(id: String, cell: Cell): Offset {
+        val shift = shifts[id] ?: return Offset.Zero
+        return if (shift.from == cell) shift.shift.value else Offset.Zero
+    }
+
+    /** 1 for most tiles; a little larger for the icon or folder a drop would merge into. */
+    override fun scaleOf(id: String): Float = if (highlighted == id) 1f + HIGHLIGHT_GROWTH * highlight.value else 1f
+
+    // Input.
+
+    /** A long press on an item: opens its menu and arms a drag that starts once the finger moves away. */
+    fun longPress(pickUp: PickUp, at: Offset) {
+        if (session != null) return
+        haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+        pickUp.menu?.let(state::openMenu)
+        armed = if (pointerDown) Armed(pickUp, at) else null
+    }
+
+    /** True while the controller owns the pointer stream: the root consumes every change then. */
+    val ownsPointer: Boolean get() = armed != null || dragging
+
+    internal fun onDown(at: Offset) {
+        pointerDown = true
+        pointer = at
+    }
+
+    internal fun onMove(at: Offset) {
+        pointer = at
+        val arm = armed
+        if (arm != null && !dragging) {
+            if (hypot(at.x - arm.press.x, at.y - arm.press.y) > dragSlopPx) start(arm, at)
+            return
+        }
+        val s = session ?: return
+        if (s.phase != DragPhase.DRAGGING) return
+        s.finger = at
+        hover(s)
+    }
+
+    /** The finger lifted; true when the controller owned the gesture. */
+    internal fun onUp(at: Offset): Boolean {
+        pointerDown = false
+        pointer = at
+        if (armed != null && !dragging) {
+            // A long press without a drag: the menu stays open.
+            armed = null
+            return true
+        }
+        val s = session ?: return false
+        if (s.phase != DragPhase.DRAGGING) return false
+        s.finger = at
+        hover(s)
+        release(s)
+        return true
+    }
+
+    internal fun onCancel() {
+        pointerDown = false
+        armed = null
+        if (dragging) springBack()
+    }
+
+    private fun start(arm: Armed, at: Offset) {
+        armed = null
+        val pick = arm.pickUp
+        val icon = pick.icon.takeIf { it.isAttached }?.let(::rootBounds) ?: return
+        arm.pickUp.menu?.let { state.closeMenu(it) }
+        pick.onDragStart()
+        val s = DragSession(pick, icon.size, arm.press - icon.topLeft, at)
+        session = s
+        scope.launch { s.lift.animateTo(LIFTED_SCALE, liftSpec) }
+        hover(s)
+    }
+
+    // Hovering.
+
+    private fun activeAreas(): List<TargetArea> {
+        val folderOpen = state.folder != null
+        return targets.values.mapNotNull { (target, coordinates) ->
+            if (!coordinates.isAttached) return@mapNotNull null
+            // While a folder is open only it and the top targets take drops; home is under its scrim.
+            val allowed = when (target) {
+                DropTarget.Remove, DropTarget.Uninstall -> true
+                is DropTarget.FolderGrid -> folderOpen
+                else -> !folderOpen
+            }
+            if (allowed) TargetArea(target, rootBounds(coordinates).toBox()) else null
+        }
+    }
+
+    private fun hover(s: DragSession) {
+        val model = host.shown() ?: return
+        val areas = activeAreas()
+        val finger = Point(s.finger.x, s.finger.y)
+        val centre = Point(s.centre.x, s.centre.y)
+        val area = hitTest(areas, finger, centre)
+        if (s.hovered != area?.target) s.hovered = area?.target
+        val drop = resolveDrop(model.layout, s.item, area, centre)
+        if (drop != s.drop) {
+            s.drop = drop
+            showPreview(model, s.item, drop)
+        }
+        flipAtEdges(area?.target, finger)
+        closeFolderWhenLeft(s)
+    }
+
+    private fun showPreview(model: HomeModel, item: LayoutItem, drop: Drop) {
+        dwellJob?.cancel()
+        when (drop) {
+            is Drop.Merge, is Drop.Join -> {
+                clearShifts()
+                setHighlight(if (drop is Drop.Merge) drop.targetId else (drop as Drop.Join).folderId)
+            }
+            is Drop.OnPage, is Drop.InDock, is Drop.InFolder -> {
+                setHighlight(null)
+                dwellJob = scope.launch {
+                    delay(DWELL_MS)
+                    applyShifts(model, previewDrop(model.layout, item, drop, model.geometry))
+                }
+            }
+            else -> {
+                setHighlight(null)
+                clearShifts()
+            }
+        }
+    }
+
+    private fun setHighlight(id: String?) {
+        if (highlighted == id) return
+        highlighted = id
+        scope.launch {
+            highlight.snapTo(0f)
+            if (id != null) highlight.animateTo(1f, spring())
+        }
+    }
+
+    private fun applyShifts(model: HomeModel, preview: DropPreview) {
+        val layout = model.layout
+        val wanted = HashMap<String, Pair<Cell, Offset>>()
+        for ((id, cell) in preview.cells) {
+            val was = layout.item(id) ?: continue
+            wanted[id] = was.cell to Offset((cell.x - was.cell.x).toFloat(), (cell.y - was.cell.y).toFloat())
+        }
+        for ((id, rank) in preview.ranks) {
+            val was = layout.item(id) ?: continue
+            val folderId = (was.container as? Container.Folder)?.folderId ?: continue
+            val columns = folderColumns(model.folders[folderId]?.members?.size ?: continue)
+            val from = rankCell(was.rank, columns)
+            val to = rankCell(rank, columns)
+            wanted[id] = from to Offset((to.x - from.x).toFloat(), (to.y - from.y).toFloat())
+        }
+        for ((id, shift) in shifts.toMap()) {
+            if (id !in wanted) scope.launch { shift.shift.animateTo(Offset.Zero, flightSpec) }
+        }
+        for ((id, target) in wanted) {
+            val existing = shifts[id]
+            val shift = if (existing != null && existing.from == target.first) existing else PreviewShift(target.first, Animatable(Offset.Zero, Offset.VectorConverter)).also { shifts[id] = it }
+            scope.launch { shift.shift.animateTo(target.second, flightSpec) }
+        }
+    }
+
+    private fun clearShifts() {
+        for (shift in shifts.values) scope.launch { shift.shift.animateTo(Offset.Zero, flightSpec) }
+    }
+
+    /** Holding the finger at a side edge for [EDGE_HOLD_MS] flips the page, then again every [EDGE_REPEAT_MS]. */
+    private fun flipAtEdges(target: DropTarget?, finger: Point) {
+        val width = rootWidth() ?: return
+        val side = if (target is DropTarget.Page || target is DropTarget.NewPage) edgeSide(finger.x, width, edgePx) else 0
+        if (side == 0) {
+            edgeJob?.cancel()
+            edgeJob = null
+            return
+        }
+        if (edgeJob?.isActive == true) return
+        edgeJob = scope.launch {
+            var wait = EDGE_HOLD_MS
+            while (true) {
+                delay(wait)
+                val next = host.currentPage() + side
+                if (next in 0 until host.pageCount()) {
+                    host.showPage(next)
+                    haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
+                }
+                wait = EDGE_REPEAT_MS
+            }
+        }
+    }
+
+    /** A drag that stays outside the open folder card for [FOLDER_LEAVE_MS] closes the folder and goes on over home. */
+    private fun closeFolderWhenLeft(s: DragSession) {
+        val card = folderCard?.takeIf { it.isAttached && state.folder != null }
+        if (card == null) {
+            leaveJob?.cancel()
+            leaveJob = null
+            return
+        }
+        val inside = rootBounds(card).contains(s.finger)
+        if (inside) {
+            leaveJob?.cancel()
+            leaveJob = null
+        } else if (leaveJob?.isActive != true) {
+            leaveJob = scope.launch {
+                delay(FOLDER_LEAVE_MS)
+                state.closeFolder()
+                session?.let { hover(it) }
+            }
+        }
+    }
+
+    // Release.
+
+    private fun release(s: DragSession) {
+        dwellJob?.cancel()
+        edgeJob?.cancel()
+        leaveJob?.cancel()
+        s.phase = DragPhase.SETTLING
+        when (val drop = s.drop) {
+            Drop.Nowhere -> springBack(reject = true)
+            Drop.Uninstall -> {
+                s.pickUp.uninstall?.let(host::uninstall)
+                springBack()
+            }
+            else -> settleJob = scope.launch { write(s, drop) }
+        }
+    }
+
+    private suspend fun write(s: DragSession, drop: Drop) {
+        var created: String? = null
+        val pageId = host.newPageId()
+        val newId: () -> String = {
+            (if (drop is Drop.OnNewPage) pageId else UUID.randomUUID().toString()).also { if (created == null) created = it }
+        }
+        val result = host.edit { layout, geometry -> applyDrop(layout, s.item, drop, geometry, newId, keepPages = host.keepPages()) }
+        when (result) {
+            is EditResult.Saved -> {
+                haptics.performHapticFeedback(HapticFeedbackType.Confirm)
+                if (drop == Drop.Remove) {
+                    host.removed(result.before, result.layout)
+                    vanish(s)
+                    return
+                }
+                host.awaitShown(result.layout)
+                val landed = when (drop) {
+                    is Drop.Merge -> created
+                    is Drop.Join -> drop.folderId
+                    else -> s.item.id
+                }
+                // The tile is laid out at its new place within a frame of the model showing it.
+                delay(FRAME_MS)
+                val target = landed?.let(::iconBounds)
+                if (target != null) fly(s, target.topLeft) else vanish(s)
+            }
+            is EditResult.Refused -> {
+                host.say(R.string.home_save_failed)
+                springBack(reject = true)
+            }
+            is EditResult.Unchanged, is EditResult.NotPossible -> springBack(reject = result is EditResult.NotPossible)
+        }
+    }
+
+    /** Sends the picture back to where it came from (or fades it, for a new item whose source is gone), then ends. */
+    private fun springBack(reject: Boolean = false) {
+        val s = session ?: return
+        dwellJob?.cancel()
+        edgeJob?.cancel()
+        leaveJob?.cancel()
+        s.phase = DragPhase.SETTLING
+        if (reject) haptics.performHapticFeedback(HapticFeedbackType.Reject)
+        settleJob?.cancel()
+        settleJob = scope.launch {
+            val origin = s.pickUp.icon.takeIf { it.isAttached && !s.pickUp.isNew }?.let(::rootBounds)
+            if (origin != null) fly(s, origin.topLeft) else vanish(s)
+        }
+    }
+
+    private suspend fun fly(s: DragSession, to: Offset) {
+        val flight = Animatable(s.topLeft, Offset.VectorConverter)
+        s.flight = flight
+        scope.launch { s.lift.animateTo(1f, liftSpec) }
+        flight.animateTo(to, flightSpec)
+        end(s)
+    }
+
+    private suspend fun vanish(s: DragSession) {
+        s.flight = Animatable(s.topLeft, Offset.VectorConverter)
+        scope.launch { s.lift.animateTo(VANISH_SCALE, liftSpec) }
+        s.fade.animateTo(0f, spring())
+        end(s)
+    }
+
+    private fun end(s: DragSession) {
+        if (session !== s) return
+        session = null
+        setHighlight(null)
+        // The tiles stand at their new cells now (or never moved): their shifts no longer apply.
+        shifts.clear()
+    }
+
+    // Geometry.
+
+    private fun rootBounds(coordinates: LayoutCoordinates): Rect =
+        coordinates.findRootCoordinates().localBoundingBoxOf(coordinates, clipBounds = false)
+
+    private fun rootWidth(): Float? =
+        targets.values.firstOrNull { it.second.isAttached }?.second?.findRootCoordinates()?.size?.width?.toFloat()
+
+    private fun Rect.toBox() = Box(left, top, right, bottom)
+
+    private fun rankCell(rank: Int, columns: Int) = Cell(rank % columns, rank / columns)
+
+    companion object {
+        /** How far the finger moves from the long-press point before the menu gives way to a drag. */
+        val DRAG_SLOP = 12.dp
+
+        /** The side strips where holding flips the page. */
+        val EDGE = 24.dp
+
+        const val EDGE_HOLD_MS = 600L
+        const val EDGE_REPEAT_MS = 750L
+        const val DWELL_MS = 150L
+        const val FOLDER_LEAVE_MS = 300L
+        const val LIFTED_SCALE = 1.12f
+        private const val VANISH_SCALE = 0.6f
+        private const val HIGHLIGHT_GROWTH = 0.18f
+        private const val FRAME_MS = 32L
+    }
+}
