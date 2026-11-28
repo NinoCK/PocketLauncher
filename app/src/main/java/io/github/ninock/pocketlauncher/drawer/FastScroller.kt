@@ -83,12 +83,15 @@ fun FastScroller(
                             }
                         }
                         active = true
-                        jumpTo(down.position.y)
-                        drag(down.id) { change ->
-                            change.consume()
-                            jumpTo(change.position.y)
+                        try {
+                            jumpTo(down.position.y)
+                            drag(down.id) { change ->
+                                change.consume()
+                                jumpTo(change.position.y)
+                            }
+                        } finally {
+                            active = false
                         }
-                        active = false
                     }
                 },
             verticalArrangement = androidx.compose.foundation.layout.Arrangement.SpaceEvenly,

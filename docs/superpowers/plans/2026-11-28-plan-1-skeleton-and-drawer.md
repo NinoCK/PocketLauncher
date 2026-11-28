@@ -20,7 +20,7 @@
 - **Versions** are copied from `../PocketNews/gradle/libs.versions.toml`: agp 9.5.3, kotlin 2.4.21, composeBom 2026.11.01, activityCompose 1.13.0, coreKtx 1.19.1, lifecycle 2.11.1, datastore 1.3.0, coroutines 1.11.0, junit 4.13.2.
 - **Compatibility:** Java/Kotlin target 17 for both modules.
 - **License:** `LICENSE` is the MIT text with "Copyright (c) 2026 PocketLauncher Contributors". No dependency may be under a copyleft license.
-- **Permissions:** no `INTERNET` permission, now or later. Plan 1's manifest declares only `PACKAGE_USAGE_STATS`. Pausing the work profile needs no permission, because the foreground default home app may call `requestQuietModeEnabled`.
+- **Permissions:** no `INTERNET` permission, now or later. Plan 1's manifest declares only `PACKAGE_USAGE_STATS`; it also carries `<queries>` for MAIN/LAUNCHER and the PocketSearch action (package visibility, not permissions), and `dataExtractionRules` excludes everything from cloud backup and device transfer. Pausing the work profile needs no permission, because the foreground default home app may call `requestQuietModeEnabled`.
 - **Home activity:** `singleTask`, `clearTaskOnLaunch`, `stateNotNeeded`, `resumeWhilePausing`, `taskAffinity=""`, `screenOrientation="portrait"`, `windowSoftInputMode="adjustNothing"`.
   - Its `configChanges` is `orientation|screenSize|screenLayout|smallestScreenSize|keyboard|keyboardHidden|navigation|layoutDirection`. It never includes `uiMode`, `density`, `fontScale` or `locale`.
 - **No new windows:** no `Popup`, `Dialog` or `ModalBottomSheet` inside `HomeActivity`. Everything is drawn in the one Compose tree.
@@ -973,7 +973,7 @@ Each later plan is written after the one before it has landed, from the code as 
 
 | Plan | Covers (spec section) |
 |---|---|
-| 2 — Home | Pages, grid, dock, page indicator, search pill placeholder (§5.1). Room layout, the single writer and snapshots (§6.3). Drag and drop, folders, the long-press menu with Hide and Edit, app shortcuts and pin requests (§5.1, §6.4). Hidden apps filtered out of the drawer. Icon warming before reveal (§6.5). |
+| 2 — Home | Pages, grid, dock, page indicator, search pill placeholder (§5.1). Room layout, the single writer and snapshots (§6.3). Drag and drop, folders, the long-press menu with Hide and Edit, app shortcuts and pin requests (§5.1, §6.4). Hidden apps filtered out of the drawer. Icon warming before reveal (§6.5). The single action dispatcher (spec §6.2). |
 | 3 — Widgets | Host, registry, picker, add flow with process-death safety, resize, remove, reconfigure (§6.6), using the gesture-lab findings. |
 | 4 — Search and gestures | The PocketSearch seam, the built-in fallback, the drawer search field, type-to-search (§5.3, §6.8). All §5.5 gestures, the accessibility service, notifications expand. A check of PocketSearch's overlay on Home. |
 | 5 — Panel: Cards | The panel layer and progress, media, calendar, widget cards (§5.4, §6.7). |

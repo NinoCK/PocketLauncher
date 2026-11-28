@@ -16,9 +16,13 @@ import androidx.activity.addCallback
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.core.content.ContextCompat
 import androidx.core.view.WindowCompat
@@ -35,6 +39,10 @@ import kotlinx.coroutines.launch
 class HomeActivity : ComponentActivity() {
     private var roleHeld by mutableStateOf(false)
     private var homeState: HomeState? = null
+
+    private var wallpaperDarkText = false
+    /** Non-null while the opaque drawer covers the wallpaper: dark icons (true) for a light theme, light for dark. */
+    private var drawerDarkIcons: Boolean? = null
 
     private var stoppedSinceResume = false
     private var focusGainedAt: Long? = null
@@ -56,6 +64,7 @@ class HomeActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        window.isNavigationBarContrastEnforced = false
         roleHeld = HomeRole.isHeld(this)
         val settings = (application as PocketLauncherApp).graph.settings
 
@@ -80,6 +89,13 @@ class HomeActivity : ComponentActivity() {
         setContent {
             PocketLauncherTheme {
                 val state = rememberHomeState()
+                val darkTheme = isSystemInDarkTheme()
+                // Changes only when the drawer crosses half open, not every frame.
+                val drawerCovers by remember(state) { derivedStateOf { state.drawerProgress > 0.5f } }
+                LaunchedEffect(drawerCovers, darkTheme) {
+                    drawerDarkIcons = if (drawerCovers) !darkTheme else null
+                    updateStatusBarIcons()
+                }
                 DisposableEffect(state) {
                     homeState = state
                     onDispose { if (homeState === state) homeState = null }
@@ -108,8 +124,13 @@ class HomeActivity : ComponentActivity() {
 
     private fun applyStatusBarIcons(colors: WallpaperColors?) {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return
-        val darkText = colors != null && colors.colorHints and WallpaperColors.HINT_SUPPORTS_DARK_TEXT != 0
-        WindowCompat.getInsetsController(window, window.decorView).isAppearanceLightStatusBars = darkText
+        wallpaperDarkText = colors != null && colors.colorHints and WallpaperColors.HINT_SUPPORTS_DARK_TEXT != 0
+        updateStatusBarIcons()
+    }
+
+    private fun updateStatusBarIcons() {
+        WindowCompat.getInsetsController(window, window.decorView).isAppearanceLightStatusBars =
+            drawerDarkIcons ?: wallpaperDarkText
     }
 
     override fun onResume() {
