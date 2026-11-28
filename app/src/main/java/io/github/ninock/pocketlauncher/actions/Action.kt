@@ -56,7 +56,7 @@ sealed interface Action {
      */
     data class Uninstall(val key: AppKey) : Action
 
-    /** The in-tree widget picker. Milestone D adds it; until then it is not supported, and edit mode hides its button. */
+    /** The in-tree widget picker, adding to home (edit mode's Widgets button). */
     data object OpenWidgetPicker : Action
 }
 

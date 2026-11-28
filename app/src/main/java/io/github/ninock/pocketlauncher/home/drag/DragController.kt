@@ -61,6 +61,11 @@ import kotlin.math.hypot
  * @property picture draws the dragged picture, filling the icon's size.
  * @property menu the item's menu, shown at the long press; null for none.
  * @property onDragStart called when a drag starts from this pick-up (the drawer closes itself, say).
+ * @property size the picture's size in root pixels when it isn't the icon's (a widget from the picker is dragged at
+ *   the size it will have on home); the finger keeps its place on the picture, in proportion.
+ * @property place when set, a drop is handed to it instead of being written here: it gets the drop and the id the
+ *   page after the last would get, and places the item itself (a widget from the picker runs the add flow, which
+ *   binds and maybe configures the widget first). The picture fades where it was dropped.
  */
 class PickUp(
     val item: LayoutItem,
@@ -70,6 +75,8 @@ class PickUp(
     val picture: @Composable () -> Unit,
     val menu: MenuRequest?,
     val onDragStart: () -> Unit = {},
+    val size: Size? = null,
+    val place: (suspend (drop: Drop, newPageId: String) -> Unit)? = null,
 )
 
 /** What the drag controller needs from the rest of home: the layout on show, the one writer, and a few services. */
@@ -77,8 +84,11 @@ interface DragHost {
     /** What home shows now: its layout and grid. Null until it has loaded. */
     fun shown(): HomeModel?
 
-    /** Writes a drop (once, on release) through the single writer. */
-    suspend fun edit(transform: (Layout, HomeGeometry) -> Layout?): EditResult
+    /**
+     * Writes a drop (once, on release) through the single writer. [undoable] marks a drop on Remove, which offers
+     * Undo ([removed]): a widget it removes keeps its id until the offer lapses.
+     */
+    suspend fun edit(undoable: Boolean, transform: (Layout, HomeGeometry) -> Layout?): EditResult
 
     /** Suspends until home shows the stored layout [layout] (the one a write produced), or a short timeout. */
     suspend fun awaitShown(layout: Layout)
@@ -265,6 +275,9 @@ class DragController(
     /** The root bounds of item [id]'s icon, when it is on screen. */
     fun iconBounds(id: String): Rect? = icons[id]?.takeIf { it.isAttached }?.let(::rootBounds)
 
+    /** The root bounds (as drawn) of the drop target registered under [key] (say "page:<id>"), when it is on screen. */
+    fun targetBounds(key: String): Rect? = targets[key]?.second?.takeIf { it.isAttached }?.let(::rootBounds)
+
     // What tiles read while drawing.
 
     /** True for the item whose picture is being dragged: its own tile stays hidden until the drag ends. */
@@ -349,7 +362,10 @@ class DragController(
         val icon = pick.icon.takeIf { it.isAttached }?.let(::rootBounds) ?: return
         arm.pickUp.menu?.let { state.closeMenu(it) }
         pick.onDragStart()
-        val s = DragSession(pick, icon.size, arm.press - icon.topLeft, at)
+        val size = pick.size ?: icon.size
+        val press = arm.press - icon.topLeft
+        val grab = if (pick.size == null || icon.width <= 0f || icon.height <= 0f) press else Offset(press.x * size.width / icon.width, press.y * size.height / icon.height)
+        val s = DragSession(pick, size, grab, at)
         session = s
         scope.launch { s.lift.animateTo(LIFTED_SCALE, liftSpec) }
         hover(s)
@@ -516,8 +532,19 @@ class DragController(
                 s.pickUp.uninstall?.let(host::uninstall)
                 springBack(s)
             }
-            else -> scope.launch { write(s, drop) }
+            else -> {
+                val place = s.pickUp.place
+                if (place != null) handOff(s, drop, place) else scope.launch { write(s, drop) }
+            }
         }
+    }
+
+    /** Hands [drop] to the pick-up's own [place] (it places the item itself), and fades the picture where it is. */
+    private fun handOff(s: DragSession, drop: Drop, place: suspend (Drop, String) -> Unit) {
+        haptics.performHapticFeedback(HapticFeedbackType.Confirm)
+        val pageId = host.newPageId()
+        scope.launch { place(drop, pageId) }
+        scope.launch { vanish(s) }
     }
 
     /**
@@ -530,7 +557,7 @@ class DragController(
         val newId: () -> String = {
             (if (drop is Drop.OnNewPage) pageId else UUID.randomUUID().toString()).also { if (created == null) created = it }
         }
-        val result = host.edit { layout, geometry ->
+        val result = host.edit(undoable = drop == Drop.Remove) { layout, geometry ->
             applyDrop(layout, s.item, drop, geometry, newId, keepPages = host.keepPages(), isNew = s.pickUp.isNew)
         }
         when (result) {
@@ -551,7 +578,7 @@ class DragController(
                 // The tile is laid out at its new place within a frame of the model showing it.
                 delay(FRAME_MS)
                 val target = landed?.let(::iconBounds)
-                if (target != null) fly(s, target.topLeft) else vanish(s)
+                if (target != null) fly(s, target) else vanish(s)
             }
             is EditResult.Refused -> {
                 host.say(R.string.home_save_failed)
@@ -581,16 +608,24 @@ class DragController(
         if (reject) haptics.performHapticFeedback(HapticFeedbackType.Reject)
         scope.launch {
             val origin = s.pickUp.icon.takeIf { it.isAttached && !s.pickUp.isNew }?.let(::rootBounds)
-            if (origin != null) fly(s, origin.topLeft) else vanish(s)
+            if (origin != null) fly(s, origin) else vanish(s)
         }
     }
 
-    private suspend fun fly(s: DragSession, to: Offset) {
+    /**
+     * Flies [s]'s picture onto [to], the tile's bounds as drawn (root pixels), and ends it. The picture scales to the
+     * tile's drawn size, not back to 1: while the drag's shrink (or edit mode's zoom) is on, the pages, and so the
+     * tile, are smaller than the picture, so landing at full size would pop as it ends. It is scaled about its centre,
+     * so it flies centre to centre.
+     */
+    private suspend fun fly(s: DragSession, to: Rect) {
         if (session !== s) return
+        val scale = if (s.size.width > 0f) to.width / s.size.width else 1f
+        val topLeft = to.center - Offset(s.size.width / 2f, s.size.height / 2f)
         val flight = Animatable(s.topLeft, Offset.VectorConverter)
         s.flight = flight
-        scope.launch { s.lift.animateTo(1f, liftSpec) }
-        flight.animateTo(to, flightSpec)
+        scope.launch { s.lift.animateTo(scale, liftSpec) }
+        flight.animateTo(topLeft, flightSpec)
         end(s)
     }
 

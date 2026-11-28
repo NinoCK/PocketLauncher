@@ -41,6 +41,7 @@ import io.github.ninock.pocketlauncher.actions.ActionRunner
 import io.github.ninock.pocketlauncher.actions.HomeActionRunner
 import io.github.ninock.pocketlauncher.actions.LocalActionRunner
 import io.github.ninock.pocketlauncher.core.gestures.SwipeDirection
+import io.github.ninock.pocketlauncher.core.gestures.SwipeOwner
 import io.github.ninock.pocketlauncher.core.home.Layer
 import io.github.ninock.pocketlauncher.drawer.DrawerLayer
 import io.github.ninock.pocketlauncher.home.drag.DragController
@@ -48,6 +49,8 @@ import io.github.ninock.pocketlauncher.home.drag.DragOverlay
 import io.github.ninock.pocketlauncher.home.drag.dragInput
 import io.github.ninock.pocketlauncher.home.folder.FolderLayer
 import io.github.ninock.pocketlauncher.home.menu.MenuLayer
+import io.github.ninock.pocketlauncher.home.widget.WidgetPickerLayer
+import io.github.ninock.pocketlauncher.home.widget.WidgetResizeLayer
 import io.github.ninock.pocketlauncher.prefs.Prefs
 import io.github.ninock.pocketlauncher.prefs.SettingsStore
 import kotlinx.coroutines.flow.drop
@@ -63,7 +66,9 @@ const val HOME_ROOT_TAG = "home_root"
  * [HomeController] with its [DragController], provided as [LocalHomeController].
  *
  * The root's gesture arbiter observes the Initial pass: the drag controller first (it owns the stream only from a long
- * press on), then the swipe-up that opens the drawer.
+ * press on), then the swipe-up that opens the drawer. A swipe that starts on a widget goes to the widget when its
+ * content scrolls, or can scroll, the way the finger moves (`:core`'s swipeOwnerOverWidget): the root then declines,
+ * and the widget takes the rest of the gesture, so the pager doesn't page on it either.
  */
 @Composable
 fun HomeScreen(
@@ -112,6 +117,7 @@ fun HomeScreen(
         snapshotFlow { state.editMode }.drop(1).filter { !it }.collect { controller.onEditModeClosed() }
     }
     val appsLabel = stringResource(R.string.a11y_apps)
+    val widgetTouch = viewModel.widgets.host.touch
 
     CompositionLocalProvider(LocalActionRunner provides actions, LocalHomeController provides controller) {
         Box(
@@ -125,14 +131,20 @@ fun HomeScreen(
                 // First the drag controller: from a long press on it owns the stream, so nothing below sees a drag.
                 .dragInput(controller.drag)
                 .homeGestures(
-                    // Only upward swipes are claimed: horizontal ones stay with the pager.
+                    // Only upward swipes are claimed: horizontal ones stay with the pager. A widget that scrolls that
+                    // way keeps the gesture instead.
                     onClaim = {
+                        if (widgetTouch.owner(it) == SwipeOwner.WIDGET) {
+                            widgetTouch.handOver()
+                            return@homeGestures false
+                        }
                         val claim = it == SwipeDirection.UP && state.layers.top == null && !controller.drag.ownsPointer
                         if (claim) gesture[0] = state.beginDrag()
                         claim
                     },
                     onDrag = { state.dragDrawerBy(-it.y / heightPx, gesture[0]) },
                     onRelease = { state.settleDrawer(-it.y / heightPx, gesture[0]) },
+                    onStart = widgetTouch::onGestureStart,
                 ),
         ) {
             // The home content fades out as the drawer rises.
@@ -148,6 +160,8 @@ fun HomeScreen(
             )
             DrawerLayer(state, viewModel)
             FolderLayer(controller, model, iconSize = (look ?: HomeLook()).iconSizeDp.dp, showLabels = (look ?: HomeLook()).showLabels)
+            WidgetResizeLayer(controller, model)
+            WidgetPickerLayer(controller)
             MenuLayer(state)
             DragOverlay(controller.drag)
             if (!roleHeld && !asked && state.layers.top == null) {

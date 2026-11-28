@@ -2,7 +2,10 @@ package io.github.ninock.pocketlauncher.home
 
 import android.app.WallpaperColors
 import android.app.WallpaperManager
+import android.appwidget.AppWidgetManager
+import android.content.ActivityNotFoundException
 import android.content.BroadcastReceiver
+import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
@@ -15,6 +18,7 @@ import androidx.activity.ComponentActivity
 import androidx.activity.addCallback
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -26,6 +30,7 @@ import androidx.compose.runtime.setValue
 import androidx.core.content.ContextCompat
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.core.view.WindowCompat
+import androidx.lifecycle.createSavedStateHandle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
@@ -34,10 +39,11 @@ import io.github.ninock.pocketlauncher.core.home.HomeEvent
 import io.github.ninock.pocketlauncher.core.home.classifyHomeIntent
 import io.github.ninock.pocketlauncher.ui.theme.PocketLauncherTheme
 import io.github.ninock.pocketlauncher.ui.theme.rememberUserTheme
+import io.github.ninock.pocketlauncher.widgets.WidgetScreens
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 
-class HomeActivity : ComponentActivity() {
+class HomeActivity : ComponentActivity(), WidgetScreens {
     private var roleHeld by mutableStateOf(false)
     private var homeState: HomeState? = null
 
@@ -50,7 +56,13 @@ class HomeActivity : ComponentActivity() {
     private var focusGainedAt: Long? = null
 
     private val viewModel: HomeViewModel by viewModels {
-        viewModelFactory { initializer { HomeViewModel((application as PocketLauncherApp).graph) } }
+        // The saved state holds a widget add in progress, so it can finish after process death (spec §6.6).
+        viewModelFactory { initializer { HomeViewModel((application as PocketLauncherApp).graph, createSavedStateHandle()) } }
+    }
+
+    /** The system's "allow PocketLauncher to add widgets" screen, the add flow's step 3. */
+    private val bindWidget = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) {
+        viewModel.widgets.onBindResult(it.resultCode == RESULT_OK)
     }
 
     private val screenOffReceiver = object : BroadcastReceiver() {
@@ -78,6 +90,7 @@ class HomeActivity : ComponentActivity() {
         window.isNavigationBarContrastEnforced = false
         roleHeld = HomeRole.isHeld(this)
         val settings = graph.settings
+        viewModel.widgets.attach(this)
 
         // Back never leaves the launcher: it closes the top layer or does nothing.
         onBackPressedDispatcher.addCallback(this, true) { homeState?.onBack() }
@@ -161,9 +174,50 @@ class HomeActivity : ComponentActivity() {
         if (!layout.writable) lifecycleScope.launch { layout.retryIfReadOnly() }
     }
 
+    override fun onStart() {
+        super.onStart()
+        (application as PocketLauncherApp).graph.widgets.startListening()
+    }
+
     override fun onStop() {
         super.onStop()
         stoppedSinceResume = true
+        (application as PocketLauncherApp).graph.widgets.stopListening()
+    }
+
+    // Widgets' system screens (WidgetScreens); their results come back to the view model's widget controller.
+
+    override fun askToBind(widgetId: Int, provider: String, userSerial: Long): Boolean {
+        val graph = (application as PocketLauncherApp).graph
+        val user = graph.catalog.userFor(userSerial) ?: return false
+        val component = ComponentName.unflattenFromString(provider) ?: return false
+        val intent = Intent(AppWidgetManager.ACTION_APPWIDGET_BIND)
+            .putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, widgetId)
+            .putExtra(AppWidgetManager.EXTRA_APPWIDGET_PROVIDER, component)
+            .putExtra(AppWidgetManager.EXTRA_APPWIDGET_PROVIDER_PROFILE, user)
+        return try {
+            bindWidget.launch(intent)
+            true
+        } catch (_: ActivityNotFoundException) {
+            // Some builds lack the screen.
+            false
+        }
+    }
+
+    override fun configure(widgetId: Int): Boolean =
+        (application as PocketLauncherApp).graph.widgets.startConfigure(this, widgetId, REQUEST_CONFIGURE_WIDGET)
+
+    override fun reconfigure(widgetId: Int): Boolean =
+        (application as PocketLauncherApp).graph.widgets.startConfigure(this, widgetId, REQUEST_RECONFIGURE_WIDGET)
+
+    /**
+     * The configure activity's result. It is started through the widget host's intent sender, which only reports back
+     * here (the result APIs can't start it): the add flow's step 4, or Reconfigure, whose result needs nothing.
+     */
+    @Suppress("OVERRIDE_DEPRECATION", "DEPRECATION")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode == REQUEST_CONFIGURE_WIDGET) viewModel.widgets.onConfigureResult(resultCode == RESULT_OK)
     }
 
     override fun onWindowFocusChanged(hasFocus: Boolean) {
@@ -172,6 +226,7 @@ class HomeActivity : ComponentActivity() {
     }
 
     override fun onDestroy() {
+        viewModel.widgets.detach(this)
         unregisterReceiver(screenOffReceiver)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
             getSystemService(WallpaperManager::class.java).removeOnColorsChangedListener(wallpaperListener)
@@ -182,5 +237,9 @@ class HomeActivity : ComponentActivity() {
     private companion object {
         /** The longest the splash waits for warm icons. */
         const val WARM_CAP_MS = 600L
+
+        /** Request codes of a widget's configure activity: adding one (step 4), and its menu's Reconfigure. */
+        const val REQUEST_CONFIGURE_WIDGET = 0x5701
+        const val REQUEST_RECONFIGURE_WIDGET = 0x5702
     }
 }

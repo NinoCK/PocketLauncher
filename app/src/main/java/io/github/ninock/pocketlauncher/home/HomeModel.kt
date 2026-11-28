@@ -17,10 +17,15 @@ import io.github.ninock.pocketlauncher.core.layout.Span
 @Immutable
 data class ShortcutRef(val packageName: String, val shortcutId: String, val userSerial: Long)
 
+/** A widget placed on home: its bound [widgetId], its [provider] (a flattened `ComponentName`) and profile. */
+@Immutable
+data class WidgetRef(val widgetId: Int, val provider: String, val userSerial: Long)
+
 /**
  * One thing drawn on a home page, in the dock or inside a folder: an app, shortcut, folder or widget, at its fitted
  * [cell] and [span] ([cell] is unused inside a folder, where [rank] orders the members). [greyed] marks apps that are
  * suspended, archived, disabled, missing, or in a paused work profile; they stay put. [container] is where it lives.
+ * [z] orders overlapping items on a page (higher draws on top).
  */
 @Immutable
 data class HomeTile(
@@ -38,6 +43,8 @@ data class HomeTile(
     val greyed: Boolean = false,
     val container: Container = Container.Page(""),
     val rank: Int = 0,
+    val widget: WidgetRef? = null,
+    val z: Int = 0,
 ) {
     /** The app icons this tile draws, so they can be warmed before home shows. */
     val iconKeys: List<AppKey> get() = listOfNotNull(app) + folderPreview
@@ -134,7 +141,23 @@ fun buildHomeModel(fitted: FittedLayout, catalog: CatalogState, labels: Map<Stri
                     container = item.container,
                 )
             }
-            ItemKind.WIDGET -> HomeTile(id = item.id, kind = item.kind, cell = item.cell, span = item.span, label = "", container = item.container)
+            ItemKind.WIDGET -> {
+                val provider = target.widgetProvider
+                val owner = target.ownerPackage
+                val serial = target.userSerial
+                HomeTile(
+                    id = item.id,
+                    kind = item.kind,
+                    cell = item.cell,
+                    span = item.span,
+                    // The app the widget belongs to names it for screen readers.
+                    label = item.label ?: packages[owner to serial]?.firstOrNull()?.label ?: owner.orEmpty(),
+                    widget = if (target.widgetId != null && provider != null) WidgetRef(target.widgetId!!, provider, serial ?: 0L) else null,
+                    container = item.container,
+                    z = item.z,
+                    greyed = serial != null && serial == pausedSerial,
+                )
+            }
         }
     }
 

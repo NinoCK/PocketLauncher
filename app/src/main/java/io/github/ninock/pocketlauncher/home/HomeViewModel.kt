@@ -4,6 +4,7 @@ import android.content.Intent
 import android.graphics.Rect
 import android.os.Bundle
 import androidx.compose.runtime.Immutable
+import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import io.github.ninock.pocketlauncher.AppGraph
@@ -16,6 +17,7 @@ import io.github.ninock.pocketlauncher.core.drawer.drawerModel
 import io.github.ninock.pocketlauncher.core.layout.resolveGeometry
 import io.github.ninock.pocketlauncher.icons.IconCache
 import io.github.ninock.pocketlauncher.prefs.Prefs
+import io.github.ninock.pocketlauncher.widgets.WidgetController
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.delay
@@ -60,7 +62,7 @@ data class HomeMessage(val text: Int, val args: List<Any> = emptyList())
 data class GridArea(val widthDp: Float, val heightDp: Float, val insetsKnown: Boolean = true)
 
 @OptIn(ExperimentalCoroutinesApi::class)
-class HomeViewModel(private val graph: AppGraph) : ViewModel() {
+class HomeViewModel(private val graph: AppGraph, savedState: SavedStateHandle) : ViewModel() {
     /** The drawer's label overrides (flattened AppKey → label), also used by home items without their own. */
     private val appLabels: StateFlow<Map<String, String>> = graph.settings.flow(Prefs.AppLabels)
         .stateIn(viewModelScope, SharingStarted.Eagerly, emptyMap())
@@ -116,6 +118,19 @@ class HomeViewModel(private val graph: AppGraph) : ViewModel() {
     /** App shortcuts for the long-press menus. */
     val shortcuts get() = graph.shortcuts
 
+    /**
+     * The home window's widgets: the add flow (its add in progress kept in [savedState], so it survives process
+     * death), Reconfigure, and the shared host and views.
+     */
+    val widgets: WidgetController = WidgetController(
+        graph.widgets,
+        graph.editor,
+        graph.layout,
+        savedState,
+        viewModelScope,
+        graph::homeCellSize,
+    ) { message, args -> say(message, *args) }
+
     /** The drawer label override of [key], or null. */
     fun appLabel(key: AppKey): String? = appLabels.value[key.flatten()]
 
@@ -166,6 +181,8 @@ class HomeViewModel(private val graph: AppGraph) : ViewModel() {
             iconSizeDp.distinctUntilChanged().collect { graph.icons.ensureSizeDp(it) }
         }
         graph.seedLayoutIfEmpty()
+        // Once per process, after the add in progress (if any) is restored, so its widget id is spared.
+        viewModelScope.launch { graph.widgets.sweepOrphans(graph.layout, setOfNotNull(widgets.pendingWidgetId)) }
         viewModelScope.launch {
             graph.icons.ensureSizeDp(iconSizeDp.first())
             val defaultPage = graph.settings.flow(Prefs.DefaultPage).first()

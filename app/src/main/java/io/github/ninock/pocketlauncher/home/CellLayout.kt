@@ -48,9 +48,12 @@ interface TileEffects {
     fun scaleOf(id: String): Float
 }
 
-/** Where a child of [CellPage] goes, carried as its layout id so placement never depends on child order. */
+/**
+ * Where a child of [CellPage] goes, carried as its layout id so placement never depends on child order; [z] is its
+ * stacking order (`LayoutItem.z`): of two overlapping items the higher draws on top.
+ */
 @Immutable
-data class CellSpot(val cell: Cell, val span: Span, val id: String? = null)
+data class CellSpot(val cell: Cell, val span: Span, val id: String? = null, val z: Int = 0)
 
 /**
  * One home page: [tiles] placed by cell on [grid]. Cells are computed from the constraints, with whole-pixel edges so
@@ -70,7 +73,7 @@ fun CellPage(
         content = {
             tiles.forEach { t ->
                 key(t.id) {
-                    Box(Modifier.layoutId(CellSpot(t.cell, t.span, t.id)), propagateMinConstraints = true) { tile(t) }
+                    Box(Modifier.layoutId(CellSpot(t.cell, t.span, t.id, t.z)), propagateMinConstraints = true) { tile(t) }
                 }
             }
         },
@@ -88,10 +91,11 @@ fun CellPage(
         layout(width, height) {
             placed.forEach { (p, r, spot) ->
                 val id = spot?.id
+                val z = spot?.z?.toFloat() ?: 0f
                 if (effects == null || id == null) {
-                    p.place(r.left, r.top)
+                    p.place(r.left, r.top, z)
                 } else {
-                    p.placeWithLayer(r.left, r.top) {
+                    p.placeWithLayer(r.left, r.top, z) {
                         val shift = effects.shiftOf(id, spot.cell)
                         translationX = shift.x * cellW
                         translationY = shift.y * cellH

@@ -19,19 +19,23 @@ import io.github.ninock.pocketlauncher.core.gestures.classifySwipe
  * Claims a gesture only once classifySwipe returns non-null; observes in PointerEventPass.Initial.
  * Until then nothing is consumed, so taps and child scrolls are untouched. When [onClaim] declines,
  * the rest of that gesture is ignored. After a claim every change is consumed: [onDrag] gets the
- * movement so far on the first call and each delta after, [onRelease] the final velocity.
+ * movement so far on the first call and each delta after, [onRelease] the final velocity. [onStart] is told of every
+ * new gesture at its down, before anything below the root sees it.
  */
 fun Modifier.homeGestures(
     onClaim: (SwipeDirection) -> Boolean,
     onDrag: (Offset) -> Unit,
     onRelease: (Velocity) -> Unit,
+    onStart: () -> Unit = {},
 ): Modifier = composed {
     val claim by rememberUpdatedState(onClaim)
     val drag by rememberUpdatedState(onDrag)
     val release by rememberUpdatedState(onRelease)
+    val start by rememberUpdatedState(onStart)
     pointerInput(Unit) {
         awaitEachGesture {
             val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+            start()
             val tracker = VelocityTracker()
             tracker.addPosition(down.uptimeMillis, down.position)
             var total = Offset.Zero

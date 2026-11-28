@@ -31,9 +31,20 @@ data class PageRequest(val index: Int, val animate: Boolean)
 /** A folder open in place: [folderId], growing out of its icon at [iconBounds] (root pixels). */
 data class OpenFolder(val folderId: String, val iconBounds: Rect)
 
+/** What the widget picker adds to: home (the page in view), or a card of the left panel (Milestone F). */
+sealed interface PickerTarget {
+    data object Home : PickerTarget
+
+    /** A widget card at [position] of the panel (the end when null). */
+    data class PanelCard(val position: Int? = null) : PickerTarget
+}
+
+/** The widget item [itemId] (on page [pageId]) showing its resize handles. */
+data class WidgetResize(val itemId: String, val pageId: String)
+
 /**
- * The one holder of home-screen UI state: which layers are open (drawer, menu, folder, edit mode), how far the drawer
- * is pulled up, and requests to change the home page. Every drag, settle, open, close or HOME cancels the running drawer animation first, so the
+ * The one holder of home-screen UI state: which layers are open (drawer, menu, folder, edit mode, the widget picker
+ * and a widget's resize frame), how far the drawer and the picker are pulled up, and requests to change the home page. Every drag, settle, open, close or HOME cancels the running drawer animation first, so the
  * last request always wins. The current page itself lives in the pager, so paging never recomposes this holder's
  * readers.
  */
@@ -146,6 +157,48 @@ class HomeState(
         if (editMode) layers = layers.close(Layer.EDIT)
     }
 
+    /** The widget picker's target; it is open while [Layer.WIDGET_PICKER] is in [layers]. */
+    var pickerTarget: PickerTarget by mutableStateOf(PickerTarget.Home)
+        private set
+
+    private val picker = SheetProgress(Layer.WIDGET_PICKER)
+
+    /** How far the widget picker sheet is up: 0 = closed, 1 = open. Read it while drawing. */
+    val pickerProgress: Float get() = picker.progress
+
+    /** Opens the widget picker, sliding up, to add to [target]. */
+    fun openWidgetPicker(target: PickerTarget = PickerTarget.Home) {
+        pickerTarget = target
+        picker.animateTo(1f, 0f)
+    }
+
+    fun closeWidgetPicker(animate: Boolean = true) {
+        if (animate) picker.animateTo(0f, 0f) else picker.snapClosed()
+    }
+
+    /** The picker's sheet follows a drag on its handle; see [beginDrag] for [gesture]. */
+    fun dragPickerBy(deltaFraction: Float, gesture: Int = generation) {
+        if (gesture == generation) picker.dragBy(deltaFraction)
+    }
+
+    fun settlePicker(velocityFractionPerSec: Float, gesture: Int = generation) {
+        if (gesture == generation) picker.settle(velocityFractionPerSec)
+    }
+
+    /** The widget showing its resize handles, if any; [Layer.WIDGET_RESIZE] is in [layers] exactly while it is set. */
+    var resize: WidgetResize? by mutableStateOf(null)
+        private set
+
+    fun startResize(request: WidgetResize) {
+        resize = request
+        layers = layers.push(Layer.WIDGET_RESIZE)
+    }
+
+    fun stopResize() {
+        resize = null
+        if (Layer.WIDGET_RESIZE in layers.layers) layers = layers.close(Layer.WIDGET_RESIZE)
+    }
+
     /**
      * Asked first by Back and HOME: the drag controller cancels a drag in progress here (the item springs back) and
      * returns true for Back, which then does nothing else.
@@ -168,8 +221,10 @@ class HomeState(
             HomeEvent.RETURNED_TO_HOME -> {
                 menu = null
                 folder = null
+                resize = null
                 layers = LayerStack()
                 snapClosed()
+                picker.snapClosed()
                 goToPage(defaultPage, animate = false)
             }
         }
@@ -180,6 +235,8 @@ class HomeState(
             Layer.DRAWER -> closeDrawer()
             Layer.MENU -> closeMenu()
             Layer.FOLDER -> closeFolder()
+            Layer.WIDGET_PICKER -> closeWidgetPicker()
+            Layer.WIDGET_RESIZE -> stopResize()
             null -> Unit
             else -> layers = layers.back()
         }
@@ -215,6 +272,66 @@ class HomeState(
     private fun start(block: suspend () -> Unit) {
         job?.cancel()
         job = scope.launch(start = CoroutineStart.UNDISPATCHED) { block() }
+    }
+
+    /**
+     * A sheet that slides up as its own [layer], with the drawer's contract: the layer is in [layers] exactly while
+     * its progress is above 0 (pushed as it leaves 0, removed once it is back at 0), and every drag, settle, open or
+     * close cancels the running animation first, so the last request wins.
+     */
+    private inner class SheetProgress(private val layer: Layer) {
+        private val anim = Animatable(0f).apply { updateBounds(0f, 1f) }
+        private var known = 0f
+        private var sheetJob: Job? = null
+
+        val progress: Float get() = anim.value
+
+        fun dragBy(delta: Float) {
+            val next = (known + delta).coerceIn(0f, 1f)
+            if (next > 0f) open() else close()
+            known = next
+            run { anim.snapTo(next) }
+        }
+
+        fun settle(velocity: Float) {
+            val open = when {
+                velocity > FLING -> true
+                velocity < -FLING -> false
+                else -> known > 0.5f
+            }
+            animateTo(if (open) 1f else 0f, velocity)
+        }
+
+        fun animateTo(target: Float, velocity: Float) {
+            if (target > 0f) open()
+            val from = known
+            known = target
+            run {
+                anim.snapTo(from)
+                anim.animateTo(target, settleSpec, velocity) { known = value }
+                known = target
+                if (target == 0f) close()
+            }
+        }
+
+        fun snapClosed() {
+            close()
+            known = 0f
+            run { anim.snapTo(0f) }
+        }
+
+        private fun open() {
+            if (layer !in layers.layers) layers = layers.push(layer)
+        }
+
+        private fun close() {
+            if (layer in layers.layers) layers = layers.close(layer)
+        }
+
+        private fun run(block: suspend () -> Unit) {
+            sheetJob?.cancel()
+            sheetJob = scope.launch(start = CoroutineStart.UNDISPATCHED) { block() }
+        }
     }
 
     private companion object {

@@ -14,6 +14,7 @@ import io.github.ninock.pocketlauncher.core.layout.ItemTarget
 import io.github.ninock.pocketlauncher.core.layout.Layout
 import io.github.ninock.pocketlauncher.core.layout.LayoutItem
 import io.github.ninock.pocketlauncher.core.layout.Page
+import io.github.ninock.pocketlauncher.core.layout.Span
 import io.github.ninock.pocketlauncher.core.layout.fit
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -97,5 +98,24 @@ class HomeModelTest {
         assertEquals(ShortcutRef("com.mail", "compose", 0), m.tileOf("s").shortcut)
         assertFalse(m.tileOf("s").greyed)
         assertEquals(listOf(maps), m.tileOf("d").iconKeys)
+    }
+
+    @Test fun widgets_carryTheirIdProviderAndZ_namedByTheirApp() {
+        val w = LayoutItem(
+            "w",
+            ItemKind.WIDGET,
+            Container.Page("p1"),
+            Cell(0, 1),
+            Span(3, 2),
+            z = 2,
+            target = ItemTarget.widget(31, "com.maps/com.maps.Traffic", 0),
+        )
+        val tile = model(w, app("a", mail, 4)).tileOf("w")
+        assertEquals(WidgetRef(31, "com.maps/com.maps.Traffic", 0), tile.widget)
+        assertEquals(Span(3, 2), tile.span)
+        assertEquals(2, tile.z)
+        assertEquals("Maps", tile.label)
+        val stack = model(w, app("a", mail, 4)).pages.single().tiles.map { it.id }
+        assertEquals("drawn in z order", listOf("a", "w"), stack)
     }
 }

@@ -65,6 +65,8 @@ import io.github.ninock.pocketlauncher.core.apps.AppKey
 import io.github.ninock.pocketlauncher.core.layout.ItemKind
 import io.github.ninock.pocketlauncher.home.drag.dragIcon
 import io.github.ninock.pocketlauncher.home.drag.itemGestures
+import io.github.ninock.pocketlauncher.home.widget.WidgetPlaceholder
+import io.github.ninock.pocketlauncher.home.widget.WidgetTileView
 import io.github.ninock.pocketlauncher.icons.rememberAppIcon
 import io.github.ninock.pocketlauncher.icons.rememberShortcutIcon
 
@@ -105,8 +107,7 @@ fun HomeTileView(
     modifier: Modifier = Modifier,
 ) {
     if (tile.kind == ItemKind.WIDGET) {
-        // Widgets are hosted from milestone D on; until then the cells they cover stay empty.
-        Box(modifier)
+        WidgetTileView(tile, modifier)
         return
     }
     val controller = LocalHomeController.current
@@ -201,7 +202,7 @@ fun ItemIcon(tile: HomeTile, modifier: Modifier) {
         ItemKind.APP -> TileIcon(tile.app?.let { rememberAppIcon(it) }, tile.greyed, modifier)
         ItemKind.SHORTCUT -> TileIcon(tile.shortcut?.let { rememberShortcutIcon(it.packageName, it.shortcutId, it.userSerial) }, tile.greyed, modifier)
         ItemKind.FOLDER -> FolderIcon(tile.folderPreview, modifier)
-        ItemKind.WIDGET -> Box(modifier)
+        ItemKind.WIDGET -> WidgetPlaceholder(tile.label, unavailable = false, modifier = modifier)
     }
 }
 

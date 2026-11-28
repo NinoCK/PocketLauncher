@@ -55,11 +55,14 @@ class HomeActionRunner(
             vm.openAppInfo(action.key, sourceBounds, options)
         }
         is Action.Uninstall -> uninstall(action)
-        Action.OpenWidgetPicker -> false // Milestone D
+        Action.OpenWidgetPicker -> {
+            state.openWidgetPicker()
+            true
+        }
     }
 
     override fun supports(action: Action): Boolean = when (action) {
-        Action.OpenPanel, Action.OpenNotifications, Action.LockScreen, Action.OpenWidgetPicker -> false
+        Action.OpenPanel, Action.OpenNotifications, Action.LockScreen -> false
         else -> true
     }
 

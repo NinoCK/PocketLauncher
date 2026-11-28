@@ -13,6 +13,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.findRootCoordinates
 import androidx.compose.ui.semantics.CustomAccessibilityAction
@@ -38,6 +39,13 @@ import io.github.ninock.pocketlauncher.core.layout.removeEmptyPages
 import io.github.ninock.pocketlauncher.core.layout.removeItem
 import io.github.ninock.pocketlauncher.core.layout.renameItem
 import io.github.ninock.pocketlauncher.core.layout.undoRemoval
+import io.github.ninock.pocketlauncher.core.drag.Drop
+import io.github.ninock.pocketlauncher.core.widgets.CellBounds
+import io.github.ninock.pocketlauncher.core.widgets.bringToFront as raisedAbove
+import io.github.ninock.pocketlauncher.core.widgets.newWidgetItem
+import io.github.ninock.pocketlauncher.core.widgets.overlapsAnother
+import io.github.ninock.pocketlauncher.core.widgets.resizeWidget
+import io.github.ninock.pocketlauncher.core.widgets.sendToBack as loweredBelow
 import io.github.ninock.pocketlauncher.data.EditResult
 import io.github.ninock.pocketlauncher.home.drag.DragController
 import io.github.ninock.pocketlauncher.home.drag.DragHost
@@ -46,9 +54,15 @@ import io.github.ninock.pocketlauncher.home.menu.MenuRequest
 import io.github.ninock.pocketlauncher.home.menu.AppMenu
 import io.github.ninock.pocketlauncher.home.menu.FolderMenu
 import io.github.ninock.pocketlauncher.home.menu.ShortcutMenu
+import io.github.ninock.pocketlauncher.home.widget.WidgetMenu
+import io.github.ninock.pocketlauncher.widgets.WidgetController
+import io.github.ninock.pocketlauncher.widgets.WidgetProvider
+import io.github.ninock.pocketlauncher.widgets.WidgetTarget
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import java.util.UUID
 
@@ -98,7 +112,8 @@ class HomeController(
 
     override fun shown(): HomeModel? = vm.home.value
 
-    override suspend fun edit(transform: (Layout, HomeGeometry) -> Layout?): EditResult = vm.editor.edit(transform = transform)
+    override suspend fun edit(undoable: Boolean, transform: (Layout, HomeGeometry) -> Layout?): EditResult =
+        vm.editor.edit(undoable = undoable, transform = transform)
 
     override suspend fun awaitShown(layout: Layout) {
         withTimeoutOrNull(SHOW_TIMEOUT_MS) { vm.home.first { it?.source === layout } }
@@ -244,10 +259,10 @@ class HomeController(
         }
     }
 
-    /** Removes the item [id] from home, offering Undo. */
+    /** Removes the item [id] from home, offering Undo (a widget keeps its id until the offer lapses). */
     fun remove(id: String) {
         scope.launch {
-            val result = vm.editor.edit { layout, _ -> removeItem(layout, id).let { removeEmptyPages(it, addedPages) } }
+            val result = vm.editor.edit(undoable = true) { layout, _ -> removeItem(layout, id).let { removeEmptyPages(it, addedPages) } }
             report(result) { offerUndo(R.string.home_removed, it.before, it.layout) }
         }
     }
@@ -321,6 +336,107 @@ class HomeController(
         }
     }
 
+    // Widgets.
+
+    /** The home window's widgets: the add flow, Reconfigure, and the shared host with its views. */
+    val widgets: WidgetController get() = vm.widgets
+
+    /** A launchable activity of [packageName] in profile [userSerial], for its icon; null when it has none. */
+    fun appKeyFor(packageName: String, userSerial: Long): AppKey? =
+        vm.catalog.state.value.apps.firstOrNull { it.key.packageName == packageName && it.key.userSerial == userSerial }?.key
+
+    /**
+     * A long press on the placed widget [tile] at [at] (root pixels), whose view sits at [view]: its menu opens, and
+     * moving on drags it (pushing others aside); [picture] is a snapshot of the widget.
+     */
+    fun onWidgetLongPress(tile: HomeTile, view: LayoutCoordinates, at: Offset, picture: @Composable () -> Unit) {
+        val item = vm.home.value?.layout?.item(tile.id) ?: return
+        drag.longPress(PickUp(item, isNew = false, uninstall = null, icon = view, picture = picture, menu = widgetMenu(tile, view)), at)
+    }
+
+    /** Opens a widget's menu without arming a drag (an accessibility action). */
+    fun showWidgetMenu(tile: HomeTile, view: LayoutCoordinates) {
+        widgetMenu(tile, view)?.let(state::openMenu)
+    }
+
+    private fun widgetMenu(tile: HomeTile, view: LayoutCoordinates): MenuRequest? {
+        val anchor = rootBoundsOrNull(view) ?: return null
+        return MenuRequest(anchor) { WidgetMenu(this@HomeController, tile) }
+    }
+
+    /** True when the item [id] overlaps another on its page: its menu then offers Bring to front and Send to back. */
+    fun overlaps(id: String): Boolean = vm.home.value?.layout?.let { overlapsAnother(it, id) } ?: false
+
+    /** The widget's menu's Resize: its handles show, over home. */
+    fun startResize(tile: HomeTile) {
+        val pageId = (vm.home.value?.layout?.item(tile.id)?.container as? Container.Page)?.pageId ?: return
+        state.startResize(WidgetResize(tile.id, pageId))
+    }
+
+    /** Writes a widget's new bounds (a resize handle let go); the widget then reports its new size to its provider. */
+    fun resizeTo(id: String, bounds: CellBounds) {
+        scope.launch { report(vm.editor.edit { layout, geometry -> resizeWidget(layout, id, bounds, geometry.grid) }) {} }
+    }
+
+    fun bringToFront(id: String) {
+        scope.launch { report(vm.editor.edit { layout, _ -> raisedAbove(layout, id) }) {} }
+    }
+
+    fun sendToBack(id: String) {
+        scope.launch { report(vm.editor.edit { layout, _ -> loweredBelow(layout, id) }) {} }
+    }
+
+    /** A tap on a widget in the picker: added to the picker's target (home: the page in view's first fitting spot). */
+    fun addWidget(provider: WidgetProvider) {
+        val target = when (val t = state.pickerTarget) {
+            PickerTarget.Home -> WidgetTarget.HomePage(currentRealPage())
+            is PickerTarget.PanelCard -> WidgetTarget.PanelCard(t.position)
+        }
+        state.closeWidgetPicker()
+        vm.widgets.add(provider, target)
+    }
+
+    /**
+     * A long press on a widget in the picker (adding to home): moving on closes the picker and drags the widget, at
+     * its size on home, to place it exactly; the drop runs the add flow there.
+     */
+    fun onPickerLongPress(provider: WidgetProvider, preview: LayoutCoordinates, at: Offset, picture: @Composable () -> Unit) {
+        if (state.pickerTarget != PickerTarget.Home) return
+        val spans = vm.widgets.spansFor(provider.size)
+        val item = newWidgetItem(newId(), 0, provider.choice.provider, provider.choice.userSerial, spans.span, spans.minSpan)
+        val size = cellSizePx()?.let { Size(it.width * spans.span.w, it.height * spans.span.h) }
+        val pickUp = PickUp(
+            item = item,
+            isNew = true,
+            uninstall = null,
+            icon = preview,
+            picture = picture,
+            menu = null,
+            onDragStart = { state.closeWidgetPicker() },
+            size = size,
+            place = { drop, newPageId -> placeDropped(provider, drop, newPageId) },
+        )
+        drag.longPress(pickUp, at)
+    }
+
+    private fun placeDropped(provider: WidgetProvider, drop: Drop, newPageId: String) {
+        val target = when (drop) {
+            is Drop.OnPage -> WidgetTarget.HomeCell(drop.pageId, drop.cell.x, drop.cell.y)
+            is Drop.OnNewPage -> WidgetTarget.HomeNewPage(newPageId, drop.cell.x, drop.cell.y)
+            else -> return
+        }
+        vm.widgets.add(provider, target)
+    }
+
+    /** One cell of the page in view, as drawn now (root pixels). */
+    private fun cellSizePx(): Size? {
+        val model = vm.home.value ?: return null
+        val page = model.pages.getOrNull(currentRealPage()) ?: return null
+        val bounds = drag.targetBounds("page:${page.id}") ?: return null
+        val grid = model.geometry.grid
+        return Size(bounds.width / grid.columns, bounds.height / grid.rows)
+    }
+
     // Accessibility: a simple alternative to dragging.
 
     /** The custom accessibility actions of a placed tile: moves, Remove, App info and Hide. */
@@ -389,10 +505,18 @@ class HomeController(
         }
     }
 
+    /**
+     * Offers Undo for the removal from [before] to [after]. Widgets it removed keep their ids until the offer is
+     * decided; then the ids of those that didn't come back are freed.
+     */
     private fun offerUndo(message: Int, before: Layout, after: Layout) {
         scope.launch {
-            val choice = snackbar.showSnackbar(resources.getString(message), actionLabel = resources.getString(R.string.home_undo), duration = SnackbarDuration.Short)
-            if (choice == SnackbarResult.ActionPerformed) undo(before, after)
+            try {
+                val choice = snackbar.showSnackbar(resources.getString(message), actionLabel = resources.getString(R.string.home_undo), duration = SnackbarDuration.Short)
+                if (choice == SnackbarResult.ActionPerformed) undo(before, after)
+            } finally {
+                withContext(NonCancellable) { vm.editor.releaseWidgets(before, after) }
+            }
         }
     }
 
