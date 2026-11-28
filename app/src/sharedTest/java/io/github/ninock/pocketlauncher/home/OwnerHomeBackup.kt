@@ -1,0 +1,90 @@
+package io.github.ninock.pocketlauncher.home
+
+import android.util.Log
+import io.github.ninock.pocketlauncher.core.layout.Layout
+import io.github.ninock.pocketlauncher.data.LayoutSnapshots
+import java.io.File
+
+/** The phone owner's home as [OwnerHomeBackup] sees it: read it, and put it back. */
+interface OwnerHome {
+    suspend fun layout(): Layout
+
+    suspend fun hidden(): Set<String>
+
+    /** Stores [layout] as home's layout; false when it could not be stored. */
+    suspend fun putLayout(layout: Layout): Boolean
+
+    /** Stores [hidden] as the hidden apps; false when they could not be stored. */
+    suspend fun putHidden(hidden: Set<String>): Boolean
+}
+
+/** What the owner's home was before a test: put back afterwards. */
+class OwnerHomeState(val layout: Layout, val hidden: Set<String>)
+
+/** A backup left by an earlier run could not be put back. It is kept, untouched, for the next run to retry. */
+class LeftOverBackupException(message: String) : IllegalStateException(message)
+
+/**
+ * The backup logic of `OwnerHomeGuard` (androidTest), kept apart so the JVM tests cover it too: the owner's layout and
+ * hidden apps are written to [dir] before a test that replaces them, and put back after it.
+ *
+ * A backup still in [dir] when a test starts was left by a run that died midway (a crash, a timeout, a killed
+ * process). It, not what home shows now (the dead run's test layout), is the owner's. So it is put back first, and
+ * it is never replaced or pruned while it may be the only copy of the owner's home:
+ * - put back fine: it stays as the backup, and the test runs;
+ * - can't be read or put back: the test setup fails loudly, and the backup stays exactly as it was.
+ */
+class OwnerHomeBackup(dir: File, private val home: OwnerHome) {
+    private val layoutBackup = LayoutSnapshots(File(dir, "test-owner-layout"), keep = 1)
+    private val hiddenBackup = File(dir, "test-owner-hidden.txt")
+
+    /** Before a test: the owner's home, backed up (or restored from a leftover backup, which then stays the backup). */
+    suspend fun backUp(): OwnerHomeState {
+        if (layoutBackup.files().isNotEmpty()) return restoreLeftOver()
+        val owner = OwnerHomeState(home.layout(), home.hidden())
+        layoutBackup.write(owner.layout)
+        writeHidden(owner.hidden)
+        return owner
+    }
+
+    /**
+     * After a test: puts [owner] back. The backup is deleted only once both the layout and the hidden apps are back;
+     * otherwise it is kept for the next run, and this returns false.
+     */
+    suspend fun restore(owner: OwnerHomeState): Boolean {
+        val layoutBack = home.putLayout(owner.layout)
+        val hiddenBack = home.putHidden(owner.hidden)
+        if (!layoutBack || !hiddenBack) {
+            Log.e(TAG, "The owner's home could not be put back; the next test run will retry")
+            return false
+        }
+        layoutBackup.files().forEach { it.delete() }
+        hiddenBackup.delete()
+        return true
+    }
+
+    private suspend fun restoreLeftOver(): OwnerHomeState {
+        Log.w(TAG, "Restoring the owner's home left behind by an interrupted test run")
+        val layout = layoutBackup.newest()
+            ?: throw LeftOverBackupException("The owner's home backup in ${layoutBackup.files().first().parent} can't be read; it was kept")
+        // Without a hidden-apps backup the earlier run died before its test started, so the hidden apps are the
+        // owner's as they are: they are backed up now, beside the leftover layout.
+        val savedHidden = if (hiddenBackup.exists()) readHidden() else null
+        if (!home.putLayout(layout)) {
+            throw LeftOverBackupException("The owner's home left by an interrupted run could not be put back; the backup was kept")
+        }
+        if (savedHidden != null && !home.putHidden(savedHidden)) {
+            throw LeftOverBackupException("The owner's hidden apps left by an interrupted run could not be put back; the backup was kept")
+        }
+        val hidden = savedHidden ?: home.hidden().also(::writeHidden)
+        return OwnerHomeState(layout, hidden)
+    }
+
+    private fun writeHidden(hidden: Set<String>) = hiddenBackup.writeText(hidden.joinToString("\n"))
+
+    private fun readHidden(): Set<String> = hiddenBackup.readLines().filter { it.isNotBlank() }.toSet()
+
+    private companion object {
+        const val TAG = "OwnerHomeGuard"
+    }
+}

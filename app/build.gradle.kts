@@ -79,6 +79,12 @@ android {
         // JVM tests run code that logs through android.util.Log.
         unitTests.isReturnDefaultValues = true
     }
+
+    // Test helpers both test kinds use (OwnerHomeGuard's backup logic, JVM-tested and used by the androidTests).
+    sourceSets {
+        getByName("test").kotlin.srcDir("src/sharedTest/java")
+        getByName("androidTest").kotlin.srcDir("src/sharedTest/java")
+    }
 }
 
 ksp {
