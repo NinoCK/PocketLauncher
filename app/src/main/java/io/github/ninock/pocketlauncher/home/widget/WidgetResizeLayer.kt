@@ -120,6 +120,8 @@ fun WidgetResizeLayer(controller: HomeController, model: HomeModel?) {
                         .size(HandleTouch)
                         .testTag(RESIZE_HANDLE_TAG_PREFIX + edge.name)
                         .semantics { contentDescription = handleLabels.getValue(edge) }
+                        // A tap on a handle is the handle's: it doesn't close the frame.
+                        .pointerInput(Unit) { detectTapGestures { } }
                         .pointerInput(request, edge, cell) {
                             var moved = 0f
                             detectDragGestures(
