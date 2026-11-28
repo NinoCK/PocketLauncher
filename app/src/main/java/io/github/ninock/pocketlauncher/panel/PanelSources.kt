@@ -42,6 +42,9 @@ class PanelSources(private val graph: AppGraph, private val scope: CoroutineScop
 
     private val seeding = Mutex()
 
+    /** Home's view model is cleared: the media thread ends (the other sources run on the view model's scope). */
+    fun close() = media.close()
+
     /** Home resumed: PocketNews may have been installed, updated or removed meanwhile (presence only, spec §6.9). */
     fun refreshOnResume() = news.checkPresence()
 

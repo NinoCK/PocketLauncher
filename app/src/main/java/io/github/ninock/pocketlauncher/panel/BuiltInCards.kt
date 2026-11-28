@@ -226,6 +226,10 @@ internal fun CalendarCard(
                 } else {
                     EventList(controller, shown.events, shown.now, shown.zone)
                 }
+                CalendarState.Unreadable -> {
+                    Spacer(Modifier.height(8.dp))
+                    Text(stringResource(R.string.panel_calendar_unreadable), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
                 CalendarState.Unknown -> Spacer(Modifier.height(8.dp))
             }
         }

@@ -317,6 +317,7 @@
     <string name="panel_calendar_access_button">Allow calendar access</string>
     <string name="panel_calendar_access_settings">Open App info</string>
     <string name="panel_calendar_empty">Nothing in the next 7 days</string>
+    <string name="panel_calendar_unreadable">The calendar couldn’t be read. It is tried again in a few minutes.</string>
     <string name="panel_calendar_today">Today</string>
     <string name="panel_calendar_tomorrow">Tomorrow</string>
     <string name="panel_calendar_all_day">All day</string>
@@ -339,8 +340,8 @@
     <string name="news_open_failed">PocketNews couldn’t open the story</string>
     <string name="news_share_failed">No app can share this</string>
     <string name="news_up_to_date">Headlines are up to date</string>
-    <string name="news_missing_title">PocketNews isn’t installed</string>
     <string name="news_refresh_failed">PocketNews couldn’t be asked to refresh</string>
+    <string name="news_missing_title">PocketNews isn’t installed</string>
     <string name="news_missing_text">Install PocketNews to see its headlines here.</string>
     <string name="news_too_old_title">Update PocketNews</string>
     <string name="news_too_old_text">This version of PocketNews can’t share its headlines. Update PocketNews to see them here.</string>

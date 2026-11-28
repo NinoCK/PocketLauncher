@@ -416,6 +416,11 @@ class HomeViewModel(private val graph: AppGraph, savedState: SavedStateHandle) :
         viewModelScope.launch { if (!graph.settings.set(Prefs.ServiceHintShown, true)) say(R.string.home_save_failed) }
     }
 
+    /** The view model goes: the panel's media thread ends with it. */
+    override fun onCleared() {
+        panel.close()
+    }
+
     private companion object {
         const val STOP_TIMEOUT_MS = 5_000L
         const val ZERO_INSETS_GRACE_MS = 300L

@@ -6,6 +6,7 @@ import android.annotation.SuppressLint
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.net.Uri
 import android.provider.Settings
 import android.util.Log
 import android.view.accessibility.AccessibilityManager
@@ -94,5 +95,13 @@ class SystemActions(private val context: Context) {
         /** The system's accessibility settings, where the launcher's service is turned on. */
         fun accessibilitySettingsIntent(): Intent =
             Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+
+        /**
+         * The launcher's own App info screen, where a permission (the calendar's, say) can be given or taken back,
+         * also one refused for good. Home's Action.OpenLauncherAppInfo and Settings › Panel both open it.
+         */
+        fun launcherAppInfoIntent(context: Context): Intent =
+            Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", context.packageName, null))
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
     }
 }

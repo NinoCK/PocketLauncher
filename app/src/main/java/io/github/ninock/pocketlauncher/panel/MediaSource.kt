@@ -65,8 +65,10 @@ sealed interface MediaState {
  */
 class MediaSource(context: Context) {
     private val app = context.applicationContext
-    private val thread by lazy { HandlerThread("panel-media").apply { start() } }
+    private val threadHolder = lazy { HandlerThread("panel-media").apply { start() } }
+    private val thread by threadHolder
     private val handler by lazy { Handler(thread.looper) }
+    private var closed = false
     private val manager: MediaSessionManager? = app.getSystemService(MediaSessionManager::class.java)
 
     private val _state = MutableStateFlow<MediaState>(MediaState.Unknown)
@@ -98,7 +100,22 @@ class MediaSource(context: Context) {
     /** The card is shown: start following the sessions (checking notification access first). */
     @MainThread
     fun connect() {
+        if (closed) return
         if (users++ == 0) handler.post(::start)
+    }
+
+    /**
+     * Home's view model is going away: stop following the sessions and end the media thread (after the stop, which
+     * runs on it). The source can't be connected again.
+     */
+    @MainThread
+    fun close() {
+        if (closed) return
+        closed = true
+        users = 0
+        if (!threadHolder.isInitialized()) return
+        handler.post(::stop)
+        thread.quitSafely()
     }
 
     /** The card is gone or hidden: stop following them. */
@@ -152,6 +169,7 @@ class MediaSource(context: Context) {
     }
 
     private fun control(block: (MediaController) -> Unit) {
+        if (closed) return
         handler.post {
             val c = controller ?: return@post
             try {

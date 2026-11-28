@@ -6,7 +6,6 @@ import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
 import android.graphics.Rect
-import android.net.Uri
 import android.os.Bundle
 import android.util.Log
 import android.view.View
@@ -73,17 +72,13 @@ class HomeActionRunner(
         is Action.OpenCalendarEvent -> start(CalendarSource.eventIntent(action.event))
         is Action.OpenCalendar -> start(CalendarSource.calendarIntent(action.at))
         Action.OpenNotificationAccess -> start(PocketNotificationListener.settingsIntent())
-        Action.OpenLauncherAppInfo -> start(
-            Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", context.packageName, null))
-                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
-        )
+        Action.OpenLauncherAppInfo -> start(SystemActions.launcherAppInfoIntent(context))
         Action.OpenMediaSession -> {
-            // The session's own activity, else its app; worked out on the media thread.
+            // The session's own activity, else its app: both worked out on the media thread (package-manager work
+            // included); only the start happens on the main thread.
             vm.panel.media.open { packageName ->
-                view.post {
-                    val launch = context.packageManager.getLaunchIntentForPackage(packageName)?.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                    if (launch == null || !start(launch)) vm.say(R.string.launch_failed)
-                }
+                val launch = context.packageManager.getLaunchIntentForPackage(packageName)?.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                view.post { if (launch == null || !start(launch)) vm.say(R.string.launch_failed) }
             }
             true
         }

@@ -38,6 +38,12 @@ sealed interface CalendarState {
     /** `READ_CALENDAR` isn't granted: the card asks for it. */
     data object NoPermission : CalendarState
 
+    /**
+     * The calendar provider failed to answer (it threw, or is gone): the card says so rather than showing an empty
+     * week. A change notice, or a retry a few minutes on, reads it again.
+     */
+    data object Unreadable : CalendarState
+
     /** The next days' events, as worked out at [now] in [zone] (possibly none). */
     @Immutable
     data class Events(val events: List<UpcomingEvent>, val now: Long, val zone: ZoneId) : CalendarState
@@ -127,7 +133,11 @@ class CalendarSource(context: Context, private val scope: CoroutineScope) {
             val zone = ZoneId.systemDefault()
             val result = withContext(Dispatchers.IO) { query(now, zone) }
             _state.value = result
-            if (result is CalendarState.Events) scheduleNext(nextCalendarRefresh(result.events, now, zone) - now)
+            when (result) {
+                is CalendarState.Events -> scheduleNext(nextCalendarRefresh(result.events, now, zone) - now)
+                CalendarState.Unreadable -> scheduleNext(UNREADABLE_RETRY_MS)
+                CalendarState.NoPermission, CalendarState.Unknown -> Unit
+            }
         }
     }
 
@@ -178,7 +188,7 @@ class CalendarSource(context: Context, private val scope: CoroutineScope) {
             CalendarState.NoPermission
         } catch (e: Exception) {
             Log.w(TAG, "Calendar unreadable", e)
-            CalendarState.Events(emptyList(), now, zone)
+            CalendarState.Unreadable
         }
     }
 
@@ -186,6 +196,7 @@ class CalendarSource(context: Context, private val scope: CoroutineScope) {
         private const val TAG = "CalendarSource"
         private const val CHANGE_DEBOUNCE_MS = 300L
         private const val MAX_WAIT_MS = 6 * 60 * 60_000L
+        private const val UNREADABLE_RETRY_MS = 5 * 60_000L
 
         /** Enough rows for five events after the declined and finished ones are left out. */
         private const val MAX_ROWS = 200

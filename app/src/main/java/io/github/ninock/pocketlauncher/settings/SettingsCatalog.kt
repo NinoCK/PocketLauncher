@@ -3,9 +3,7 @@ package io.github.ninock.pocketlauncher.settings
 import android.Manifest
 import android.content.Intent
 import android.content.pm.PackageManager
-import android.net.Uri
 import android.os.Build
-import android.provider.Settings
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.res.stringResource
@@ -50,6 +48,12 @@ object SettingsCatalog {
      * after its first failure, and swipe down then needs the accessibility service.
      */
     private val shadeWorks = ResumedCheck(true) { graph -> graph.system.shadeUsable }
+
+    /**
+     * PocketNews as Settings › Panel shows it (null until the first check), one check per resume for both its rows:
+     * presence first (no provider call), then `info` only when PocketNews is there and lets the launcher in.
+     */
+    private val pocketNews = ResumedCheck<FeedCheck?>(null) { graph -> PocketNews.check(graph.app) }
 
     private val accessibilitySettings = SettingsTarget.External { _, _ -> SystemActions.accessibilitySettingsIntent() }
 
@@ -257,13 +261,13 @@ object SettingsCatalog {
                         title = R.string.settings_panel_mode,
                         summary = R.string.settings_panel_mode_summary,
                         setting = Prefs.PanelMode,
-                        options = { panelModeOptions() },
+                        options = { panelModeOptions(pocketNews.value) },
                     ),
                     InfoRow(
                         id = "pocketnews_state",
                         title = R.string.settings_pocketnews,
                         summary = R.string.settings_pocketnews_summary,
-                        value = { pocketNewsState() },
+                        value = { pocketNewsState(pocketNews.value) },
                     ),
                 ),
             ),
@@ -282,9 +286,7 @@ object SettingsCatalog {
                         title = R.string.settings_calendar_access,
                         summary = R.string.settings_calendar_access_summary,
                         // Asked for from the calendar card; here, the launcher's App info, where it can be given or taken back.
-                        target = SettingsTarget.External { context, _ ->
-                            Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", context.packageName, null))
-                        },
+                        target = SettingsTarget.External { context, _ -> SystemActions.launcherAppInfoIntent(context) },
                         state = {
                             allowedState(
                                 rememberResumedCheck<Boolean?>(null) { graph ->
@@ -477,7 +479,7 @@ object SettingsCatalog {
      * The [ResumedCheck]s that rows' `available` reads; the settings screen refreshes each one on every resume. A row
      * whose availability depends on something outside the app (a permission, another app) declares its check here.
      */
-    val resumedChecks: List<ResumedCheck<*>> = listOf(serviceOn, shadeWorks)
+    val resumedChecks: List<ResumedCheck<*>> = listOf(serviceOn, shadeWorks, pocketNews)
 
     /** Every section, in root order. Each [SettingsSection] has exactly one. */
     val sections: List<SectionSpec> = listOf(home, dock, drawer, search, panel, iconsAndLook, gestures, hiddenApps, about)
@@ -533,10 +535,12 @@ private fun usageAccessState(): String? {
     }
 }
 
-/** The panel-mode options: Cards always; News and Both only while PocketNews works, saying what is missing otherwise. */
+/**
+ * The panel-mode options for PocketNews as [feed] found it: Cards always; News and Both only while PocketNews works,
+ * saying what is missing otherwise.
+ */
 @Composable
-private fun panelModeOptions(): List<ChoiceOption<PanelMode>> {
-    val feed = rememberResumedCheck<FeedCheck?>(null) { graph -> PocketNews.check(graph.app) }
+private fun panelModeOptions(feed: FeedCheck?): List<ChoiceOption<PanelMode>> {
     val blocks = mapOf(
         ModeBlock.INSTALL_POCKETNEWS to stringResource(R.string.settings_panel_install_pocketnews),
         ModeBlock.UPDATE_POCKETNEWS to stringResource(R.string.settings_panel_update_pocketnews),
@@ -554,10 +558,9 @@ private fun panelModeOptions(): List<ChoiceOption<PanelMode>> {
     }
 }
 
-/** PocketNews as the News tab sees it: connected, missing, too old, or not letting the launcher in. */
+/** PocketNews as [feed] found it: connected, missing, too old, or not letting the launcher in. */
 @Composable
-private fun pocketNewsState(): String {
-    val feed = rememberResumedCheck<FeedCheck?>(null) { graph -> PocketNews.check(graph.app) }
+private fun pocketNewsState(feed: FeedCheck?): String {
     return when (feed?.status) {
         null -> stringResource(R.string.settings_pocketnews_checking)
         FeedStatus.READY -> stringResource(
