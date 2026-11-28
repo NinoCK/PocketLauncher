@@ -44,9 +44,9 @@ class SettingsEntryTest {
         }
     }
 
-    @Test fun openSettingsAtASectionWithoutRows_showsTheRoot() {
+    @Test fun openSettingsAtPanel_showsThePanelSection() {
         launchAt(SettingsSection.PANEL).use {
-            rule.waitUntil(5_000) { rule.onAllNodes(hasTestTag(SECTION_TAG_PREFIX + "HOME")).fetchSemanticsNodes().isNotEmpty() }
+            rule.waitUntil(5_000) { rule.onAllNodes(hasTestTag(SETTING_TAG_PREFIX + "panel_mode")).fetchSemanticsNodes().isNotEmpty() }
         }
     }
 }

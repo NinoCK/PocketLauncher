@@ -1,8 +1,10 @@
 package io.github.ninock.pocketlauncher.home
 
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import io.github.ninock.pocketlauncher.core.home.HomeEvent
 import io.github.ninock.pocketlauncher.core.home.Layer
+import io.github.ninock.pocketlauncher.home.menu.MenuRequest
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
@@ -11,6 +13,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -267,6 +270,99 @@ class HomeStateTest {
         rule.waitForIdle()
         assertEquals(0f, s.searchProgress)
         assertEquals("", s.searchField.text.toString())
+        assertNull(s.layers.top)
+    }
+
+    // The left panel (Milestone F).
+
+    @Test fun panel_isInTheStackExactlyWhileOpen_andBackClosesIt() {
+        lateinit var s: HomeState
+        rule.setContent { s = rememberHomeState() }
+        assertFalse(s.panelShown)
+        rule.runOnIdle { s.openPanel() }
+        rule.waitForIdle()
+        assertEquals(1f, s.panelProgress)
+        assertEquals(Layer.PANEL, s.layers.top)
+        assertTrue(s.panelShown)
+        rule.runOnIdle { s.onBack() }
+        rule.waitForIdle()
+        assertEquals(0f, s.panelProgress)
+        assertTrue(Layer.PANEL !in s.layers.layers)
+        assertFalse(s.panelShown)
+    }
+
+    @Test fun panel_followsTheFinger_andSettlesByDistanceOrFling() {
+        lateinit var s: HomeState
+        rule.setContent { s = rememberHomeState() }
+        var gesture = 0
+        rule.runOnIdle { gesture = s.beginDrag(); s.dragPanelBy(0.3f, gesture) }
+        rule.waitForIdle()
+        assertEquals(0.3f, s.panelProgress, 0.001f)
+        assertEquals("in the stack as soon as it moves", Layer.PANEL, s.layers.top)
+        // Let go short of halfway, without a fling: it closes, and leaves the stack.
+        rule.runOnIdle { s.settlePanel(0f, gesture) }
+        rule.waitForIdle()
+        assertEquals(0f, s.panelProgress)
+        assertNull(s.layers.top)
+        // A short swipe flung right opens it.
+        rule.runOnIdle { gesture = s.beginDrag(); s.dragPanelBy(0.2f, gesture); s.settlePanel(3f, gesture) }
+        rule.waitForIdle()
+        assertEquals(1f, s.panelProgress)
+        // The close swipe: left past halfway.
+        rule.runOnIdle { gesture = s.beginDrag(); s.dragPanelBy(-0.7f, gesture); s.settlePanel(0f, gesture) }
+        rule.waitForIdle()
+        assertEquals(0f, s.panelProgress)
+        assertNull(s.layers.top)
+    }
+
+    @Test fun aStaleSwipe_cantMoveThePanel() {
+        lateinit var s: HomeState
+        rule.setContent { s = rememberHomeState() }
+        var gesture = 0
+        rule.runOnIdle { gesture = s.beginDrag(); s.dragPanelBy(0.6f, gesture) }
+        rule.runOnIdle { s.onHome(HomeEvent.PRESSED_ON_HOME) }
+        rule.runOnIdle { s.dragPanelBy(0.3f, gesture); s.settlePanel(5f, gesture) }
+        rule.waitForIdle()
+        assertEquals(0f, s.panelProgress)
+        assertNull(s.layers.top)
+    }
+
+    @Test fun homeOnHome_closesOnlyThePanel_andAReturnClosesItQuietly() = runBlocking {
+        lateinit var s: HomeState
+        rule.setContent { s = rememberHomeState() }
+        rule.runOnIdle { s.openPanel() }
+        rule.waitForIdle()
+        val requests = mutableListOf<PageRequest>()
+        val collector = launch(Dispatchers.Main, start = CoroutineStart.UNDISPATCHED) { s.pageRequests.collect { requests += it } }
+        rule.runOnIdle { s.onHome(HomeEvent.PRESSED_ON_HOME) }
+        rule.waitForIdle()
+        collector.cancel()
+        assertEquals(0f, s.panelProgress)
+        assertTrue("only the panel closed", requests.isEmpty())
+        rule.runOnIdle { s.openPanel() }
+        rule.waitForIdle()
+        rule.runOnIdle { s.onHome(HomeEvent.RETURNED_TO_HOME) }
+        rule.waitForIdle()
+        assertEquals(0f, s.panelProgress)
+        assertNull(s.layers.top)
+    }
+
+    @Test fun aMenuOverThePanel_closesFirst_andHomeStoppingKeepsThePanel() {
+        lateinit var s: HomeState
+        rule.setContent { s = rememberHomeState() }
+        rule.runOnIdle { s.openPanel() }
+        rule.waitForIdle()
+        rule.runOnIdle { s.openMenu(MenuRequest(Rect(0f, 0f, 10f, 10f)) { }) }
+        assertEquals(listOf(Layer.PANEL, Layer.MENU), s.layers.layers)
+        rule.runOnIdle { s.onBack() }
+        rule.waitForIdle()
+        assertEquals(Layer.PANEL, s.layers.top)
+        // An app opened from the panel (an article, an event): Back from it comes back to the panel.
+        rule.runOnIdle { s.onStopped() }
+        rule.waitForIdle()
+        assertEquals(1f, s.panelProgress)
+        rule.runOnIdle { s.onBack() }
+        rule.waitForIdle()
         assertNull(s.layers.top)
     }
 
