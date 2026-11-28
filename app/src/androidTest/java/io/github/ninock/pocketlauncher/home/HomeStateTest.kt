@@ -155,4 +155,112 @@ class HomeStateTest {
         assertNull(s.resize)
         assertNull(s.layers.top)
     }
+
+    // The built-in search layer (Milestone E).
+
+    @Test fun search_isInTheStackExactlyWhileOpen_andBackClosesIt_emptyingItsField() {
+        lateinit var s: HomeState
+        rule.setContent { s = rememberHomeState() }
+        rule.runOnIdle { s.openSearch("ma") }
+        rule.waitForIdle()
+        assertEquals(1f, s.searchProgress)
+        assertEquals(Layer.SEARCH, s.layers.top)
+        assertTrue(s.searchOpen)
+        assertEquals("ma", s.searchField.text.toString())
+        rule.runOnIdle { s.onBack() }
+        rule.waitForIdle()
+        assertEquals(0f, s.searchProgress)
+        assertTrue(Layer.SEARCH !in s.layers.layers)
+        assertEquals("", s.searchField.text.toString())
+    }
+
+    @Test fun search_opensOverTheDrawer_andBackLeavesTheDrawer() {
+        lateinit var s: HomeState
+        rule.setContent { s = rememberHomeState() }
+        rule.runOnIdle { s.openDrawer() }
+        rule.waitForIdle()
+        rule.runOnIdle { s.openSearch() }
+        rule.waitForIdle()
+        assertEquals(listOf(Layer.DRAWER, Layer.SEARCH), s.layers.layers)
+        rule.runOnIdle { s.onBack() }
+        rule.waitForIdle()
+        assertEquals(Layer.DRAWER, s.layers.top)
+        assertEquals(1f, s.drawerProgress)
+    }
+
+    @Test fun openingSearch_closesAMenuAndAFolderFirst() {
+        lateinit var s: HomeState
+        rule.setContent { s = rememberHomeState() }
+        rule.runOnIdle {
+            s.openFolder(OpenFolder("f", androidx.compose.ui.geometry.Rect.Zero))
+            s.openMenu(io.github.ninock.pocketlauncher.home.menu.MenuRequest(androidx.compose.ui.geometry.Rect.Zero) {})
+        }
+        rule.runOnIdle { s.openSearch() }
+        rule.waitForIdle()
+        assertNull(s.menu)
+        assertNull(s.folder)
+        assertEquals(listOf(Layer.SEARCH), s.layers.layers)
+    }
+
+    @Test fun keysTypedWhileSearchOpens_addToTheQuery_andAFreshSearchStartsEmpty() {
+        lateinit var s: HomeState
+        rule.setContent { s = rememberHomeState() }
+        rule.runOnIdle { s.openSearch("c") }
+        rule.runOnIdle { s.openSearch("a") }
+        rule.runOnIdle { s.openSearch("m") }
+        assertEquals("cam", s.searchField.text.toString())
+        assertEquals(3, s.searchField.selection.start)
+        rule.runOnIdle { s.closeSearch(animate = false) }
+        rule.runOnIdle { s.openSearch() }
+        assertEquals("", s.searchField.text.toString())
+    }
+
+    @Test fun aStaleGesture_cantOpenSearch() {
+        lateinit var s: HomeState
+        rule.setContent { s = rememberHomeState() }
+        var gesture = 0
+        rule.runOnIdle { gesture = s.beginDrag() }
+        rule.runOnIdle { s.onBack() }
+        rule.runOnIdle {
+            assertTrue(!s.isCurrent(gesture))
+            s.openSearch(gesture = gesture)
+        }
+        rule.waitForIdle()
+        assertEquals(0f, s.searchProgress)
+        assertNull(s.layers.top)
+    }
+
+    @Test fun homeWithSearchOpen_closesIt_withoutChangingPage_andAReturnClosesItQuietly() = runBlocking {
+        lateinit var s: HomeState
+        rule.setContent { s = rememberHomeState() }
+        rule.runOnIdle { s.openSearch("x") }
+        rule.waitForIdle()
+        val requests = mutableListOf<PageRequest>()
+        val collector = launch(Dispatchers.Main, start = CoroutineStart.UNDISPATCHED) { s.pageRequests.collect { requests += it } }
+        rule.runOnIdle { s.onHome(HomeEvent.PRESSED_ON_HOME) }
+        rule.waitForIdle()
+        collector.cancel()
+        assertEquals(0f, s.searchProgress)
+        assertNull(s.layers.top)
+        assertTrue("only the layer closed", requests.isEmpty())
+        rule.runOnIdle { s.openSearch("y") }
+        rule.waitForIdle()
+        rule.runOnIdle { s.onHome(HomeEvent.RETURNED_TO_HOME) }
+        rule.waitForIdle()
+        assertEquals(0f, s.searchProgress)
+        assertEquals("", s.searchField.text.toString())
+        assertNull(s.layers.top)
+    }
+
+    @Test fun homeStopping_putsSearchAway() {
+        lateinit var s: HomeState
+        rule.setContent { s = rememberHomeState() }
+        rule.runOnIdle { s.openSearch("maps") }
+        rule.waitForIdle()
+        rule.runOnIdle { s.onStopped() }
+        rule.waitForIdle()
+        assertEquals(0f, s.searchProgress)
+        assertEquals("", s.searchField.text.toString())
+        assertNull(s.layers.top)
+    }
 }
