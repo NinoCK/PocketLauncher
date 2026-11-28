@@ -41,7 +41,15 @@ class HomeState(
     // Latest value known synchronously. The Animatable itself only catches up once its coroutine has run.
     private var known = 0f
 
-    fun dragDrawerBy(deltaFraction: Float) {
+    /** Bumped by Back and HOME. A gesture started before the bump is stale and can no longer move the drawer. */
+    var generation: Int = 0
+        private set
+
+    /** The token a drag passes to [dragDrawerBy] and [settleDrawer]. */
+    fun beginDrag(): Int = generation
+
+    fun dragDrawerBy(deltaFraction: Float, gesture: Int = generation) {
+        if (gesture != generation) return
         val next = (known + deltaFraction).coerceIn(0f, 1f)
         if (next > 0f) openLayer() else closeLayer()
         known = next
@@ -49,7 +57,8 @@ class HomeState(
     }
 
     /** Ends a drag: opens if past halfway or flung up, closes if flung down. Velocity is in screen fractions per second, up positive. */
-    fun settleDrawer(velocityFractionPerSec: Float) {
+    fun settleDrawer(velocityFractionPerSec: Float, gesture: Int = generation) {
+        if (gesture != generation) return
         val open = when {
             velocityFractionPerSec > FLING -> true
             velocityFractionPerSec < -FLING -> false
@@ -64,40 +73,42 @@ class HomeState(
         if (animate) {
             animateTo(0f, 0f)
         } else {
-            closeLayer()
-            known = 0f
-            start { progress.snapTo(0f) }
+            snapClosed()
         }
     }
 
     fun onBack() {
-        layers = layers.back()
-        syncDrawerToLayers()
+        generation++
+        if (layers.top == Layer.DRAWER) closeDrawer() else layers = layers.back()
     }
 
     fun onHome(event: HomeEvent) {
-        layers = layers.home(event)
+        generation++
         when (event) {
-            HomeEvent.PRESSED_ON_HOME -> syncDrawerToLayers()
+            HomeEvent.PRESSED_ON_HOME -> if (layers.top == Layer.DRAWER) closeDrawer() else layers = layers.back()
             HomeEvent.RETURNED_TO_HOME -> {
-                known = 0f
-                start { progress.snapTo(0f) }
+                layers = LayerStack()
+                snapClosed()
             }
         }
     }
 
-    private fun syncDrawerToLayers() {
-        if (Layer.DRAWER !in layers.layers && known > 0f) animateTo(0f, 0f)
+    // DRAWER is in layers exactly while progress > 0: pushed as it leaves 0, removed once it reaches 0.
+    private fun snapClosed() {
+        closeLayer()
+        known = 0f
+        start { progress.snapTo(0f) }
     }
 
     private fun animateTo(target: Float, velocity: Float) {
-        if (target > 0f) openLayer() else closeLayer()
+        if (target > 0f) openLayer()
         val from = known
         known = target
         start {
             progress.snapTo(from)
             progress.animateTo(target, settleSpec, velocity) { known = value }
             known = target
+            if (target == 0f) closeLayer()
         }
     }
 

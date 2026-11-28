@@ -41,4 +41,16 @@ class HomeStateTest {
         rule.waitForIdle()
         assertEquals(0f, s.drawerProgress)
     }
+
+    @Test fun staleGestureAfterHome_cannotReopen() {
+        lateinit var s: HomeState
+        rule.setContent { s = rememberHomeState() }
+        var gesture = 0
+        rule.runOnIdle { gesture = s.beginDrag(); s.dragDrawerBy(0.5f, gesture) }
+        rule.runOnIdle { s.onHome(HomeEvent.PRESSED_ON_HOME) }
+        rule.runOnIdle { s.dragDrawerBy(0.2f, gesture); s.settleDrawer(5f, gesture) }
+        rule.waitForIdle()
+        assertEquals(0f, s.drawerProgress)
+        assertNull(s.layers.top)
+    }
 }

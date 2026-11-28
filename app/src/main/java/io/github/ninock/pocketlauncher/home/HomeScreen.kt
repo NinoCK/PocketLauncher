@@ -12,6 +12,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -42,7 +43,8 @@ fun HomeScreen(
     val request = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) {
         onRoleHeldChanged(it.resultCode == Activity.RESULT_OK || HomeRole.isHeld(context))
     }
-    var heightPx by mutableIntStateOf(1)
+    var heightPx by remember { mutableIntStateOf(1) }
+    val gesture = remember { IntArray(1) }
     val drawerOpen = state.layers.top == Layer.DRAWER
 
     LaunchedEffect(drawerOpen) { if (drawerOpen) viewModel.onDrawerOpened() }
@@ -52,9 +54,13 @@ fun HomeScreen(
             .fillMaxSize()
             .onSizeChanged { heightPx = it.height.coerceAtLeast(1) }
             .homeGestures(
-                onClaim = { it == SwipeDirection.UP && state.layers.top == null },
-                onDrag = { state.dragDrawerBy(-it.y / heightPx) },
-                onRelease = { state.settleDrawer(-it.y / heightPx) },
+                onClaim = {
+                    val claim = it == SwipeDirection.UP && state.layers.top == null
+                    if (claim) gesture[0] = state.beginDrag()
+                    claim
+                },
+                onDrag = { state.dragDrawerBy(-it.y / heightPx, gesture[0]) },
+                onRelease = { state.settleDrawer(-it.y / heightPx, gesture[0]) },
             ),
     ) {
         // Home content: empty in plan 1. It fades out as the drawer rises.
