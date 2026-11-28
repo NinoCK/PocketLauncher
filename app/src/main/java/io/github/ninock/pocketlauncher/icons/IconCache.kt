@@ -1,0 +1,88 @@
+package io.github.ninock.pocketlauncher.icons
+
+import android.content.Context
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.util.LruCache
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asAndroidBitmap
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.platform.LocalContext
+import io.github.ninock.pocketlauncher.PocketLauncherApp
+import io.github.ninock.pocketlauncher.apps.AppCatalog
+import io.github.ninock.pocketlauncher.core.apps.AppKey
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.withContext
+
+/** Renders app icons off the main thread into a memory LRU. */
+class IconCache(context: Context, private val catalog: AppCatalog) {
+    private val densityDpi = context.resources.displayMetrics.densityDpi
+
+    /** 56dp in pixels: the largest icon size used in Plan 1. */
+    val sizePx: Int = (56 * context.resources.displayMetrics.density).toInt().coerceAtLeast(1)
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    private val renderDispatcher = Dispatchers.Default.limitedParallelism(1)
+
+    private val cache = object : LruCache<String, ImageBitmap>(
+        (Runtime.getRuntime().maxMemory() / 1024 / 8).toInt().coerceAtLeast(1),
+    ) {
+        override fun sizeOf(key: String, value: ImageBitmap): Int =
+            (value.asAndroidBitmap().byteCount / 1024).coerceAtLeast(1)
+    }
+
+    /** Memory only; safe on the main thread. */
+    fun cached(key: AppKey): ImageBitmap? = cache.get(key.flatten())
+
+    /** Returns the icon, rendering it on the icon dispatcher if needed; null if the app is unknown. */
+    suspend fun load(key: AppKey): ImageBitmap? {
+        cached(key)?.let { return it }
+        return withContext(renderDispatcher) {
+            cached(key) ?: render(key)?.also { cache.put(key.flatten(), it) }
+        }
+    }
+
+    suspend fun warm(keys: List<AppKey>) {
+        for (key in keys) load(key)
+    }
+
+    fun evict(packageName: String) {
+        val prefix = "$packageName/"
+        cache.snapshot().keys.filter { it.startsWith(prefix) }.forEach { cache.remove(it) }
+    }
+
+    private fun render(key: AppKey): ImageBitmap? {
+        val info = catalog.activityInfo(key) ?: return null
+        return try {
+            val drawable = info.getIcon(densityDpi)
+            val bitmap = Bitmap.createBitmap(sizePx, sizePx, Bitmap.Config.ARGB_8888)
+            val canvas = Canvas(bitmap)
+            drawable.setBounds(0, 0, sizePx, sizePx)
+            drawable.draw(canvas)
+            bitmap.asImageBitmap()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            null
+        }
+    }
+}
+
+/** Shows the cached icon immediately when present, then loads it off the main thread. */
+@Composable
+fun rememberAppIcon(key: AppKey): ImageBitmap? {
+    val cache = (LocalContext.current.applicationContext as PocketLauncherApp).graph.icons
+    var icon by remember(key) { mutableStateOf(cache.cached(key)) }
+    LaunchedEffect(key) {
+        if (icon == null) icon = cache.load(key)
+    }
+    return icon
+}
