@@ -3,6 +3,7 @@ package io.github.ninock.pocketlauncher.home
 import android.content.Intent
 import android.graphics.Rect
 import android.os.Bundle
+import androidx.compose.runtime.Immutable
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import io.github.ninock.pocketlauncher.AppGraph
@@ -10,18 +11,38 @@ import io.github.ninock.pocketlauncher.apps.WorkToggleResult
 import io.github.ninock.pocketlauncher.core.apps.AppKey
 import io.github.ninock.pocketlauncher.core.drawer.DrawerModel
 import io.github.ninock.pocketlauncher.core.drawer.drawerModel
+import io.github.ninock.pocketlauncher.core.layout.resolveGeometry
+import io.github.ninock.pocketlauncher.icons.IconCache
 import io.github.ninock.pocketlauncher.prefs.Prefs
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import java.text.Collator
 import java.util.Locale
+
+/** The home settings that change how tiles look, read together so one change recomposes once. */
+@Immutable
+data class HomeLook(
+    val iconSizePercent: Int = Prefs.IconSizePercent.default,
+    val showLabels: Boolean = Prefs.ShowLabels.default,
+    val searchPillVisible: Boolean = Prefs.SearchPillVisible.default,
+    val defaultPage: Int = Prefs.DefaultPage.default,
+) {
+    val iconSizeDp: Float get() = IconCache.BASE_DP * iconSizePercent / 100f
+}
+
+/** The window space the home grid gets, in dp: the full width, and the height above the dock. */
+data class GridArea(val widthDp: Float, val heightDp: Float)
 
 class HomeViewModel(private val graph: AppGraph) : ViewModel() {
     /** null until the catalog has loaded. */
@@ -49,14 +70,25 @@ class HomeViewModel(private val graph: AppGraph) : ViewModel() {
     val drawerColumns: StateFlow<Int> = graph.settings.flow(Prefs.DrawerColumns)
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), Prefs.DrawerColumns.default)
 
-    /** Starts the app; the launch is logged only when the system accepted it. */
-    fun launch(key: AppKey, sourceBounds: Rect?, options: Bundle?): Boolean {
-        val started = graph.catalog.launch(key, sourceBounds, options)
-        if (started) viewModelScope.launch { graph.launchLog.record(key, System.currentTimeMillis()) }
-        return started
-    }
+    val look: StateFlow<HomeLook> = combine(
+        graph.settings.flow(Prefs.IconSizePercent),
+        graph.settings.flow(Prefs.ShowLabels),
+        graph.settings.flow(Prefs.SearchPillVisible),
+        graph.settings.flow(Prefs.DefaultPage),
+    ) { size, labels, pill, page -> HomeLook(size, labels, pill, page) }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, HomeLook())
 
-    fun setWorkPaused(paused: Boolean): WorkToggleResult = graph.catalog.setWorkPaused(paused)
+    /** What home draws: null until the layout, the grid and the catalog are all known. */
+    val home: StateFlow<HomeModel?> = combine(graph.layout.fitted, graph.catalog.state) { fitted, catalog ->
+        if (fitted == null || !catalog.loaded) null else buildHomeModel(fitted, catalog)
+    }.flowOn(Dispatchers.Default).stateIn(viewModelScope, SharingStarted.Eagerly, null)
+
+    private val gridArea = MutableStateFlow<GridArea?>(null)
+
+    private val _ready = MutableStateFlow(false)
+
+    /** True once home has a page to show and the default page's and dock's icons are warm (spec §6.5). */
+    val ready: StateFlow<Boolean> = _ready.asStateFlow()
 
     // Assumed granted until the first check, so the hint never flashes.
     private val usageAccess = MutableStateFlow(true)
@@ -69,7 +101,49 @@ class HomeViewModel(private val graph: AppGraph) : ViewModel() {
     init {
         // Decided before the first drawer open, so the grid does not jump when the hint appears.
         refreshUsageAccess()
+        // The grid: settings, with Auto resolved from the space the home screen measured.
+        viewModelScope.launch {
+            combine(
+                gridArea.filterNotNull(),
+                graph.settings.flow(Prefs.HomeColumns),
+                graph.settings.flow(Prefs.HomeRows),
+                graph.settings.flow(Prefs.DockSlots),
+            ) { area, columns, rows, dock -> resolveGeometry(columns, rows, dock, area.widthDp, area.heightDp) }
+                .distinctUntilChanged()
+                .collect { graph.layout.setGeometry(it) }
+        }
+        // Read from the settings themselves, not from `look`, whose first value is only a placeholder.
+        val iconSizeDp = graph.settings.flow(Prefs.IconSizePercent).map { HomeLook(iconSizePercent = it).iconSizeDp }
+        viewModelScope.launch {
+            iconSizeDp.distinctUntilChanged().collect { graph.icons.ensureSizeDp(it) }
+        }
+        graph.seedLayoutIfEmpty()
+        viewModelScope.launch {
+            graph.icons.ensureSizeDp(iconSizeDp.first())
+            val defaultPage = graph.settings.flow(Prefs.DefaultPage).first()
+            val model = home.filterNotNull().first { it.pages.isNotEmpty() }
+            val page = model.pages[defaultPage.coerceIn(0, model.pages.lastIndex)]
+            graph.icons.warm((page.tiles + model.dock).flatMap { it.iconKeys }.distinct())
+            _ready.value = true
+        }
     }
+
+    /** The home screen reports the space its grid gets; Auto columns and rows are worked out from it. */
+    fun onGridArea(area: GridArea) {
+        gridArea.value = area
+    }
+
+    /** Starts the app; the launch is logged only when the system accepted it. */
+    fun launch(key: AppKey, sourceBounds: Rect?, options: Bundle?): Boolean {
+        val started = graph.catalog.launch(key, sourceBounds, options)
+        if (started) viewModelScope.launch { graph.launchLog.record(key, System.currentTimeMillis()) }
+        return started
+    }
+
+    fun launchShortcut(packageName: String, shortcutId: String, userSerial: Long, sourceBounds: Rect?, options: Bundle?): Boolean =
+        graph.catalog.launchShortcut(packageName, shortcutId, userSerial, sourceBounds, options)
+
+    fun setWorkPaused(paused: Boolean): WorkToggleResult = graph.catalog.setWorkPaused(paused)
 
     fun onDrawerOpened() {
         graph.recents.refreshSystem()

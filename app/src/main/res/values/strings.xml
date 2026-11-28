@@ -17,5 +17,8 @@
     <string name="drawer_tab_work">Work</string>
     <string name="usage_hint">Show apps opened from anywhere</string>
     <string name="usage_hint_hide">Hide</string>
+    <string name="search_pill_hint">Search</string>
+    <string name="search_pill_settings">Home settings</string>
+    <string name="wallpaper_chooser_title">Choose wallpaper</string>
     <string name="launch_failed">This app can\'t be opened</string>
 </resources>

@@ -21,6 +21,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -69,7 +70,7 @@ fun DrawerLayer(state: HomeState, vm: HomeViewModel) {
     var selected by rememberSaveable { mutableStateOf(DrawerTab.ALL) }
     val allGrid = rememberLazyGridState()
     val workGrid = rememberLazyGridState()
-    var heightPx by remember { mutableStateOf(1) }
+    var heightPx by remember { mutableIntStateOf(1) }
     val closeAll = remember(state, allGrid) { CloseDragConnection(state, allGrid) { heightPx } }
     val closeWork = remember(state, workGrid) { CloseDragConnection(state, workGrid) { heightPx } }
     val snackbar = remember { SnackbarHostState() }

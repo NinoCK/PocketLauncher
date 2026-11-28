@@ -20,6 +20,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 import java.io.File
+import java.util.concurrent.atomic.AtomicBoolean
 
 private val Application.settingsDataStore by preferencesDataStore("settings")
 private val Application.usageDataStore by preferencesDataStore("usage")
@@ -57,8 +58,13 @@ class AppGraph(val app: Application) {
     }
 
     /** Builds the first-run layout; also what a "reset home layout" rebuilds. */
-    val firstRun: FirstRunLayout by lazy {
-        FirstRunLayout(app, catalog, layout).also { firstRun -> scope.launch { firstRun.seedIfEmpty() } }
+    val firstRun: FirstRunLayout by lazy { FirstRunLayout(app, catalog, layout) }
+
+    private val seeding = AtomicBoolean(false)
+
+    /** Stores the first-run layout once the home grid is known, if the layout is empty. Safe to call repeatedly. */
+    fun seedLayoutIfEmpty() {
+        if (seeding.compareAndSet(false, true)) scope.launch { firstRun.seedIfEmpty() }
     }
 
     /** Packages with an activity for [action]; empty if the query fails, so callers keep at least the own package. */

@@ -5,12 +5,12 @@ import android.content.Intent
 import android.content.pm.ActivityInfo
 import android.content.pm.ApplicationInfo
 import android.content.pm.PackageManager
-import android.net.Uri
 import android.provider.MediaStore
 import android.provider.Settings
 import android.provider.Telephony
 import android.util.Log
 import androidx.annotation.WorkerThread
+import androidx.core.net.toUri
 import io.github.ninock.pocketlauncher.apps.AppCatalog
 import io.github.ninock.pocketlauncher.core.apps.AppEntry
 import io.github.ninock.pocketlauncher.core.apps.AppKey
@@ -68,7 +68,7 @@ class FirstRunLayout(
         appFor(apps, defaultSmsPackage() ?: preferredPackage(category(Intent.CATEGORY_APP_MESSAGING), defaultOnly = false)),
         appFor(
             apps,
-            preferredPackage(Intent(Intent.ACTION_VIEW, Uri.parse("https://")), defaultOnly = true)
+            preferredPackage(Intent(Intent.ACTION_VIEW, "https://".toUri()), defaultOnly = true)
                 ?: preferredPackage(category(Intent.CATEGORY_APP_BROWSER), defaultOnly = false),
         ),
         appFor(

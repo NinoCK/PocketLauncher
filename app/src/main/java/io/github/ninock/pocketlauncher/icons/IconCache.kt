@@ -2,7 +2,6 @@ package io.github.ninock.pocketlauncher.icons
 
 import android.content.Context
 import android.content.pm.LauncherApps
-import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.drawable.Drawable
 import android.os.UserManager
@@ -15,6 +14,7 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
+import androidx.core.graphics.createBitmap
 import io.github.ninock.pocketlauncher.PocketLauncherApp
 import io.github.ninock.pocketlauncher.apps.AppCatalog
 import io.github.ninock.pocketlauncher.core.apps.AppKey
@@ -169,7 +169,7 @@ class IconCache(context: Context, private val catalog: AppCatalog) {
     }
 
     private fun draw(drawable: Drawable, size: Int): ImageBitmap {
-        val bitmap = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
+        val bitmap = createBitmap(size, size)
         drawable.setBounds(0, 0, size, size)
         drawable.draw(Canvas(bitmap))
         return bitmap.asImageBitmap()

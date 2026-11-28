@@ -25,6 +25,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.core.content.ContextCompat
+import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.core.view.WindowCompat
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.viewmodel.initializer
@@ -40,7 +41,8 @@ class HomeActivity : ComponentActivity() {
     private var roleHeld by mutableStateOf(false)
     private var homeState: HomeState? = null
 
-    private var wallpaperDarkText = false
+    /** The wallpaper supports dark text (API 31+ colour hints): dark bar icons and dark home labels. */
+    private var wallpaperDarkText by mutableStateOf(false)
     /** Non-null while the opaque drawer covers the wallpaper: dark icons (true) for a light theme, light for dark. */
     private var drawerDarkIcons: Boolean? = null
 
@@ -62,6 +64,12 @@ class HomeActivity : ComponentActivity() {
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        // Before super.onCreate: switches to the post-splash theme. Home is revealed once its first page and dock icons
+        // are warm, or after WARM_CAP_MS at most, so icons never pop in (spec §6.5).
+        val createdAt = SystemClock.uptimeMillis()
+        installSplashScreen().setKeepOnScreenCondition {
+            !viewModel.ready.value && SystemClock.uptimeMillis() - createdAt < WARM_CAP_MS
+        }
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         window.isNavigationBarContrastEnforced = false
@@ -105,6 +113,7 @@ class HomeActivity : ComponentActivity() {
                     viewModel = viewModel,
                     settings = settings,
                     roleHeld = roleHeld,
+                    wallpaperDarkText = wallpaperDarkText,
                     onRoleHeldChanged = { roleHeld = it },
                 )
             }
@@ -160,5 +169,10 @@ class HomeActivity : ComponentActivity() {
             getSystemService(WallpaperManager::class.java).removeOnColorsChangedListener(wallpaperListener)
         }
         super.onDestroy()
+    }
+
+    private companion object {
+        /** The longest the splash waits for warm icons. */
+        const val WARM_CAP_MS = 600L
     }
 }

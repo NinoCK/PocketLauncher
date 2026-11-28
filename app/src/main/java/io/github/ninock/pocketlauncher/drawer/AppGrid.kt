@@ -1,8 +1,6 @@
 package io.github.ninock.pocketlauncher.drawer
 
-import android.app.ActivityOptions
 import android.content.ActivityNotFoundException
-import android.graphics.Rect
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -36,16 +34,18 @@ import androidx.compose.ui.graphics.ColorMatrix
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.layout.LayoutCoordinates
-import androidx.compose.ui.layout.boundsInWindow
-import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.roundToIntRect
 import io.github.ninock.pocketlauncher.R
+import io.github.ninock.pocketlauncher.actions.Action
+import io.github.ninock.pocketlauncher.actions.LocalActionRunner
 import io.github.ninock.pocketlauncher.core.apps.AppEntry
 import io.github.ninock.pocketlauncher.core.apps.AppKey
 import io.github.ninock.pocketlauncher.core.drawer.Section
@@ -85,7 +85,7 @@ fun AppGrid(
     greyAll: Boolean = false,
     footer: (@Composable () -> Unit)? = null,
 ) {
-    val launch = rememberTileLauncher(vm, onLaunchFailed)
+    val launch = rememberTileLauncher(onLaunchFailed)
     val context = LocalContext.current
     Box(modifier) {
     LazyVerticalGrid(
@@ -162,20 +162,16 @@ private fun UsageHint(onOpen: () -> Unit, onDismiss: () -> Unit) {
     }
 }
 
-/** Returns a click handler that launches with a scale-up from the tile and reports a refusal. */
+/**
+ * Returns a click handler that launches through the window's [LocalActionRunner], scaling up from the tile, and
+ * reports a refusal. Bounds are root-relative, as the runner expects.
+ */
 @Composable
-private fun rememberTileLauncher(vm: HomeViewModel, onLaunchFailed: () -> Unit): (AppKey, LayoutCoordinates) -> Unit {
-    val view = LocalView.current
+private fun rememberTileLauncher(onLaunchFailed: () -> Unit): (AppKey, LayoutCoordinates) -> Unit {
+    val runner = LocalActionRunner.current
     return { key, coordinates ->
-        val inWindow = coordinates.boundsInWindow()
-        val origin = IntArray(2).also { view.getLocationOnScreen(it) }
-        val left = inWindow.left.toInt()
-        val top = inWindow.top.toInt()
-        val width = inWindow.width.toInt()
-        val height = inWindow.height.toInt()
-        val screenBounds = Rect(origin[0] + left, origin[1] + top, origin[0] + left + width, origin[1] + top + height)
-        val options = ActivityOptions.makeScaleUpAnimation(view, left, top, width, height).toBundle()
-        if (!vm.launch(key, screenBounds, options)) onLaunchFailed()
+        val bounds = coordinates.takeIf { it.isAttached }?.boundsInRoot()?.roundToIntRect()
+        if (!runner.run(Action.LaunchApp(key, bounds))) onLaunchFailed()
     }
 }
 
@@ -194,7 +190,7 @@ private fun AppTile(
         modifier
             .testTag(tagPrefix + entry.key.flatten())
             .clip(MaterialTheme.shapes.large)
-            .onGloballyPositioned { coordinates[0] = it }
+            .onPlaced { coordinates[0] = it }
             .clickable { coordinates[0]?.let { onLaunch(entry.key, it) } }
             .padding(vertical = 8.dp, horizontal = 2.dp),
         horizontalAlignment = Alignment.CenterHorizontally,

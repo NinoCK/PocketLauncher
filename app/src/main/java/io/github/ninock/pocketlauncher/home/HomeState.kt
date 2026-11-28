@@ -17,11 +17,20 @@ import io.github.ninock.pocketlauncher.core.home.LayerStack
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.channels.BufferOverflow
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.SharedFlow
+import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.launch
 
+/** A request to show home page [index]; see [HomeState.pageRequests]. */
+data class PageRequest(val index: Int, val animate: Boolean)
+
 /**
- * The one holder of home-screen UI state: which layers are open and how far the drawer is pulled up.
- * Every drag, settle, open, close or HOME cancels the running animation first, so the last request always wins.
+ * The one holder of home-screen UI state: which layers are open, how far the drawer is pulled up, and requests to
+ * change the home page. Every drag, settle, open, close or HOME cancels the running drawer animation first, so the
+ * last request always wins. The current page itself lives in the pager, so paging never recomposes this holder's
+ * readers.
  */
 @Stable
 class HomeState(
@@ -77,6 +86,19 @@ class HomeState(
         }
     }
 
+    /** The page HOME returns to; the workspace keeps it current (clamped to the pages that exist). */
+    var defaultPage: Int = 0
+
+    private val _pageRequests = MutableSharedFlow<PageRequest>(extraBufferCapacity = 4, onBufferOverflow = BufferOverflow.DROP_OLDEST)
+
+    /** Page changes asked for by HOME and [goToPage]; the pager collects them. */
+    val pageRequests: SharedFlow<PageRequest> = _pageRequests.asSharedFlow()
+
+    /** Asks the pager to show page [index], scrolling there when [animate], jumping otherwise. */
+    fun goToPage(index: Int, animate: Boolean) {
+        _pageRequests.tryEmit(PageRequest(index, animate))
+    }
+
     fun onBack() {
         generation++
         if (layers.top == Layer.DRAWER) closeDrawer() else layers = layers.back()
@@ -85,10 +107,17 @@ class HomeState(
     fun onHome(event: HomeEvent) {
         generation++
         when (event) {
-            HomeEvent.PRESSED_ON_HOME -> if (layers.top == Layer.DRAWER) closeDrawer() else layers = layers.back()
+            // Close the top layer; with none open, go to the default page (spec §5.5).
+            HomeEvent.PRESSED_ON_HOME -> when (layers.top) {
+                Layer.DRAWER -> closeDrawer()
+                null -> goToPage(defaultPage, animate = true)
+                else -> layers = layers.back()
+            }
+            // Coming back from an app: show home quietly, on the default page.
             HomeEvent.RETURNED_TO_HOME -> {
                 layers = LayerStack()
                 snapClosed()
+                goToPage(defaultPage, animate = false)
             }
         }
     }
