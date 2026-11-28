@@ -11,15 +11,9 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Apps
-import androidx.compose.material.icons.rounded.Dashboard
-import androidx.compose.material.icons.rounded.Dock
-import androidx.compose.material.icons.rounded.Gesture
 import androidx.compose.material.icons.rounded.Home
 import androidx.compose.material.icons.rounded.Info
-import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material.icons.rounded.Search
-import androidx.compose.material.icons.rounded.VisibilityOff
 import androidx.compose.material3.Icon
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.LoadingIndicator
@@ -40,6 +34,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.graphics.shapes.RoundedPolygon
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.res.vectorResource
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalWindowInfo
@@ -59,19 +54,24 @@ import kotlinx.coroutines.withContext
 
 const val HOME_PREVIEW_TAG = "settings_home_preview"
 
-/** The icon of each section on the root, in its own Expressive shape and container colour. */
-private class SectionLook(val icon: ImageVector, val shape: RoundedPolygon, val tone: Int)
+/**
+ * The icon of each section on the root, in its own Expressive shape and container colour. The icon is a core
+ * Material icon or, for the ones the core set lacks, one of the app's Material Icons drawables.
+ */
+private class SectionLook(val icon: @Composable () -> ImageVector, val shape: RoundedPolygon, val tone: Int)
+
+private fun res(id: Int): @Composable () -> ImageVector = { ImageVector.vectorResource(id) }
 
 private fun lookOf(section: SettingsSection): SectionLook = when (section) {
-    SettingsSection.HOME -> SectionLook(Icons.Rounded.Home, MaterialShapes.Cookie4Sided, 0)
-    SettingsSection.DOCK -> SectionLook(Icons.Rounded.Dock, MaterialShapes.Pill, 1)
-    SettingsSection.DRAWER -> SectionLook(Icons.Rounded.Apps, MaterialShapes.Clover4Leaf, 2)
-    SettingsSection.SEARCH -> SectionLook(Icons.Rounded.Search, MaterialShapes.Cookie6Sided, 0)
-    SettingsSection.PANEL -> SectionLook(Icons.Rounded.Dashboard, MaterialShapes.Square, 1)
-    SettingsSection.ICONS_AND_LOOK -> SectionLook(Icons.Rounded.Palette, MaterialShapes.Flower, 2)
-    SettingsSection.GESTURES -> SectionLook(Icons.Rounded.Gesture, MaterialShapes.Sunny, 0)
-    SettingsSection.HIDDEN_APPS -> SectionLook(Icons.Rounded.VisibilityOff, MaterialShapes.Pentagon, 1)
-    SettingsSection.ABOUT -> SectionLook(Icons.Rounded.Info, MaterialShapes.Cookie9Sided, 2)
+    SettingsSection.HOME -> SectionLook({ Icons.Rounded.Home }, MaterialShapes.Cookie4Sided, 0)
+    SettingsSection.DOCK -> SectionLook(res(R.drawable.ic_dock), MaterialShapes.Pill, 1)
+    SettingsSection.DRAWER -> SectionLook(res(R.drawable.ic_apps), MaterialShapes.Clover4Leaf, 2)
+    SettingsSection.SEARCH -> SectionLook({ Icons.Rounded.Search }, MaterialShapes.Cookie6Sided, 0)
+    SettingsSection.PANEL -> SectionLook(res(R.drawable.ic_dashboard), MaterialShapes.Square, 1)
+    SettingsSection.ICONS_AND_LOOK -> SectionLook(res(R.drawable.ic_palette), MaterialShapes.Flower, 2)
+    SettingsSection.GESTURES -> SectionLook(res(R.drawable.ic_gesture), MaterialShapes.Sunny, 0)
+    SettingsSection.HIDDEN_APPS -> SectionLook(res(R.drawable.ic_visibility_off), MaterialShapes.Pentagon, 1)
+    SettingsSection.ABOUT -> SectionLook({ Icons.Rounded.Info }, MaterialShapes.Cookie9Sided, 2)
 }
 
 /** A section's icon on its shaped badge. */
@@ -86,7 +86,7 @@ internal fun SectionBadge(section: SettingsSection) {
     }
     val shape = look.shape.toShape()
     Box(Modifier.size(40.dp).clip(shape).background(container), contentAlignment = Alignment.Center) {
-        Icon(look.icon, contentDescription = null, tint = content, modifier = Modifier.size(22.dp))
+        Icon(look.icon(), contentDescription = null, tint = content, modifier = Modifier.size(22.dp))
     }
 }
 

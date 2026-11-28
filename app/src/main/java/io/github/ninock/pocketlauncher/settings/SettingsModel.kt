@@ -23,7 +23,11 @@ val Always: () -> Boolean = { true }
 
 /**
  * One row of a section. [title] and [summary] are what the settings search matches. [available] hides the row where
- * it can't work (an API level, say); hidden rows are not searchable either.
+ * it can't work (an API level, say, or a missing app); hidden rows are not searchable either.
+ *
+ * [available] is observable: the root list, the section screens and the search read it in composition or in
+ * `derivedStateOf`, so a row whose [available] reads snapshot state (a [ResumedCheck], say) appears and disappears
+ * live, without the screen being reopened.
  */
 sealed class SettingRow(
     val id: String,
@@ -55,8 +59,18 @@ class SliderRow(
     available: () -> Boolean = Always,
 ) : SettingRow(id, title, summary, available)
 
-/** One option of a [ChoiceRow]. */
-class ChoiceOption<T>(val value: T, val label: String, val summary: String? = null)
+/**
+ * One option of a [ChoiceRow]. An option that can't be chosen here is shown with [enabled] false and, in place of its
+ * summary, [disabledReason] (for example "Install PocketNews"); the user can't select it, though it may still be the
+ * stored value.
+ */
+class ChoiceOption<T>(
+    val value: T,
+    val label: String,
+    val summary: String? = null,
+    val enabled: Boolean = true,
+    val disabledReason: String? = null,
+)
 
 /**
  * Exactly one of [options], as a radio list. [options] is composable so it can depend on state (pages, say).
@@ -97,7 +111,8 @@ class InfoRow(
 /**
  * Anything else, as one or more list items of its own ([cells]); each cell is drawn with the rounded corners of its
  * place in the group. [cells] is composable, so it can follow state: a list of apps with a switch each, say, one cell
- * per app (each a lazy list item). Searchable by [title] and [summary] like any other row.
+ * per app (each a lazy list item). Searchable by [title] and [summary] like any other row. [edits] names the settings
+ * the row changes, so the catalogue's checks know every setting has a row.
  */
 class CustomRow(
     id: String,
@@ -105,6 +120,7 @@ class CustomRow(
     @StringRes summary: Int?,
     val cells: @Composable () -> List<CustomCell>,
     available: () -> Boolean = Always,
+    val edits: List<Setting<*>> = emptyList(),
 ) : SettingRow(id, title, summary, available) {
     companion object {
         /** A custom row that is a single list item. */

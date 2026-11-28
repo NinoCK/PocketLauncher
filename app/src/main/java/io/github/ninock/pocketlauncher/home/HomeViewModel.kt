@@ -7,6 +7,7 @@ import androidx.compose.runtime.Immutable
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import io.github.ninock.pocketlauncher.AppGraph
+import io.github.ninock.pocketlauncher.R
 import io.github.ninock.pocketlauncher.apps.WorkToggleResult
 import io.github.ninock.pocketlauncher.core.apps.AppKey
 import io.github.ninock.pocketlauncher.core.drawer.DrawerModel
@@ -17,7 +18,11 @@ import io.github.ninock.pocketlauncher.prefs.Prefs
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.channels.BufferOverflow
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharedFlow
+import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -169,7 +174,17 @@ class HomeViewModel(private val graph: AppGraph) : ViewModel() {
     }
 
     fun dismissUsageHint() {
-        viewModelScope.launch { graph.settings.set(Prefs.UsageHintShown, true) }
+        viewModelScope.launch { if (!graph.settings.set(Prefs.UsageHintShown, true)) say(R.string.home_save_failed) }
+    }
+
+    private val _messages = MutableSharedFlow<Int>(extraBufferCapacity = 4, onBufferOverflow = BufferOverflow.DROP_OLDEST)
+
+    /** Short messages (string resources) for home's in-tree snackbar, such as a change that couldn't be saved. */
+    val messages: SharedFlow<Int> = _messages.asSharedFlow()
+
+    /** Shows [message] (a string resource) in home's snackbar. */
+    fun say(message: Int) {
+        _messages.tryEmit(message)
     }
 
     fun usageAccessIntent(): Intent = graph.systemUsage.accessSettingsIntent()

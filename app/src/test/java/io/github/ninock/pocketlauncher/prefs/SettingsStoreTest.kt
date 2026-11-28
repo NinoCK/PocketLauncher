@@ -1,6 +1,11 @@
 package io.github.ninock.pocketlauncher.prefs
 
+import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
+import androidx.datastore.preferences.core.Preferences
+import androidx.datastore.preferences.core.emptyPreferences
+import kotlinx.coroutines.flow.flowOf
+import java.io.IOException
 import io.github.ninock.pocketlauncher.core.layout.AUTO
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
@@ -61,6 +66,31 @@ class SettingsStoreTest {
         assertTrue(ThemeMode.SYSTEM.isDark(systemDark = true))
         assertFalse(ThemeMode.LIGHT.isDark(systemDark = true))
         assertTrue(ThemeMode.DARK.isDark(systemDark = false))
+    }
+
+    @Test fun stringSetAndMapSettings_roundTrip_andUpdateInOneTransaction() = runBlocking {
+        val s = store()
+        assertEquals(emptySet<String>(), s.flow(Prefs.HiddenApps).first())
+        assertTrue(s.set(Prefs.HiddenApps, setOf("a/b#0")))
+        assertTrue(s.update(Prefs.HiddenApps) { it + "c/d#10" })
+        assertEquals(setOf("a/b#0", "c/d#10"), s.flow(Prefs.HiddenApps).first())
+        assertTrue(s.update(Prefs.AppLabels) { it + ("a/b#0" to "Mail\tbox\n") })
+        // Control characters are dropped, so an entry always splits back into its key and label.
+        assertEquals(mapOf("a/b#0" to "Mailbox"), s.flow(Prefs.AppLabels).first())
+        assertEquals(mapOf("x" to "y=z"), Prefs.AppLabels.decode(Prefs.AppLabels.encode(mapOf("x" to "y=z"))))
+        assertEquals(emptyMap<String, String>(), Prefs.AppLabels.decode(setOf("no separator")))
+    }
+
+    @Test fun failedWrite_returnsFalse_andNeverThrows() = runBlocking {
+        val failing = object : DataStore<Preferences> {
+            override val data = flowOf(emptyPreferences())
+            override suspend fun updateData(transform: suspend (t: Preferences) -> Preferences): Preferences =
+                throw IOException("No space left on device")
+        }
+        val s = SettingsStore(failing)
+        assertFalse(s.set(Prefs.ShowLabels, false))
+        assertFalse(s.update(Prefs.HiddenApps) { it + "a/b#0" })
+        assertFalse(s.update(Prefs.AppLabels) { it + ("a/b#0" to "x") })
     }
 
     @Test fun everySettingKey_isUnique() {

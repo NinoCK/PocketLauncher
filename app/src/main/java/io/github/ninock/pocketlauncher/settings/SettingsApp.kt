@@ -51,6 +51,7 @@ import androidx.compose.material3.TopAppBarScrollBehavior
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -131,6 +132,7 @@ fun SettingsApp(vm: SettingsViewModel, startSection: SettingsSection?, onExit: (
     val slide = MaterialTheme.motionScheme.defaultSpatialSpec<IntOffset>()
     val fade = MaterialTheme.motionScheme.defaultEffectsSpec<Float>()
     val insets = WindowInsets.systemBars.union(WindowInsets.displayCutout)
+    RefreshOnResume(SettingsCatalog.resumedChecks)
     CompositionLocalProvider(LocalSettingsViewModel provides vm, LocalSettingsHost provides host) {
         Box(
             Modifier
@@ -264,7 +266,8 @@ internal fun searchEntries(text: (Int) -> String): List<SearchEntry<SearchKey>> 
 private fun RootScreen(snackbar: SnackbarHostState, onSection: (SettingsSection, String?) -> Unit, onBack: () -> Unit) {
     val resources = LocalResources.current
     var query by rememberSaveable { mutableStateOf("") }
-    val entries = remember(resources) { searchEntries(resources::getString) }
+    // derivedStateOf: rows whose availability is snapshot state (a ResumedCheck) join and leave the search live.
+    val entries by remember(resources) { derivedStateOf { searchEntries(resources::getString) } }
     val results = remember(query, entries) { searchSettings(entries, query) }
     val scroll = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
     Scaffold(

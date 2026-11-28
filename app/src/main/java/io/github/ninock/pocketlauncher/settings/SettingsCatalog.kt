@@ -15,6 +15,7 @@ import io.github.ninock.pocketlauncher.core.settings.IntScale
 import io.github.ninock.pocketlauncher.prefs.Prefs
 import io.github.ninock.pocketlauncher.prefs.SearchProvider
 import io.github.ninock.pocketlauncher.prefs.ThemeMode
+import io.github.ninock.pocketlauncher.search.PocketSearch
 
 /**
  * Every settings section, row and page, declared once (spec §5.7). The root list, each section's screen, the search
@@ -252,12 +253,25 @@ object SettingsCatalog {
         groups = emptyList(),
     )
 
-    /** Milestone B gives hidden apps their row (the list of apps to hide). */
+    /** The apps hidden from the drawer (hidden from an app's long-press menu), each with Unhide. */
     private val hiddenApps = SectionSpec(
         section = SettingsSection.HIDDEN_APPS,
         title = R.string.settings_section_hidden,
         summary = R.string.settings_section_hidden_summary,
-        groups = emptyList(),
+        groups = listOf(
+            RowGroup(
+                null,
+                listOf(
+                    CustomRow(
+                        id = "hidden_apps",
+                        title = R.string.settings_hidden_apps,
+                        summary = R.string.settings_hidden_apps_summary,
+                        cells = { hiddenAppCells() },
+                        edits = listOf(Prefs.HiddenApps),
+                    ),
+                ),
+            ),
+        ),
     )
 
     private val about = SectionSpec(
@@ -299,6 +313,12 @@ object SettingsCatalog {
             ),
         ),
     )
+
+    /**
+     * The [ResumedCheck]s that rows' `available` reads; the settings screen refreshes each one on every resume. A row
+     * whose availability depends on something outside the app (a permission, another app) declares its check here.
+     */
+    val resumedChecks: List<ResumedCheck<*>> = emptyList()
 
     /** Every section, in root order. Each [SettingsSection] has exactly one. */
     val sections: List<SectionSpec> = listOf(home, dock, drawer, search, panel, iconsAndLook, gestures, hiddenApps, about)
@@ -345,8 +365,8 @@ private fun pageOptions(): List<ChoiceOption<Int>> {
 
 @Composable
 private fun usageAccessState(): String? {
-    val vm = LocalSettingsViewModel.current
-    val access by vm.usageAccess.collectAsStateWithLifecycle()
+    // A SecurityException (access revoked mid-check) counts as not allowed.
+    val access = rememberResumedCheck<Boolean?>(null) { graph -> runCatching { graph.systemUsage.hasAccess() }.getOrDefault(false) }
     return when (access) {
         true -> stringResource(R.string.settings_state_allowed)
         false -> stringResource(R.string.settings_state_not_allowed)
@@ -356,8 +376,7 @@ private fun usageAccessState(): String? {
 
 @Composable
 private fun searchState(): String {
-    val vm = LocalSettingsViewModel.current
-    val installed by vm.pocketSearchInstalled.collectAsStateWithLifecycle()
+    val installed = rememberResumedCheck<Boolean?>(null) { graph -> PocketSearch.isInstalled(graph.app) }
     val provider = rememberStored(Prefs.SearchProvider)
     return when {
         installed == null -> stringResource(R.string.settings_search_state_checking)

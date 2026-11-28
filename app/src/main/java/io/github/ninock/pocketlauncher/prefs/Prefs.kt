@@ -6,8 +6,11 @@ import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
+import androidx.datastore.preferences.core.stringSetPreferencesKey
+import android.util.Log
 import io.github.ninock.pocketlauncher.core.layout.AUTO
 import io.github.ninock.pocketlauncher.core.layout.GridLimits
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
@@ -32,6 +35,31 @@ class EnumSetting<E : Enum<E>>(key: String, default: E, val entries: List<E>) : 
 
 inline fun <reified E : Enum<E>> enumSetting(key: String, default: E): EnumSetting<E> =
     EnumSetting(key, default, enumValues<E>().toList())
+
+/** A set of strings; empty by default. */
+class StringSetSetting(key: String) : Setting<Set<String>>(key, emptySet())
+
+/**
+ * A map of strings to strings, stored as a string set of `key<US>value` entries (US is the ASCII unit separator,
+ * which never appears in package names, activity names or the labels people type: [sanitizeValue] drops control
+ * characters). Empty by default.
+ */
+class StringMapSetting(key: String) : Setting<Map<String, String>>(key, emptyMap()) {
+    fun encode(map: Map<String, String>): Set<String> =
+        map.entries.mapTo(HashSet()) { (k, v) -> k + SEPARATOR + sanitizeValue(v) }
+
+    fun decode(entries: Set<String>?): Map<String, String> = entries.orEmpty().mapNotNull { entry ->
+        val at = entry.indexOf(SEPARATOR)
+        if (at <= 0) null else entry.substring(0, at) to entry.substring(at + 1)
+    }.toMap()
+
+    companion object {
+        const val SEPARATOR = '\u001F'
+
+        /** [value] without control characters (tabs, newlines, the separator). */
+        fun sanitizeValue(value: String): String = value.filterNot { it.isISOControl() }
+    }
+}
 
 /** Light, dark, or whatever the system uses. */
 enum class ThemeMode {
@@ -90,6 +118,15 @@ object Prefs {
 
     /** Which search the entry points open. */
     val SearchProvider = enumSetting("search_provider", io.github.ninock.pocketlauncher.prefs.SearchProvider.POCKET_SEARCH)
+
+    /**
+     * Apps hidden from the drawer, its sections and recents, as flattened `AppKey`s. Their items stay on home if
+     * already placed. Listed, with Unhide, in Settings › Hidden apps.
+     */
+    val HiddenApps = StringSetSetting("hidden_apps")
+
+    /** The drawer's label overrides, flattened `AppKey` → label; set with Edit in an app's long-press menu. */
+    val AppLabels = StringMapSetting("app_labels")
 }
 
 class SettingsStore(private val dataStore: DataStore<Preferences>) {
@@ -107,14 +144,61 @@ class SettingsStore(private val dataStore: DataStore<Preferences>) {
             val k = stringPreferencesKey(s.key)
             dataStore.data.map { s.parse(it[k]) }
         }
+        is StringSetSetting -> {
+            val k = stringSetPreferencesKey(s.key)
+            dataStore.data.map { it[k] ?: s.default }
+        }
+        is StringMapSetting -> {
+            val k = stringSetPreferencesKey(s.key)
+            dataStore.data.map { s.decode(it[k]) }
+        }
     }.distinctUntilChanged() as Flow<T>
 
+    /**
+     * Stores [value]. Returns false, changing nothing, when it could not be written (a full disk, say): a failed
+     * write is logged, never thrown, so it can't take down the shared process. Callers tell the user.
+     */
     @Suppress("UNCHECKED_CAST")
-    suspend fun <T> set(s: Setting<T>, value: T) {
+    suspend fun <T> set(s: Setting<T>, value: T): Boolean = guarded(s.key) {
         when (s) {
             is BoolSetting -> dataStore.edit { it[booleanPreferencesKey(s.key)] = value as Boolean }
             is IntSetting -> dataStore.edit { it[intPreferencesKey(s.key)] = s.sanitize(value as Int) }
             is EnumSetting<*> -> dataStore.edit { it[stringPreferencesKey(s.key)] = (value as Enum<*>).name }
+            is StringSetSetting -> dataStore.edit { it[stringSetPreferencesKey(s.key)] = value as Set<String> }
+            is StringMapSetting -> dataStore.edit { it[stringSetPreferencesKey(s.key)] = s.encode(value as Map<String, String>) }
         }
+    }
+
+    /**
+     * Changes the stored value of [s] with [change], reading and writing in one DataStore transaction, so two
+     * changes made at once never lose each other. False when it could not be written.
+     */
+    suspend fun update(s: StringSetSetting, change: (Set<String>) -> Set<String>): Boolean = guarded(s.key) {
+        dataStore.edit {
+            val k = stringSetPreferencesKey(s.key)
+            it[k] = change(it[k] ?: s.default)
+        }
+    }
+
+    /** Like [update], for a map setting. */
+    suspend fun update(s: StringMapSetting, change: (Map<String, String>) -> Map<String, String>): Boolean = guarded(s.key) {
+        dataStore.edit {
+            val k = stringSetPreferencesKey(s.key)
+            it[k] = s.encode(change(s.decode(it[k])))
+        }
+    }
+
+    private suspend fun guarded(key: String, write: suspend () -> Unit): Boolean = try {
+        write()
+        true
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        Log.e(TAG, "Could not store setting $key", e)
+        false
+    }
+
+    private companion object {
+        const val TAG = "SettingsStore"
     }
 }

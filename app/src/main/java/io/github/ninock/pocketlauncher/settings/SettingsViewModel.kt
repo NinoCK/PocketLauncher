@@ -21,7 +21,8 @@ import io.github.ninock.pocketlauncher.prefs.IntSetting
 import io.github.ninock.pocketlauncher.prefs.Prefs
 import io.github.ninock.pocketlauncher.prefs.Setting
 import io.github.ninock.pocketlauncher.prefs.SettingsStore
-import io.github.ninock.pocketlauncher.search.PocketSearch
+import io.github.ninock.pocketlauncher.prefs.StringSetSetting
+import io.github.ninock.pocketlauncher.R
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
@@ -60,8 +61,14 @@ class SettingsViewModel(private val graph: AppGraph) : ViewModel() {
     /** Values of sliders being dragged, by setting key: shown and previewed, but not stored yet. */
     val drafts: StateFlow<Map<String, Int>> = _drafts.asStateFlow()
 
+    /** Stores [value]; a failed write (a full disk, say) is reported on the screen, never thrown. */
     fun <T> set(setting: Setting<T>, value: T) {
-        viewModelScope.launch { store.set(setting, value) }
+        viewModelScope.launch { if (!store.set(setting, value)) say(R.string.settings_save_failed) }
+    }
+
+    /** Stores a change to a string-set setting (hidden apps, say), read and written in one transaction. */
+    fun update(setting: StringSetSetting, change: (Set<String>) -> Set<String>) {
+        viewModelScope.launch { if (!store.update(setting, change)) say(R.string.settings_save_failed) }
     }
 
     /** Shows [value] for [setting] (and in the preview) without storing it. */
@@ -77,8 +84,12 @@ class SettingsViewModel(private val graph: AppGraph) : ViewModel() {
     fun commit(setting: IntSetting) {
         val value = _drafts.value[setting.key] ?: return
         viewModelScope.launch {
-            store.set(setting, value)
-            withTimeoutOrNull(COMMIT_WAIT_MS) { store.flow(setting).first { it == value } }
+            if (store.set(setting, value)) {
+                withTimeoutOrNull(COMMIT_WAIT_MS) { store.flow(setting).first { it == value } }
+            } else {
+                // Nothing was stored: the draft goes, so the slider shows the stored value again.
+                say(R.string.settings_save_failed)
+            }
             _drafts.update { if (it[setting.key] == value) it - setting.key else it }
         }
     }
@@ -131,32 +142,17 @@ class SettingsViewModel(private val graph: AppGraph) : ViewModel() {
         .distinctUntilChanged()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), 1)
 
-    private val _pocketSearchInstalled = MutableStateFlow<Boolean?>(null)
-
-    /** Whether PocketSearch's overlay resolves; null until checked. Checked again on every resume. */
-    val pocketSearchInstalled: StateFlow<Boolean?> = _pocketSearchInstalled.asStateFlow()
-
-    private val _usageAccess = MutableStateFlow<Boolean?>(null)
-
-    /** Whether usage access is granted; null until checked. Checked again on every resume. */
-    val usageAccess: StateFlow<Boolean?> = _usageAccess.asStateFlow()
-
     private val _backdrop = MutableStateFlow<WallpaperBackdrop?>(null)
 
     /** The wallpaper's colours for the preview; null for a wallpaper without colours (the theme's are used). */
     val backdrop: StateFlow<WallpaperBackdrop?> = _backdrop.asStateFlow()
 
-    /** Re-checks what can change while the screen is away: PocketSearch, usage access, the wallpaper. */
+    /**
+     * Re-reads the wallpaper's colours, which can change while the screen is away. Rows re-check their own state on
+     * resume through `rememberResumedCheck` and [ResumedCheck].
+     */
     fun refresh() {
-        viewModelScope.launch(Dispatchers.IO) {
-            _pocketSearchInstalled.value = PocketSearch.isInstalled(graph.app)
-            _usageAccess.value = try {
-                graph.systemUsage.hasAccess()
-            } catch (_: RuntimeException) {
-                false
-            }
-            _backdrop.value = readBackdrop()
-        }
+        viewModelScope.launch(Dispatchers.IO) { _backdrop.value = readBackdrop() }
     }
 
     fun usageAccessIntent(): Intent = graph.systemUsage.accessSettingsIntent()

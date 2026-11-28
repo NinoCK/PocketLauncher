@@ -70,9 +70,12 @@ val OpenSourceLibraries: List<OpenSourceLibrary> = listOf(
     OpenSourceLibrary("Compose Material 3", listOf("androidx.compose.material3:material3", "androidx.compose.material3:*"), License.APACHE_2_0),
     OpenSourceLibrary(
         "Compose Material Icons",
-        listOf("androidx.compose.material:material-icons-extended", "androidx.compose.material:*"),
+        listOf("androidx.compose.material:material-icons-core", "androidx.compose.material:*"),
         License.APACHE_2_0,
     ),
+    // Not a library: icons the core set lacks, copied as vector drawables (res/drawable/ic_*.xml) from Google's
+    // Material Icons, Round style, as bundled with Android Studio's Vector Asset tool.
+    OpenSourceLibrary("Material Icons artwork", listOf("com.google.material-design-icons:material-icons"), License.APACHE_2_0),
     OpenSourceLibrary("AndroidX Graphics Shapes", listOf("androidx.graphics:*"), License.APACHE_2_0),
     OpenSourceLibrary(
         "Other AndroidX libraries",

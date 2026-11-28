@@ -9,7 +9,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
-import androidx.compose.material.icons.automirrored.rounded.OpenInNew
 import androidx.compose.material3.Icon
 import androidx.compose.material3.ListItemColors
 import androidx.compose.material3.ListItemDefaults
@@ -31,11 +30,13 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import io.github.ninock.pocketlauncher.R
 import io.github.ninock.pocketlauncher.prefs.Setting
 
 /** Test tag of a row's main list item: this prefix plus the row id. A choice's options add ":<index>". */
@@ -170,14 +171,17 @@ private fun <T> typedChoiceCells(row: ChoiceRow<T>, highlighted: Boolean): List<
     return listOf(title) + options.mapIndexed { index, option ->
         RowCell("${row.id}:$index", row.id) { shapes ->
             val isSelected = selected == option.value
+            val enabled = stored != null && option.enabled
+            // A disabled option says why it can't be chosen in place of its summary.
+            val supporting = if (option.enabled) option.summary else option.disabledReason ?: option.summary
             SegmentedListItem(
                 selected = isSelected,
                 onClick = { vm.set(row.setting, option.value) },
                 shapes = shapes,
-                enabled = stored != null,
+                enabled = enabled,
                 modifier = Modifier.testTag("$SETTING_TAG_PREFIX${row.id}:$index"),
-                leadingContent = { RadioButton(selected = isSelected, onClick = null, enabled = stored != null) },
-                supportingContent = option.summary?.let { { Text(it) } },
+                leadingContent = { RadioButton(selected = isSelected, onClick = null, enabled = enabled) },
+                supportingContent = supporting?.let { { Text(it) } },
                 colors = rowColors(highlighted),
             ) { Text(option.label) }
         }
@@ -200,7 +204,7 @@ private fun NavCell(row: NavRow, shapes: ListItemShapes, highlighted: Boolean) {
                 }
                 when (row.target) {
                     is SettingsTarget.Page -> Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, contentDescription = null)
-                    is SettingsTarget.External -> Icon(Icons.AutoMirrored.Rounded.OpenInNew, contentDescription = null)
+                    is SettingsTarget.External -> Icon(painterResource(R.drawable.ic_open_in_new), contentDescription = null)
                     is SettingsTarget.Run -> Unit
                 }
             }

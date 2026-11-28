@@ -23,6 +23,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -57,7 +58,7 @@ fun HomeScreen(
     val scope = rememberCoroutineScope()
     // Starts as true so the card never flashes before DataStore has answered.
     val asked by settings.flow(Prefs.HomeRoleAsked).collectAsState(initial = true)
-    val markAsked: () -> Unit = { scope.launch { settings.set(Prefs.HomeRoleAsked, true) } }
+    val markAsked: () -> Unit = { scope.launch { if (!settings.set(Prefs.HomeRoleAsked, true)) viewModel.say(R.string.home_save_failed) } }
     val request = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) {
         onRoleHeldChanged(it.resultCode == Activity.RESULT_OK || HomeRole.isHeld(context))
     }
@@ -72,6 +73,10 @@ fun HomeScreen(
     val launchFailed = stringResource(R.string.launch_failed)
 
     LaunchedEffect(drawerOpen) { if (drawerOpen) viewModel.onDrawerOpened() }
+    val resources = LocalResources.current
+    LaunchedEffect(viewModel, snackbar, resources) {
+        viewModel.messages.collect { snackbar.showSnackbar(resources.getString(it)) }
+    }
 
     CompositionLocalProvider(LocalActionRunner provides actions) {
         Box(

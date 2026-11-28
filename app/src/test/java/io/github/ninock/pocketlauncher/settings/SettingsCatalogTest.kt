@@ -25,7 +25,7 @@ class SettingsCatalogTest {
 
     @Test fun sectionsWithoutRows_stayOffTheRoot_untilTheirMilestones() {
         val hidden = catalog.sections.filterNot { it.isShown }.map { it.section }.toSet()
-        assertEquals(setOf(SettingsSection.PANEL, SettingsSection.GESTURES, SettingsSection.HIDDEN_APPS), hidden)
+        assertEquals(setOf(SettingsSection.PANEL, SettingsSection.GESTURES), hidden)
     }
 
     @Test fun rowIds_areUniqueAcrossTheCatalogue() {
@@ -55,13 +55,15 @@ class SettingsCatalogTest {
     }
 
     @Test fun everyUserSetting_hasARow() {
-        val internal = setOf(Prefs.HomeRoleAsked.key, Prefs.UsageHintShown.key)
-        val shown = catalog.sections.flatMap { it.rows }.mapNotNull { row ->
+        // Label overrides are edited in place, from an app's long-press menu.
+        val internal = setOf(Prefs.HomeRoleAsked.key, Prefs.UsageHintShown.key, Prefs.AppLabels.key)
+        val shown = catalog.sections.flatMap { it.rows }.flatMap { row ->
             when (row) {
-                is SwitchRow -> row.setting.key
-                is SliderRow -> row.setting.key
-                is ChoiceRow<*> -> row.setting.key
-                else -> null
+                is SwitchRow -> listOf(row.setting.key)
+                is SliderRow -> listOf(row.setting.key)
+                is ChoiceRow<*> -> listOf(row.setting.key)
+                is CustomRow -> row.edits.map { it.key }
+                else -> emptyList()
             }
         }.toSet()
         val missing = allSettings().map { it.key }.filter { it !in internal && it !in shown }
@@ -78,6 +80,7 @@ class SettingsCatalogTest {
         assertTrue("about section", "ABOUT" in rows("about"))
         assertTrue("usage access", "usage_access" in rows("anywhere"))
         assertTrue("search provider via its summary", "search_provider" in rows("gesture"))
+        assertTrue("hidden apps", "hidden_apps" in rows("unhide"))
         // Sections without rows, and rows unavailable here (wallpaper colours needs API 31), are not found.
         assertTrue(rows("panel").none { it == "PANEL" })
         assertFalse("dynamic_color" in rows("wallpaper"))
