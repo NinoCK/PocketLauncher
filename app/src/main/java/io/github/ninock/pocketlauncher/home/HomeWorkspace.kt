@@ -35,17 +35,19 @@ import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.layout
+import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntRect
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.util.lerp
 import io.github.ninock.pocketlauncher.actions.Action
 import io.github.ninock.pocketlauncher.actions.LocalActionRunner
 import io.github.ninock.pocketlauncher.core.drag.DropTarget
+import io.github.ninock.pocketlauncher.core.drag.pageScale
 import io.github.ninock.pocketlauncher.core.layout.Grid
 import io.github.ninock.pocketlauncher.core.layout.ItemKind
+import io.github.ninock.pocketlauncher.home.drag.DragPageClearance
 import io.github.ninock.pocketlauncher.home.drag.dropTarget
 import io.github.ninock.pocketlauncher.home.edit.AddPageSlot
 import io.github.ninock.pocketlauncher.home.edit.EditModeBar
@@ -184,6 +186,11 @@ fun HomeWorkspace(
         val grid = model.geometry.grid
         // Read only in graphics layers: the edit-mode transition never recomposes the pages.
         val editProgress = animateFloatAsState(if (editMode) 1f else 0f, MaterialTheme.motionScheme.defaultSpatialSpec(), label = "edit")
+        val dragProgress = animateFloatAsState(
+            if (controller?.drag?.session != null) 1f else 0f,
+            MaterialTheme.motionScheme.fastSpatialSpec(),
+            label = "springLoaded",
+        )
 
         Column(
             Modifier
@@ -213,12 +220,15 @@ fun HomeWorkspace(
                     .fillMaxWidth()
                     .testTag(HOME_PAGER_TAG)
                     .graphicsLayer {
-                        // Edit mode: the pages shrink to about 85 %.
-                        val s = lerp(1f, EDIT_SCALE, editProgress.value)
-                        scaleX = s
-                        scaleY = s
-                        transformOrigin = TransformOrigin(0.5f, EDIT_PIVOT_Y)
-                    },
+                        // Edit mode shrinks the pages to 85 %; a drag shrinks them from the top just enough that the
+                        // first row clears the Remove and Uninstall targets (spring-loaded, as in Launcher3).
+                        val scale = pageScale(size.height, editProgress.value, dragProgress.value, DragPageClearance.toPx())
+                        scaleX = scale.scale
+                        scaleY = scale.scale
+                        transformOrigin = TransformOrigin(0.5f, scale.pivotY)
+                    }
+                    // After the layer: the drag controller sees the pager as drawn, zoom included.
+                    .then(if (controller != null) Modifier.onPlaced { controller.drag.trackPager(it) } else Modifier),
             ) { index ->
                 val page = pages.getOrNull(index)
                 BoxWithConstraints(Modifier.fillMaxSize().padding(start = PageSidePadding, end = PageSidePadding, top = PageTopPadding)) {
@@ -299,5 +309,3 @@ private fun ReportShownPage(pagerState: PagerState, idAt: (Int) -> String?) {
     }
 }
 
-private const val EDIT_SCALE = 0.85f
-private const val EDIT_PIVOT_Y = 0.3f

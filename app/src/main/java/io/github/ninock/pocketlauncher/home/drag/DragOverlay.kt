@@ -15,7 +15,9 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Close
@@ -37,6 +39,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import io.github.ninock.pocketlauncher.R
 import io.github.ninock.pocketlauncher.core.drag.DropTarget
+import io.github.ninock.pocketlauncher.home.HomeInsets
 
 /** Test tags of the drag overlay: the picture under the finger, and the Remove and Uninstall targets. */
 const val DRAG_PICTURE_TAG = "drag_picture"
@@ -61,7 +64,11 @@ fun DragOverlay(controller: DragController) {
         ) {
             val shown = controller.session
             Row(
-                Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = 16.dp, vertical = 8.dp),
+                // The same top inset home's grid uses, so the pages' drag shrink (DragPageClearance) always clears it.
+                Modifier
+                    .fillMaxWidth()
+                    .windowInsetsPadding(HomeInsets.only(WindowInsetsSides.Top))
+                    .padding(start = 16.dp, end = 16.dp, top = TopTargetsTopPadding),
                 horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterHorizontally),
             ) {
                 if (shown != null && !shown.pickUp.isNew) {
@@ -127,7 +134,7 @@ private fun TopTarget(
         contentColor = content,
         shadowElevation = 4.dp,
         modifier = modifier
-            .height(TargetHeight)
+            .height(TopTargetHeight)
             .graphicsLayer {
                 scaleX = grow
                 scaleY = grow
@@ -145,4 +152,14 @@ private fun TopTarget(
     }
 }
 
-private val TargetHeight = 52.dp
+/** Where the Remove and Uninstall pills sit: this far below home's top inset… */
+internal val TopTargetsTopPadding = 4.dp
+
+/** …and this tall. A drop on them needs the finger on the pill itself. */
+internal val TopTargetHeight = 48.dp
+
+/**
+ * How far the pages' top edge moves down while dragging: past the pills' bottom, with a gap. The pages shrink by this
+ * much (`:core` pageScale), so the first row never lies under the pills and a drop aimed at it reaches the page.
+ */
+internal val DragPageClearance = TopTargetsTopPadding + TopTargetHeight + 8.dp

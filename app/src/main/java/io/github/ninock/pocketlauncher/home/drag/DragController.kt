@@ -29,7 +29,8 @@ import io.github.ninock.pocketlauncher.core.drag.DropTarget
 import io.github.ninock.pocketlauncher.core.drag.Point
 import io.github.ninock.pocketlauncher.core.drag.TargetArea
 import io.github.ninock.pocketlauncher.core.drag.applyDrop
-import io.github.ninock.pocketlauncher.core.drag.edgeSide
+import io.github.ninock.pocketlauncher.core.drag.clippedTo
+import io.github.ninock.pocketlauncher.core.drag.edgeFlip
 import io.github.ninock.pocketlauncher.core.drag.folderColumns
 import io.github.ninock.pocketlauncher.core.drag.hitTest
 import io.github.ninock.pocketlauncher.core.drag.previewDrop
@@ -201,6 +202,7 @@ class DragController(
     private val targets = LinkedHashMap<String, Pair<DropTarget, LayoutCoordinates>>()
     private val icons = HashMap<String, LayoutCoordinates>()
     private var folderCard: LayoutCoordinates? = null
+    private var pager: LayoutCoordinates? = null
 
     private val shifts = mutableStateMapOf<String, PreviewShift>()
     private var highlighted by mutableStateOf<String?>(null)
@@ -212,7 +214,6 @@ class DragController(
     private var dwellJob: Job? = null
     private var edgeJob: Job? = null
     private var leaveJob: Job? = null
-    private var settleJob: Job? = null
 
     private val dragSlopPx get() = with(density) { DRAG_SLOP.toPx() }
     private val edgePx get() = with(density) { EDGE.toPx() }
@@ -220,10 +221,10 @@ class DragController(
     init {
         // Back and HOME cancel a drag first; Back then does nothing else.
         state.interrupt = {
-            val wasDragging = dragging
+            val dragged = session?.takeIf { it.phase == DragPhase.DRAGGING }
             armed = null
-            if (wasDragging) springBack()
-            wasDragging
+            dragged?.let { springBack(it) }
+            dragged != null
         }
     }
 
@@ -253,6 +254,14 @@ class DragController(
         folderCard = coordinates
     }
 
+    /**
+     * The pager, as drawn (edit mode's zoom and the drag's shrink included): pages take drops only where it shows
+     * them, and holding the finger at a side edge level with it flips the page.
+     */
+    fun trackPager(coordinates: LayoutCoordinates) {
+        pager = coordinates
+    }
+
     /** The root bounds of item [id]'s icon, when it is on screen. */
     fun iconBounds(id: String): Rect? = icons[id]?.takeIf { it.isAttached }?.let(::rootBounds)
 
@@ -275,9 +284,16 @@ class DragController(
 
     // Input.
 
-    /** A long press on an item: opens its menu and arms a drag that starts once the finger moves away. */
+    /**
+     * A long press on an item: opens its menu and arms a drag that starts once the finger moves away. A previous drop
+     * still settling (its picture in flight) ends at once, so the new press is never lost; its write carries on.
+     */
     fun longPress(pickUp: PickUp, at: Offset) {
-        if (session != null) return
+        val previous = session
+        if (previous != null) {
+            if (previous.phase == DragPhase.DRAGGING) return
+            end(previous)
+        }
         haptics.performHapticFeedback(HapticFeedbackType.LongPress)
         pickUp.menu?.let(state::openMenu)
         armed = if (pointerDown) Armed(pickUp, at) else null
@@ -324,7 +340,7 @@ class DragController(
     internal fun onCancel() {
         pointerDown = false
         armed = null
-        if (dragging) springBack()
+        session?.takeIf { it.phase == DragPhase.DRAGGING }?.let { springBack(it) }
     }
 
     private fun start(arm: Armed, at: Offset) {
@@ -343,6 +359,7 @@ class DragController(
 
     private fun activeAreas(): List<TargetArea> {
         val folderOpen = state.folder != null
+        val shown = pagerBox()
         return targets.values.mapNotNull { (target, coordinates) ->
             if (!coordinates.isAttached) return@mapNotNull null
             // While a folder is open only it and the top targets take drops; home is under its scrim.
@@ -351,9 +368,15 @@ class DragController(
                 is DropTarget.FolderGrid -> folderOpen
                 else -> !folderOpen
             }
-            if (allowed) TargetArea(target, rootBounds(coordinates).toBox()) else null
+            if (!allowed) return@mapNotNull null
+            val bounds = rootBounds(coordinates).toBox()
+            // A page takes drops only where the pager shows it: never a neighbour beyond edit mode's zoom.
+            val visible = if ((target is DropTarget.Page || target is DropTarget.NewPage) && shown != null) bounds.clippedTo(shown) else bounds
+            TargetArea(target, bounds, visible)
         }
     }
+
+    private fun pagerBox(): Box? = pager?.takeIf { it.isAttached }?.let { rootBounds(it).toBox() }
 
     private fun hover(s: DragSession) {
         val model = host.shown() ?: return
@@ -365,13 +388,13 @@ class DragController(
         val drop = resolveDrop(model.layout, s.item, area, centre)
         if (drop != s.drop) {
             s.drop = drop
-            showPreview(model, s.item, drop)
+            showPreview(model, s, drop)
         }
-        flipAtEdges(area?.target, finger)
+        flipAtEdges(finger)
         closeFolderWhenLeft(s)
     }
 
-    private fun showPreview(model: HomeModel, item: LayoutItem, drop: Drop) {
+    private fun showPreview(model: HomeModel, s: DragSession, drop: Drop) {
         dwellJob?.cancel()
         when (drop) {
             is Drop.Merge, is Drop.Join -> {
@@ -382,7 +405,7 @@ class DragController(
                 setHighlight(null)
                 dwellJob = scope.launch {
                     delay(DWELL_MS)
-                    applyShifts(model, previewDrop(model.layout, item, drop, model.geometry))
+                    applyShifts(model, previewDrop(model.layout, s.item, drop, model.geometry, isNew = s.pickUp.isNew))
                     previewed = drop
                 }
             }
@@ -432,10 +455,13 @@ class DragController(
         for (shift in shifts.values) scope.launch { shift.shift.animateTo(Offset.Zero, flightSpec) }
     }
 
-    /** Holding the finger at a side edge for [EDGE_HOLD_MS] flips the page, then again every [EDGE_REPEAT_MS]. */
-    private fun flipAtEdges(target: DropTarget?, finger: Point) {
-        val width = rootWidth() ?: return
-        val side = if (target is DropTarget.Page || target is DropTarget.NewPage) edgeSide(finger.x, width, edgePx) else 0
+    /**
+     * Holding the finger at a side edge, level with the pager, for [EDGE_HOLD_MS] flips the page, then again every
+     * [EDGE_REPEAT_MS]. The side comes from the finger alone (`:core`'s [edgeFlip]), whatever lies under the picture.
+     */
+    private fun flipAtEdges(finger: Point) {
+        val width = rootWidth()
+        val side = if (width == null || state.folder != null) 0 else edgeFlip(finger, width, pagerBox(), edgePx)
         if (side == 0) {
             edgeJob?.cancel()
             edgeJob = null
@@ -472,7 +498,7 @@ class DragController(
             leaveJob = scope.launch {
                 delay(FOLDER_LEAVE_MS)
                 state.closeFolder()
-                session?.let { hover(it) }
+                session?.takeIf { it.phase == DragPhase.DRAGGING }?.let { hover(it) }
             }
         }
     }
@@ -480,37 +506,42 @@ class DragController(
     // Release.
 
     private fun release(s: DragSession) {
-        dwellJob?.cancel()
-        edgeJob?.cancel()
-        leaveJob?.cancel()
+        stopHoverJobs()
         // A preview for another spot than the one dropped on (the finger moved on before the dwell): items go back.
         if (previewed != s.drop) clearShifts()
         s.phase = DragPhase.SETTLING
         when (val drop = s.drop) {
-            Drop.Nowhere -> springBack(reject = true)
+            Drop.Nowhere -> springBack(s, reject = true)
             Drop.Uninstall -> {
                 s.pickUp.uninstall?.let(host::uninstall)
-                springBack()
+                springBack(s)
             }
-            else -> settleJob = scope.launch { write(s, drop) }
+            else -> scope.launch { write(s, drop) }
         }
     }
 
+    /**
+     * Writes the drop, then shows where it went. The write always completes and a refusal is always reported; only
+     * the picture's part is skipped once a new long press has ended this session early.
+     */
     private suspend fun write(s: DragSession, drop: Drop) {
         var created: String? = null
         val pageId = host.newPageId()
         val newId: () -> String = {
             (if (drop is Drop.OnNewPage) pageId else UUID.randomUUID().toString()).also { if (created == null) created = it }
         }
-        val result = host.edit { layout, geometry -> applyDrop(layout, s.item, drop, geometry, newId, keepPages = host.keepPages()) }
+        val result = host.edit { layout, geometry ->
+            applyDrop(layout, s.item, drop, geometry, newId, keepPages = host.keepPages(), isNew = s.pickUp.isNew)
+        }
         when (result) {
             is EditResult.Saved -> {
-                haptics.performHapticFeedback(HapticFeedbackType.Confirm)
+                if (session === s) haptics.performHapticFeedback(HapticFeedbackType.Confirm)
                 if (drop == Drop.Remove) {
                     host.removed(result.before, result.layout)
                     vanish(s)
                     return
                 }
+                if (session !== s) return
                 host.awaitShown(result.layout)
                 val landed = when (drop) {
                     is Drop.Merge -> created
@@ -524,31 +555,38 @@ class DragController(
             }
             is EditResult.Refused -> {
                 host.say(R.string.home_save_failed)
-                springBack(reject = true)
+                springBack(s, reject = true)
             }
-            is EditResult.Unchanged, is EditResult.NotPossible -> springBack(reject = result is EditResult.NotPossible)
+            is EditResult.Unchanged, is EditResult.NotPossible -> springBack(s, reject = result is EditResult.NotPossible)
         }
     }
 
-    /** Sends the picture back to where it came from (or fades it, for a new item whose source is gone), then ends. */
-    private fun springBack(reject: Boolean = false) {
-        val s = session ?: return
-        // Nothing was written: whatever moved aside goes back while the picture does.
-        clearShifts()
-        setHighlight(null)
+    private fun stopHoverJobs() {
         dwellJob?.cancel()
         edgeJob?.cancel()
         leaveJob?.cancel()
+    }
+
+    /**
+     * Sends [s]'s picture back to where it came from (or fades it, for a new item whose source is gone), then ends it.
+     * Does nothing once [s] is no longer the session (a new long press ended it early).
+     */
+    private fun springBack(s: DragSession, reject: Boolean = false) {
+        if (session !== s) return
+        // Nothing was written: whatever moved aside goes back while the picture does.
+        clearShifts()
+        setHighlight(null)
+        stopHoverJobs()
         s.phase = DragPhase.SETTLING
         if (reject) haptics.performHapticFeedback(HapticFeedbackType.Reject)
-        settleJob?.cancel()
-        settleJob = scope.launch {
+        scope.launch {
             val origin = s.pickUp.icon.takeIf { it.isAttached && !s.pickUp.isNew }?.let(::rootBounds)
             if (origin != null) fly(s, origin.topLeft) else vanish(s)
         }
     }
 
     private suspend fun fly(s: DragSession, to: Offset) {
+        if (session !== s) return
         val flight = Animatable(s.topLeft, Offset.VectorConverter)
         s.flight = flight
         scope.launch { s.lift.animateTo(1f, liftSpec) }
@@ -557,12 +595,17 @@ class DragController(
     }
 
     private suspend fun vanish(s: DragSession) {
+        if (session !== s) return
         s.flight = Animatable(s.topLeft, Offset.VectorConverter)
         scope.launch { s.lift.animateTo(VANISH_SCALE, liftSpec) }
         s.fade.animateTo(0f, spring())
         end(s)
     }
 
+    /**
+     * Ends [s], if it is still the session: its picture goes, its tile shows again, and the preview's shifts and
+     * highlight are dropped. Called when the settle flight lands, and at once when a new long press comes first.
+     */
     private fun end(s: DragSession) {
         if (session !== s) return
         session = null

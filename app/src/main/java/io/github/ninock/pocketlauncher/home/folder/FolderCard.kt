@@ -71,6 +71,8 @@ import io.github.ninock.pocketlauncher.core.layout.Grid
 import io.github.ninock.pocketlauncher.home.CellPage
 import io.github.ninock.pocketlauncher.home.HomeController
 import io.github.ninock.pocketlauncher.home.HomeFolder
+import io.github.ninock.pocketlauncher.home.HomeInsets
+import io.github.ninock.pocketlauncher.home.drag.DragPageClearance
 import io.github.ninock.pocketlauncher.home.HomeLabelStyle
 import io.github.ninock.pocketlauncher.home.HomeModel
 import io.github.ninock.pocketlauncher.home.HomeTileView
@@ -144,15 +146,21 @@ private fun FolderCard(
                 .graphicsLayer { alpha = progress.value.coerceIn(0f, 1f) }
                 .background(scheme.scrim.copy(alpha = SCRIM_ALPHA)),
         )
+        // The card stays inside home's insets, and below the Remove and Uninstall pills, so a drag inside it never
+        // reaches them by accident (only a finger on a pill drops there).
+        val insets = HomeInsets
+        val topMarginPx = with(density) { insets.getTop(this) + (DragPageClearance + CardMargin).toPx() }
+        val bottomMarginPx = with(density) { insets.getBottom(this) + CardMargin.toPx() }
         BoxWithConstraints(Modifier.fillMaxSize().imePadding()) {
             val margin = CardMargin
+            val usableHeight = with(density) { (constraints.maxHeight - topMarginPx - bottomMarginPx).coerceAtLeast(0f).toDp() }
             // Slots fit the screen's width: with large icons and four columns, the icons shrink to fit.
             val slotWidth = min(iconSize + SlotPadding * 2, (maxWidth - margin * 2 - CardPadding * 2) / columns)
             val icon = (slotWidth - SlotPadding * 2).coerceAtLeast(24.dp)
             val slotHeight = icon + SlotPadding * 2 + (if (showLabels) LabelHeight else 0.dp)
             val cardWidth = slotWidth * columns + CardPadding * 2
             val gridHeight = slotHeight * rows
-            val maxGrid = (maxHeight * MAX_HEIGHT_FRACTION - TitleHeight - CardPadding * 2).coerceAtLeast(slotHeight)
+            val maxGrid = (min(maxHeight * MAX_HEIGHT_FRACTION, usableHeight) - TitleHeight - CardPadding * 2).coerceAtLeast(slotHeight)
             val shownGrid = min(gridHeight, maxGrid)
             val cardHeight = shownGrid + TitleHeight + CardPadding * 2
             val anchor = open.iconBounds
@@ -160,7 +168,8 @@ private fun FolderCard(
             val bounds = with(density) {
                 val m = margin.toPx()
                 val x = (anchor.center.x - cardSize.width / 2f).coerceIn(m, (constraints.maxWidth - m - cardSize.width).coerceAtLeast(m))
-                val y = (anchor.center.y - cardSize.height / 2f).coerceIn(m, (constraints.maxHeight - m - cardSize.height).coerceAtLeast(m))
+                val y = (anchor.center.y - cardSize.height / 2f)
+                    .coerceIn(topMarginPx, (constraints.maxHeight - bottomMarginPx - cardSize.height).coerceAtLeast(topMarginPx))
                 Rect(Offset(x, y), cardSize)
             }
             val iconInCard = anchor.translate(-bounds.topLeft)
