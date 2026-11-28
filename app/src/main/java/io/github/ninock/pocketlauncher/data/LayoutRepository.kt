@@ -176,18 +176,21 @@ class LayoutRepository(
      * Replaces the whole layout with [layout], after a mandatory snapshot of the current one. Returns false, changing
      * nothing, when that snapshot can't be written or the session is read-only.
      */
-    suspend fun reset(layout: Layout): Boolean = writer.withLock {
+    suspend fun reset(layout: Layout): Boolean = resetFrom(layout) != null
+
+    /** Like [reset], returning the layout it replaced (to unpin what left home, say), or null when it was refused. */
+    suspend fun resetFrom(layout: Layout): Layout? = writer.withLock {
         withContext(io + NonCancellable) {
             val current = ensureLoaded()
-            if (!writable || !takeSnapshot(current)) return@withContext false
+            if (!writable || !takeSnapshot(current)) return@withContext null
             try {
                 store.replaceAll(layout)
             } catch (e: Exception) {
                 Log.e(TAG, "Reset failed; the layout is unchanged", e)
-                return@withContext false
+                return@withContext null
             }
             _layout.value = layout
-            true
+            current
         }
     }
 

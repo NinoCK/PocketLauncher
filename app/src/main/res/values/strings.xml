@@ -81,6 +81,7 @@
     <string name="pin_cancel">Cancel</string>
     <string name="pin_added">Added to page %1$d</string>
     <string name="pin_failed">Couldn’t add it to home</string>
+    <string name="pin_failed_left_on_home">Couldn’t add it to home. Its icon may still be on your home screen; long-press it and choose Remove.</string>
 
     <!-- Settings screen -->
     <string name="settings_title">Settings</string>

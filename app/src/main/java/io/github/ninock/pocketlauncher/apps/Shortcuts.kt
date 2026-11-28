@@ -26,6 +26,11 @@ class AppShortcut(
     val info: ShortcutInfo,
 )
 
+/** Applies pin changes to the system's pinned shortcuts ([Shortcuts]; a fake in tests). Blocking: call it on IO. */
+fun interface ShortcutPinner {
+    fun apply(changes: List<PinChange>)
+}
+
 /**
  * App shortcuts (spec §6.4) through `LauncherApps`: an app's dynamic and manifest shortcuts for its long-press menu,
  * and keeping the launcher's pinned shortcuts in step with the shortcut items on home. Only the default home app may
@@ -33,7 +38,7 @@ class AppShortcut(
  *
  * Every call makes binder calls: call them off the main thread.
  */
-class Shortcuts(context: Context) {
+class Shortcuts(context: Context) : ShortcutPinner {
     private val launcherApps = context.applicationContext.getSystemService(LauncherApps::class.java)
     private val userManager = context.applicationContext.getSystemService(UserManager::class.java)
 
@@ -79,7 +84,7 @@ class Shortcuts(context: Context) {
      * each change is merged into the list the system holds now: other pinned shortcuts are never dropped.
      */
     @WorkerThread
-    fun apply(changes: List<PinChange>) {
+    override fun apply(changes: List<PinChange>) {
         for (change in changes) {
             val user = userManager.getUserForSerialNumber(change.userSerial) ?: continue
             val pinned = LauncherApps.ShortcutQuery()

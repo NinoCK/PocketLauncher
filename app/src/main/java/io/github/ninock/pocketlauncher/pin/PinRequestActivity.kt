@@ -162,8 +162,14 @@ class PinRequestActivity : ComponentActivity() {
             false
         }
         if (!accepted) {
-            graph.editor.edit { layout, _ -> removeItem(layout, item.id) }
-            done(getString(R.string.pin_failed))
+            // Take the placed item back off. If even that can't be saved, the unpinned item stays on home: say so.
+            val takenBack = graph.editor.edit(syncPins = false) { layout, _ -> removeItem(layout, item.id) }
+            if (takenBack is EditResult.Saved || takenBack is EditResult.Unchanged) {
+                done(getString(R.string.pin_failed))
+            } else {
+                Log.w(TAG, "Pin request refused, and its item couldn't be taken off home: $takenBack")
+                done(getString(R.string.pin_failed_left_on_home))
+            }
             return
         }
         val index = result.layout.pages.indexOfFirst { p -> result.layout.itemsOnPage(p.id).any { it.id == item.id } }

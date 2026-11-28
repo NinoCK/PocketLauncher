@@ -135,7 +135,7 @@ class HomeController(
             state.exitEditMode()
             return
         }
-        val bounds = icon?.let(::rootBounds)
+        val bounds = icon?.let(::rootBoundsOrNull)
         when (tile.kind) {
             ItemKind.APP -> tile.app?.let { launch(Action.LaunchApp(it, bounds?.roundToIntRect())) }
             ItemKind.SHORTCUT -> tile.shortcut?.let { launch(Action.LaunchShortcut(it.packageName, it.shortcutId, it.userSerial, bounds?.roundToIntRect())) }
@@ -180,10 +180,12 @@ class HomeController(
         drag.longPress(pickUp, at)
     }
 
-    fun showDrawerMenu(entry: AppEntry, icon: LayoutCoordinates) = state.openMenu(drawerMenu(entry, icon))
+    fun showDrawerMenu(entry: AppEntry, icon: LayoutCoordinates) {
+        drawerMenu(entry, icon)?.let(state::openMenu)
+    }
 
     private fun menuFor(tile: HomeTile, place: ItemPlace, icon: LayoutCoordinates): MenuRequest? {
-        val anchor = rootBounds(icon)
+        val anchor = rootBoundsOrNull(icon) ?: return null
         return when (tile.kind) {
             ItemKind.APP -> tile.app?.let { key -> MenuRequest(anchor) { AppMenu(this@HomeController, key, tile, place, icon) } }
             ItemKind.SHORTCUT -> MenuRequest(anchor) { ShortcutMenu(this@HomeController, tile) }
@@ -192,10 +194,12 @@ class HomeController(
         }
     }
 
-    private fun drawerMenu(entry: AppEntry, icon: LayoutCoordinates): MenuRequest =
-        MenuRequest(rootBounds(icon)) {
+    private fun drawerMenu(entry: AppEntry, icon: LayoutCoordinates): MenuRequest? {
+        val anchor = rootBoundsOrNull(icon) ?: return null
+        return MenuRequest(anchor) {
             AppMenu(this@HomeController, entry.key, tile = null, place = ItemPlace.DRAWER, icon = icon, drawerLabel = entry.label)
         }
+    }
 
     // What the menus do.
 
@@ -204,11 +208,12 @@ class HomeController(
 
     fun canUninstall(key: AppKey): Boolean = vm.catalog.canUninstall(key)
 
+    /** [icon] may have left the screen while the menu was open (its tile went away): then no launch animation. */
     fun launchShortcut(shortcut: AppShortcut, icon: LayoutCoordinates?) =
-        launch(Action.LaunchShortcut(shortcut.packageName, shortcut.id, shortcut.userSerial, icon?.let(::rootBounds)?.roundToIntRect()))
+        launch(Action.LaunchShortcut(shortcut.packageName, shortcut.id, shortcut.userSerial, boundsOf(icon)))
 
     fun openAppInfo(key: AppKey, icon: LayoutCoordinates?) {
-        if (!runner.run(Action.OpenAppInfo(key, icon?.let(::rootBounds)?.roundToIntRect()))) vm.say(R.string.home_app_info_failed)
+        if (!runner.run(Action.OpenAppInfo(key, boundsOf(icon)))) vm.say(R.string.home_app_info_failed)
     }
 
     fun uninstallApp(key: AppKey) = uninstall(key)
@@ -248,18 +253,24 @@ class HomeController(
     }
 
     /**
-     * Hides [key]'s app from the drawer; when it came from a placed item [itemId], that item leaves home too. Offers
-     * Undo, which shows the app again and puts the item back.
+     * Hides [key]'s app from the drawer; when it came from a placed item [itemId], that item leaves home too. All or
+     * nothing: the item is taken off first, and if that can't be saved nothing is hidden; if hiding can't be saved,
+     * the item goes back. Then it offers Undo, which shows the app again and puts the item back.
      */
     fun hide(key: AppKey, itemId: String?) {
         scope.launch {
-            if (!vm.editor.setHidden(key, true)) {
+            val removal = itemId?.let { id -> vm.editor.edit { layout, _ -> removeItem(layout, id).let { removeEmptyPages(it, addedPages) } } }
+            if (removal is EditResult.Refused) {
+                // The item stays on home, so the app isn't hidden either: one honest message.
                 vm.say(R.string.home_save_failed)
                 return@launch
             }
-            val removal = itemId?.let { id -> vm.editor.edit { layout, _ -> removeItem(layout, id).let { removeEmptyPages(it, addedPages) } } }
-            if (removal is EditResult.Refused) vm.say(R.string.home_save_failed)
             val saved = removal as? EditResult.Saved
+            if (!vm.editor.setHidden(key, true)) {
+                saved?.let { undo(it.before, it.layout) }
+                vm.say(R.string.home_save_failed)
+                return@launch
+            }
             val choice = snackbar.showSnackbar(
                 resources.getString(R.string.home_hidden),
                 actionLabel = resources.getString(R.string.home_undo),
@@ -411,11 +422,12 @@ class HomeController(
 
     private fun newId(): String = UUID.randomUUID().toString()
 
-    private fun rootBounds(coordinates: LayoutCoordinates): Rect =
-        coordinates.findRootCoordinates().localBoundingBoxOf(coordinates, clipBounds = false)
+    /** [coordinates]' bounds in root pixels, or null once they have left the screen (asking then would throw). */
+    private fun rootBoundsOrNull(coordinates: LayoutCoordinates): Rect? =
+        coordinates.takeIf { it.isAttached }?.let { it.findRootCoordinates().localBoundingBoxOf(it, clipBounds = false) }
 
-    /** Bounds of [coordinates] in root pixels, rounded, for an action's launch animation. */
-    fun boundsOf(coordinates: LayoutCoordinates?): IntRect? = coordinates?.takeIf { it.isAttached }?.let(::rootBounds)?.roundToIntRect()
+    /** Bounds of [coordinates] in root pixels, rounded, for an action's launch animation; null when detached. */
+    fun boundsOf(coordinates: LayoutCoordinates?): IntRect? = coordinates?.let(::rootBoundsOrNull)?.roundToIntRect()
 
     private companion object {
         const val SHOW_TIMEOUT_MS = 700L

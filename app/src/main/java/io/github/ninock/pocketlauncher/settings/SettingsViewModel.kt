@@ -209,7 +209,8 @@ class SettingsViewModel(private val graph: AppGraph) : ViewModel() {
     suspend fun resetHomeLayout(): Boolean {
         val geometry = graph.layout.geometry.value ?: previewGeometry.value ?: return false
         return try {
-            val done = graph.layout.reset(graph.firstRun.build(geometry))
+            // Through the home editor, so the shortcuts that leave home are unpinned too.
+            val done = graph.editor.reset(graph.firstRun.build(geometry))
             if (done) store.set(Prefs.DefaultPage, 0)
             done
         } catch (e: CancellationException) {
