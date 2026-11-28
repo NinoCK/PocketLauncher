@@ -8,6 +8,8 @@ import io.github.ninock.pocketlauncher.core.layout.Layout
 import io.github.ninock.pocketlauncher.core.layout.LayoutItem
 import io.github.ninock.pocketlauncher.core.layout.Page
 import io.github.ninock.pocketlauncher.core.layout.Span
+import io.github.ninock.pocketlauncher.core.panel.PanelCard
+import io.github.ninock.pocketlauncher.core.panel.PanelCardKind
 
 /**
  * The stored layout can't be read and never will be as it is: a corrupt file, a schema from a newer version, a row
@@ -88,3 +90,26 @@ fun ItemEntity.toModel(): LayoutItem = try {
 } catch (e: IllegalArgumentException) {
     throw LayoutDecodeException("Can't decode item $id: ${e.message}", e)
 }
+
+/** A panel card's row. */
+fun PanelCard.toEntity() = PanelCardEntity(
+    id = id,
+    type = kind.name,
+    widgetId = widgetId,
+    widgetProvider = widgetProvider,
+    height = heightDp,
+    position = position,
+)
+
+/**
+ * A panel card from its row. A type this version doesn't know (written by a newer one) reads as a widget card when the
+ * row holds a widget, so its widget id stays referenced and the orphan sweep keeps it; otherwise as a media card.
+ */
+fun PanelCardEntity.toModel(): PanelCard = PanelCard(
+    id = id,
+    kind = PanelCardKind.entries.firstOrNull { it.name == type } ?: if (widgetId != null) PanelCardKind.WIDGET else PanelCardKind.MEDIA,
+    widgetId = widgetId,
+    widgetProvider = widgetProvider,
+    heightDp = height,
+    position = position,
+)

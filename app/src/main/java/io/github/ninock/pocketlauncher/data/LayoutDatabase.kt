@@ -49,6 +49,9 @@ interface PanelCardDao {
 
     @Query("DELETE FROM panel_cards WHERE id IN (:ids)")
     suspend fun delete(ids: List<String>)
+
+    @Query("DELETE FROM panel_cards")
+    suspend fun clear()
 }
 
 /** The home layout database. Version 1's schema is exported to `app/schemas`; every later version needs a migration. */

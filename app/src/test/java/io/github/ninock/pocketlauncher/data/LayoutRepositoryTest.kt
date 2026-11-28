@@ -15,6 +15,9 @@ import io.github.ninock.pocketlauncher.core.layout.Page
 import io.github.ninock.pocketlauncher.core.layout.diff
 import io.github.ninock.pocketlauncher.core.layout.removeItem
 import io.github.ninock.pocketlauncher.core.layout.removePackage
+import io.github.ninock.pocketlauncher.core.panel.PanelCard
+import io.github.ninock.pocketlauncher.core.panel.PanelCardKind
+import io.github.ninock.pocketlauncher.core.panel.addPanelCard
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.async
 import kotlinx.coroutines.test.StandardTestDispatcher
@@ -63,6 +66,46 @@ class LayoutRepositoryTest {
             snapshotIntervalMs = 60_000,
             retryDelaysMs = retryDelaysMs,
         )
+    }
+
+    // The left panel's cards, through the same single writer.
+
+    private val widgetCard = PanelCard("c", PanelCardKind.WIDGET, widgetId = 9, widgetProvider = "pkg/pkg.W")
+
+    @Test fun panelCards_readOnce_andEditsAreWritten() = runTest {
+        val store = FakeStore(stored).apply { panel = listOf(PanelCard("m", PanelCardKind.MEDIA)) }
+        val r = repo(store)
+        assertEquals(listOf("m"), r.panelCards()!!.map { it.id })
+        val saved = r.editPanel { addPanelCard(it, widgetCard, at = 0) } as PanelEditResult.Saved
+        assertEquals(listOf("c" to 0, "m" to 1), saved.cards.map { it.id to it.position })
+        assertEquals(saved.cards, store.panel)
+        assertEquals(saved.cards, r.panel.value)
+        assertTrue(r.editPanel { it } is PanelEditResult.Unchanged)
+        assertTrue(r.editPanel { null } is PanelEditResult.NotPossible)
+    }
+
+    @Test fun panelCards_areUnreadable_whileReadOnly_andEditsRefused() = runTest {
+        val store = FakeStore(stored).apply { passingFailures = 2 }
+        val r = repo(store, retryDelaysMs = listOf(60_000L))
+        r.awaitLoaded()
+        assertNull(r.panelCards())
+        assertEquals(Refusal.READ_ONLY, (r.editPanel { addPanelCard(it, widgetCard) } as PanelEditResult.Refused).reason)
+    }
+
+    @Test fun aFailedPanelWrite_keepsTheCards() = runTest {
+        val store = FakeStore(stored).apply { failPanelWrite = true }
+        val r = repo(store)
+        assertEquals(Refusal.WRITE_FAILED, (r.editPanel { addPanelCard(it, widgetCard) } as PanelEditResult.Refused).reason)
+        assertTrue(store.panel.isEmpty())
+        assertTrue(r.panelCards()!!.isEmpty())
+    }
+
+    @Test fun unreadablePanelCards_readAsNull() = runTest {
+        val store = FakeStore(stored).apply { failPanelRead = true }
+        val r = repo(store)
+        assertNull(r.panelCards())
+        store.failPanelRead = false
+        assertNotNull("read again later", r.panelCards())
     }
 
     @Test fun editThatDeclines_isNotPossible_andWritesNothing() = runTest {
@@ -420,7 +463,22 @@ class LayoutRepositoryTest {
             quarantined++
             failRead = false
             layout = Layout.EMPTY
+            panel = emptyList()
             return "layout.db.broken"
+        }
+
+        var panel: List<PanelCard> = emptyList()
+        var failPanelRead = false
+        var failPanelWrite = false
+
+        override suspend fun readPanelCards(): List<PanelCard> {
+            if (failPanelRead) error("panel unreadable")
+            return panel
+        }
+
+        override suspend fun writePanelCards(cards: List<PanelCard>) {
+            if (failPanelWrite) error("disk full")
+            panel = cards
         }
     }
 

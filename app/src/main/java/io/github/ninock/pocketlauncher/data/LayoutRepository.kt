@@ -8,6 +8,7 @@ import io.github.ninock.pocketlauncher.core.layout.commitFitted
 import io.github.ninock.pocketlauncher.core.layout.diff
 import io.github.ninock.pocketlauncher.core.layout.fit
 import io.github.ninock.pocketlauncher.core.layout.removePackage
+import io.github.ninock.pocketlauncher.core.panel.PanelCard
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
@@ -58,6 +59,20 @@ sealed interface EditResult {
     data class Refused(override val layout: Layout, val reason: Refusal) : EditResult
 }
 
+/** The outcome of an edit of the left panel's cards ([LayoutRepository.editPanel]); [cards] are the stored cards after. */
+sealed interface PanelEditResult {
+    val cards: List<PanelCard>
+
+    data class Saved(override val cards: List<PanelCard>, val before: List<PanelCard>) : PanelEditResult
+
+    data class Unchanged(override val cards: List<PanelCard>) : PanelEditResult
+
+    data class NotPossible(override val cards: List<PanelCard>) : PanelEditResult
+
+    /** Not saved: the cards can't be read (a read-only session) or the write failed. */
+    data class Refused(override val cards: List<PanelCard>, val reason: Refusal) : PanelEditResult
+}
+
 /**
  * The home layout, with ONE writer (spec §6.3). Every change is a pure `:core` transform passed to [edit] (or
  * [editOnGrid], [editStored]); the transforms run one at a time under a mutex, on [io], against the latest committed
@@ -94,6 +109,14 @@ class LayoutRepository(
 
     /** The stored layout; null until it has loaded. */
     val layout: StateFlow<Layout?> = _layout.asStateFlow()
+
+    private val _panel = MutableStateFlow<List<PanelCard>?>(null)
+
+    /**
+     * The left panel's cards (Milestone F builds the panel), in position order; null until they are first read
+     * ([panelCards], [editPanel]) and while they can't be.
+     */
+    val panel: StateFlow<List<PanelCard>?> = _panel.asStateFlow()
 
     private val _geometry = MutableStateFlow<HomeGeometry?>(null)
 
@@ -194,6 +217,49 @@ class LayoutRepository(
         }
     }
 
+    /**
+     * The left panel's cards, read once from the database the layout lives in (after the layout's own load, so a
+     * recovered database is the one read). Null while the session is read-only or the cards can't be read.
+     */
+    suspend fun panelCards(): List<PanelCard>? = writer.withLock { withContext(io) { ensurePanelLoaded() } }
+
+    /**
+     * Edits the left panel's cards through the same single writer as the layout: [transform] gets the stored cards and
+     * returns the new list (null declines). Only a change is written, in one transaction.
+     */
+    suspend fun editPanel(transform: (List<PanelCard>) -> List<PanelCard>?): PanelEditResult = writer.withLock {
+        withContext(io) {
+            val current = ensurePanelLoaded() ?: return@withContext PanelEditResult.Refused(emptyList(), Refusal.READ_ONLY)
+            val next = transform(current) ?: return@withContext PanelEditResult.NotPossible(current)
+            if (next == current) return@withContext PanelEditResult.Unchanged(current)
+            withContext(NonCancellable) {
+                try {
+                    store.writePanelCards(next)
+                    _panel.value = next
+                    PanelEditResult.Saved(next, current)
+                } catch (e: Exception) {
+                    Log.e(TAG, "Panel cards write failed; keeping the previous cards", e)
+                    PanelEditResult.Refused(current, Refusal.WRITE_FAILED)
+                }
+            }
+        }
+    }
+
+    /** Call only while holding [writer], on [io]. */
+    private suspend fun ensurePanelLoaded(): List<PanelCard>? {
+        _panel.value?.let { return it }
+        ensureLoaded()
+        if (!writable) return null
+        return try {
+            store.readPanelCards().also { _panel.value = it }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Log.w(TAG, "Panel cards unreadable", e)
+            null
+        }
+    }
+
     /** Writes a snapshot now, regardless of the interval. False when it failed. */
     suspend fun snapshotNow(): Boolean = withContext(io) { _layout.value?.let { takeSnapshot(it) } ?: false }
 
@@ -212,6 +278,8 @@ class LayoutRepository(
                 if (!writable) return@withContext false
                 Log.i(TAG, "Layout database writable again")
                 _layout.value = loaded
+                // The cards are read again from the database now open (it may have been moved aside and restored).
+                _panel.value = null
                 // Uninstalls confirmed while read-only.
                 val queued = queuedRemovals.toList()
                 queuedRemovals.clear()
@@ -322,6 +390,7 @@ class LayoutRepository(
         val restored = newestSnapshot() ?: Layout.EMPTY
         try {
             quarantinedTo = store.quarantine()
+            _panel.value = null
         } catch (e: Exception) {
             Log.e(TAG, "Could not move the unreadable database aside; not writing to it", e)
             writable = false

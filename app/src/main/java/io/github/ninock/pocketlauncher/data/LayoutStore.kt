@@ -15,6 +15,7 @@ import androidx.room.withTransaction
 import kotlinx.coroutines.CancellationException
 import io.github.ninock.pocketlauncher.core.layout.Layout
 import io.github.ninock.pocketlauncher.core.layout.LayoutDiff
+import io.github.ninock.pocketlauncher.core.panel.PanelCard
 import java.io.File
 
 /**
@@ -39,6 +40,12 @@ interface LayoutStore {
      * Returns where the files went. Throws when they could not be moved, in which case nothing may be written.
      */
     suspend fun quarantine(): String
+
+    /** Reads the left panel's cards (Milestone F), in position order. Throws when they can't be read. */
+    suspend fun readPanelCards(): List<PanelCard>
+
+    /** Replaces the left panel's cards with [cards] in one transaction. */
+    suspend fun writePanelCards(cards: List<PanelCard>)
 }
 
 /** [LayoutStore] on Room. The database opens lazily, on the first call. */
@@ -101,6 +108,17 @@ class RoomLayoutStore(
             }
         }
         return target.path
+    }
+
+    override suspend fun readPanelCards(): List<PanelCard> = database().panelCardDao().cards().map { it.toModel() }
+
+    override suspend fun writePanelCards(cards: List<PanelCard>) {
+        val database = database()
+        database.withTransaction {
+            val dao = database.panelCardDao()
+            dao.clear()
+            if (cards.isNotEmpty()) dao.upsert(cards.map { it.toEntity() })
+        }
     }
 
     private companion object {

@@ -7,12 +7,16 @@ import io.github.ninock.pocketlauncher.core.apps.setHidden
 import io.github.ninock.pocketlauncher.core.apps.setLabelOverride
 import io.github.ninock.pocketlauncher.core.layout.HomeGeometry
 import io.github.ninock.pocketlauncher.core.layout.Layout
+import io.github.ninock.pocketlauncher.core.panel.panelWidgetIds
 import io.github.ninock.pocketlauncher.core.shortcuts.pinChanges
 import io.github.ninock.pocketlauncher.core.shortcuts.settlePinChanges
+import io.github.ninock.pocketlauncher.core.widgets.widgetIds
+import io.github.ninock.pocketlauncher.core.widgets.widgetIdsRemoved
 import io.github.ninock.pocketlauncher.data.EditResult
 import io.github.ninock.pocketlauncher.data.LayoutRepository
 import io.github.ninock.pocketlauncher.prefs.Prefs
 import io.github.ninock.pocketlauncher.prefs.SettingsStore
+import io.github.ninock.pocketlauncher.widgets.WidgetIdReleaser
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
@@ -24,13 +28,15 @@ import kotlinx.coroutines.withContext
  * Every change the home screen makes: layout edits (drops, menu actions, folders, edit mode, accessibility moves, pin
  * requests, a reset), hiding apps and renaming them in the drawer. Layout edits go through the single writer, written
  * once, and report an [EditResult] the caller shows when it is refused. After each saved edit the launcher's pinned
- * shortcuts are kept in step with the shortcut items it added or removed (spec §6.4).
+ * shortcuts are kept in step with the shortcut items it added or removed (spec §6.4), and the widget ids of widgets it
+ * removed are freed once nothing shows them ([widgets]; spec §6.6).
  */
 class HomeEditor(
     private val layout: LayoutRepository,
     private val pinner: ShortcutPinner,
     private val settings: SettingsStore,
     private val io: CoroutineDispatcher = Dispatchers.IO,
+    private val widgets: WidgetIdReleaser = WidgetIdReleaser.NONE,
 ) {
     /**
      * One pin sync at a time: each reads the system's pinned list and writes it back, so two at once could each miss
@@ -42,20 +48,40 @@ class HomeEditor(
      * Applies [transform] to the layout the home screen shows, on its grid. With [syncPins] (the default), shortcut
      * items it added are pinned and those it removed unpinned, each merged into the app's existing pinned list. A pin
      * request passes false: the system pins its shortcut when the request is accepted.
+     *
+     * Widgets the edit removed have their ids freed at once, unless [undoable]: an edit offered with Undo keeps them
+     * bound until the offer lapses, when the caller calls [releaseWidgets] (Undo then brings the very widget back).
      */
-    suspend fun edit(syncPins: Boolean = true, transform: (Layout, HomeGeometry) -> Layout?): EditResult {
+    suspend fun edit(syncPins: Boolean = true, undoable: Boolean = false, transform: (Layout, HomeGeometry) -> Layout?): EditResult {
         val result = layout.editOnGrid(transform)
-        if (syncPins && result is EditResult.Saved) syncPins(result.before, result.layout)
+        if (result is EditResult.Saved) {
+            if (syncPins) syncPins(result.before, result.layout)
+            if (!undoable) releaseWidgets(result.before, result.layout)
+        }
         return result
     }
 
     /**
+     * Frees the ids of the widgets an edit from [before] to [after] removed, those that nothing shows now: neither an
+     * item of the stored layout (an Undo may have put one back) nor a panel card. When the panel's cards can't be
+     * read, nothing is freed here; the next start's orphan sweep frees them.
+     */
+    suspend fun releaseWidgets(before: Layout, after: Layout) {
+        val gone = widgetIdsRemoved(before, after)
+        if (gone.isEmpty()) return
+        val panel = layout.panelCards() ?: return
+        val stored = layout.layout.value ?: after
+        widgets.release(gone - widgetIds(stored) - panelWidgetIds(panel))
+    }
+
+    /**
      * Replaces the whole layout with [replacement] (Settings › Reset home layout; a snapshot is taken first), and
-     * unpins the shortcuts that were on home and aren't any more. False, changing nothing, when it was refused.
+     * unpins the shortcuts that were on home and aren't any more, and frees the ids of widgets that went. False, changing nothing, when it was refused.
      */
     suspend fun reset(replacement: Layout): Boolean {
         val before = layout.resetFrom(replacement) ?: return false
         syncPins(before, replacement)
+        releaseWidgets(before, replacement)
         return true
     }
 

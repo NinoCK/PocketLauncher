@@ -9,12 +9,16 @@ import io.github.ninock.pocketlauncher.apps.PackageRemoval
 import io.github.ninock.pocketlauncher.apps.Shortcuts
 import io.github.ninock.pocketlauncher.core.layout.PackageUser
 import io.github.ninock.pocketlauncher.core.layout.unlistedPackages
+import io.github.ninock.pocketlauncher.core.widgets.CellSize
+import io.github.ninock.pocketlauncher.core.widgets.cellSizeOf
+import io.github.ninock.pocketlauncher.data.EditResult
 import io.github.ninock.pocketlauncher.data.FirstRunLayout
 import io.github.ninock.pocketlauncher.data.LayoutRepository
 import io.github.ninock.pocketlauncher.data.LayoutSnapshots
 import io.github.ninock.pocketlauncher.data.RoomLayoutStore
 import io.github.ninock.pocketlauncher.home.GridArea
 import io.github.ninock.pocketlauncher.home.HomeEditor
+import io.github.ninock.pocketlauncher.home.PageSidePadding
 import io.github.ninock.pocketlauncher.icons.IconCache
 import io.github.ninock.pocketlauncher.prefs.Prefs
 import io.github.ninock.pocketlauncher.prefs.SettingsStore
@@ -23,6 +27,7 @@ import io.github.ninock.pocketlauncher.ui.theme.ThemeSettings
 import io.github.ninock.pocketlauncher.usage.LaunchLog
 import io.github.ninock.pocketlauncher.usage.RecentsRepository
 import io.github.ninock.pocketlauncher.usage.SystemUsage
+import io.github.ninock.pocketlauncher.widgets.WidgetHost
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -48,7 +53,7 @@ class AppGraph(val app: Application) {
             // An item goes only when its app is confirmed uninstalled for that profile (spec §6.4). While the layout
             // is read-only, removals are queued and applied once it is writable.
             scope.launch {
-                catalog.packageRemovals.collect { removal -> layout.removeUninstalled(removal.packageName, removal.userSerial) }
+                catalog.packageRemovals.collect { removal -> removeUninstalled(removal.packageName, removal.userSerial) }
             }
             scope.launch { reconcileUninstalled(catalog) }
         }
@@ -87,8 +92,18 @@ class AppGraph(val app: Application) {
     /** App shortcuts: the long-press menu's list, and the launcher's pinned shortcuts. */
     val shortcuts: Shortcuts by lazy { Shortcuts(app) }
 
-    /** Every change home makes to the layout, hidden apps and labels (pins kept in step). */
-    val editor: HomeEditor by lazy { HomeEditor(layout, shortcuts, settings) }
+    /** Every change home makes to the layout, hidden apps and labels (pins and widget ids kept in step). */
+    val editor: HomeEditor by lazy { HomeEditor(layout, shortcuts, settings, widgets = widgets) }
+
+    /** The one widget host, its views and the widgets' system calls, shared by home and the panel (spec §6.6). */
+    val widgets: WidgetHost by lazy { WidgetHost(app, catalog, scope, ::homeCellSize) }
+
+    /** The size of one home cell now, in dp, from home's measured grid area; null until home has measured itself. */
+    fun homeCellSize(): CellSize? {
+        val area = homeArea.value ?: return null
+        val grid = layout.geometry.value?.grid ?: return null
+        return cellSizeOf(area.widthDp, area.heightDp, PageSidePadding.value, grid)
+    }
 
     /**
      * The id of the home page showing now (settled), kept so a pin request lands on it. Null until home has shown a
@@ -120,8 +135,14 @@ class AppGraph(val app: Application) {
         val gone = withContext(Dispatchers.IO) { catalog.confirmUninstalled(candidates) }
         for (removal in gone) {
             Log.i("AppGraph", "Removing items of ${removal.packageName}, uninstalled while the launcher was not running")
-            layout.removeUninstalled(removal.packageName, removal.userSerial)
+            removeUninstalled(removal.packageName, removal.userSerial)
         }
+    }
+
+    /** Removes an uninstalled package's items (a system edit), and frees the ids of its widgets that went with them. */
+    private suspend fun removeUninstalled(packageName: String, userSerial: Long) {
+        val result = layout.removeUninstalled(packageName, userSerial)
+        if (result is EditResult.Saved) editor.releaseWidgets(result.before, result.layout)
     }
 
     /** Packages with an activity for [action]; empty if the query fails, so callers keep at least the own package. */

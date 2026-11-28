@@ -13,6 +13,11 @@ import io.github.ninock.pocketlauncher.core.layout.Layout
 import io.github.ninock.pocketlauncher.core.layout.LayoutDiff
 import io.github.ninock.pocketlauncher.core.layout.LayoutItem
 import io.github.ninock.pocketlauncher.core.layout.Page
+import io.github.ninock.pocketlauncher.core.layout.Span
+import io.github.ninock.pocketlauncher.core.layout.removeItem
+import io.github.ninock.pocketlauncher.core.panel.PanelCard
+import io.github.ninock.pocketlauncher.core.panel.PanelCardKind
+import io.github.ninock.pocketlauncher.widgets.WidgetIdReleaser
 import io.github.ninock.pocketlauncher.core.shortcuts.PinChange
 import io.github.ninock.pocketlauncher.data.EditResult
 import io.github.ninock.pocketlauncher.data.LayoutRepository
@@ -70,16 +75,42 @@ class HomeEditorTest {
             this.layout = layout
         }
         override suspend fun quarantine(): String = error("not used")
+
+        var panel: List<PanelCard> = emptyList()
+
+        override suspend fun readPanelCards(): List<PanelCard> = panel
+
+        override suspend fun writePanelCards(cards: List<PanelCard>) {
+            panel = cards
+        }
     }
 
     private fun shortcut(id: String, shortcutId: String, x: Int) =
         LayoutItem(id, ItemKind.SHORTCUT, Container.Page("p1"), Cell(x, 0), target = ItemTarget.shortcut("pkg.mail", shortcutId, 0))
 
-    private fun editor(start: Layout, pinner: ShortcutPinner): HomeEditor {
-        val repository = LayoutRepository(MemoryStore(start), LayoutSnapshots(tmp.newFolder()), scope)
+    /** Records the widget ids it is asked to free. */
+    private class RecordingReleaser : WidgetIdReleaser {
+        val released: MutableList<Int> = Collections.synchronizedList(ArrayList())
+
+        override fun release(ids: Set<Int>) {
+            released += ids
+        }
+    }
+
+    private fun widget(id: String, widgetId: Int, x: Int) =
+        LayoutItem(id, ItemKind.WIDGET, Container.Page("p1"), Cell(x, 0), Span(2, 1), target = ItemTarget.widget(widgetId, "pkg.w/pkg.w.W", 0))
+
+    private fun editor(
+        start: Layout,
+        pinner: ShortcutPinner,
+        widgets: WidgetIdReleaser = WidgetIdReleaser.NONE,
+        panel: List<PanelCard> = emptyList(),
+    ): HomeEditor {
+        val store = MemoryStore(start).also { it.panel = panel }
+        val repository = LayoutRepository(store, LayoutSnapshots(tmp.newFolder()), scope)
         repository.setGeometry(geometry)
         val settings = SettingsStore(PreferenceDataStoreFactory.create { tmp.newFile("s.preferences_pb") })
-        return HomeEditor(repository, pinner, settings)
+        return HomeEditor(repository, pinner, settings, widgets = widgets)
     }
 
     @Test fun pinSyncs_runOneAtATime_andNoneIsLost() = runBlocking {
@@ -102,6 +133,46 @@ class HomeEditorTest {
         assertTrue(editor.reset(fresh))
         // "inbox" is still on home after the reset; only "compose" left.
         assertEquals(listOf(PinChange("pkg.mail", 0, emptySet(), setOf("compose"))), pinner.calls.single())
+    }
+
+    @Test fun removingAWidget_freesItsId() = runBlocking {
+        val widgets = RecordingReleaser()
+        val editor = editor(Layout(listOf(Page("p1", 0)), listOf(widget("w", 41, 0), widget("v", 42, 2))), RecordingPinner(), widgets)
+        assertTrue(editor.edit { layout, _ -> removeItem(layout, "w") } is EditResult.Saved)
+        assertEquals(listOf(41), widgets.released)
+    }
+
+    @Test fun anUndoableRemoval_keepsTheIdUntilReleased_andUndoKeepsItForGood() = runBlocking {
+        val widgets = RecordingReleaser()
+        val start = Layout(listOf(Page("p1", 0)), listOf(widget("w", 41, 0)))
+        val editor = editor(start, RecordingPinner(), widgets)
+        val removed = editor.edit(undoable = true) { layout, _ -> removeItem(layout, "w") } as EditResult.Saved
+        assertTrue("held while Undo is offered", widgets.released.isEmpty())
+        // Undo put it back: releasing afterwards frees nothing.
+        val undone = editor.edit { _, _ -> removed.before }
+        assertTrue(undone is EditResult.Saved)
+        editor.releaseWidgets(removed.before, removed.layout)
+        assertTrue(widgets.released.isEmpty())
+        // Removed again, and the offer lapses: now it goes.
+        val again = editor.edit(undoable = true) { layout, _ -> removeItem(layout, "w") } as EditResult.Saved
+        editor.releaseWidgets(again.before, again.layout)
+        assertEquals(listOf(41), widgets.released)
+    }
+
+    @Test fun aWidgetStillOnAPanelCard_isNotFreed() = runBlocking {
+        val widgets = RecordingReleaser()
+        val card = PanelCard("c", PanelCardKind.WIDGET, widgetId = 41, widgetProvider = "pkg.w/pkg.w.W")
+        val editor = editor(Layout(listOf(Page("p1", 0)), listOf(widget("w", 41, 0))), RecordingPinner(), widgets, panel = listOf(card))
+        assertTrue(editor.edit { layout, _ -> removeItem(layout, "w") } is EditResult.Saved)
+        assertTrue(widgets.released.isEmpty())
+    }
+
+    @Test fun reset_freesTheWidgetsThatWent() = runBlocking {
+        val widgets = RecordingReleaser()
+        val editor = editor(Layout(listOf(Page("p1", 0)), listOf(widget("w", 41, 0), widget("v", 42, 2))), RecordingPinner(), widgets)
+        val fresh = Layout(listOf(Page("p1", 0)), listOf(widget("v", 42, 0)))
+        assertTrue(editor.reset(fresh))
+        assertEquals(listOf(41), widgets.released)
     }
 
     @Test fun pinRequests_skipTheSync() = runBlocking {

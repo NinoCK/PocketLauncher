@@ -61,6 +61,9 @@ enum class WorkToggleResult {
     GONE,
 }
 
+/** A profile the launcher shows ([AppCatalog.profiles]): its handle, serial number and kind. */
+data class CatalogProfile(val user: UserHandle, val serial: Long, val kind: ProfileKind)
+
 /** [packageName] was really uninstalled for the profile with serial [userSerial] (not updated, disabled or paused). */
 data class PackageRemoval(val packageName: String, val userSerial: Long)
 
@@ -230,6 +233,27 @@ class AppCatalog(context: Context, private val scope: CoroutineScope) {
     /** The profile of [userSerial], or null when it is gone. */
     @AnyThread
     fun userFor(userSerial: Long): UserHandle? = userManager.getUserForSerialNumber(userSerial)
+
+    /** The serial number of [user], or null when it is gone. */
+    @AnyThread
+    fun serialOf(user: UserHandle): Long? = userManager.getSerialNumberForUser(user).takeIf { it >= 0 }
+
+    /**
+     * The profiles the launcher shows: the personal one and a work profile, never private space (spec §6.4). Binder
+     * calls: call it off the main thread.
+     */
+    @WorkerThread
+    fun profiles(): List<CatalogProfile> = userManager.userProfiles.mapNotNull { user ->
+        try {
+            val kind = profileKind(user) ?: return@mapNotNull null
+            val serial = userManager.getSerialNumberForUser(user).takeIf { it >= 0 } ?: return@mapNotNull null
+            CatalogProfile(user, serial, kind)
+        } catch (e: Exception) {
+            if (e is CancellationException) throw e
+            Log.w(TAG, "Skipping a profile that can't be read", e)
+            null
+        }
+    }
 
     /** Pauses or resumes the work profile. */
     @AnyThread

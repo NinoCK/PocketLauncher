@@ -75,6 +75,31 @@
     <string name="a11y_moved_to_dock">Moved to dock</string>
     <string name="a11y_dock_full">The dock is full</string>
 
+    <!-- Widgets -->
+    <string name="widget_picker_title">Widgets</string>
+    <string name="widget_picker_search">Search widgets</string>
+    <string name="widget_picker_clear">Clear search</string>
+    <string name="widget_picker_none">No widgets to add</string>
+    <string name="widget_picker_no_match">No widgets match “%1$s”</string>
+    <string name="widget_picker_work">Work</string>
+    <string name="widget_picker_add">Add</string>
+    <string name="widget_size">%1$d × %2$d</string>
+    <string name="widget_added_to_page">Widget added to page %1$d</string>
+    <string name="widget_add_failed">Couldn’t add the widget</string>
+    <string name="widget_reconfigure_failed">This widget’s settings can’t be opened</string>
+    <string name="widget_unavailable">%1$s widget isn’t available</string>
+    <string name="menu_widget_resize">Resize</string>
+    <string name="menu_widget_reconfigure">Reconfigure</string>
+    <string name="menu_widget_to_front">Bring to front</string>
+    <string name="menu_widget_to_back">Send to back</string>
+    <string name="a11y_widget_options">%1$s widget options</string>
+    <string name="a11y_widget_choice">%1$s, %2$d by %3$d</string>
+    <string name="a11y_resize_left">Resize from the left edge</string>
+    <string name="a11y_resize_top">Resize from the top edge</string>
+    <string name="a11y_resize_right">Resize from the right edge</string>
+    <string name="a11y_resize_bottom">Resize from the bottom edge</string>
+    <string name="pin_widget_title">Add widget to home screen</string>
+
     <!-- Pin requests ("Add to home screen" from other apps) -->
     <string name="pin_title">Add to home screen</string>
     <string name="pin_add">Add</string>

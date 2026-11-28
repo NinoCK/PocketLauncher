@@ -1,0 +1,439 @@
+package io.github.ninock.pocketlauncher.widgets
+
+import android.app.Activity
+import android.app.ActivityOptions
+import android.appwidget.AppWidgetHost
+import android.appwidget.AppWidgetHostView
+import android.appwidget.AppWidgetManager
+import android.appwidget.AppWidgetProviderInfo
+import android.content.ActivityNotFoundException
+import android.content.ComponentName
+import android.content.Context
+import android.content.pm.LauncherApps
+import android.graphics.Bitmap
+import android.os.Build
+import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
+import android.util.Log
+import android.util.SizeF
+import android.widget.RemoteViews
+import androidx.annotation.AnyThread
+import androidx.annotation.MainThread
+import androidx.annotation.WorkerThread
+import androidx.core.graphics.drawable.toBitmap
+import io.github.ninock.pocketlauncher.apps.AppCatalog
+import io.github.ninock.pocketlauncher.core.apps.ProfileKind
+import io.github.ninock.pocketlauncher.core.layout.Span
+import io.github.ninock.pocketlauncher.core.panel.panelWidgetIds
+import io.github.ninock.pocketlauncher.core.widgets.CellSize
+import io.github.ninock.pocketlauncher.core.widgets.WidgetChoice
+import io.github.ninock.pocketlauncher.core.widgets.WidgetSizeSpec
+import io.github.ninock.pocketlauncher.core.widgets.orphanWidgetIds
+import io.github.ninock.pocketlauncher.core.widgets.spanSizeDp
+import io.github.ninock.pocketlauncher.data.LayoutRepository
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.channels.BufferOverflow
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.SharedFlow
+import kotlinx.coroutines.flow.asSharedFlow
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.Executor
+import java.util.concurrent.Executors
+import java.util.concurrent.atomic.AtomicBoolean
+import kotlin.math.roundToInt
+
+/** Frees widget ids that nothing shows any more (a removed widget, a reset layout). */
+fun interface WidgetIdReleaser {
+    fun release(ids: Set<Int>)
+
+    companion object {
+        val NONE = WidgetIdReleaser { }
+    }
+}
+
+/**
+ * A widget kind the picker offers: what it shows ([choice]), the provider's [info], and its declared sizes in dp
+ * ([size]) for the span maths.
+ */
+class WidgetProvider(val choice: WidgetChoice, val info: AppWidgetProviderInfo, val size: WidgetSizeSpec)
+
+/**
+ * The launcher's one widget host (spec §6.6), shared by home and (Milestone F) the panel's widget cards:
+ * - **The host:** one `AppWidgetHost` with the fixed id [HOST_ID]; home starts listening in `onStart` and stops in
+ *   `onStop` ([startListening], [stopListening]).
+ * - **Views:** [LauncherWidgetHostView]s, created with the application context and inflated off the main thread
+ *   (`setExecutor`), kept in [registry] by widget id, outside composition.
+ * - **The add flow's binder** ([WidgetBinder]): allocate, bind, configure, delete, always under [HOST_ID].
+ * - **Sizes** reported to each provider in dp from the view's measured size ([reportSize]).
+ * - **The orphan sweep** at startup ([sweepOrphans]) and freeing removed widgets' ids ([release]).
+ * - **[touch]:** the widget the current gesture started on, for home's gesture arbiter.
+ *
+ * [cellSize] is the size of a home cell now (null before home has measured), for the sizes given when binding.
+ */
+class WidgetHost(
+    context: Context,
+    private val catalog: AppCatalog,
+    private val scope: CoroutineScope,
+    private val cellSize: () -> CellSize?,
+) : WidgetBinder, WidgetIdReleaser {
+    private val app = context.applicationContext
+    private val manager: AppWidgetManager = AppWidgetManager.getInstance(app)
+    private val main = Handler(Looper.getMainLooper())
+    private val density get() = app.resources.displayMetrics.density
+
+    /** Inflates widgets' RemoteViews off the main thread; updates are still applied on it. */
+    private val inflater: Executor = Executors.newSingleThreadExecutor { runnable ->
+        Thread(runnable, "widget-inflate").apply { isDaemon = true }
+    }
+
+    val touch = WidgetTouch()
+
+    val registry = WidgetViewRegistry<LauncherWidgetHostView>()
+
+    private val infos = ConcurrentHashMap<Int, AppWidgetProviderInfo>()
+
+    /** Ids handed out in this process: the sweep spares them (an add or a pin request may be binding one). */
+    private val allocated: MutableSet<Int> = ConcurrentHashMap.newKeySet()
+
+    /** The size last reported per widget id, in whole dp, so a size is sent once. */
+    private val reported = ConcurrentHashMap<Int, Pair<Int, Int>>()
+
+    private val swept = AtomicBoolean(false)
+
+    private val _providersChanged = MutableSharedFlow<Unit>(extraBufferCapacity = 1, onBufferOverflow = BufferOverflow.DROP_OLDEST)
+
+    /** Widget providers were installed, updated or removed: the picker reloads. */
+    val providersChanged: SharedFlow<Unit> = _providersChanged.asSharedFlow()
+
+    private val host = object : AppWidgetHost(app, HOST_ID) {
+        override fun onCreateView(context: Context, appWidgetId: Int, appWidget: AppWidgetProviderInfo?): AppWidgetHostView =
+            LauncherWidgetHostView(app, touch, ::reportSize).also { it.setExecutor(inflater) }
+
+        override fun onProvidersChanged() {
+            infos.clear()
+            _providersChanged.tryEmit(Unit)
+        }
+
+        override fun onAppWidgetRemoved(appWidgetId: Int) {
+            // The system deleted it (its provider went away, say): forget the view.
+            infos.remove(appWidgetId)
+            main.post { registry.release(appWidgetId) }
+        }
+    }
+
+    // Listening.
+
+    /**
+     * Starts receiving widget updates (home's `onStart`). A big collection widget's pending update can exceed the
+     * binder limit and throw here; that is logged, never allowed to crash the return home.
+     */
+    @MainThread
+    fun startListening() {
+        try {
+            host.startListening()
+        } catch (e: RuntimeException) {
+            Log.e(TAG, "Widget host couldn't start listening", e)
+        }
+    }
+
+    @MainThread
+    fun stopListening() {
+        try {
+            host.stopListening()
+        } catch (e: RuntimeException) {
+            Log.w(TAG, "Widget host couldn't stop listening", e)
+        }
+    }
+
+    // Views.
+
+    /** The provider info of [widgetId], cached; null when the id isn't bound (its provider is gone). Binder call. */
+    @WorkerThread
+    fun info(widgetId: Int): AppWidgetProviderInfo? = infos[widgetId] ?: try {
+        manager.getAppWidgetInfo(widgetId)?.also { infos[widgetId] = it }
+    } catch (e: RuntimeException) {
+        Log.w(TAG, "No info for widget $widgetId", e)
+        null
+    }
+
+    /** The cached provider info of [widgetId], without a binder call. */
+    @AnyThread
+    fun cachedInfo(widgetId: Int): AppWidgetProviderInfo? = infos[widgetId]
+
+    /**
+     * The view of [widgetId] ([info] its provider), made once and kept in [registry]; detached from any old parent,
+     * ready for an `AndroidView` to attach. Creating it asks the host for the widget's current views (one binder call,
+     * once per widget and process); inflating them runs on the widget executor.
+     */
+    @MainThread
+    fun view(widgetId: Int, info: AppWidgetProviderInfo): LauncherWidgetHostView =
+        registry.attach(widgetId) { host.createView(app, widgetId, info) as LauncherWidgetHostView }
+
+    /**
+     * A view showing [info]'s preview layout (API 31+ `previewLayout`) for the picker, inflated off the main thread;
+     * null when the provider has none or it can't be shown. It isn't a widget, so it is never kept.
+     */
+    @MainThread
+    fun previewView(info: AppWidgetProviderInfo): AppWidgetHostView? {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S || info.previewLayout == 0) return null
+        return try {
+            AppWidgetHostView(app).apply {
+                setExecutor(inflater)
+                setAppWidget(NO_WIDGET_ID, info)
+                setPadding(0, 0, 0, 0)
+                updateAppWidget(RemoteViews(info.provider.packageName, info.previewLayout))
+            }
+        } catch (e: RuntimeException) {
+            Log.w(TAG, "No preview layout for ${info.provider.flattenToShortString()}", e)
+            null
+        }
+    }
+
+    /**
+     * [info]'s preview image (`previewImage`), or else its icon, as a bitmap no larger than [maxPx] on its longer side;
+     * null when it has neither. Loads the provider's resources: call it off the main thread.
+     */
+    @WorkerThread
+    fun previewImage(info: AppWidgetProviderInfo, maxPx: Int): Bitmap? = try {
+        val dpi = app.resources.displayMetrics.densityDpi
+        val drawable = info.loadPreviewImage(app, dpi) ?: info.loadIcon(app, dpi)
+        drawable?.let {
+            val w = it.intrinsicWidth.takeIf { w -> w > 0 } ?: maxPx
+            val h = it.intrinsicHeight.takeIf { h -> h > 0 } ?: maxPx
+            val scale = minOf(1f, maxPx.toFloat() / maxOf(w, h))
+            it.toBitmap((w * scale).roundToInt().coerceAtLeast(1), (h * scale).roundToInt().coerceAtLeast(1))
+        }
+    } catch (e: RuntimeException) {
+        Log.w(TAG, "No preview image for ${info.provider.flattenToShortString()}", e)
+        null
+    }
+
+    // The add flow's binder.
+
+    @WorkerThread
+    override fun allocate(): Int = host.allocateAppWidgetId().also { allocated += it }
+
+    @WorkerThread
+    override fun bindIfAllowed(widgetId: Int, provider: String, userSerial: Long, span: Span): Boolean {
+        val component = ComponentName.unflattenFromString(provider) ?: return false
+        val user = catalog.userFor(userSerial) ?: return false
+        return manager.bindAppWidgetIdIfAllowed(widgetId, user, component, bindOptions(span))
+    }
+
+    @WorkerThread
+    override fun needsConfigure(widgetId: Int): Boolean {
+        val info = info(widgetId) ?: error("Widget $widgetId isn't bound")
+        if (info.configure == null) return false
+        // A widget that works without configuring and can be reconfigured later is placed straight away.
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            val optional = AppWidgetProviderInfo.WIDGET_FEATURE_CONFIGURATION_OPTIONAL or AppWidgetProviderInfo.WIDGET_FEATURE_RECONFIGURABLE
+            if (info.widgetFeatures and optional == optional) return false
+        }
+        return true
+    }
+
+    @WorkerThread
+    override fun delete(widgetId: Int) {
+        try {
+            host.deleteAppWidgetId(widgetId)
+        } catch (e: RuntimeException) {
+            Log.w(TAG, "Couldn't delete widget $widgetId", e)
+        }
+        infos.remove(widgetId)
+        reported.remove(widgetId)
+        main.post { registry.release(widgetId) }
+    }
+
+    /** Frees [ids] (their widgets left home and the panel), off the main thread. */
+    @AnyThread
+    override fun release(ids: Set<Int>) {
+        if (ids.isEmpty()) return
+        scope.launch(Dispatchers.IO) { ids.forEach(::delete) }
+    }
+
+    /** True when [info]'s widget can be configured again after it was placed (its menu's Reconfigure). */
+    @AnyThread
+    fun canReconfigure(info: AppWidgetProviderInfo): Boolean =
+        info.configure != null && info.widgetFeatures and AppWidgetProviderInfo.WIDGET_FEATURE_RECONFIGURABLE != 0
+
+    /**
+     * Starts [widgetId]'s configure activity for a result to [activity] under [requestCode], through the host (a
+     * system-made intent sender, so non-exported configure activities work). False when it can't be started.
+     */
+    @MainThread
+    fun startConfigure(activity: Activity, widgetId: Int, requestCode: Int): Boolean = try {
+        host.startAppWidgetConfigureActivityForResult(activity, widgetId, 0, requestCode, configureOptions())
+        true
+    } catch (e: ActivityNotFoundException) {
+        Log.w(TAG, "No configure activity for widget $widgetId", e)
+        false
+    } catch (e: RuntimeException) {
+        Log.w(TAG, "Couldn't start the configure activity of widget $widgetId", e)
+        false
+    }
+
+    /** Android 14+ blocks background starts from intent senders unless allowed: the launcher is in front, so allow it. */
+    private fun configureOptions(): Bundle? {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.UPSIDE_DOWN_CAKE) return null
+        val mode = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.BAKLAVA) {
+            ActivityOptions.MODE_BACKGROUND_ACTIVITY_START_ALLOW_ALWAYS
+        } else {
+            @Suppress("DEPRECATION")
+            ActivityOptions.MODE_BACKGROUND_ACTIVITY_START_ALLOWED
+        }
+        return ActivityOptions.makeBasic().setPendingIntentBackgroundActivityStartMode(mode).toBundle()
+    }
+
+    // Sizes.
+
+    /**
+     * Tells [widgetId]'s provider its size: the view's measured [widthPx] × [heightPx] in dp, as the min and max size
+     * options and (API 31+) the one-entry size list. Sent once per size, off the main thread.
+     */
+    @AnyThread
+    fun reportSize(widgetId: Int, widthPx: Int, heightPx: Int) {
+        val w = (widthPx / density).roundToInt()
+        val h = (heightPx / density).roundToInt()
+        if (reported.put(widgetId, w to h) == w to h) return
+        scope.launch(Dispatchers.IO) {
+            try {
+                manager.updateAppWidgetOptions(widgetId, sizeOptions(w.toFloat(), h.toFloat()))
+            } catch (e: RuntimeException) {
+                Log.w(TAG, "Couldn't report the size of widget $widgetId", e)
+                reported.remove(widgetId)
+            }
+        }
+    }
+
+    private fun bindOptions(span: Span): Bundle {
+        val options = Bundle()
+        options.putInt(AppWidgetManager.OPTION_APPWIDGET_HOST_CATEGORY, AppWidgetProviderInfo.WIDGET_CATEGORY_HOME_SCREEN)
+        cellSize()?.let { cell ->
+            val (w, h) = spanSizeDp(span, cell)
+            options.putAll(sizeOptions(w, h))
+        }
+        return options
+    }
+
+    private fun sizeOptions(widthDp: Float, heightDp: Float): Bundle = Bundle().apply {
+        // Portrait only, so the widest and narrowest sizes are the same.
+        putInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, widthDp.roundToInt())
+        putInt(AppWidgetManager.OPTION_APPWIDGET_MAX_WIDTH, widthDp.roundToInt())
+        putInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT, heightDp.roundToInt())
+        putInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT, heightDp.roundToInt())
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            putParcelableArrayList(AppWidgetManager.OPTION_APPWIDGET_SIZES, arrayListOf(SizeF(widthDp, heightDp)))
+        }
+    }
+
+    // The picker's providers.
+
+    /**
+     * Every widget the user can add: `getInstalledProvidersForProfile` for the personal and work profiles (never
+     * private space), home-screen widgets only, without those hidden from pickers. Binder and package-manager calls:
+     * call it off the main thread.
+     */
+    @WorkerThread
+    fun providers(): List<WidgetProvider> {
+        val pm = app.packageManager
+        val labels = catalog.state.value.apps.groupBy { it.key.packageName to it.key.userSerial }
+        val out = ArrayList<WidgetProvider>()
+        for (profile in catalog.profiles()) {
+            val infos = try {
+                manager.getInstalledProvidersForProfile(profile.user)
+            } catch (e: RuntimeException) {
+                Log.w(TAG, "No widgets listed for a profile", e)
+                continue
+            }
+            for (info in infos) {
+                if (info.widgetCategory and AppWidgetProviderInfo.WIDGET_CATEGORY_HOME_SCREEN == 0) continue
+                if (info.widgetFeatures and AppWidgetProviderInfo.WIDGET_FEATURE_HIDE_FROM_PICKER != 0) continue
+                val pkg = info.provider.packageName
+                val appLabel = labels[pkg to profile.serial]?.firstOrNull()?.label ?: appLabel(pkg, info) ?: pkg
+                val label = try {
+                    info.loadLabel(pm)
+                } catch (_: RuntimeException) {
+                    null
+                } ?: info.provider.className.substringAfterLast('.')
+                out += WidgetProvider(
+                    WidgetChoice(info.provider.flattenToString(), profile.serial, pkg, label, appLabel, work = profile.kind == ProfileKind.WORK),
+                    info,
+                    sizeSpecOf(info),
+                )
+            }
+        }
+        return out
+    }
+
+    /** The label of [pkg]'s app in [info]'s profile, for a provider whose app has no launcher activity. */
+    private fun appLabel(pkg: String, info: AppWidgetProviderInfo): String? = try {
+        app.getSystemService(LauncherApps::class.java).getApplicationInfo(pkg, 0, info.profile).loadLabel(app.packageManager).toString()
+    } catch (_: Exception) {
+        Log.d(TAG, "No label for $pkg")
+        null
+    }
+
+    /** [info]'s declared sizes in dp (the info gives pixels, at this display's density). */
+    fun sizeSpecOf(info: AppWidgetProviderInfo): WidgetSizeSpec {
+        val d = density
+        val s = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
+        return WidgetSizeSpec(
+            minWidthDp = info.minWidth / d,
+            minHeightDp = info.minHeight / d,
+            minResizeWidthDp = info.minResizeWidth / d,
+            minResizeHeightDp = info.minResizeHeight / d,
+            maxResizeWidthDp = if (s) info.maxResizeWidth / d else 0f,
+            maxResizeHeightDp = if (s) info.maxResizeHeight / d else 0f,
+            targetColumns = if (s) info.targetCellWidth else 0,
+            targetRows = if (s) info.targetCellHeight else 0,
+            resizeHorizontally = info.resizeMode and AppWidgetProviderInfo.RESIZE_HORIZONTAL != 0,
+            resizeVertically = info.resizeMode and AppWidgetProviderInfo.RESIZE_VERTICAL != 0,
+        )
+    }
+
+    // The orphan sweep.
+
+    /**
+     * Once per process, from home: deletes the host's widget ids that nothing references, neither the layout nor a
+     * panel card, sparing [spare] (an add in progress) and the ids handed out in this process. Skipped while the
+     * layout can't be read for sure (a read-only session) or the panel's cards can't be.
+     */
+    suspend fun sweepOrphans(layout: LayoutRepository, spare: Set<Int>) {
+        if (!swept.compareAndSet(false, true)) return
+        try {
+            val stored = layout.awaitLoaded()
+            if (!layout.writable) {
+                Log.i(TAG, "Layout is read-only; widget sweep skipped")
+                return
+            }
+            val panel = layout.panelCards() ?: run {
+                Log.i(TAG, "Panel cards unreadable; widget sweep skipped")
+                return
+            }
+            val hostIds = withContext(Dispatchers.IO) { host.appWidgetIds?.toList().orEmpty() }
+            val orphans = orphanWidgetIds(hostIds, stored, panelWidgetIds(panel), spare + allocated)
+            if (orphans.isEmpty()) return
+            Log.i(TAG, "Deleting ${orphans.size} orphaned widget ids")
+            withContext(Dispatchers.IO) { orphans.forEach(::delete) }
+        } catch (e: CancellationException) {
+            swept.set(false)
+            throw e
+        } catch (e: Exception) {
+            Log.w(TAG, "Widget sweep failed", e)
+        }
+    }
+
+    companion object {
+        /** The launcher's widget host id. Every widget id it binds is under this host. */
+        const val HOST_ID = 0x504C
+
+        /** The widget id a picker preview is set up with: it shows a layout, not a bound widget. */
+        private const val NO_WIDGET_ID = -1
+        private const val TAG = "WidgetHost"
+    }
+}

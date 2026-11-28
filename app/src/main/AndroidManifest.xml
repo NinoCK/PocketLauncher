@@ -66,6 +66,10 @@
         <intent>
             <action android:name="android.intent.action.SET_WALLPAPER" />
         </intent>
+        <!-- The widget picker: every widget provider (receivers of APPWIDGET_UPDATE) is visible to the launcher. -->
+        <intent>
+            <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+        </intent>
         <!-- Action.Uninstall: the package installer's confirmation -->
         <intent>
             <action android:name="android.intent.action.DELETE" />
@@ -140,6 +144,19 @@
                 <action android:name="android.content.pm.action.CONFIRM_PIN_APPWIDGET" />
             </intent-filter>
         </activity>
+
+        <!--
+            Widget ids restored onto this device (spec 6.6). Backup is fully excluded, so this never arrives in the first
+            release; the receiver only logs it. Only the system can send it (BIND_APPWIDGET is a system permission).
+        -->
+        <receiver
+            android:name=".widgets.WidgetRestoreReceiver"
+            android:exported="true"
+            android:permission="android.permission.BIND_APPWIDGET">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_HOST_RESTORED" />
+            </intent-filter>
+        </receiver>
 
         <activity
             android:name=".setup.SetupActivity"
