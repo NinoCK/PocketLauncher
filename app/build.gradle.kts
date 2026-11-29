@@ -1,3 +1,4 @@
+import com.android.build.api.artifact.SingleArtifact
 import java.util.Properties
 
 plugins {
@@ -92,6 +93,20 @@ android {
         getByName("test").kotlin.srcDir("src/sharedTest/java")
         getByName("androidTest").kotlin.srcDir("src/sharedTest/java")
     }
+}
+
+// The JVM ManifestPermissionsTest checks what ships: the release build's merged manifest, every library's permissions
+// included, not only src/main's. Each unit test task gets its path (and builds it first).
+val releaseMergedManifest: RegularFileProperty = objects.fileProperty()
+androidComponents {
+    onVariants(selector().withBuildType("release")) { variant ->
+        releaseMergedManifest.set(variant.artifacts.get(SingleArtifact.MERGED_MANIFEST))
+    }
+}
+tasks.withType<Test>().configureEach {
+    val manifest = releaseMergedManifest
+    inputs.file(manifest).withPropertyName("releaseMergedManifest").withPathSensitivity(PathSensitivity.NONE)
+    jvmArgumentProviders.add(CommandLineArgumentProvider { listOf("-Dpocketlauncher.mergedManifest=${manifest.get().asFile.absolutePath}") })
 }
 
 ksp {

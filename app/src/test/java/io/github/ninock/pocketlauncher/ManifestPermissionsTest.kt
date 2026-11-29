@@ -1,6 +1,7 @@
 package io.github.ninock.pocketlauncher
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.w3c.dom.Element
@@ -12,54 +13,89 @@ import javax.xml.parsers.DocumentBuilderFactory
  * search bar's weather, so INTERNET is now declared, and it must stay the only network permission: no network state,
  * no Wi-Fi, nothing else added unnoticed. Cleartext traffic is off, and the weather's only hosts are Open-Meteo's
  * (core's OpenMeteoTest).
+ *
+ * Both manifests are checked: `src/main`'s, and the release build's merged manifest, which is what ships, with every
+ * library's own permissions merged in (I fix wave). Gradle builds the merged one before the unit tests and passes its
+ * path as the `pocketlauncher.mergedManifest` system property (app/build.gradle.kts).
  */
 class ManifestPermissionsTest {
-    private val manifest: Element by lazy {
-        DocumentBuilderFactory.newInstance().apply { isNamespaceAware = true }.newDocumentBuilder()
-            .parse(File("src/main/AndroidManifest.xml")).documentElement
+    private val source: Element by lazy { parse(File("src/main/AndroidManifest.xml")) }
+
+    private val merged: Element by lazy {
+        val path = System.getProperty(MERGED_PROPERTY)
+        assertNotNull("run through Gradle: it passes the merged manifest's path as $MERGED_PROPERTY", path)
+        val file = File(path!!)
+        assertTrue("the merged release manifest exists at $file", file.isFile)
+        parse(file)
     }
 
-    private val permissions: Set<String> by lazy {
-        val nodes = manifest.getElementsByTagName("uses-permission")
-        (0 until nodes.length).map { (nodes.item(it) as Element).getAttributeNS(ANDROID, "name") }.toSet()
-    }
+    private val declared = setOf(
+        "android.permission.PACKAGE_USAGE_STATS",
+        "android.permission.REQUEST_DELETE_PACKAGES",
+        "android.permission.EXPAND_STATUS_BAR",
+        "android.permission.READ_CALENDAR",
+        "com.pocketnews.permission.READ_FEED",
+        "com.pocketnews.debug.permission.READ_FEED",
+        "android.permission.INTERNET",
+        "android.permission.ACCESS_COARSE_LOCATION",
+    )
 
     @Test fun exactlyTheseAreDeclared() {
-        assertEquals(
-            setOf(
-                "android.permission.PACKAGE_USAGE_STATS",
-                "android.permission.REQUEST_DELETE_PACKAGES",
-                "android.permission.EXPAND_STATUS_BAR",
-                "android.permission.READ_CALENDAR",
-                "com.pocketnews.permission.READ_FEED",
-                "com.pocketnews.debug.permission.READ_FEED",
-                "android.permission.INTERNET",
-                "android.permission.ACCESS_COARSE_LOCATION",
-            ),
-            permissions,
-        )
+        assertEquals(declared, permissionsOf(source))
+    }
+
+    @Test fun merged_addsOnlyAndroidXsOwnReceiverPermission() {
+        // androidx.core declares one signature-level permission of the app's own, for its dynamic receivers; nothing
+        // any other library brings in may reach the shipped manifest.
+        val own = "${merged.getAttribute("package")}.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION"
+        assertEquals(declared + own, permissionsOf(merged))
+        val defined = merged.elements("permission").associate { it.getAttributeNS(ANDROID, "name") to it.getAttributeNS(ANDROID, "protectionLevel") }
+        assertEquals(mapOf(own to "signature"), defined)
     }
 
     @Test fun internet_isTheOnlyNetworkPermission() {
-        assertTrue("android.permission.INTERNET" in permissions)
-        val network = permissions.filter { name ->
-            listOf("NETWORK", "WIFI", "INTERNET", "BLUETOOTH", "NEARBY").any { it in name.uppercase() }
+        for (manifest in listOf(source, merged)) {
+            val permissions = permissionsOf(manifest)
+            assertTrue("android.permission.INTERNET" in permissions)
+            val network = permissions.filter { name ->
+                listOf("NETWORK", "WIFI", "INTERNET", "BLUETOOTH", "NEARBY").any { it in name.uppercase() }
+            }
+            assertEquals(listOf("android.permission.INTERNET"), network)
         }
-        assertEquals(listOf("android.permission.INTERNET"), network)
     }
 
     @Test fun approximateLocationOnly_andNoPackageQueries() {
-        assertTrue("android.permission.ACCESS_FINE_LOCATION" !in permissions)
-        assertTrue("android.permission.ACCESS_BACKGROUND_LOCATION" !in permissions)
-        assertTrue("android.permission.QUERY_ALL_PACKAGES" !in permissions)
+        for (manifest in listOf(source, merged)) {
+            val permissions = permissionsOf(manifest)
+            assertTrue("android.permission.ACCESS_FINE_LOCATION" !in permissions)
+            assertTrue("android.permission.ACCESS_BACKGROUND_LOCATION" !in permissions)
+            assertTrue("android.permission.QUERY_ALL_PACKAGES" !in permissions)
+        }
     }
 
     @Test fun cleartextTraffic_isOff() {
-        val application = manifest.getElementsByTagName("application").item(0) as Element
-        assertEquals("false", application.getAttributeNS(ANDROID, "usesCleartextTraffic"))
+        for (manifest in listOf(source, merged)) {
+            val application = manifest.elements("application").single()
+            assertEquals("false", application.getAttributeNS(ANDROID, "usesCleartextTraffic"))
+        }
     }
+
+    /** Every permission [manifest] asks for, the API 23+ only form included. */
+    private fun permissionsOf(manifest: Element): Set<String> =
+        (manifest.elements("uses-permission") + manifest.elements("uses-permission-sdk-23"))
+            .map { it.getAttributeNS(ANDROID, "name") }
+            .toSet()
+
+    private fun Element.elements(tag: String): List<Element> {
+        val nodes = getElementsByTagName(tag)
+        return (0 until nodes.length).map { nodes.item(it) as Element }
+    }
+
+    private fun parse(file: File): Element =
+        DocumentBuilderFactory.newInstance().apply { isNamespaceAware = true }.newDocumentBuilder().parse(file).documentElement
 
     private companion object {
         const val ANDROID = "http://schemas.android.com/apk/res/android"
+        const val MERGED_PROPERTY = "pocketlauncher.mergedManifest"
     }
 }
