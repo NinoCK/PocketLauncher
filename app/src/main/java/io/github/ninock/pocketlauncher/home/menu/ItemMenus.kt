@@ -83,7 +83,9 @@ fun MenuScope.AppMenu(
     icon: LayoutCoordinates?,
     drawerLabel: String? = null,
 ) {
-    val shortcuts by produceState<List<AppShortcut>?>(null, key) { value = withContext(Dispatchers.IO) { controller.shortcutsFor(key) } }
+    // Known shortcuts show on the first frame, so the menu doesn't grow (and slide up) once they arrive; they are
+    // still read again in the background.
+    val shortcuts by produceState(controller.cachedShortcutsFor(key), key) { value = withContext(Dispatchers.IO) { controller.shortcutsFor(key) } }
     val canUninstall = remember(key) { controller.canUninstall(key) }
     val state = controller.state
     shortcuts?.takeIf { it.isNotEmpty() }?.let { list ->

@@ -106,7 +106,7 @@ fun CardsTab(controller: PanelController, active: Boolean) {
     val cards = stored
     if (cards == null) {
         Box(Modifier.fillMaxSize().testTag(PANEL_CARDS_TAG), contentAlignment = Alignment.Center) {
-            if (unreadable) PanelMessage(R.string.panel_cards_unavailable, null) else LoadingIndicator()
+            if (unreadable) PanelMessage(R.string.panel_cards_unavailable, null) else if (active) LoadingIndicator()
         }
         return
     }

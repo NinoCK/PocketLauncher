@@ -256,6 +256,9 @@ class HomeController(
     /** Shortcuts for [key]'s menu (binder calls: call off the main thread). */
     fun shortcutsFor(key: AppKey): List<AppShortcut> = vm.shortcuts.forApp(key)
 
+    /** [shortcutsFor]'s last answer for [key] when it is still current; no binder call. */
+    fun cachedShortcutsFor(key: AppKey): List<AppShortcut>? = vm.shortcuts.cachedForApp(key)
+
     fun canUninstall(key: AppKey): Boolean = vm.catalog.canUninstall(key)
 
     /** [icon] may have left the screen while the menu was open (its tile went away): then no launch animation. */
@@ -407,12 +410,22 @@ class HomeController(
      * aside, the menu and the handles giving way); [picture] is a snapshot of the widget. The menu is on top, so Back
      * closes it first and then the handles; a tap outside closes both; dragging a handle closes the menu.
      */
-    fun onWidgetLongPress(tile: HomeTile, view: LayoutCoordinates, at: Offset, picture: @Composable () -> Unit) {
+    /** [beforeDrag] runs as a drag starts from this long press, before the widget is lifted (not for a menu alone). */
+    fun onWidgetLongPress(
+        tile: HomeTile,
+        view: LayoutCoordinates,
+        at: Offset,
+        beforeDrag: () -> Unit = {},
+        picture: @Composable () -> Unit,
+    ) {
         val item = vm.home.value?.layout?.item(tile.id) ?: return
         val pageId = (item.container as? Container.Page)?.pageId
         val handles = pageId != null && state.allows(HomeAction.WIDGET_RESIZE) && hasResizeHandles(tile)
         val menu = widgetMenu(tile, view, clearOfHandles = handles, onOutsideTap = if (handles) state::stopResize else null)
-        val pickUp = PickUp(item, isNew = false, uninstall = null, icon = view, picture = picture, menu = menu, onDragStart = state::stopResize)
+        val pickUp = PickUp(item, isNew = false, uninstall = null, icon = view, picture = picture, menu = menu, onDragStart = {
+            beforeDrag()
+            state.stopResize()
+        })
         drag.longPress(pickUp, at)
         if (menu == null && state.locked) showLocked()
         if (handles && menu != null && state.menu === menu) {

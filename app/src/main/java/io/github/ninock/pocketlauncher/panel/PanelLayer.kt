@@ -111,10 +111,13 @@ fun PanelLayer(state: HomeState, controller: PanelController, widgetTouch: Widge
                     val p = state.panelProgress
                     translationX = -(1f - p) * size.width
                     alpha = if (p > 0f) 1f else 0f
-                    // Its trailing corners round while it slides, and square off once it fills the screen.
+                    // Its trailing corners round while it slides, and square off once it fills the screen. All four
+                    // corners get the radius (the leading ones are off-screen while it slides): a uniform round rect
+                    // clips natively, where two-corner shapes would make a path outline (a clipPath on API 29-32)
+                    // every frame. Filling the screen, it needs no clip at all.
                     val corner = CornerRadius.toPx() * (1f - p)
-                    shape = RoundedCornerShape(topEnd = corner, bottomEnd = corner)
-                    clip = true
+                    shape = RoundedCornerShape(corner)
+                    clip = p < 1f
                 }
                 .panelCloseGesture(state, widgetTouch) { widthPx },
         ) {

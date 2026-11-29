@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.produceState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -48,15 +49,23 @@ fun WidgetPreview(host: WidgetHost, provider: WidgetProvider, span: Span, cell: 
             val realW = cell.widthDp * span.w
             val realH = cell.heightDp * span.h
             val scale = min(1f, min(maxWidth.value / realW, maxHeight.value / realH))
-            AndroidView(
-                factory = { context -> host.previewView(info) ?: View(context) },
-                modifier = Modifier
-                    .requiredSize(realW.dp, realH.dp)
-                    .graphicsLayer {
-                        scaleX = scale
-                        scaleY = scale
-                    },
-            )
+            // The preview's RemoteViews are made off the main thread (package-manager work), once per provider.
+            val views by produceState(host.cachedPreviewRemoteViews(info), info) {
+                if (value == null) value = withContext(Dispatchers.IO) { host.previewRemoteViews(info) }
+            }
+            val prepared = views
+            // Keyed on what it shows: a card slot that now holds another provider makes its own view.
+            if (prepared != null) key(prepared) {
+                AndroidView(
+                    factory = { context -> host.previewView(info, prepared) ?: View(context) },
+                    modifier = Modifier
+                        .requiredSize(realW.dp, realH.dp)
+                        .graphicsLayer {
+                            scaleX = scale
+                            scaleY = scale
+                        },
+                )
+            }
         } else {
             val maxPx = with(LocalDensity.current) { maxOf(maxWidth, maxHeight).toPx() }.roundToInt().coerceIn(1, MAX_PREVIEW_PX)
             val image by produceState<ImageBitmap?>(null, info, maxPx) {

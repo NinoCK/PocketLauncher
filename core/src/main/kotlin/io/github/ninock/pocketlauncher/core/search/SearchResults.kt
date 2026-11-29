@@ -23,6 +23,15 @@ data class SearchResults<T>(
      */
     fun forText(text: String, scope: Any? = null): SearchResults<T>? = takeIf { query == text && this.scope == scope }
 
+    /**
+     * What to show while the user types [text] in [scope]: these results when they are for it; otherwise [lastShown]
+     * (the rows on screen for the keystroke before) when it is for a non-blank query in the same scope, so the rows
+     * update in place when the new results land instead of blinking out for a frame. Null for a blank [text], and while
+     * nothing for this scope has been shown yet (a reopened search never flashes an old query's rows).
+     */
+    fun forTyping(text: String, scope: Any?, lastShown: SearchResults<T>?): SearchResults<T>? =
+        forText(text, scope) ?: lastShown?.takeIf { text.isNotBlank() && !it.blank && it.scope == scope }
+
     companion object {
         fun <T> empty(): SearchResults<T> = SearchResults("", emptyList(), null)
     }

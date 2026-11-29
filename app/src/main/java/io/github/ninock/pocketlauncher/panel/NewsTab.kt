@@ -101,7 +101,7 @@ fun NewsTab(controller: PanelController, active: Boolean) {
             FeedStatus.MISSING -> NewsMessage(R.string.news_missing_title, R.string.news_missing_text)
             FeedStatus.TOO_OLD -> NewsMessage(R.string.news_too_old_title, R.string.news_too_old_text)
             FeedStatus.NO_PERMISSION -> NewsMessage(R.string.news_no_permission_title, R.string.news_no_permission_text)
-            null -> Loading()
+            null -> Loading(active)
             FeedStatus.READY -> Feed(controller, news, state, active)
         }
     }
@@ -109,7 +109,7 @@ fun NewsTab(controller: PanelController, active: Boolean) {
 
 @Composable
 private fun Feed(controller: PanelController, news: NewsSource, state: NewsState, active: Boolean) {
-    val pkg = state.packageName ?: return Loading()
+    val pkg = state.packageName ?: return Loading(active)
     // The clock the headlines' ages are worked out from: read afresh whenever the panel shows (and each time the tab
     // connects again, after home's window was stopped), then on every minute while it shows; never per row (the panel
     // stays composed, parked, between openings). It stops by itself once the window stops: composition is paused then.
@@ -123,7 +123,8 @@ private fun Feed(controller: PanelController, news: NewsSource, state: NewsState
     val scope = rememberCoroutineScope()
     var pulling by remember { mutableStateOf(false) }
     val refresh = rememberPullToRefreshState()
-    val refreshing = pulling || state.refreshing
+    // Only while shown: the panel stays composed, parked, and an indicator animating there would keep home drawing.
+    val refreshing = active && (pulling || state.refreshing)
     Topics(state.topics, state.topic, ownAllChip(state.contract), state.uiLocale, news::selectTopic)
     PullToRefreshBox(
         isRefreshing = refreshing,
@@ -153,7 +154,7 @@ private fun Feed(controller: PanelController, news: NewsSource, state: NewsState
             contentPadding = PaddingValues(start = PanelSidePadding, end = PanelSidePadding, top = 4.dp, bottom = bottom + 24.dp),
         ) {
             when {
-                headlines == null -> item(key = "loading") { Box(Modifier.fillMaxWidth().padding(48.dp), contentAlignment = Alignment.Center) { LoadingIndicator() } }
+                headlines == null -> item(key = "loading") { Box(Modifier.fillMaxWidth().padding(48.dp), contentAlignment = Alignment.Center) { Spinner(active) } }
                 headlines.isEmpty() -> item(key = "empty") { NewsMessage(R.string.news_empty_title, R.string.news_empty_text) }
                 else -> items(headlines, key = { it.id }) { headline -> HeadlineRow(controller, news, pkg, headline, now, active, state.connection) }
             }
@@ -298,8 +299,14 @@ private fun agoText(time: RelativeTime, resources: android.content.res.Resources
 }
 
 @Composable
-private fun Loading() {
-    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { LoadingIndicator() }
+private fun Loading(active: Boolean) {
+    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Spinner(active) }
+}
+
+/** The Expressive loading indicator, only while the tab is shown: parked, it would animate unseen on every frame. */
+@Composable
+private fun Spinner(active: Boolean) {
+    if (active) LoadingIndicator()
 }
 
 @Composable

@@ -95,9 +95,13 @@ private fun HostedWidget(controller: HomeController, tile: HomeTile, widgetId: I
         object : LauncherWidgetHostView.Listener {
             override fun onLongPress(view: LauncherWidgetHostView, x: Float, y: Float) {
                 val at = coordinates[0]?.takeIf { it.isAttached } ?: return
-                val snapshot = snapshotOf(view)
                 val label = latest.label
-                controller.onWidgetLongPress(latest, at, at.localToRoot(Offset(x, y))) { WidgetPicture(snapshot, label) }
+                // The picture is drawn only once a drag starts (just before the widget is lifted), never for a long
+                // press that only opens the menu: a full-size software draw of the widget, on the main thread.
+                val snapshot = lazy(LazyThreadSafetyMode.NONE) { snapshotOf(view) }
+                controller.onWidgetLongPress(latest, at, at.localToRoot(Offset(x, y)), beforeDrag = { snapshot.value }) {
+                    WidgetPicture(snapshot.value, label)
+                }
             }
 
             override fun onTap(view: LauncherWidgetHostView) {

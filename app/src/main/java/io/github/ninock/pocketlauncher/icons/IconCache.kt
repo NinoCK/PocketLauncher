@@ -319,7 +319,9 @@ class IconCache(
             disk.read(style.signature, key.packageName, key.activityName, key.userSerial, stamp, style.sizePx)?.let { return it.asImageBitmap() }
         }
         val bitmap = renderer.render(info.getIcon(style.densityDpi), style)
-        if (stamp != null) disk.write(style.signature, key.packageName, key.activityName, key.userSerial, stamp, bitmap)
+        // Stored after the renders already waiting (same one thread, so the disk cache is never used concurrently):
+        // the PNG encode and the sync to disk never hold back the icons the screen is waiting for.
+        if (stamp != null) scope.launch(renderDispatcher) { disk.write(style.signature, key.packageName, key.activityName, key.userSerial, stamp, bitmap) }
         return bitmap.asImageBitmap()
     }
 
