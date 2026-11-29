@@ -30,7 +30,8 @@ defaults PocketNews pinned (below).
 | Contract version needed | `1` (from `info`) |
 
 - **Manifest.** Both packages are in `<queries>` (`<package>`), and both permissions are `<uses-permission>`. The
-  launcher has no `INTERNET` and no `QUERY_ALL_PACKAGES`.
+  launcher has no `QUERY_ALL_PACKAGES`. Its `INTERNET` (batch I) is for the search bar's Open-Meteo weather only; the
+  feed and its thumbnails never go over the network.
 - **Presence, on every home resume:** `PackageManager.resolveContentProvider("<pkg>.feed", 0)`, release first, then
   debug, and `checkSelfPermission` with that build's permission. When no feed provider resolves,
   `PackageManager.getPackageInfo(<pkg>, 0)` (release, then debug; visible through the same `<queries>`) tells an
