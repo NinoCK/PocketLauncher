@@ -554,4 +554,6 @@
     <string name="settings_weather_source_summary">Από πού προέρχεται ο καιρός</string>
     <string name="settings_weather_source_value">Open-Meteo.com: δωρεάν, χωρίς λογαριασμό. Ερωτάται μόνο όσο ο Καιρός είναι ενεργός, για το μέρος που ορίζετε εδώ.</string>
     <string name="oss_material_symbols_artwork">Γραφικά Material Symbols</string>
+    <!-- I fix wave: the weather when something unexpected went wrong. -->
+    <string name="weather_problem_failed">Δεν ήταν δυνατή η ενημέρωση του καιρού. Δοκιμάστε ξανά σε λίγο.</string>
 </resources>

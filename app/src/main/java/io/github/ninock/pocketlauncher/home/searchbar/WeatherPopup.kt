@@ -161,6 +161,8 @@ private fun Problem(problem: WeatherProblem, hasForecast: Boolean, onSettings: (
         WeatherProblem.NO_LOCATION -> R.string.weather_problem_no_location
         WeatherProblem.OFFLINE -> if (hasForecast) R.string.weather_problem_offline_kept else R.string.weather_problem_offline
         WeatherProblem.BAD_REPLY -> R.string.weather_problem_bad_reply
+        // I fix wave: an unexpected error is "couldn't update", over the last forecast when there is one.
+        WeatherProblem.FAILED -> if (hasForecast) R.string.weather_problem_offline_kept else R.string.weather_problem_failed
     }
     val settings = problem == WeatherProblem.NO_CITY || problem == WeatherProblem.NO_PERMISSION || problem == WeatherProblem.LOCATION_OFF
     val retry = problem != WeatherProblem.NO_CITY && problem != WeatherProblem.NO_PERMISSION

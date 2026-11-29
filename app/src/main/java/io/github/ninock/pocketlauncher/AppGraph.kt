@@ -139,9 +139,13 @@ class AppGraph(val app: Application) {
     /** Builds the first-run layout; also what a "reset home layout" rebuilds. */
     val firstRun: FirstRunLayout by lazy { FirstRunLayout(app, catalog, layout) }
 
-    /** I1: the search bar's weather, Open-Meteo's forecast kept on disk; the launcher's only network use. */
+    /**
+     * I1: the search bar's weather, Open-Meteo's forecast kept on disk; the launcher's only network use. Made on first
+     * use, which is on the main thread (the chip, the settings' city search), so its folder is only resolved later, on
+     * IO: `filesDir` touches the disk.
+     */
     val weather: WeatherRepository by lazy {
-        WeatherRepository(settings, File(app.filesDir, "weather"), OpenMeteoHttp(), DeviceLocation(app))
+        WeatherRepository(settings, { File(app.filesDir, "weather") }, OpenMeteoHttp(), DeviceLocation(app))
     }
 
     private val seeding = AtomicBoolean(false)

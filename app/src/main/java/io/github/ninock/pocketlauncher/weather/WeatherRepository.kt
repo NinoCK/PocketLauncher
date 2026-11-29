@@ -51,6 +51,9 @@ enum class WeatherProblem {
 
     /** Open-Meteo answered something that isn't a forecast. */
     BAD_REPLY,
+
+    /** Something unexpected went wrong on the phone (logged): the weather couldn't be updated this time. */
+    FAILED,
     ;
 
     /** Found on the phone itself, with no request made: worth looking at again as soon as home is back in view. */
@@ -80,11 +83,15 @@ data class WeatherConfig(val mode: WeatherLocationMode, val city: WeatherPlace?)
  * started (the chip's lifecycle effect): it fetches at once when the forecast is older than 30 minutes, then every 30
  * minutes, failed attempts again after 5 and 15 minutes (core `nextRefreshAt`). The settings' city search is
  * [searchPlaces]. Every request goes through one lock, so only one is ever out at a time, and only to Open-Meteo
- * ([WeatherHttp]). Failures never throw out of here: they become a [WeatherProblem].
+ * ([WeatherHttp]). Failures never throw out of here: they become a [WeatherProblem], an unexpected one included
+ * ([WeatherProblem.FAILED]), so nothing from here can crash home.
+ *
+ * [dir] is where the forecast is kept; it is only asked for on the IO dispatcher (resolving the app's files directory
+ * touches the disk), never when this is made.
  */
 class WeatherRepository(
     private val settings: SettingsStore,
-    private val dir: File,
+    private val dir: () -> File,
     private val http: WeatherHttp,
     private val location: LocationSource,
     private val now: () -> Long = System::currentTimeMillis,
@@ -154,6 +161,11 @@ class WeatherRepository(
         } catch (e: CancellationException) {
             _state.update { it.copy(loading = false) }
             throw e
+        } catch (e: Exception) {
+            // Anything the platform throws that the steps below don't expect (location, the network, parsing): the
+            // chip shows "couldn't update" instead of crashing home, whose composition runs this.
+            Log.w(TAG, "The weather couldn't be updated", e)
+            Outcome.Missed(WeatherProblem.FAILED)
         }
         when (outcome) {
             is Outcome.Got -> {
@@ -219,8 +231,11 @@ class WeatherRepository(
         if (cacheRead) return
         cache = withContext(Dispatchers.IO) {
             try {
-                File(dir, CACHE_FILE).takeIf { it.isFile }?.readText()?.let(::decodeCache)
+                File(dir(), CACHE_FILE).takeIf { it.isFile }?.readText()?.let(::decodeCache)
             } catch (e: IOException) {
+                Log.w(TAG, "The kept forecast couldn't be read", e)
+                null
+            } catch (e: RuntimeException) {
                 Log.w(TAG, "The kept forecast couldn't be read", e)
                 null
             }
@@ -231,6 +246,7 @@ class WeatherRepository(
     /** Written beside the old one, then moved over it, so a cut-off write never leaves half a forecast. */
     private suspend fun writeCache(weather: CachedWeather) = withContext(Dispatchers.IO) {
         try {
+            val dir = dir()
             dir.mkdirs()
             val target = File(dir, CACHE_FILE)
             val part = File(dir, "$CACHE_FILE.part")
@@ -240,6 +256,8 @@ class WeatherRepository(
                 if (!part.renameTo(target)) throw IOException("couldn't move the forecast into place")
             }
         } catch (e: IOException) {
+            Log.w(TAG, "The forecast couldn't be kept", e)
+        } catch (e: RuntimeException) {
             Log.w(TAG, "The forecast couldn't be kept", e)
         }
     }

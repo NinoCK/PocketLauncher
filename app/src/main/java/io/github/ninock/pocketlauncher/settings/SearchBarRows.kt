@@ -1,6 +1,7 @@
 package io.github.ninock.pocketlauncher.settings
 
 import android.Manifest
+import android.util.Log
 import androidx.activity.compose.LocalActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -248,6 +249,10 @@ internal fun weatherLocationCells(): List<CustomCell> {
         } catch (e: CancellationException) {
             throw e
         } catch (_: IOException) {
+            CitySearch.Failed
+        } catch (e: RuntimeException) {
+            // Anything unexpected from the platform: the search failed, settings carry on.
+            Log.w("CitySearch", "The city search failed", e)
             CitySearch.Failed
         }
     }

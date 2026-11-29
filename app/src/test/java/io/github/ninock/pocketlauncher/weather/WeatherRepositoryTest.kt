@@ -64,7 +64,7 @@ class WeatherRepositoryTest {
     private val settings by lazy { SettingsStore(PreferenceDataStoreFactory.create { tmp.newFile("s.preferences_pb") }) }
 
     private fun repository(http: WeatherHttp, location: LocationSource = LocationSource { LocationFix.At(37.983764, 23.727841) }) =
-        WeatherRepository(settings, dir, http, location) { clock }
+        WeatherRepository(settings, { dir }, http, location) { clock }
 
     @Test fun theDevicesLocation_isFetchedRounded_andTheForecastIsShownAndKept() = runBlocking {
         val http = FakeHttp { forecast }
@@ -118,6 +118,18 @@ class WeatherRepositoryTest {
         weather.retry()
         assertEquals(WeatherProblem.BAD_REPLY, weather.state.value.problem)
         assertNull(weather.state.value.shown)
+    }
+
+    @Test fun anUnexpectedError_isCouldntUpdate_neverACrash() = runBlocking {
+        // I fix wave (review M3): the platform's own errors (here the location service's) never leave the repository.
+        val weather = repository(FakeHttp { forecast }, LocationSource { throw IllegalStateException("location service gone") })
+        weather.retry()
+        assertEquals(WeatherProblem.FAILED, weather.state.value.problem)
+        assertEquals(false, weather.state.value.loading)
+        // And a request that throws something other than an IOException.
+        val failing = repository(FakeHttp { throw SecurityException("no network for this app") })
+        failing.retry()
+        assertEquals(WeatherProblem.FAILED, failing.state.value.problem)
     }
 
     @Test fun anotherCitysForecast_isNotShown_forTheCityChosenNow() = runBlocking {

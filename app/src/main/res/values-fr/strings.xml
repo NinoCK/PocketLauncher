@@ -559,4 +559,6 @@
     <string name="settings_weather_source_summary">D’où vient la météo</string>
     <string name="settings_weather_source_value">Open-Meteo.com : gratuit, sans compte. Il n’est interrogé que lorsque la météo est activée, pour le lieu choisi ici.</string>
     <string name="oss_material_symbols_artwork">Illustrations Material Symbols</string>
+    <!-- I fix wave: the weather when something unexpected went wrong. -->
+    <string name="weather_problem_failed">Impossible de mettre à jour la météo. Réessayez dans un instant.</string>
 </resources>

@@ -574,4 +574,6 @@
     <string name="settings_weather_source_summary">Where the weather comes from</string>
     <string name="settings_weather_source_value">Open-Meteo.com: free, no account. It is asked only while Weather is on, for the place set here.</string>
     <string name="oss_material_symbols_artwork">Material Symbols artwork</string>
+    <!-- I fix wave: the weather when something unexpected went wrong. -->
+    <string name="weather_problem_failed">Couldn’t update the weather. Try again in a moment.</string>
 </resources>
