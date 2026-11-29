@@ -7,6 +7,7 @@ import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -30,6 +31,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
@@ -44,6 +46,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Outline
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.SolidColor
@@ -58,6 +61,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextRange
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.style.TextAlign
@@ -81,6 +85,7 @@ import io.github.ninock.pocketlauncher.home.HomeInsets
 import io.github.ninock.pocketlauncher.home.drag.DragPageClearance
 import io.github.ninock.pocketlauncher.home.HomeLabelStyle
 import io.github.ninock.pocketlauncher.home.HomeModel
+import io.github.ninock.pocketlauncher.home.HomeTile
 import io.github.ninock.pocketlauncher.home.HomeTileView
 import io.github.ninock.pocketlauncher.home.LocalLabelScale
 import io.github.ninock.pocketlauncher.home.labelHeight
@@ -97,12 +102,13 @@ const val FOLDER_TITLE_TAG = "folder_title"
  * - **a small folder** opens as a card that grows out of its icon (its outline and size morph from the icon's rounded
  *   square into the card) and shrinks back into it on close. Inside: the title (tap to rename), and a grid of the
  *   folder's apps, which open on tap, reorder by drag, and drag out to home. A tap outside, Back and HOME close it;
- * - **a large folder** opens full screen, out of its card ([FolderScreen]).
+ * - **a large folder** opens full screen over home blurred, its apps flying out of its card ([FolderScreen]); its
+ *   labels follow the wallpaper ([wallpaperDarkText]) where the wallpaper shows through, blurred.
  *
  * A folder that dissolves (one app left) closes by itself.
  */
 @Composable
-fun FolderLayer(controller: HomeController, model: HomeModel?, iconSize: Dp, showLabels: Boolean) {
+fun FolderLayer(controller: HomeController, model: HomeModel?, iconSize: Dp, showLabels: Boolean, wallpaperDarkText: Boolean = false) {
     val state = controller.state
     val current = state.folderShown ?: return
     val folder = model?.folders?.get(current.folderId)
@@ -115,7 +121,9 @@ fun FolderLayer(controller: HomeController, model: HomeModel?, iconSize: Dp, sho
     val progress = remember(state) { { state.folderProgress } }
     key(current) {
         if (current.fullScreen) {
-            FolderScreen(controller, current, folder, progress, closing)
+            // Its style on home: where its apps fly from.
+            val style = remember(model, current.folderId) { model.tile(current.folderId)?.folderStyle }
+            FolderScreen(controller, current, folder, style, progress, closing, iconSize, wallpaperDarkText)
         } else {
             FolderCard(controller, current, folder, progress, closing, iconSize, showLabels)
         }
@@ -213,7 +221,13 @@ private fun FolderCard(
     }
 }
 
-/** The folder's name; a tap turns it into a text field, and Done (or a tap elsewhere in the folder) saves it. */
+/**
+ * The folder's name; a tap turns it into a text field, and Done (or a tap elsewhere in the folder) saves it. The card's
+ * by default; the full-screen folder's (J1) passes its own [style] (large, light, starting at the grid's first column),
+ * [placeholder] and [cursor] colours, [alignment], [textPadding] around the name (its tap target) and [height]. With
+ * [holdsTaps], a tap on the name is never the folder's, even while home is locked and it can't rename: the full-screen
+ * folder closes on a tap anywhere else.
+ */
 @Composable
 internal fun FolderTitle(
     controller: HomeController,
@@ -221,11 +235,17 @@ internal fun FolderTitle(
     renaming: Boolean,
     onRenaming: (Boolean) -> Unit,
     modifier: Modifier = Modifier,
+    style: TextStyle = MaterialTheme.typography.titleLarge.copy(color = MaterialTheme.colorScheme.onSurface, textAlign = TextAlign.Center),
+    placeholder: Color = MaterialTheme.colorScheme.onSurfaceVariant,
+    cursor: Color = MaterialTheme.colorScheme.primary,
+    alignment: Alignment = Alignment.Center,
+    textPadding: PaddingValues = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
+    height: Dp? = TitleHeight,
+    holdsTaps: Boolean = false,
 ) {
-    val scheme = MaterialTheme.colorScheme
-    val style = MaterialTheme.typography.titleLarge.copy(color = scheme.onSurface, textAlign = TextAlign.Center)
     val unnamed = stringResource(R.string.folder_unnamed)
-    Box(modifier.height(TitleHeight), contentAlignment = Alignment.Center) {
+    val canRename = controller.state.allows(HomeAction.FOLDER_RENAME)
+    Box(if (height != null) modifier.height(height) else modifier, contentAlignment = alignment) {
         if (renaming) {
             val text = rememberTextFieldState(folder.title, TextRange(0, folder.title.length))
             val focus = remember { FocusRequester() }
@@ -244,13 +264,13 @@ internal fun FolderTitle(
                 state = text,
                 lineLimits = TextFieldLineLimits.SingleLine,
                 textStyle = style,
-                cursorBrush = SolidColor(scheme.primary),
+                cursorBrush = SolidColor(cursor),
                 keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words, imeAction = ImeAction.Done),
                 onKeyboardAction = { save() },
                 modifier = Modifier.fillMaxWidth().focusRequester(focus).testTag(FOLDER_TITLE_TAG),
                 decorator = { inner ->
-                    Box(contentAlignment = Alignment.Center) {
-                        if (text.text.isEmpty()) Text(unnamed, style = style.copy(color = scheme.onSurfaceVariant))
+                    Box(contentAlignment = alignment) {
+                        if (text.text.isEmpty()) Text(unnamed, style = style.copy(color = placeholder))
                         inner()
                     }
                 },
@@ -262,12 +282,14 @@ internal fun FolderTitle(
                 maxLines = 1,
                 modifier = Modifier
                     .testTag(FOLDER_TITLE_TAG)
+                    // J1: locked, the full-screen folder's name still keeps its taps (it never closes the folder).
+                    .then(if (holdsTaps && !canRename) Modifier.pointerInput(Unit) { detectTapGestures { } } else Modifier)
                     // I4: no renaming while home is locked.
                     .clickable(
-                        enabled = controller.state.allows(HomeAction.FOLDER_RENAME),
+                        enabled = canRename,
                         onClickLabel = stringResource(R.string.menu_rename_folder),
                     ) { onRenaming(true) }
-                    .padding(horizontal = 16.dp, vertical = 8.dp),
+                    .padding(textPadding),
             )
         }
     }
@@ -294,21 +316,12 @@ internal fun FolderGrid(
     scroll: ScrollState = rememberScrollState(),
     nestedScroll: NestedScrollConnection? = null,
 ) {
-    val viewport = remember { arrayOfNulls<LayoutCoordinates>(1) }
-    val content = remember { arrayOfNulls<LayoutCoordinates>(1) }
+    val spots = rememberFolderGridSpots(controller, folder, columns, rows)
     val labelStyle = HomeLabelStyle.onSurface(MaterialTheme.colorScheme.onSurface)
-    val tiles = remember(folder, columns) { folder.members.map { it.copy(cell = Cell(it.rank % columns, it.rank / columns)) } }
-    val register = {
-        val area = viewport[0]
-        val grid = content[0]
-        if (area != null && grid != null) controller.drag.registerFolderGrid(FOLDER_TARGET, folder.id, columns, rows, area, grid)
-    }
+    val tiles = remember(folder, columns) { folderTiles(folder, columns) }
     Box(
         modifier
-            .onPlaced {
-                viewport[0] = it
-                register()
-            }
+            .onPlaced(spots::onViewport)
             .then(if (nestedScroll != null) Modifier.nestedScroll(nestedScroll) else Modifier)
             .verticalScroll(scroll),
         contentAlignment = Alignment.TopCenter,
@@ -319,19 +332,58 @@ internal fun FolderGrid(
             effects = controller.drag,
             modifier = Modifier
                 .size(slotWidth * columns, slotHeight * rows)
-                .onPlaced {
-                    content[0] = it
-                    register()
-                },
+                .onPlaced(spots::onContent),
         ) { tile ->
             HomeTileView(tile, iconSize, showLabels, labelStyle, onClick = { _, _ -> })
         }
     }
-    // A new size (an app joined or left) re-registers the grid with its columns and rows.
-    SideEffect { register() }
-    DisposableEffect(folder.id) {
-        onDispose { controller.drag.unregister(FOLDER_TARGET, viewport[0]) }
+}
+
+/** [folder]'s apps as tiles of a grid [columns] across, each in the cell of its rank. */
+internal fun folderTiles(folder: HomeFolder, columns: Int): List<HomeTile> =
+    folder.members.map { it.copy(cell = Cell(it.rank % columns, it.rank / columns)) }
+
+/**
+ * An open folder's grid as the drag controller sees it ([DragController.registerFolderGrid]): its viewport (where it
+ * takes drops) and its content (the slots, scrolled position included), registered once both are placed, again on
+ * every new size (an app joined or left), and forgotten when the folder goes.
+ */
+@Stable
+internal class FolderGridSpots(private val controller: HomeController, private val folderId: String) {
+    private var viewport: LayoutCoordinates? = null
+    private var content: LayoutCoordinates? = null
+    var columns = 1
+    var rows = 1
+
+    fun onViewport(coordinates: LayoutCoordinates) {
+        viewport = coordinates
+        register()
     }
+
+    fun onContent(coordinates: LayoutCoordinates) {
+        content = coordinates
+        register()
+    }
+
+    fun register() {
+        val area = viewport
+        val grid = content
+        if (area != null && grid != null) controller.drag.registerFolderGrid(FOLDER_TARGET, folderId, columns, rows, area, grid)
+    }
+
+    fun unregister() = controller.drag.unregister(FOLDER_TARGET, viewport)
+}
+
+/** The [FolderGridSpots] of [folder]'s open grid, [columns] × [rows] now. */
+@Composable
+internal fun rememberFolderGridSpots(controller: HomeController, folder: HomeFolder, columns: Int, rows: Int): FolderGridSpots {
+    val spots = remember(controller, folder.id) { FolderGridSpots(controller, folder.id) }
+    spots.columns = columns
+    spots.rows = rows
+    // A new size (an app joined or left) re-registers the grid with its columns and rows.
+    SideEffect { spots.register() }
+    DisposableEffect(spots) { onDispose { spots.unregister() } }
+    return spots
 }
 
 /** How visible an open folder's content is at [progress]: it fades in over the last two thirds of the grow. */
@@ -357,7 +409,7 @@ internal class GrowShape(private val from: Rect, private val fromCorner: Float, 
 }
 
 private const val FOLDER_TARGET = "folder"
-internal const val SCRIM_ALPHA = 0.32f
+private const val SCRIM_ALPHA = 0.32f
 private const val MAX_HEIGHT_FRACTION = 0.6f
 private const val CONTENT_FADE_START = 0.35f
 private const val ICON_CORNER_FRACTION = 0.28f

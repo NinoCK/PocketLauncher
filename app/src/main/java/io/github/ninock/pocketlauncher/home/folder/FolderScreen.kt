@@ -1,29 +1,28 @@
 package io.github.ninock.pocketlauncher.home.folder
 
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.foundation.ScrollState
-import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.Orientation
+import androidx.compose.foundation.gestures.ScrollableDefaults
+import androidx.compose.foundation.gestures.ScrollableState
 import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.gestures.draggable
+import androidx.compose.foundation.gestures.rememberDraggableState
+import androidx.compose.foundation.gestures.scrollable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.windowInsetsPadding
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Close
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -31,158 +30,415 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.GraphicsLayerScope
+import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.ScrollAxisRange
+import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.paneTitle
+import androidx.compose.ui.semantics.scrollBy
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.verticalScrollAxisRange
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.min
 import androidx.compose.ui.util.lerp
 import io.github.ninock.pocketlauncher.R
+import io.github.ninock.pocketlauncher.core.drag.Box as PixelBox
 import io.github.ninock.pocketlauncher.core.home.FOLDER_PULL_RANGE
-import io.github.ninock.pocketlauncher.core.home.folderStandBack
-import io.github.ninock.pocketlauncher.drawer.DrawerIconSize
+import io.github.ninock.pocketlauncher.core.home.FOLDER_SCREEN_COLUMNS
+import io.github.ninock.pocketlauncher.core.home.folderScreenLayout
+import io.github.ninock.pocketlauncher.core.home.largeFolderIconBox
+import io.github.ninock.pocketlauncher.core.layout.FolderStyle
+import io.github.ninock.pocketlauncher.core.layout.Grid
+import io.github.ninock.pocketlauncher.home.CellPage
 import io.github.ninock.pocketlauncher.home.HomeController
 import io.github.ninock.pocketlauncher.home.HomeFolder
 import io.github.ninock.pocketlauncher.home.HomeInsets
+import io.github.ninock.pocketlauncher.home.HomeLabelStyle
 import io.github.ninock.pocketlauncher.home.HomeState
+import io.github.ninock.pocketlauncher.home.HomeTile
+import io.github.ninock.pocketlauncher.home.HomeTileView
 import io.github.ninock.pocketlauncher.home.LocalLabelScale
 import io.github.ninock.pocketlauncher.home.OpenFolder
 import io.github.ninock.pocketlauncher.home.drag.DragPageClearance
 import io.github.ninock.pocketlauncher.home.labelHeight
-import io.github.ninock.pocketlauncher.ui.theme.Motion
+import kotlin.math.roundToInt
 
-/** Test tags of the full-screen folder, and of its close button. */
+/** Test tags of the full-screen folder (the whole screen, where a tap on empty space closes it), and of its grid. */
 const val FOLDER_SCREEN_TAG = "folder_screen"
-const val FOLDER_SCREEN_CLOSE_TAG = "folder_screen_close"
+const val FOLDER_SCREEN_GRID_TAG = "folder_screen_grid"
 
 /**
- * A large folder open full screen: an in-tree layer over the whole screen, never the pop-up card. It grows out of the
- * folder's card on home, container-transform-like (the outline morphs from the card's rounded plate to the screen as
- * the surface fills in and the content fades in), and shrinks back into the card on close, both moved by [progress].
+ * A large folder open full screen (the owner's reference, batch J): over home blurred, no surface or card, its name in
+ * large light type and under it its apps three across, low on the screen where the thumb reaches them. An in-tree
+ * layer over the whole window, never the pop-up card; moved by [progress].
  *
- * - **At the top**: the folder's name (tap to rename, as in the card) and a close button.
- * - **The apps**: all of them, with labels, in a scrollable grid of the drawer's column count, as home tiles: a tap
- *   launches, a long press shows the app's menu, and moving on drags it. Dropped in the grid, it reorders, as in the
- *   card. While an app is dragged the folder stands back (`:core` folderStandBack), home showing around it; a drag
- *   that stays outside it for a moment closes the folder and carries on over home, as one leaving the card does.
- * - **Closing**: Back, HOME, the close button, or a pull down from the top of the grid, which the folder follows back
- *   toward its card ([PullToClose]).
+ * - **Under it** ([FolderBackdrop]): home blurred in its own layer and, where the system allows it, the wallpaper
+ *   blurred behind the window (HomeActivity), under a soft dim; a translucent scrim below Android 12.
+ * - **Where things go** (`:core` folderScreenLayout): the grid from 40 % of the height, the name above it, aligned with
+ *   the first column's icons. More rows than fit keep the grid's bottom low and grow it upward; more than that stop the
+ *   name under the status bar, and the grid scrolls.
+ * - **The apps**: home tiles at home's icon size (its labels at Settings › App name size): a tap launches, a long press
+ *   shows the app's menu, and moving on drags it, to reorder it in the grid (as in the card) or out to home: a drag that
+ *   stays outside the name and the grid for a moment closes the folder and carries on over home.
+ * - **Motion**: opening, the apps fly out of the card on home, each from where the card draws it (`:core`
+ *   largeFolderIconBox; the apps it doesn't draw grow out of its overflow slot), to their places, the labels and the
+ *   name fading in as they land; closing (or a pull) flies them back. All by the folder's one progress, on the app's
+ *   calm folder springs (Motion.folderOpen and folderClose), read while drawing.
+ * - **Closing**: a tap anywhere but on an app (its icon and label) or the name, Back, HOME, or a pull down, which the
+ *   apps follow back toward the card ([PullToClose] on the grid, [RootPull] anywhere else).
+ * - **The name**: a tap renames it (unless home is locked: then it does nothing, and still doesn't close the folder).
+ *
+ * [style] is the folder's on home, for where its apps fly from (none: they grow in place); [iconSize] is home's icon
+ * size; [wallpaperDarkText] is the wallpaper's hint, which the name and labels follow where the wallpaper shows through.
  */
 @Composable
 internal fun FolderScreen(
     controller: HomeController,
     open: OpenFolder,
     folder: HomeFolder,
+    style: FolderStyle?,
     progress: () -> Float,
     closing: Boolean,
+    iconSize: Dp,
+    wallpaperDarkText: Boolean,
 ) {
     val state = controller.state
     val density = LocalDensity.current
-    val scheme = MaterialTheme.colorScheme
-    val columns by controller.drawerColumns.collectAsState()
+    val backdrop = folderBackdrop(LocalWallpaperBlur.current)
+    val labels = HomeLabelStyle.forWallpaper(darkText = backdrop.followsWallpaper && wallpaperDarkText)
+    val labelScale = LocalLabelScale.current
     var renaming by remember(open) { mutableStateOf(false) }
-    // Changes only when a drag starts or ends; the stand-back itself is read while drawing. It lasts until the picture
-    // has landed, so a drop flies onto its tile where the tile is drawn, and only then does the folder come forward.
-    val standing = controller.drag.session != null && !closing
-    val standBack = animateFloatAsState(if (standing) 1f else 0f, Motion.standBack(), label = "folderStandBack")
-    val scroll = rememberScrollState()
+    val name = folder.title.ifEmpty { stringResource(R.string.folder_unnamed) }
+    val closeLabel = stringResource(R.string.folder_close)
+    val rows = (folder.members.size.coerceAtLeast(1) + FOLDER_SCREEN_COLUMNS - 1) / FOLDER_SCREEN_COLUMNS
+    val scroll = remember(open) { GridScroll() }
     val heightPx = remember { intArrayOf(1) }
     val pull = remember(state, scroll) { PullToClose(state, scroll) { heightPx[0] } }
-    val name = folder.title.ifEmpty { stringResource(R.string.folder_unnamed) }
-    BoxWithConstraints(Modifier.fillMaxSize().onSizeChanged { heightPx[0] = it.height.coerceAtLeast(1) }) {
-        val screenHeight = constraints.maxHeight.toFloat()
-        // Standing back, it fits below the Remove and Uninstall pills and above the navigation bar, with home at its sides.
-        val back = with(density) {
-            folderStandBack(
+    val rootPull = remember(state) { RootPull(state) { heightPx[0] } }
+    val dragState = rememberDraggableState { rootPull.drag(it) }
+    val close = {
+        // A rename in progress keeps what was typed (FolderTitle saves as its field goes).
+        renaming = false
+        state.closeFolder()
+    }
+    val insets = HomeInsets
+    val base = MaterialTheme.typography.displaySmall
+    val titleStyle = base.copy(color = labels.color, shadow = labels.shadow, fontWeight = FontWeight.Light, textAlign = TextAlign.Start)
+    val titleLine = with(density) { (if (base.lineHeight.isSp) base.lineHeight else base.fontSize * TITLE_LINE).toDp() }
+    val titleHeight = titleLine + TitleVerticalPadding * 2
+    BoxWithConstraints(
+        Modifier
+            .fillMaxSize()
+            .onSizeChanged { heightPx[0] = it.height.coerceAtLeast(1) }
+            .testTag(FOLDER_SCREEN_TAG)
+            .semantics {
+                paneTitle = name
+                // Screen readers have no empty space to tap: closing is an action of the folder.
+                customActions = listOf(
+                    CustomAccessibilityAction(closeLabel) {
+                        close()
+                        true
+                    },
+                )
+            }
+            // The soft dim (or the scrim) as far as the folder is open; home under it is blurred in its own layer.
+            .drawBehind { drawRect(Color.Black, alpha = backdrop.dim * progress().coerceIn(0f, 1f)) }
+            .then(
+                if (closing) {
+                    Modifier
+                } else {
+                    Modifier
+                        // A tap that no app or the name took: empty space, between and around the icons too. It is
+                        // the folder's, never home's underneath.
+                        .pointerInput(open) { detectTapGestures { close() } }
+                        // A pull down anywhere the grid doesn't scroll.
+                        .draggable(
+                            state = dragState,
+                            orientation = Orientation.Vertical,
+                            onDragStarted = { rootPull.start() },
+                            onDragStopped = { rootPull.stop(it) },
+                        )
+                },
+            ),
+    ) {
+        // Columns of home's icons with room between them, three across, as the reference; narrower on a narrow screen.
+        val across = (maxWidth - SideMargin * 2) / FOLDER_SCREEN_COLUMNS
+        val icon = min(iconSize, across - MinColumnGap).coerceAtLeast(MinIcon)
+        val column = min(icon + ColumnGap, across)
+        val row = icon + labelHeight(labelScale) + RowGap
+        val layout = with(density) {
+            folderScreenLayout(
                 width = constraints.maxWidth.toFloat(),
-                height = screenHeight,
-                top = HomeInsets.getTop(this) + DragPageClearance.toPx(),
-                bottom = screenHeight - HomeInsets.getBottom(this) - CardMargin.toPx(),
-                margin = CardMargin.toPx(),
+                height = constraints.maxHeight.toFloat(),
+                // Under the status bar, and below the Remove and Uninstall pills a drag shows there.
+                top = insets.getTop(this) + (DragPageClearance + TopMargin).toPx(),
+                bottom = constraints.maxHeight - insets.getBottom(this) - BottomMargin.toPx(),
+                rows = rows,
+                columnWidth = column.toPx(),
+                rowHeight = row.toPx(),
+                titleHeight = titleHeight.toPx(),
+                titleGap = TitleGap.toPx(),
             )
         }
-        val anchor = open.iconBounds
-        val fromCornerPx = with(density) { PlateCorner.toPx() }
-        val cornerPx = with(density) { CardCorner.toPx() }
-        val surface = scheme.surfaceContainer
-        Box(
-            Modifier
-                .fillMaxSize()
-                .graphicsLayer { alpha = progress().coerceIn(0f, 1f) }
-                .background(scheme.scrim.copy(alpha = SCRIM_ALPHA)),
-        )
-        Box(
-            Modifier
-                .fillMaxSize()
-                .testTag(FOLDER_SCREEN_TAG)
-                .semantics { paneTitle = name }
-                .graphicsLayer {
-                    val s = standBack.value
-                    val scale = lerp(1f, back.scale, s)
-                    scaleX = scale
-                    scaleY = scale
-                    translationY = back.offsetY * s
-                    // From the card's plate to the whole screen; standing back, it takes the card's corners.
-                    shape = GrowShape(anchor, fromCornerPx, cornerPx * s, progress())
-                    clip = true
-                    shadowElevation = StandBackElevation.toPx() * s
-                }
-                // Inside the layer, so its bounds are as drawn, standing back included: a drag that leaves it for a
-                // moment closes it, as one leaving the card does.
-                .onGloballyPositioned { controller.drag.trackFolderCard(it) }
-                .drawBehind { drawRect(surface.copy(alpha = surface.alpha * (progress() * SURFACE_FILL).coerceIn(0f, 1f))) }
-                // Taps on it are its own, never home's underneath; one ends a rename.
-                .then(if (closing) Modifier else Modifier.pointerInput(open) { detectTapGestures { if (renaming) renaming = false } }),
-        ) {
-            Column(
-                Modifier
-                    .fillMaxSize()
-                    .windowInsetsPadding(HomeInsets)
-                    .graphicsLayer { alpha = contentAlpha(progress()) },
-            ) {
-                Row(
-                    Modifier.fillMaxWidth().height(HeaderHeight).padding(horizontal = 4.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    // As wide as the close button, so the name stays centred.
-                    Spacer(Modifier.size(HeaderButton))
-                    FolderTitle(controller, folder, renaming, onRenaming = { renaming = it }, modifier = Modifier.weight(1f))
-                    IconButton(onClick = { state.closeFolder() }, modifier = Modifier.size(HeaderButton).testTag(FOLDER_SCREEN_CLOSE_TAG)) {
-                        Icon(Icons.Rounded.Close, contentDescription = stringResource(R.string.folder_close))
-                    }
-                }
-                BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
-                    val across = columns.coerceAtLeast(1)
-                    val rows = (folder.members.size.coerceAtLeast(1) + across - 1) / across
-                    val slotWidth = (maxWidth - GridPadding * 2) / across
-                    // The drawer's icon size, smaller only when the slots are too narrow for it.
-                    val icon = min(DrawerIconSize, slotWidth - SlotPadding * 2).coerceAtLeast(24.dp)
-                    val slotHeight = icon + SlotPadding * 2 + labelHeight(LocalLabelScale.current)
-                    FolderGrid(
-                        controller = controller,
-                        folder = folder,
-                        columns = across,
-                        rows = rows,
-                        slotWidth = slotWidth,
-                        slotHeight = slotHeight,
-                        iconSize = icon,
-                        showLabels = true,
-                        modifier = Modifier.fillMaxSize().padding(horizontal = GridPadding),
-                        scroll = scroll,
-                        nestedScroll = pull,
-                    )
-                }
+        SideEffect { scroll.limit(layout.maxScroll) }
+
+        val gridWidth = column * FOLDER_SCREEN_COLUMNS
+        // The name starts where the first column's icons do.
+        val titleLeftPx = layout.gridLeft + with(density) { ((column - icon) / 2).toPx() }
+        val titleMaxWidth = maxWidth - with(density) { titleLeftPx.toDp() } - SideMargin
+        val flight = remember(open, style, folder.members, iconSize, density) {
+            val card = open.iconBounds.let { PixelBox(it.left, it.top, it.right, it.bottom) }
+            val cap = with(density) { iconSize.toPx() }
+            val count = folder.members.size
+            Flight(
+                starts = folder.members.mapIndexedNotNull { index, member ->
+                    style?.let { member.id to largeFolderIconBox(card, it, count, index, cap, density.density) }
+                }.toMap(),
+                progress = progress,
+                scroll = scroll,
+            )
+        }
+        SideEffect {
+            with(density) {
+                flight.place(
+                    gridLeft = layout.gridLeft,
+                    gridTop = layout.gridTop,
+                    viewport = layout.viewportHeight,
+                    column = column.toPx(),
+                    row = row.toPx(),
+                    icon = icon.toPx(),
+                    rowGap = RowGap.toPx(),
+                )
             }
         }
+
+        // Where a drag of one of its apps is still inside it: the name and the grid. Outside them for a moment, the
+        // folder closes and the drag goes on over home.
+        Box(
+            Modifier
+                .offset { IntOffset(layout.gridLeft.roundToInt(), layout.titleTop.roundToInt()) }
+                .size(gridWidth, with(density) { (layout.gridBottom - layout.titleTop).toDp() })
+                .onGloballyPositioned { controller.drag.trackFolderCard(it) },
+        )
+        ScreenGrid(
+            controller = controller,
+            folder = folder,
+            rows = rows,
+            column = column,
+            row = row,
+            icon = icon,
+            labels = labels,
+            scroll = scroll,
+            scrolls = layout.scrolls,
+            pull = pull,
+            progress = progress,
+            flight = flight,
+            modifier = Modifier
+                .offset { IntOffset(layout.gridLeft.roundToInt(), layout.gridTop.roundToInt()) }
+                .size(gridWidth, with(density) { layout.viewportHeight.toDp() }),
+        )
+        val risePx = with(density) { TitleRise.toPx() }
+        FolderTitle(
+            controller = controller,
+            folder = folder,
+            renaming = renaming,
+            onRenaming = { renaming = it },
+            modifier = Modifier
+                .offset { IntOffset(titleLeftPx.roundToInt(), layout.titleTop.roundToInt()) }
+                .widthIn(max = titleMaxWidth.coerceAtLeast(0.dp))
+                .graphicsLayer {
+                    // The name fades in, rising a little, as the apps land.
+                    val shown = titleAlpha(progress())
+                    alpha = shown
+                    translationY = (1f - shown) * risePx
+                },
+            style = titleStyle,
+            placeholder = labels.color.copy(alpha = PLACEHOLDER_ALPHA),
+            cursor = labels.color,
+            alignment = Alignment.CenterStart,
+            textPadding = PaddingValues(vertical = TitleVerticalPadding),
+            height = titleHeight,
+            holdsTaps = true,
+        )
+    }
+}
+
+/**
+ * The full-screen folder's grid: [FOLDER_SCREEN_COLUMNS] columns of [column], [rows] rows of [row], in a viewport the
+ * size [modifier] gives. When its rows are taller ([scrolls]) they scroll there, and a pull down at the top goes to
+ * [pull] first. At rest that viewport clips them (drawing and touches); while the apps fly it doesn't, so they can come
+ * from the card wherever it is, and the ones that won't show stay hidden ([Flight]). Registered with the drag
+ * controller, so a drag reorders in it as in the card.
+ */
+@Composable
+private fun ScreenGrid(
+    controller: HomeController,
+    folder: HomeFolder,
+    rows: Int,
+    column: Dp,
+    row: Dp,
+    icon: Dp,
+    labels: HomeLabelStyle,
+    scroll: GridScroll,
+    scrolls: Boolean,
+    pull: NestedScrollConnection,
+    progress: () -> Float,
+    flight: Flight,
+    modifier: Modifier,
+) {
+    val spots = rememberFolderGridSpots(controller, folder, FOLDER_SCREEN_COLUMNS, rows)
+    val tiles = remember(folder) { folderTiles(folder, FOLDER_SCREEN_COLUMNS) }
+    val fling = ScrollableDefaults.flingBehavior()
+    Box(
+        modifier
+            .onPlaced(spots::onViewport)
+            .testTag(FOLDER_SCREEN_GRID_TAG)
+            .graphicsLayer { clip = scrolls && progress() >= 1f }
+            .nestedScroll(pull)
+            .scrollable(scroll.state, Orientation.Vertical, overscrollEffect = null, enabled = scrolls, flingBehavior = fling)
+            .then(
+                if (scrolls) {
+                    Modifier.semantics {
+                        verticalScrollAxisRange = ScrollAxisRange(value = { scroll.offset }, maxValue = { scroll.max })
+                        scrollBy { _, y ->
+                            scroll.state.dispatchRawDelta(-y)
+                            true
+                        }
+                    }
+                } else {
+                    Modifier
+                },
+            ),
+    ) {
+        CellPage(
+            tiles = tiles,
+            grid = Grid(FOLDER_SCREEN_COLUMNS, rows),
+            effects = controller.drag,
+            modifier = Modifier
+                .wrapContentSize(Alignment.TopStart, unbounded = true)
+                .size(column * FOLDER_SCREEN_COLUMNS, row * rows)
+                .offset { IntOffset(0, -scroll.offset.roundToInt()) }
+                .onPlaced(spots::onContent),
+        ) { tile ->
+            // The cell around the app is empty space (a tap there closes the folder): the tile is as wide as its icon,
+            // half a row's gap down from the cell's top, and its label, as wide as the column allows, hangs past its
+            // sides. So a tap is the app's only on its icon or its label.
+            Box(Modifier.fillMaxSize().graphicsLayer { flight.fly(this, tile) }, contentAlignment = Alignment.TopCenter) {
+                HomeTileView(
+                    tile = tile,
+                    iconSize = icon,
+                    showLabel = true,
+                    labelStyle = labels,
+                    onClick = { _, _ -> },
+                    modifier = Modifier.padding(top = RowGap / 2).width(icon),
+                    labelAlpha = { labelAlpha(progress()) },
+                    labelWidth = column - LabelSideRoom,
+                )
+            }
+        }
+    }
+}
+
+/**
+ * How the full-screen folder's apps fly between the card on home and their places in the grid: each from its box in
+ * the card ([starts], window pixels, by member id; none: it grows in place), at the folder's [progress], read while
+ * drawing. [place] gives the grid's geometry, in window pixels, once it is laid out.
+ */
+@Stable
+private class Flight(private val starts: Map<String, PixelBox>, private val progress: () -> Float, private val scroll: GridScroll) {
+    private var gridLeft = 0f
+    private var gridTop = 0f
+    private var viewport = 0f
+    private var column = 1f
+    private var row = 1f
+    private var icon = 1f
+    private var rowGap = 0f
+
+    fun place(gridLeft: Float, gridTop: Float, viewport: Float, column: Float, row: Float, icon: Float, rowGap: Float) {
+        this.gridLeft = gridLeft
+        this.gridTop = gridTop
+        this.viewport = viewport
+        this.column = column
+        this.row = row
+        this.icon = icon.coerceAtLeast(1f)
+        this.rowGap = rowGap
+    }
+
+    /** [tile]'s cell layer: where its icon is on the way, how large, and whether it shows. */
+    fun fly(layer: GraphicsLayerScope, tile: HomeTile) = with(layer) {
+        val p = progress().coerceIn(0f, 1f)
+        if (p >= 1f) {
+            translationX = 0f
+            translationY = 0f
+            scaleX = 1f
+            scaleY = 1f
+            alpha = 1f
+            return@with
+        }
+        // Its icon's centre at rest, scrolled as the grid is.
+        val restTop = gridTop + tile.cell.y * row - scroll.offset
+        val restX = gridLeft + (tile.cell.x + 0.5f) * column
+        val restY = restTop + rowGap / 2f + icon / 2f
+        val from = starts[tile.id] ?: PixelBox(restX, restY, restX, restY)
+        val left = 1f - p
+        translationX = (from.center.x - restX) * left
+        translationY = (from.center.y - restY) * left
+        val scale = lerp(from.width / icon, 1f, p)
+        scaleX = scale
+        scaleY = scale
+        if (size.height > 0f) transformOrigin = TransformOrigin(0.5f, (rowGap / 2f + icon / 2f) / size.height)
+        // A row that won't show in the viewport doesn't fly; an app the card didn't draw grows in out of nothing.
+        val shows = restTop + row > gridTop && restTop < gridTop + viewport
+        alpha = when {
+            !shows -> 0f
+            from.width <= 0f -> (p * APPEAR_SPEED).coerceAtMost(1f)
+            else -> 1f
+        }
+    }
+}
+
+/**
+ * The full-screen folder grid's scroll: [offset] pixels down its rows, at most [max]. Its own state (not a
+ * ScrollState), so the viewport clips only at rest and the apps can fly in from outside it.
+ */
+@Stable
+private class GridScroll {
+    var offset by mutableFloatStateOf(0f)
+        private set
+
+    var max by mutableFloatStateOf(0f)
+        private set
+
+    val atTop: Boolean get() = offset <= 0f
+
+    /** Finger deltas (down positive) move the rows with the finger, within 0 and [max]. */
+    val state = ScrollableState { delta ->
+        val before = offset
+        offset = (offset - delta).coerceIn(0f, max)
+        before - offset
+    }
+
+    fun limit(maxScroll: Float) {
+        max = maxScroll.coerceAtLeast(0f)
+        if (offset > max) offset = max
     }
 }
 
@@ -194,7 +450,7 @@ internal fun FolderScreen(
  */
 private class PullToClose(
     private val state: HomeState,
-    private val scroll: ScrollState,
+    private val scroll: GridScroll,
     private val heightPx: () -> Int,
 ) : NestedScrollConnection {
     private var token: Int? = null
@@ -218,7 +474,7 @@ private class PullToClose(
             state.dragFolderBy(-dy / range, current)
             return Offset(0f, dy)
         }
-        if (dy <= 0f || scroll.value > 0 || state.folder == null) return Offset.Zero
+        if (dy <= 0f || !scroll.atTop || state.folder == null) return Offset.Zero
         val gesture = state.beginDrag().also { token = it }
         state.dragFolderBy(-dy / range, gesture)
         return Offset(0f, dy)
@@ -232,9 +488,67 @@ private class PullToClose(
     }
 }
 
-/** How quickly the surface fills in as it grows: opaque by 40 % of the way. */
-private const val SURFACE_FILL = 2.5f
-private val HeaderHeight = 64.dp
-private val HeaderButton = 48.dp
-private val GridPadding = 8.dp
-private val StandBackElevation = 8.dp
+/**
+ * A pull on the full-screen folder anywhere its grid doesn't take it (above the name, beside or below the grid, or on
+ * a grid that fits): down, the folder follows the finger back toward its card as [PullToClose]'s does, and settles on
+ * release; up from fully open, nothing moves.
+ */
+private class RootPull(private val state: HomeState, private val heightPx: () -> Int) {
+    private var token: Int? = null
+
+    private val range: Float get() = heightPx().coerceAtLeast(1) * FOLDER_PULL_RANGE
+
+    fun start() {
+        token = if (state.folder != null) state.beginDrag() else null
+    }
+
+    fun drag(dy: Float) {
+        val current = token ?: return
+        if (state.folder == null || !state.isCurrent(current)) {
+            token = null
+            return
+        }
+        state.dragFolderBy(-dy / range, current)
+    }
+
+    fun stop(velocity: Float) {
+        val current = token ?: return
+        token = null
+        if (state.folder != null) state.settleFolder(-velocity / range, current)
+    }
+}
+
+/** How visible the name is at [progress]: it fades in over the last part of the open, as the apps land. */
+private fun titleAlpha(progress: Float): Float = ((progress - TITLE_FADE_START) / (1f - TITLE_FADE_START)).coerceIn(0f, 1f)
+
+/** How visible the labels are at [progress]: they come as their icons land. */
+private fun labelAlpha(progress: Float): Float = ((progress - LABEL_FADE_START) / (1f - LABEL_FADE_START)).coerceIn(0f, 1f)
+
+private const val TITLE_FADE_START = 0.3f
+private const val LABEL_FADE_START = 0.55f
+
+/** An app the card didn't draw is fully there by half the way. */
+private const val APPEAR_SPEED = 2f
+
+/** A title style without a line height: its line, as a share of its size. */
+private const val TITLE_LINE = 1.25f
+private const val PLACEHOLDER_ALPHA = 0.6f
+
+/** Room between the icons across: columns of home's icon plus this (96 dp at the default 56, as the reference). */
+private val ColumnGap = 40.dp
+
+/** The least room between icons across, on a narrow screen. */
+private val MinColumnGap = 16.dp
+
+/** Room between one row's labels and the next row's icons (rows of 104 dp at the defaults, as the reference). */
+private val RowGap = 28.dp
+private val MinIcon = 32.dp
+
+/** What a label leaves free of its column, so neighbouring labels never touch. */
+private val LabelSideRoom = 8.dp
+private val SideMargin = 16.dp
+private val TitleGap = 12.dp
+private val TitleVerticalPadding = 8.dp
+private val TitleRise = 12.dp
+private val TopMargin = 8.dp
+private val BottomMargin = 24.dp

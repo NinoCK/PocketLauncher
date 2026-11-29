@@ -61,7 +61,9 @@ import io.github.ninock.pocketlauncher.drawer.DrawerLayer
 import io.github.ninock.pocketlauncher.home.drag.DragController
 import io.github.ninock.pocketlauncher.home.drag.DragOverlay
 import io.github.ninock.pocketlauncher.home.drag.dragInput
+import io.github.ninock.pocketlauncher.home.folder.FolderHomeBlur
 import io.github.ninock.pocketlauncher.home.folder.FolderLayer
+import io.github.ninock.pocketlauncher.home.folder.folderBackdropEffect
 import io.github.ninock.pocketlauncher.home.menu.MenuLayer
 import io.github.ninock.pocketlauncher.home.search.SearchLayer
 import io.github.ninock.pocketlauncher.home.searchbar.SearchBarItemsRow
@@ -137,6 +139,7 @@ fun HomeScreen(
     val haptics = LocalHapticFeedback.current
     val flight = Motion.dragFlight<androidx.compose.ui.geometry.Offset>()
     val lift = Motion.dragLift<Float>()
+    val folderBlurPx = with(density) { FolderHomeBlur.toPx() }
     val controller = remember(state, viewModel, actions) {
         HomeController(state, viewModel, actions, scope, snackbar, resources).also {
             it.drag = DragController(scope, state, density, haptics, it, flight, lift)
@@ -281,13 +284,21 @@ fun HomeScreen(
                         val panelIn = state.panelProgress
                         alpha = (1f - state.drawerProgress) * (1f - panelIn)
                         translationX = panelIn * PANEL_HOME_SHIFT * size.width
+                        // J1: blurred under a large folder open full screen, as far as it is open (Android 12+).
+                        renderEffect = state.folderBackdropEffect(folderBlurPx)
                     },
                 )
                 // A layer of its own over home, never a page of the pager; below the drawer and everything opened over
                 // it.
                 PanelLayer(state, panel, widgetTouch)
                 DrawerLayer(state, viewModel)
-                FolderLayer(controller, model, iconSize = (look ?: HomeLook()).iconSizeDp.dp, showLabels = (look ?: HomeLook()).showLabels)
+                FolderLayer(
+                    controller,
+                    model,
+                    iconSize = (look ?: HomeLook()).iconSizeDp.dp,
+                    showLabels = (look ?: HomeLook()).showLabels,
+                    wallpaperDarkText = wallpaperDarkText,
+                )
                 WidgetPickerLayer(controller)
                 // Above the drawer (spec §5.3: it opens over it); opening it closes a menu or folder first.
                 SearchLayer(state, viewModel)
