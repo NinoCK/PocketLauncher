@@ -35,7 +35,9 @@ class SettingsStoreTest {
         assertEquals(AUTO, s.flow(Prefs.DockSlots).first())
         s.set(Prefs.HomeColumns, 6); assertEquals(6, s.flow(Prefs.HomeColumns).first())
         s.set(Prefs.HomeColumns, 42); assertEquals(8, s.flow(Prefs.HomeColumns).first())
-        s.set(Prefs.HomeRows, 1); assertEquals(3, s.flow(Prefs.HomeRows).first())
+        s.set(Prefs.HomeRows, 1); assertEquals(4, s.flow(Prefs.HomeRows).first())
+        // I4: four columns at the least; a 3 stored by 1.0.0 reads (and stores) as 4.
+        s.set(Prefs.HomeColumns, 3); assertEquals(4, s.flow(Prefs.HomeColumns).first())
         s.set(Prefs.HomeColumns, AUTO); assertEquals(AUTO, s.flow(Prefs.HomeColumns).first())
     }
 
