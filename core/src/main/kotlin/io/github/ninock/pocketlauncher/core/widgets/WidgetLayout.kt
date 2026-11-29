@@ -18,16 +18,18 @@ enum class ResizeEdge { LEFT, TOP, RIGHT, BOTTOM }
 data class CellBounds(val cell: Cell, val span: Span)
 
 /**
- * The edges of a widget of [span] that get resize handles: both of an axis along which it may change size, that is
- * when [minSpan] and [maxSpan] differ along it, or when [span] lies outside them there (a fitted widget may). Empty for
- * a widget that can't be resized at all.
+ * The edges of a widget that get resize handles: both of an axis along which it may change size, that is when
+ * [minSpan] and [maxSpan] differ along it. Along an axis of one size (its provider doesn't resize it that way) the
+ * widget keeps whatever span it has there, even one that differs from that size (I fix wave: a widget placed before
+ * the Padding's inset, whose default is now a cell larger, never grows along such an axis). Empty for a widget that
+ * can't be resized at all.
  */
-fun resizeEdges(span: Span, minSpan: Span, maxSpan: Span): List<ResizeEdge> = buildList {
-    if (minSpan.w < maxSpan.w || span.w !in minSpan.w..maxSpan.w) {
+fun resizeEdges(minSpan: Span, maxSpan: Span): List<ResizeEdge> = buildList {
+    if (minSpan.w < maxSpan.w) {
         add(ResizeEdge.LEFT)
         add(ResizeEdge.RIGHT)
     }
-    if (minSpan.h < maxSpan.h || span.h !in minSpan.h..maxSpan.h) {
+    if (minSpan.h < maxSpan.h) {
         add(ResizeEdge.TOP)
         add(ResizeEdge.BOTTOM)
     }
@@ -37,6 +39,7 @@ fun resizeEdges(span: Span, minSpan: Span, maxSpan: Span): List<ResizeEdge> = bu
  * Where the widget [itemId] ends up when its [edge] is dragged [delta] whole cells (positive is right or down; the
  * opposite edge stays put). The result snaps to cells and is limited by:
  * - [minSpan] and [maxSpan] (a span the widget already exceeds is allowed, so it is never forced to grow or shrink);
+ *   along an axis where they are equal (one size: its provider doesn't resize it that way) it keeps its span;
  * - the grid;
  * - the other items on its page: growing over them pushes them aside ([resizeWidget], the drop's push logic), one
  *   column or row at a time, and growth stops where nothing more can be made room for.
@@ -52,8 +55,12 @@ fun resizeBounds(layout: Layout, itemId: String, edge: ResizeEdge, delta: Int, m
     val h = item.span.h
     val horizontal = edge == ResizeEdge.LEFT || edge == ResizeEdge.RIGHT
     val current = if (horizontal) w else h
-    val low = minOf(if (horizontal) minSpan.w else minSpan.h, current).coerceAtLeast(1)
-    val high = maxOf(if (horizontal) maxSpan.w else maxSpan.h, current)
+    val least = if (horizontal) minSpan.w else minSpan.h
+    val most = if (horizontal) maxSpan.w else maxSpan.h
+    // One size along this axis: nothing to resize there, whatever the span is now.
+    if (least >= most) return CellBounds(item.cell, item.span)
+    val low = minOf(least, current).coerceAtLeast(1)
+    val high = maxOf(most, current)
     val growing = edge == ResizeEdge.RIGHT || edge == ResizeEdge.BOTTOM
     val wanted = (if (growing) current + delta else current - delta).coerceIn(low, high)
     fun bounds(size: Int) = when (edge) {

@@ -87,6 +87,7 @@ fun WidgetTileView(tile: HomeTile, modifier: Modifier = Modifier) {
 @Composable
 private fun HostedWidget(controller: HomeController, tile: HomeTile, widgetId: Int, info: AppWidgetProviderInfo, modifier: Modifier) {
     val host = controller.widgets.host
+    val spec = remember(info) { host.sizeSpecOf(info) }
     val coordinates = remember { arrayOfNulls<LayoutCoordinates>(1) }
     val latest by rememberUpdatedState(tile)
     val editMode = controller.state.editMode
@@ -111,8 +112,9 @@ private fun HostedWidget(controller: HomeController, tile: HomeTile, widgetId: I
         create = { host.view(widgetId, info) },
         modifier = modifier
             .fillMaxSize()
-            // I4: inset in its cells unless its Padding is off; the view (and so its reported size) is the inset size.
-            .widgetInset(tile.span, tile.widget?.padding ?: true)
+            // I4: inset in its cells unless its Padding is off, or its cells can't hold its provider's size inset (I fix
+            // wave); the view (and so its reported size) is the inset size.
+            .widgetInset(tile.span, tile.widget?.padding ?: true, spec)
             .testTag(HOME_TILE_TAG_PREFIX + tile.id)
             .onPlaced { coordinates[0] = it }
             .dragIcon(controller.drag, tile.id)

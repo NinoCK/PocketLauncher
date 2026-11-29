@@ -70,4 +70,17 @@ fun placeWidget(layout: Layout, item: LayoutItem, spot: HomeSpot, grid: Grid, ne
     }
 }
 
+/**
+ * Where a new widget of [span] (shrinkable to [minSpan]) added at [spot] is expected to land on [layout]: where
+ * [placeWidget] would put it now (the cell asked for, or a page's first spot that fits), and the span it would take
+ * there. Null when there is no room. The size a bind carries is worked out for it (I fix wave), so it is the size the
+ * widget's first layout reports.
+ */
+fun expectedPlacement(layout: Layout, span: Span, minSpan: Span?, spot: HomeSpot, grid: Grid): CellBounds? {
+    val placed = placeWidget(layout, newWidgetItem(PROBE_ID, 0, "", 0, span, minSpan), spot, grid) { PROBE_PAGE_ID } ?: return null
+    return placed.item(PROBE_ID)?.let { CellBounds(it.cell, it.span) }
+}
+
 private const val PROBE_ID = "\u0000probe"
+
+private const val PROBE_PAGE_ID = "\u0000probe-page"

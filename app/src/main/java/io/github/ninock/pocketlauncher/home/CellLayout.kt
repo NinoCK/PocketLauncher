@@ -17,6 +17,7 @@ import androidx.compose.ui.unit.dp
 import io.github.ninock.pocketlauncher.core.layout.Cell
 import io.github.ninock.pocketlauncher.core.layout.Grid
 import io.github.ninock.pocketlauncher.core.layout.Span
+import io.github.ninock.pocketlauncher.core.widgets.cellEdgePx
 
 /** Room a tile keeps around its icon inside a cell. */
 private val CellPadding = 8.dp
@@ -128,9 +129,9 @@ fun DockRow(
     CellPage(tiles, Grid(slots.coerceAtLeast(1), 1), modifier, effects, tile)
 }
 
-/** Pixel bounds of [spot] on a [width] × [height] page of [grid]. */
+/** Pixel bounds of [spot] on a [width] × [height] page of [grid] (`:core`'s [cellEdgePx], which a bind's size uses too). */
 internal fun cellRect(spot: CellSpot, grid: Grid, width: Int, height: Int): IntRect {
-    fun x(column: Int) = (column.coerceIn(0, grid.columns).toLong() * width / grid.columns).toInt()
-    fun y(row: Int) = (row.coerceIn(0, grid.rows).toLong() * height / grid.rows).toInt()
+    fun x(column: Int) = cellEdgePx(column, grid.columns, width)
+    fun y(row: Int) = cellEdgePx(row, grid.rows, height)
     return IntRect(x(spot.cell.x), y(spot.cell.y), x(spot.cell.x + spot.span.w), y(spot.cell.y + spot.span.h))
 }

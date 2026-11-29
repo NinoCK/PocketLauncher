@@ -43,6 +43,7 @@ import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onPlaced
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
@@ -328,6 +329,8 @@ fun HomeWorkspace(
                                 Modifier
                                     .fillMaxSize()
                                     .testTag(HOME_PAGE_TAG_PREFIX + page.id)
+                                    // The cell area in whole pixels, for the size a new widget's bind carries.
+                                    .then(if (controller != null) Modifier.onSizeChanged { controller.widgets.host.onHomePageLaidOut(it.width, it.height) } else Modifier)
                                     .then(if (controller != null) Modifier.dropTarget(controller.drag, "page:${page.id}", DropTarget.Page(page.id, grid)) else Modifier),
                                 effects = controller?.drag,
                             ) { tile ->

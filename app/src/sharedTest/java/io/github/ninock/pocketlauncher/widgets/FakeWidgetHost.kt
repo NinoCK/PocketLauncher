@@ -1,6 +1,7 @@
 package io.github.ninock.pocketlauncher.widgets
 
 import io.github.ninock.pocketlauncher.core.layout.Span
+import io.github.ninock.pocketlauncher.core.widgets.WidgetSizeSpec
 import java.util.Collections
 
 /**
@@ -25,7 +26,7 @@ class FakeWidgetBinder(
         return next++.also { allocated += it }
     }
 
-    override fun bindIfAllowed(widgetId: Int, provider: String, userSerial: Long, span: Span): Boolean {
+    override fun bindIfAllowed(widgetId: Int, provider: String, userSerial: Long, span: Span, target: WidgetTarget, spec: WidgetSizeSpec?): Boolean {
         if (bindAllowed) bound += widgetId
         return bindAllowed
     }

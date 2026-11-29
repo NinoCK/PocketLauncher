@@ -1,6 +1,10 @@
 package io.github.ninock.pocketlauncher.core.widgets
 
+import io.github.ninock.pocketlauncher.core.layout.Cell
 import io.github.ninock.pocketlauncher.core.layout.Grid
+import io.github.ninock.pocketlauncher.core.layout.ItemKind
+import io.github.ninock.pocketlauncher.core.layout.Layout
+import io.github.ninock.pocketlauncher.core.layout.LayoutItem
 import io.github.ninock.pocketlauncher.core.layout.Span
 import io.github.ninock.pocketlauncher.core.panel.PANEL_CARD_MAX_HEIGHT_DP
 import io.github.ninock.pocketlauncher.core.panel.PANEL_CARD_MIN_HEIGHT_DP
@@ -146,6 +150,78 @@ fun widgetSizeDp(span: Span, cell: CellSize, padding: Boolean): Pair<Float, Floa
 }
 
 /**
+ * The smallest size, in dp, [spec]'s provider says its widget may be drawn at: along an axis it can be resized on, its
+ * minimum resize size (when declared, never above its minimum size), else its minimum size. 0 where it declares none.
+ */
+fun smallestSizeDp(spec: WidgetSizeSpec): Pair<Float, Float> {
+    fun on(resizable: Boolean, minResize: Float, minSize: Float): Float =
+        if (resizable && minResize > 0f) min(minResize, minSize.takeIf { it > 0f } ?: minResize) else minSize.coerceAtLeast(0f)
+    return on(spec.resizeHorizontally, spec.minResizeWidthDp, spec.minWidthDp) to on(spec.resizeVertically, spec.minResizeHeightDp, spec.minHeightDp)
+}
+
+/**
+ * Whether a placed widget of [span] on cells of [cell] is drawn with its Padding (I fix wave): only when [padding] is
+ * on and, inset ([widgetInsetDp]), it still meets its provider's smallest size ([smallestSizeDp]) on both axes, with
+ * the twentieth of a cell's give that a span's sum allows ([cellsFor]), so a widget whose span was worked out with the
+ * inset always is. A widget placed before the inset existed (its span counted without it), or one whose provider's
+ * declared target cells are too small for the inset, is drawn edge to edge instead: never below the size its provider
+ * needs. With no [spec] (its provider not known yet) the Padding is as set.
+ */
+fun drawsPadded(spec: WidgetSizeSpec?, span: Span, cell: CellSize, padding: Boolean): Boolean {
+    if (!padding) return false
+    spec ?: return true
+    val inset = 2f * widgetInsetDp(cell, padding = true)
+    val (needW, needH) = smallestSizeDp(spec)
+    fun fits(cells: Int, cellDp: Float, need: Float) = need <= 0f || cells * cellDp - inset >= need - CELL_TOLERANCE * cellDp
+    return fits(span.w, cell.widthDp, needW) && fits(span.h, cell.heightDp, needH)
+}
+
+/**
+ * A placed widget's stored minimum span with its Padding's inset counted (I fix wave): widgets placed before the inset
+ * kept a minimum counted without it, which `fit` could shrink them to, below what they need drawn padded. [padded] is
+ * the minimum counted with the inset (`widgetSpans(..., insetDp).minSpan`). Where the widget's span holds it on both
+ * axes (so it is drawn padded, [drawsPadded]), the stored minimum is raised to it, axis by axis, never lowered and
+ * never above the span. Otherwise the widget is drawn edge to edge, and its minimum without the inset is the right
+ * one. Null when nothing changes: not a widget, Padding off, already high enough, or the span can't hold [padded].
+ */
+fun paddedMinSpan(item: LayoutItem, padded: Span): Span? {
+    if (item.kind != ItemKind.WIDGET || !item.widgetPadding) return null
+    val span = item.span
+    if (padded.w > span.w || padded.h > span.h) return null
+    val stored = item.target.minSpan ?: span
+    val raised = Span(max(stored.w, padded.w).coerceAtMost(span.w), max(stored.h, padded.h).coerceAtMost(span.h))
+    return raised.takeIf { it != stored }
+}
+
+/**
+ * [layout] with each widget of [padded] (item id to its minimum counted with the inset) given [paddedMinSpan]'s
+ * minimum, stored as `null` when it equals the span (as a new widget's is). The layout itself when nothing changes.
+ */
+fun withPaddedMinSpans(layout: Layout, padded: Map<String, Span>): Layout {
+    var changed = false
+    val items = layout.items.map { item ->
+        val min = padded[item.id]?.let { paddedMinSpan(item, it) } ?: return@map item
+        changed = true
+        item.copy(target = item.target.copy(minSpan = min.takeIf { it != item.span }))
+    }
+    return if (changed) layout.copy(items = items) else layout
+}
+
+/**
+ * A widget card's height before the user sets one, in dp: as tall as its widget is on home, [cell]s of the rows it
+ * takes on [grid] counted with the card's own Padding ([padding]: inset [WIDGET_CELL_PADDING_DP] in the card, as on
+ * home), and never less than its provider's smallest height plus that inset, so it is never drawn below it. Within
+ * the heights its provider allows ([panelCardHeights]) when it can be resized, and the panel's 72–720 dp.
+ */
+fun defaultPanelCardHeightDp(spec: WidgetSizeSpec, cell: CellSize, grid: Grid, padding: Boolean): Int {
+    val inset = if (padding) WIDGET_CELL_PADDING_DP else 0f
+    val rows = widgetSpans(spec, cell, grid, inset).span.h
+    val needed = ceil(smallestSizeDp(spec).second + 2f * inset - HEIGHT_EPSILON).toInt()
+    val height = max((rows * cell.heightDp).roundToInt(), needed).coerceIn(PANEL_CARD_MIN_HEIGHT_DP, PANEL_CARD_MAX_HEIGHT_DP)
+    return panelCardHeights(spec, inset)?.let { height.coerceIn(it) } ?: height
+}
+
+/**
  * The size in dp a widget card of the left panel draws its widget at: the card's widget area is [cardWidthDp] wide
  * (the panel's width less its side padding) and [cardHeightDp] tall, inset like a home widget when [padding] is on.
  */
@@ -161,6 +237,76 @@ fun panelWidgetSizeDp(cardWidthDp: Float, cardHeightDp: Float, padding: Boolean)
 fun reportedDp(widthPx: Int, heightPx: Int, density: Float): Pair<Int, Int> {
     val d = if (density > 0f) density else 1f
     return (widthPx / d).roundToInt() to (heightPx / d).roundToInt()
+}
+
+/**
+ * Where the edge before cell [index] of [count] falls on a home page [sizePx] long, in whole pixels: the page's own
+ * rounding (its cells have whole-pixel edges, so neighbours never overlap or leave gaps).
+ */
+fun cellEdgePx(index: Int, count: Int, sizePx: Int): Int {
+    val n = count.coerceAtLeast(1)
+    return (index.coerceIn(0, n).toLong() * sizePx / n).toInt()
+}
+
+/**
+ * The inset in whole pixels a home widget is drawn with inside the [boxWidthPx] × [boxHeightPx] box of the [span]
+ * cells it covers, at [density], exactly as its layout works it out: its cells from that box, [widgetInsetDp] rounded
+ * to pixels. 0 with [padding] off, or when the widget is drawn edge to edge to keep its provider's size ([drawsPadded],
+ * [spec] its provider's sizes, null while not known).
+ */
+fun widgetInsetPx(boxWidthPx: Int, boxHeightPx: Int, span: Span, density: Float, padding: Boolean, spec: WidgetSizeSpec?): Int {
+    val d = if (density > 0f) density else 1f
+    val cell = CellSize(boxWidthPx / d / span.w.coerceAtLeast(1), boxHeightPx / d / span.h.coerceAtLeast(1))
+    if (!drawsPadded(spec, span, cell, padding)) return 0
+    return (widgetInsetDp(cell, padding = true) * d).roundToInt()
+}
+
+/**
+ * The size in whole dp a home widget at [cell], [span] cells big on a [pageWidthPx] × [pageHeightPx] page of [grid],
+ * reports at [density]: its box from the page's whole-pixel cell edges ([cellEdgePx]), less its inset in pixels
+ * ([widgetInsetPx]), in dp ([reportedDp]). The very sum its layout and its view make, so the size its bind carries is
+ * the one its first layout reports, and the widget hears it once.
+ */
+fun homeWidgetReportDp(
+    cell: Cell,
+    span: Span,
+    grid: Grid,
+    pageWidthPx: Int,
+    pageHeightPx: Int,
+    density: Float,
+    padding: Boolean,
+    spec: WidgetSizeSpec?,
+): Pair<Int, Int> {
+    val w = cellEdgePx(cell.x + span.w, grid.columns, pageWidthPx) - cellEdgePx(cell.x, grid.columns, pageWidthPx)
+    val h = cellEdgePx(cell.y + span.h, grid.rows, pageHeightPx) - cellEdgePx(cell.y, grid.rows, pageHeightPx)
+    val inset = widgetInsetPx(w, h, span, density, padding, spec)
+    return reportedDp((w - 2 * inset).coerceAtLeast(0), (h - 2 * inset).coerceAtLeast(0), density)
+}
+
+/**
+ * Whether a left panel widget card's widget is drawn inset ([padding] on): only when, inset [WIDGET_CELL_PADDING_DP]
+ * on each side of the card's [widthDp] × [heightDp] widget area, it still meets its provider's smallest size
+ * ([smallestSizeDp], [spec] null while not known). Otherwise it fills the card, never drawn below that size: a card
+ * made shorter before the inset existed.
+ */
+fun panelDrawsPadded(spec: WidgetSizeSpec?, widthDp: Float, heightDp: Float, padding: Boolean): Boolean {
+    if (!padding) return false
+    spec ?: return true
+    val inset = 2f * WIDGET_CELL_PADDING_DP
+    val (needW, needH) = smallestSizeDp(spec)
+    return (needW <= 0f || widthDp - inset >= needW - HEIGHT_EPSILON) && (needH <= 0f || heightDp - inset >= needH - HEIGHT_EPSILON)
+}
+
+/**
+ * The size in whole dp a left panel widget card's widget reports at [density]: the card's widget area is [boxWidthPx]
+ * wide (as laid out) and [heightDp] tall, inset [WIDGET_CELL_PADDING_DP] on each side when [padded], each length rounded
+ * to pixels as its layout does.
+ */
+fun panelWidgetReportDp(boxWidthPx: Int, heightDp: Int, density: Float, padded: Boolean): Pair<Int, Int> {
+    val d = if (density > 0f) density else 1f
+    val height = (heightDp * d).roundToInt()
+    val inset = if (padded) (WIDGET_CELL_PADDING_DP * d).roundToInt() else 0
+    return reportedDp((boxWidthPx - 2 * inset).coerceAtLeast(0), (height - 2 * inset).coerceAtLeast(0), d)
 }
 
 /**

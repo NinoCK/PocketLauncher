@@ -434,7 +434,7 @@ class HomeController(
     fun canResize(tile: HomeTile, info: AppWidgetProviderInfo): Boolean {
         if (tile.container !is Container.Page) return false
         val limits = widgets.spansFor(widgets.host.sizeSpecOf(info), tile.widget?.padding ?: true)
-        return resizeEdges(tile.span, limits.minSpan, limits.maxSpan).isNotEmpty()
+        return resizeEdges(limits.minSpan, limits.maxSpan).isNotEmpty()
     }
 
     /** Opens a widget's menu without arming a drag (an accessibility action). */

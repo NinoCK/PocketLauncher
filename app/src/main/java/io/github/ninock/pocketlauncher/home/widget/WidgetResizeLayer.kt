@@ -97,7 +97,7 @@ fun WidgetResizeLayer(controller: HomeController, model: HomeModel?) {
     val latestCurrent by rememberUpdatedState(current)
     val cell = Offset(page.width / grid.columns, page.height / grid.rows)
 
-    val edges = limits?.let { resizeEdges(item.span, it.minSpan, it.maxSpan) }.orEmpty()
+    val edges = limits?.let { resizeEdges(it.minSpan, it.maxSpan) }.orEmpty()
     val menuUp = state.menu != null
     val scheme = MaterialTheme.colorScheme
     val handleLabels = mapOf(

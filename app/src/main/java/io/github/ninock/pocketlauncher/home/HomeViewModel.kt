@@ -267,6 +267,12 @@ class HomeViewModel(private val graph: AppGraph, savedState: SavedStateHandle) :
         graph.seedLayoutIfEmpty()
         // Once per process, after the add in progress (if any) is restored, so its widget id is spared.
         viewModelScope.launch { graph.widgets.sweepOrphans(graph.layout, widgets.pendingWidgetId) { graph.editor.widgetsHeldForUndo } }
+        // I fix wave: once home has measured its cells, widgets placed before the Padding's inset get a minimum that
+        // counts it, so fewer columns never shrink them below what they need drawn padded.
+        viewModelScope.launch {
+            graph.homeArea.filterNotNull().first()
+            widgets.raiseLegacyMinimums()
+        }
         viewModelScope.launch {
             graph.icons.ensureSizeDp(iconSizeDp.first())
             val defaultPage = graph.settings.flow(Prefs.DefaultPage).first()

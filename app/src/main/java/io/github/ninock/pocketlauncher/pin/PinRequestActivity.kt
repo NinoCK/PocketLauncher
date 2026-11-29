@@ -78,6 +78,7 @@ import io.github.ninock.pocketlauncher.prefs.Prefs
 import io.github.ninock.pocketlauncher.ui.theme.PocketLauncherTheme
 import io.github.ninock.pocketlauncher.ui.theme.rememberUserTheme
 import io.github.ninock.pocketlauncher.widgets.WidgetProvider
+import io.github.ninock.pocketlauncher.widgets.WidgetTarget
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
@@ -271,7 +272,11 @@ class PinRequestActivity : ComponentActivity() {
             return
         }
         pendingWidgetId = widgetId
-        val boundAtOnce = withContext(Dispatchers.IO) { runCatching { widgets.bindIfAllowed(widgetId, provider, serial, spans.span) }.getOrDefault(false) }
+        val target = WidgetTarget.HomePage(page)
+        val spec = widgets.sizeSpecOf(info)
+        val boundAtOnce = withContext(Dispatchers.IO) {
+            runCatching { widgets.bindIfAllowed(widgetId, provider, serial, spans.span, target, spec) }.getOrDefault(false)
+        }
         if (!boundAtOnce && !askToBind(widgetId, info)) {
             abandon(widgetId, getString(R.string.pin_failed))
             return

@@ -142,15 +142,22 @@ class WidgetLayoutTest {
     @Test fun resizeEdges_onlyAlongAxesTheWidgetMayChange() {
         assertEquals(
             listOf(ResizeEdge.LEFT, ResizeEdge.RIGHT, ResizeEdge.TOP, ResizeEdge.BOTTOM),
-            resizeEdges(Span(2, 2), Span(1, 1), Span(4, 4)),
+            resizeEdges(Span(1, 1), Span(4, 4)),
         )
-        assertEquals("width only", listOf(ResizeEdge.LEFT, ResizeEdge.RIGHT), resizeEdges(Span(2, 1), Span(1, 1), Span(4, 1)))
-        assertEquals("not resizable", emptyList<ResizeEdge>(), resizeEdges(Span(2, 2), Span(2, 2), Span(2, 2)))
-        assertEquals(
-            "fitted below its minimum: it can be brought back",
-            listOf(ResizeEdge.LEFT, ResizeEdge.RIGHT),
-            resizeEdges(Span(1, 2), Span(2, 2), Span(2, 2)),
-        )
+        assertEquals("width only", listOf(ResizeEdge.LEFT, ResizeEdge.RIGHT), resizeEdges(Span(1, 1), Span(4, 1)))
+        assertEquals("not resizable", emptyList<ResizeEdge>(), resizeEdges(Span(2, 2), Span(2, 2)))
+    }
+
+    @Test fun anAxisOfOneSize_keepsTheWidgetsSpan_evenWhenItDiffersFromThatSize() {
+        // I fix wave (review M9): a widget placed before the Padding's inset is 1 cell tall; its provider, which can't
+        // be resized vertically, now asks for 2 with the inset counted. Its height stays, it has no handles there, and
+        // dragging the bottom edge doesn't grow it.
+        val l = layout(widget("w", 0, 0, 2, 1))
+        assertEquals("no handles on the fixed axis", listOf(ResizeEdge.LEFT, ResizeEdge.RIGHT), resizeEdges(Span(1, 2), Span(4, 2)))
+        assertEquals(CellBounds(Cell(0, 0), Span(2, 1)), resizeBounds(l, "w", ResizeEdge.BOTTOM, 2, Span(1, 2), Span(4, 2), grid))
+        assertEquals(CellBounds(Cell(0, 0), Span(2, 1)), resizeBounds(l, "w", ResizeEdge.TOP, -1, Span(1, 2), Span(4, 2), grid))
+        // The other axis still resizes, the fixed one staying as it is.
+        assertEquals(Span(3, 1), resizeBounds(l, "w", ResizeEdge.RIGHT, 1, Span(1, 2), Span(4, 2), grid)!!.span)
     }
 
     // Stacking.

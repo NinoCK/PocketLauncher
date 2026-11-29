@@ -8,9 +8,12 @@ import io.github.ninock.pocketlauncher.apps.AppCatalog
 import io.github.ninock.pocketlauncher.apps.PackageRemoval
 import io.github.ninock.pocketlauncher.apps.Shortcuts
 import io.github.ninock.pocketlauncher.core.layout.PackageUser
+import io.github.ninock.pocketlauncher.core.layout.Span
 import io.github.ninock.pocketlauncher.core.layout.unlistedPackages
+import io.github.ninock.pocketlauncher.core.widgets.CellBounds
 import io.github.ninock.pocketlauncher.core.widgets.CellSize
 import io.github.ninock.pocketlauncher.core.widgets.cellSizeOf
+import io.github.ninock.pocketlauncher.core.widgets.expectedPlacement
 import io.github.ninock.pocketlauncher.data.EditResult
 import io.github.ninock.pocketlauncher.data.FirstRunLayout
 import io.github.ninock.pocketlauncher.data.LayoutRepository
@@ -35,6 +38,8 @@ import io.github.ninock.pocketlauncher.weather.DeviceLocation
 import io.github.ninock.pocketlauncher.weather.OpenMeteoHttp
 import io.github.ninock.pocketlauncher.weather.WeatherRepository
 import io.github.ninock.pocketlauncher.widgets.WidgetHost
+import io.github.ninock.pocketlauncher.widgets.WidgetTarget
+import io.github.ninock.pocketlauncher.widgets.homeSpot
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -121,7 +126,19 @@ class AppGraph(val app: Application) {
     val editor: HomeEditor by lazy { HomeEditor(layout, shortcuts, settings, widgets = widgets) }
 
     /** The one widget host, its views and the widgets' system calls, shared by home and the panel (spec §6.6). */
-    val widgets: WidgetHost by lazy { WidgetHost(app, catalog, scope, ::homeCellSize) { layout.geometry.value?.grid } }
+    val widgets: WidgetHost by lazy {
+        WidgetHost(app, catalog, scope, ::homeCellSize, { layout.geometry.value?.grid }, ::expectedWidgetPlacement)
+    }
+
+    /**
+     * Where a new widget of [span] added at [target] is expected to land on home now, as placing it would put it; null
+     * for a panel card, or before home shows its layout. For the size its bind carries.
+     */
+    private fun expectedWidgetPlacement(target: WidgetTarget, span: Span): CellBounds? {
+        val spot = target.homeSpot() ?: return null
+        val fitted = layout.fitted.value ?: return null
+        return expectedPlacement(fitted.layout, span, null, spot, fitted.grid)
+    }
 
     /** The size of one home cell now, in dp, from home's measured grid area; null until home has measured itself. */
     fun homeCellSize(): CellSize? {

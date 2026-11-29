@@ -1,8 +1,12 @@
 package io.github.ninock.pocketlauncher.widgets
 
+import android.appwidget.AppWidgetProviderInfo
+import android.util.Log
 import androidx.annotation.MainThread
 import androidx.lifecycle.SavedStateHandle
 import io.github.ninock.pocketlauncher.R
+import io.github.ninock.pocketlauncher.core.layout.Container
+import io.github.ninock.pocketlauncher.core.layout.ItemKind
 import io.github.ninock.pocketlauncher.core.layout.Span
 import io.github.ninock.pocketlauncher.core.panel.PanelCard
 import io.github.ninock.pocketlauncher.core.panel.PanelCardKind
@@ -10,9 +14,12 @@ import io.github.ninock.pocketlauncher.core.panel.addPanelCard
 import io.github.ninock.pocketlauncher.core.widgets.CellSize
 import io.github.ninock.pocketlauncher.core.widgets.WidgetSizeSpec
 import io.github.ninock.pocketlauncher.core.widgets.WidgetSpans
+import io.github.ninock.pocketlauncher.core.widgets.defaultPanelCardHeightDp
 import io.github.ninock.pocketlauncher.core.widgets.hasRoomFor
 import io.github.ninock.pocketlauncher.core.widgets.newWidgetItem
 import io.github.ninock.pocketlauncher.core.widgets.placeWidget
+import io.github.ninock.pocketlauncher.core.widgets.widgetSpansNow
+import io.github.ninock.pocketlauncher.core.widgets.withPaddedMinSpans
 import io.github.ninock.pocketlauncher.data.EditResult
 import io.github.ninock.pocketlauncher.data.LayoutRepository
 import io.github.ninock.pocketlauncher.data.PanelEditResult
@@ -22,7 +29,9 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.util.UUID
+import java.util.concurrent.atomic.AtomicBoolean
 
 /** The system screens the home window shows for widgets: the add flow's, and Reconfigure from a widget's menu. */
 interface WidgetScreens : WidgetAddUi {
@@ -109,12 +118,19 @@ class WidgetController(
     /** The spans a widget declaring [size] gets on home's grid now, drawn with [padding] ([WidgetHost.spansFor]). */
     fun spansFor(size: WidgetSizeSpec, padding: Boolean = true): WidgetSpans = host.spansFor(size, padding)
 
+    /**
+     * A widget card's height before the user sets one, for [info]'s widget with the card's own [padding]: as tall as it
+     * is on home with that Padding, never below its provider's smallest height (`:core`'s defaultPanelCardHeightDp).
+     */
+    fun defaultCardHeightDp(info: AppWidgetProviderInfo, padding: Boolean): Int =
+        defaultPanelCardHeightDp(host.sizeSpecOf(info), host.cellSizeNow(), host.gridNow(), padding)
+
     /** Adds [provider]'s widget at [target] (spec §6.6's five steps); the outcome is told in the snackbar. */
     @MainThread
     fun add(provider: WidgetProvider, target: WidgetTarget) {
         val spans = spansFor(provider.size)
         scope.launch {
-            report(flow.start(provider.choice.provider, provider.choice.userSerial, spans.span, spans.minSpan, target))
+            report(flow.start(provider.choice.provider, provider.choice.userSerial, spans.span, spans.minSpan, target, provider.size))
         }
     }
 
@@ -134,6 +150,32 @@ class WidgetController(
     @MainThread
     fun reconfigure(widgetId: Int) {
         if (screens?.reconfigure(widgetId) != true) say(R.string.widget_reconfigure_failed, emptyArray())
+    }
+
+    private val minimumsRaised = AtomicBoolean(false)
+
+    /**
+     * Once per process, after home has measured itself (I fix wave): widgets placed before the Padding's inset existed
+     * kept a minimum span counted without it, which `fit` could shrink them to (fewer columns), below what they need
+     * drawn padded. Each widget on a page with Padding on whose span holds its minimum counted with the inset gets that
+     * minimum stored (`:core`'s withPaddedMinSpans); the others are drawn edge to edge instead (drawsPadded), so their
+     * own minimum stays right. A system edit of the stored minimums only: nothing moves, no fitted positions are kept,
+     * and the home screen lock doesn't apply. Providers are asked off the main thread.
+     */
+    suspend fun raiseLegacyMinimums() {
+        if (!minimumsRaised.compareAndSet(false, true)) return
+        val grid = layout.geometry.filterNotNull().first().grid
+        val stored = layout.awaitLoaded()
+        val cell = host.cellSizeNow()
+        val padded = withContext(Dispatchers.IO) {
+            stored.items.filter { it.kind == ItemKind.WIDGET && it.widgetPadding && it.container is Container.Page }.mapNotNull { item ->
+                val info = item.target.widgetId?.let(host::info) ?: return@mapNotNull null
+                item.id to widgetSpansNow(host.sizeSpecOf(info), cell, grid, padding = true).minSpan
+            }.toMap()
+        }
+        if (padded.isEmpty()) return
+        val result = layout.editStored { current -> withPaddedMinSpans(current, padded) }
+        if (result is EditResult.Saved) Log.i(TAG, "Counted the Padding's inset in the minimum of widgets placed before it")
     }
 
     private suspend fun placeOnPanel(add: PendingWidgetAdd, target: WidgetTarget.PanelCard): PlaceResult {
@@ -156,4 +198,8 @@ class WidgetController(
     }
 
     private fun newId(): String = UUID.randomUUID().toString()
+
+    private companion object {
+        const val TAG = "WidgetController"
+    }
 }

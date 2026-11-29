@@ -4,6 +4,7 @@ import android.util.Log
 import io.github.ninock.pocketlauncher.core.layout.Cell
 import io.github.ninock.pocketlauncher.core.layout.Span
 import io.github.ninock.pocketlauncher.core.widgets.HomeSpot
+import io.github.ninock.pocketlauncher.core.widgets.WidgetSizeSpec
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.sync.Mutex
@@ -101,8 +102,12 @@ interface WidgetBinder {
     /** Step 2: a new widget id under the launcher's own host id. */
     fun allocate(): Int
 
-    /** Step 3: binds [widgetId] to [provider] in profile [userSerial] when the launcher is allowed to; false otherwise. */
-    fun bindIfAllowed(widgetId: Int, provider: String, userSerial: Long, span: Span): Boolean
+    /**
+     * Step 3: binds [widgetId] to [provider] in profile [userSerial] when the launcher is allowed to; false otherwise.
+     * The bind tells the provider the size it will be drawn at, at [target] with [span] ([spec]: its declared sizes,
+     * null when not known), worked out as its layout will, so the widget hears that size once.
+     */
+    fun bindIfAllowed(widgetId: Int, provider: String, userSerial: Long, span: Span, target: WidgetTarget, spec: WidgetSizeSpec? = null): Boolean
 
     /** Step 4: true when the bound widget has a configure activity to run first. */
     fun needsConfigure(widgetId: Int): Boolean
@@ -191,10 +196,11 @@ class WidgetAddFlow(
     val pendingWidgetId: Int? get() = store.pending?.widgetId
 
     /**
-     * Starts adding [provider] (profile [userSerial]) at [target] with [span], shrinkable to [minSpan]. Returns the
-     * outcome when the add ended without a system screen, or null while it waits on one.
+     * Starts adding [provider] (profile [userSerial]) at [target] with [span], shrinkable to [minSpan]; [spec] is its
+     * declared sizes, for the size its bind carries. Returns the outcome when the add ended without a system screen, or
+     * null while it waits on one.
      */
-    suspend fun start(provider: String, userSerial: Long, span: Span, minSpan: Span, target: WidgetTarget): AddOutcome? = lock.withLock {
+    suspend fun start(provider: String, userSerial: Long, span: Span, minSpan: Span, target: WidgetTarget, spec: WidgetSizeSpec? = null): AddOutcome? = lock.withLock {
         store.pending?.let { stale ->
             Log.w(TAG, "Abandoning an earlier widget add that never finished (id ${stale.widgetId})")
             free(stale)
@@ -203,7 +209,7 @@ class WidgetAddFlow(
         val widgetId = io { binder.allocate() } ?: return@withLock AddOutcome.Failed
         val add = PendingWidgetAdd(widgetId, provider, userSerial, target, span.w, span.h, minSpan.w, minSpan.h, newId(), AddStep.BIND)
         store.pending = add
-        val bound = io { binder.bindIfAllowed(widgetId, provider, userSerial, span) }
+        val bound = io { binder.bindIfAllowed(widgetId, provider, userSerial, span, target, spec) }
         when (bound) {
             true -> afterBind(add)
             false -> if (ui?.askToBind(widgetId, provider, userSerial) == true) null else fail(add)

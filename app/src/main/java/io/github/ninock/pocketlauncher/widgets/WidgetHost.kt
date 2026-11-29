@@ -26,20 +26,25 @@ import io.github.ninock.pocketlauncher.apps.AppCatalog
 import io.github.ninock.pocketlauncher.core.apps.ProfileKind
 import io.github.ninock.pocketlauncher.core.layout.Span
 import io.github.ninock.pocketlauncher.core.panel.panelWidgetIds
+import io.github.ninock.pocketlauncher.core.widgets.CellBounds
 import io.github.ninock.pocketlauncher.core.widgets.CellSize
 import io.github.ninock.pocketlauncher.core.widgets.WidgetChoice
 import io.github.ninock.pocketlauncher.core.widgets.WidgetSizeSpec
 import io.github.ninock.pocketlauncher.core.layout.Grid
 import io.github.ninock.pocketlauncher.core.widgets.FALLBACK_CELL
+import io.github.ninock.pocketlauncher.core.widgets.FALLBACK_GRID
 import io.github.ninock.pocketlauncher.core.widgets.SweepDecision
 import io.github.ninock.pocketlauncher.core.widgets.SweepSession
 import io.github.ninock.pocketlauncher.core.widgets.WidgetSpans
 import io.github.ninock.pocketlauncher.core.widgets.sweepOrphans as decideSweep
 import io.github.ninock.pocketlauncher.core.widgets.widgetIds
 import io.github.ninock.pocketlauncher.core.widgets.widgetSpansNow
+import io.github.ninock.pocketlauncher.core.widgets.defaultPanelCardHeightDp
+import io.github.ninock.pocketlauncher.core.widgets.homeWidgetReportDp
+import io.github.ninock.pocketlauncher.core.widgets.panelDrawsPadded
+import io.github.ninock.pocketlauncher.core.widgets.panelWidgetReportDp
 import io.github.ninock.pocketlauncher.core.widgets.reportedDp
 import io.github.ninock.pocketlauncher.core.widgets.widgetReconfigurable
-import io.github.ninock.pocketlauncher.core.widgets.widgetSizeDp
 import io.github.ninock.pocketlauncher.data.LayoutRepository
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -85,7 +90,8 @@ class WidgetProvider(val choice: WidgetChoice, val info: AppWidgetProviderInfo, 
  * - **[touch]:** the widget the current gesture started on, for home's gesture arbiter.
  *
  * [cellSize] is the size of a home cell now and [grid] home's grid (both null before home has measured): the span
- * maths everything that adds a widget shares ([spansFor]).
+ * maths everything that adds a widget shares ([spansFor]). [expected] is where a new widget is expected to land on
+ * home (null for a panel card, or before home shows its layout), for the size its bind carries.
  */
 class WidgetHost(
     context: Context,
@@ -93,6 +99,7 @@ class WidgetHost(
     private val scope: CoroutineScope,
     private val cellSize: () -> CellSize?,
     private val grid: () -> Grid?,
+    private val expected: (WidgetTarget, Span) -> CellBounds? = { _, _ -> null },
 ) : WidgetBinder, WidgetIdReleaser {
     private val app = context.applicationContext
     private val manager: AppWidgetManager = AppWidgetManager.getInstance(app)
@@ -233,12 +240,13 @@ class WidgetHost(
     override fun allocate(): Int = host.allocateAppWidgetId().also { allocated += it }
 
     @WorkerThread
-    override fun bindIfAllowed(widgetId: Int, provider: String, userSerial: Long, span: Span): Boolean {
+    override fun bindIfAllowed(widgetId: Int, provider: String, userSerial: Long, span: Span, target: WidgetTarget, spec: WidgetSizeSpec?): Boolean {
         val component = ComponentName.unflattenFromString(provider) ?: return false
         val user = catalog.userFor(userSerial) ?: return false
-        val bound = manager.bindAppWidgetIdIfAllowed(widgetId, user, component, bindOptions(span))
-        // The bind carried the size it will be drawn at: its first layout at that size has nothing new to tell.
-        if (bound) cellSize()?.let { cell -> reported[widgetId] = widgetSizeDp(span, cell, padding = true).let { (w, h) -> w.roundToInt() to h.roundToInt() } }
+        val size = boundSizeDp(span, target, spec)
+        val bound = manager.bindAppWidgetIdIfAllowed(widgetId, user, component, bindOptions(size))
+        // The bind carried the size its layout will give it, to the dp: that first layout has nothing new to tell.
+        if (bound && size != null) reported[widgetId] = size
         return bound
     }
 
@@ -334,15 +342,58 @@ class WidgetHost(
         }
     }
 
-    private fun bindOptions(span: Span): Bundle {
+    /** The bind's options: a home widget, drawn at [size] (dp) when known. */
+    private fun bindOptions(size: Pair<Int, Int>?): Bundle {
         val options = Bundle()
         options.putInt(AppWidgetManager.OPTION_APPWIDGET_HOST_CATEGORY, AppWidgetProviderInfo.WIDGET_CATEGORY_HOME_SCREEN)
-        cellSize()?.let { cell ->
-            // A new widget's Padding is on: the size it will be drawn at, in dp.
-            val (w, h) = widgetSizeDp(span, cell, padding = true)
-            options.putAll(sizeOptions(w.roundToInt().toFloat(), h.roundToInt().toFloat()))
-        }
+        size?.let { (w, h) -> options.putAll(sizeOptions(w.toFloat(), h.toFloat())) }
         return options
+    }
+
+    // What home and the panel lay widgets out in, as last measured, in whole pixels: for the size a bind carries.
+    @Volatile
+    private var homePage: Pair<Int, Int>? = null
+
+    @Volatile
+    private var panelCardWidth = 0
+
+    /** Home's pages were laid out with a cell area of [widthPx] x [heightPx]. */
+    @AnyThread
+    fun onHomePageLaidOut(widthPx: Int, heightPx: Int) {
+        if (widthPx > 0 && heightPx > 0) homePage = widthPx to heightPx
+    }
+
+    /** A left panel widget card's widget area was laid out [widthPx] wide (the panel's width less its padding). */
+    @AnyThread
+    fun onPanelCardLaidOut(widthPx: Int) {
+        if (widthPx > 0) panelCardWidth = widthPx
+    }
+
+    /**
+     * The size in whole dp a new widget of [span] added at [target] reports once laid out (I fix wave): on home, at the
+     * cell it is expected to land on ([expected]), on a page as last laid out, with a new widget's Padding drawn as its
+     * layout will draw it ([homeWidgetReportDp]); in the panel, on a card as wide as the last one laid out and as tall
+     * as asked or, by default, as its own Padding makes it ([defaultPanelCardHeightDp], [panelWidgetReportDp]). [spec]
+     * is its declared sizes. Null while that isn't known (home or the panel not laid out in this process yet): then the
+     * bind carries no size, and the widget hears its first layout's only.
+     */
+    private fun boundSizeDp(span: Span, target: WidgetTarget, spec: WidgetSizeSpec?): Pair<Int, Int>? {
+        val d = density
+        return when (target) {
+            is WidgetTarget.PanelCard -> {
+                val width = panelCardWidth.takeIf { it > 0 } ?: return null
+                val height = target.heightDp
+                    ?: spec?.let { defaultPanelCardHeightDp(it, cellSizeNow(), grid() ?: FALLBACK_GRID, padding = true) }
+                    ?: return null
+                panelWidgetReportDp(width, height, d, panelDrawsPadded(spec, width / d, height.toFloat(), padding = true))
+            }
+            is WidgetTarget.HomePage, is WidgetTarget.HomeCell, is WidgetTarget.HomeNewPage -> {
+                val (pageWidth, pageHeight) = homePage ?: return null
+                val grid = grid() ?: return null
+                val at = expected(target, span) ?: return null
+                homeWidgetReportDp(at.cell, at.span, grid, pageWidth, pageHeight, d, padding = true, spec = spec)
+            }
+        }
     }
 
     private fun sizeOptions(widthDp: Float, heightDp: Float): Bundle = Bundle().apply {
@@ -414,6 +465,10 @@ class WidgetHost(
     /** A home cell's size now, in dp (a typical phone's until home has measured itself). */
     @AnyThread
     fun cellSizeNow(): CellSize = cellSize() ?: FALLBACK_CELL
+
+    /** Home's grid now (a typical phone's until home has measured itself). */
+    @AnyThread
+    fun gridNow(): Grid = grid() ?: FALLBACK_GRID
 
     /** [info]'s declared sizes in dp (the info gives pixels, at this display's density). */
     fun sizeSpecOf(info: AppWidgetProviderInfo): WidgetSizeSpec {

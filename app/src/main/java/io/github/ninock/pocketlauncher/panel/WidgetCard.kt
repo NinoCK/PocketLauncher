@@ -5,6 +5,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -13,6 +14,7 @@ import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
@@ -41,10 +43,10 @@ import io.github.ninock.pocketlauncher.core.panel.PANEL_CARD_MIN_HEIGHT_DP
 import io.github.ninock.pocketlauncher.core.panel.PanelCard
 import io.github.ninock.pocketlauncher.core.panel.clampCardHeight
 import io.github.ninock.pocketlauncher.core.widgets.WIDGET_CELL_PADDING_DP
+import io.github.ninock.pocketlauncher.core.widgets.panelDrawsPadded
 import io.github.ninock.pocketlauncher.home.widget.RegisteredView
 import io.github.ninock.pocketlauncher.home.widget.WidgetPlaceholder
 import io.github.ninock.pocketlauncher.widgets.LauncherWidgetHostView
-import io.github.ninock.pocketlauncher.widgets.WidgetController
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -68,7 +70,9 @@ private sealed interface CardInfo {
  * tall as it would be on home), within what its provider allows (I4, `PanelController.heights`: its vertical resize
  * mode and its minimum and maximum heights, inside the panel's own 72–720 dp); its width is the panel's.
  *
- * With its Padding on (I4, the default) the widget is inset in the card as a home widget is in its cells; off, it
+ * With its Padding on (I4, the default) the widget is inset in the card as a home widget is in its cells, unless the
+ * card is too short (or narrow) for its provider's smallest size once inset (I fix wave, `:core`'s panelDrawsPadded:
+ * a card made shorter before the inset existed); off, it
  * fills the card edge to edge. The view is laid out at that size, so that is the size its provider hears.
  *
  * The handle follows the finger, and the new height is written once, on release; meanwhile the widget keeps its laid
@@ -114,12 +118,12 @@ private fun HostedCard(
     moves: List<CustomAccessibilityAction>,
 ) {
     val host = controller.widgets.host
-    val defaultHeight = remember(info) { defaultCardHeightDp(controller.widgets, info) }
+    val defaultHeight = remember(info, card.padding) { controller.widgets.defaultCardHeightDp(info, card.padding) }
+    val spec = remember(info) { host.sizeSpecOf(info) }
     val stored = card.heightDp ?: defaultHeight
     val heights = remember(info, card.padding) { controller.heights(info, card.padding) }
     val canResize = controller.state.allows(HomeAction.PANEL_RESIZE)
     val emphasised = heights != null && canResize && controller.resizing == card.id
-    val inset = if (card.padding) WIDGET_CELL_PADDING_DP.dp else 0.dp
     // While the handle is dragged: the height it shows, in dp; null otherwise.
     var live by remember(card.id) { mutableStateOf<Float?>(null) }
     val frame = remember { arrayOfNulls<LayoutCoordinates>(1) }
@@ -135,7 +139,11 @@ private fun HostedCard(
     }
     val outline = if (emphasised) Modifier.border(2.dp, MaterialTheme.colorScheme.primary, CardShape) else Modifier
     PanelCardFrame(card, onLongPress, moves, modifier = Modifier.onPlaced { frame[0] = it }.then(outline), longPress = false) {
-        Box(Modifier.fillMaxWidth().height((live ?: stored.toFloat()).dp).clipToBounds()) {
+        BoxWithConstraints(Modifier.fillMaxWidth().height((live ?: stored.toFloat()).dp).clipToBounds()) {
+            // The widget area's width as laid out, for the size a new widget card's bind carries (I fix wave).
+            val widthPx = constraints.maxWidth
+            SideEffect { host.onPanelCardLaidOut(widthPx) }
+            val inset = if (panelDrawsPadded(spec, maxWidth.value, stored.toFloat(), card.padding)) WIDGET_CELL_PADDING_DP.dp else 0.dp
             RegisteredView(
                 registry = host.registry,
                 widgetId = widgetId,
@@ -225,12 +233,6 @@ private fun HeightHandle(
                 .background(if (emphasised) scheme.primary else scheme.onSurfaceVariant.copy(alpha = if (live != null) 0.9f else 0.4f)),
         )
     }
-}
-
-/** A widget card's height before the user sets one: the widget's height on home ([WidgetController.spansFor]). */
-private fun defaultCardHeightDp(widgets: WidgetController, info: AppWidgetProviderInfo): Int {
-    val spans = widgets.spansFor(widgets.host.sizeSpecOf(info))
-    return clampCardHeight((spans.span.h * widgets.cellSizeNow().heightDp).roundToInt())
 }
 
 private val HandleHeight = 24.dp
