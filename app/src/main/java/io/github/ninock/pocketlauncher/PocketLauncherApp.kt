@@ -19,11 +19,16 @@ class PocketLauncherApp : Application() {
             override fun onLowMemory() = Unit
         })
         if (BuildConfig.DEBUG) {
+            // This policy replaces the platform's default one, so the network check that default carries is asked for
+            // again (I fix wave): with the weather the launcher has INTERNET, and network on the main thread still
+            // fails at once in debug builds, as it does everywhere else.
             StrictMode.setThreadPolicy(
                 StrictMode.ThreadPolicy.Builder()
                     .detectDiskReads()
                     .detectDiskWrites()
+                    .detectNetwork()
                     .penaltyLog()
+                    .penaltyDeathOnNetwork()
                     .build(),
             )
         }
