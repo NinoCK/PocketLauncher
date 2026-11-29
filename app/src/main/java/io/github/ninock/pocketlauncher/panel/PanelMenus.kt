@@ -3,7 +3,6 @@ package io.github.ninock.pocketlauncher.panel
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.DateRange
-import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.Share
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -15,16 +14,24 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import io.github.ninock.pocketlauncher.R
 import io.github.ninock.pocketlauncher.core.news.Headline
+import io.github.ninock.pocketlauncher.core.home.HomeAction
 import io.github.ninock.pocketlauncher.core.panel.PanelCard
 import io.github.ninock.pocketlauncher.core.panel.PanelCardKind
+import io.github.ninock.pocketlauncher.core.widgets.WidgetMenuFacts
+import io.github.ninock.pocketlauncher.core.widgets.widgetMenuRows
 import io.github.ninock.pocketlauncher.home.menu.MENU_ITEM_TAG_PREFIX
 import io.github.ninock.pocketlauncher.home.menu.MenuGroup
 import io.github.ninock.pocketlauncher.home.menu.MenuItem
 import io.github.ninock.pocketlauncher.home.menu.MenuScope
+import io.github.ninock.pocketlauncher.home.widget.WidgetMenuRows
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
-/** A card's long-press menu: Remove (with Undo), and for a widget that allows it, Reconfigure. */
+/**
+ * A card's long-press menu. A widget card has a home widget's rows (I4, `:core`'s [widgetMenuRows]): Resize (its
+ * height; its width is the panel's), Padding, Reconfigure when the provider allows it, and Remove (with Undo). A
+ * built-in card has Remove. While home is locked only Reconfigure is left.
+ */
 @Composable
 fun MenuScope.CardMenu(controller: PanelController, card: PanelCard) {
     val host = controller.widgets.host
@@ -32,29 +39,47 @@ fun MenuScope.CardMenu(controller: PanelController, card: PanelCard) {
     val info by produceState(widgetId?.let { host.cachedInfo(it) }, widgetId) {
         if (widgetId != null) value = withContext(Dispatchers.IO) { host.info(widgetId) }
     }
-    MenuGroup {
-        MenuItem(
-            stringResource(R.string.menu_remove),
-            rememberVectorPainter(Icons.Rounded.Close),
-            onClick = {
-                dismiss()
-                controller.remove(card)
-            },
-            modifier = Modifier.testTag(MENU_ITEM_TAG_PREFIX + "remove"),
-        )
-        val provider = info
-        if (provider != null && host.canReconfigure(provider)) {
+    if (card.kind != PanelCardKind.WIDGET) {
+        if (!controller.state.allows(HomeAction.PANEL_REMOVE)) return
+        MenuGroup {
             MenuItem(
-                stringResource(R.string.menu_widget_reconfigure),
-                rememberVectorPainter(Icons.Rounded.Settings),
+                stringResource(R.string.menu_remove),
+                rememberVectorPainter(Icons.Rounded.Close),
                 onClick = {
                     dismiss()
-                    controller.reconfigure(card)
+                    controller.remove(card)
                 },
-                modifier = Modifier.testTag(MENU_ITEM_TAG_PREFIX + "reconfigure"),
+                modifier = Modifier.testTag(MENU_ITEM_TAG_PREFIX + "remove"),
             )
         }
+        return
     }
+    val provider = info
+    val rows = widgetMenuRows(
+        WidgetMenuFacts(
+            bound = provider != null,
+            resizable = provider != null && controller.heights(provider, card.padding) != null,
+            reconfigurable = provider != null && host.canReconfigure(provider),
+            locked = controller.state.locked,
+        ),
+    )
+    WidgetMenuRows(
+        rows,
+        padding = card.padding,
+        onResize = {
+            dismiss()
+            controller.startResize(card)
+        },
+        onPadding = { on -> controller.setPadding(card, on) },
+        onReconfigure = {
+            dismiss()
+            controller.reconfigure(card)
+        },
+        onRemove = {
+            dismiss()
+            controller.remove(card)
+        },
+    )
 }
 
 /** "Add card" when a built-in card was removed: those back, or a widget. */

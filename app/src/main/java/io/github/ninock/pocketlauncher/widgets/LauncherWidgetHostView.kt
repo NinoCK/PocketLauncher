@@ -20,7 +20,9 @@ import kotlin.math.hypot
  *   slop, lifted, or the content started scrolling, and reports it ([Listener.onLongPress]). Home then opens the
  *   widget's menu and arms a drag; the root takes the stream from there, so the content gets a cancel, never a click.
  * - **Taps in edit mode:** with [blockContent] the content gets no touches at all; a tap is reported instead.
- * - **Padding** is always zero (the framework re-applies its default after every `setAppWidget`).
+ * - **Padding** of the view itself is always zero (the framework re-applies its default after every `setAppWidget`):
+ *   a widget's Padding (I4) is the launcher's inset around the view, so the view's size is the size the widget is
+ *   drawn at, which is the size it reports.
  * - **Corners** (API 31+): clipped to the system's widget radius; the framework's own outline writes after each
  *   asynchronous apply are ignored while the launcher owns the outline.
  * - **Scrolling:** a child calling `requestDisallowInterceptTouchEvent(true)` means the content scrolls under the

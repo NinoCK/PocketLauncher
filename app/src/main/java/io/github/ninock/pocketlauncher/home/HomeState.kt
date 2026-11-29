@@ -20,9 +20,11 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
+import io.github.ninock.pocketlauncher.core.home.HomeAction
 import io.github.ninock.pocketlauncher.core.home.HomeEvent
 import io.github.ninock.pocketlauncher.core.home.Layer
 import io.github.ninock.pocketlauncher.core.home.LayerStack
+import io.github.ninock.pocketlauncher.core.home.homeAllows
 import io.github.ninock.pocketlauncher.core.onboarding.OnboardingStep
 import io.github.ninock.pocketlauncher.home.menu.MenuRequest
 import kotlinx.coroutines.CoroutineScope
@@ -193,8 +195,17 @@ class HomeState(
     /** Where the long press that entered edit mode was, in the workspace's own pixels; null when none was. */
     val editPressedAt: Offset? get() = edit.pressedAt
 
-    /** Enters edit mode, growing out of [at] (where the long press was), or turns a leave around from where it is. */
-    fun enterEditMode(at: Offset? = null) = edit.enter(at)
+    /**
+     * Enters edit mode, growing out of [at] (where the long press was), or turns a leave around from where it is.
+     * While home is [locked] it doesn't: the "Home screen is locked" message shows instead ([onLocked]).
+     */
+    fun enterEditMode(at: Offset? = null) {
+        if (!allows(HomeAction.EDIT_MODE)) {
+            onLocked?.invoke()
+            return
+        }
+        edit.enter(at)
+    }
 
     /** Leaves edit mode, the way it came but a little faster, from wherever it is. */
     fun exitEditMode() {
@@ -215,6 +226,10 @@ class HomeState(
      * first: the resize frame draws above the picker, and an accessibility action can open the picker while it shows.
      */
     fun openWidgetPicker(target: PickerTarget = PickerTarget.Home) {
+        if (!allows(HomeAction.ADD_WIDGET)) {
+            onLocked?.invoke()
+            return
+        }
         closeForSearch()
         pickerTarget = target
         picker.animateTo(1f, 0f)
@@ -402,6 +417,23 @@ class HomeState(
     fun onStopped() {
         if (Layer.SEARCH in layers.layers) snapSearchClosed()
     }
+
+    // I4: the home screen lock, in one place.
+
+    /**
+     * Settings › Home › Lock home screen, as home sees it now (the home controller follows the setting). Snapshot
+     * state, so what hides with it (the panel's Add card, a card's height handle) follows it.
+     */
+    var locked: Boolean by mutableStateOf(false)
+
+    /**
+     * The lock's gate (`:core`'s [homeAllows]): everything that would change the layout from home, the dock, folders,
+     * the drawer or the panel's cards asks here first, and only goes ahead when it is allowed.
+     */
+    fun allows(action: HomeAction): Boolean = homeAllows(action, locked)
+
+    /** Shows the "Home screen is locked" message (set by the home controller); run when a gated action is refused. */
+    var onLocked: (() -> Unit)? = null
 
     /**
      * Asked first by Back and HOME: the drag controller cancels a drag in progress here (the item springs back) and

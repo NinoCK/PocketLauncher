@@ -138,6 +138,13 @@ object SettingsCatalog {
                         // Home clamps the default page to the pages that exist; show the page it really uses.
                         shownAs = { page, options -> page.coerceIn(0, (options.size - 1).coerceAtLeast(0)) },
                     ),
+                    // I4: nothing changes the layout by accident while it is on.
+                    SwitchRow(
+                        id = "lock_home",
+                        title = R.string.settings_lock_home,
+                        summary = R.string.settings_lock_home_summary,
+                        setting = Prefs.LockHome,
+                    ),
                 ),
             ),
             RowGroup(

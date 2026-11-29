@@ -19,9 +19,12 @@ import io.github.ninock.pocketlauncher.core.layout.Span
 @Immutable
 data class ShortcutRef(val packageName: String, val shortcutId: String, val userSerial: Long)
 
-/** A widget placed on home: its bound [widgetId], its [provider] (a flattened `ComponentName`) and profile. */
+/**
+ * A widget placed on home: its bound [widgetId], its [provider] (a flattened `ComponentName`) and profile, and its
+ * [padding] (I4: inset in its cells, or edge to edge).
+ */
 @Immutable
-data class WidgetRef(val widgetId: Int, val provider: String, val userSerial: Long)
+data class WidgetRef(val widgetId: Int, val provider: String, val userSerial: Long, val padding: Boolean = true)
 
 /**
  * One thing drawn on a home page, in the dock or inside a folder: an app, shortcut, folder or widget, at its fitted
@@ -169,7 +172,7 @@ fun buildHomeModel(fitted: FittedLayout, catalog: CatalogState, labels: Map<Stri
                     span = item.span,
                     // The app the widget belongs to names it for screen readers.
                     label = item.label ?: packages[owner to serial]?.firstOrNull()?.label ?: owner.orEmpty(),
-                    widget = if (target.widgetId != null && provider != null) WidgetRef(target.widgetId!!, provider, serial ?: 0L) else null,
+                    widget = if (target.widgetId != null && provider != null) WidgetRef(target.widgetId!!, provider, serial ?: 0L, item.widgetPadding) else null,
                     container = item.container,
                     z = item.z,
                     greyed = serial != null && serial == pausedSerial,

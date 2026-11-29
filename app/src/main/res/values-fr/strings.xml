@@ -432,4 +432,11 @@
     <string name="settings_drawer_keyboard">Afficher le clavier à l’ouverture du tiroir</string>
     <string name="settings_drawer_keyboard_summary">Prêt à saisir le nom de l’appli que vous cherchez</string>
     <string name="drawer_search_pocketsearch">Rechercher « %1$s » avec PocketSearch</string>
+
+    <!-- I4: widget Padding, and locking the home screen -->
+    <string name="menu_widget_padding">Marges</string>
+    <string name="settings_lock_home">Verrouiller l’écran d’accueil</string>
+    <string name="settings_lock_home_summary">Rien sur l’écran d’accueil ni dans le panneau ne peut être déplacé, retiré ou redimensionné par erreur</string>
+    <string name="home_locked">L’écran d’accueil est verrouillé</string>
+    <string name="home_unlock">Déverrouiller</string>
 </resources>

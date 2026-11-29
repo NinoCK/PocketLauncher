@@ -46,6 +46,7 @@ import androidx.compose.ui.unit.dp
 import io.github.ninock.pocketlauncher.R
 import io.github.ninock.pocketlauncher.apps.AppShortcut
 import io.github.ninock.pocketlauncher.core.apps.AppKey
+import io.github.ninock.pocketlauncher.core.home.HomeAction
 import io.github.ninock.pocketlauncher.core.layout.Container
 import io.github.ninock.pocketlauncher.home.HomeController
 import io.github.ninock.pocketlauncher.home.HomeTile
@@ -69,6 +70,9 @@ const val RENAME_FIELD_TAG = "rename_field"
  *   or its pin button to place it on home;
  * - App info; Edit (rename, in place); Hide; Remove (placed items); Uninstall (apps that can be).
  * In the drawer it also offers Add to home. [tile] is the placed item, null in the drawer.
+ *
+ * While home is locked (I4) the entries that change the layout (Add to home, the shortcuts' pin buttons, Edit, Hide,
+ * Remove) are left out: the shortcuts, App info and Uninstall stay.
  */
 @Composable
 fun MenuScope.AppMenu(
@@ -81,13 +85,14 @@ fun MenuScope.AppMenu(
 ) {
     val shortcuts by produceState<List<AppShortcut>?>(null, key) { value = withContext(Dispatchers.IO) { controller.shortcutsFor(key) } }
     val canUninstall = remember(key) { controller.canUninstall(key) }
+    val state = controller.state
     shortcuts?.takeIf { it.isNotEmpty() }?.let { list ->
         MenuGroup(Modifier.testTag(MENU_SHORTCUTS_TAG)) {
-            list.forEach { shortcut -> ShortcutRow(controller, shortcut, icon) }
+            list.forEach { shortcut -> ShortcutRow(controller, shortcut, icon, pinnable = state.allows(HomeAction.PIN_SHORTCUT)) }
         }
     }
     MenuGroup {
-        if (place == ItemPlace.DRAWER) {
+        if (place == ItemPlace.DRAWER && state.allows(HomeAction.ADD_TO_HOME)) {
             MenuItem(
                 stringResource(R.string.menu_add_to_home),
                 rememberVectorPainter(Icons.Rounded.Add),
@@ -107,7 +112,7 @@ fun MenuScope.AppMenu(
             },
             modifier = Modifier.testTag(MENU_ITEM_TAG_PREFIX + "info"),
         )
-        MenuItem(
+        if (state.allows(HomeAction.RENAME)) MenuItem(
             stringResource(R.string.menu_edit),
             rememberVectorPainter(Icons.Rounded.Edit),
             onClick = {
@@ -122,7 +127,7 @@ fun MenuScope.AppMenu(
             },
             modifier = Modifier.testTag(MENU_ITEM_TAG_PREFIX + "edit"),
         )
-        MenuItem(
+        if (state.allows(HomeAction.HIDE)) MenuItem(
             stringResource(R.string.menu_hide),
             painterResource(R.drawable.ic_visibility_off),
             onClick = {
@@ -131,7 +136,7 @@ fun MenuScope.AppMenu(
             },
             modifier = Modifier.testTag(MENU_ITEM_TAG_PREFIX + "hide"),
         )
-        if (tile != null) {
+        if (tile != null && state.allows(HomeAction.REMOVE)) {
             MenuItem(
                 stringResource(R.string.menu_remove),
                 rememberVectorPainter(Icons.Rounded.Close),
@@ -204,8 +209,9 @@ fun MenuScope.FolderMenu(controller: HomeController, tile: HomeTile) {
     if (tile.container is Container.Page) FolderSizeGroup(tile.folderStyle) { controller.setFolderStyle(tile.id, it) }
 }
 
+/** A shortcut of an app's menu: tap to open it; its pin button (when [pinnable]: not while home is locked) places it. */
 @Composable
-private fun MenuScope.ShortcutRow(controller: HomeController, shortcut: AppShortcut, icon: LayoutCoordinates?) {
+private fun MenuScope.ShortcutRow(controller: HomeController, shortcut: AppShortcut, icon: LayoutCoordinates?, pinnable: Boolean) {
     MenuItem(
         label = shortcut.label,
         icon = null,
@@ -218,19 +224,23 @@ private fun MenuScope.ShortcutRow(controller: HomeController, shortcut: AppShort
             dismiss()
             controller.launchShortcut(shortcut, icon)
         },
-        trailing = {
-            IconButton(
-                onClick = {
-                    dismiss()
-                    controller.pinToHome(shortcut)
-                },
-                enabled = shortcut.enabled,
-            ) {
-                Icon(
-                    painterResource(R.drawable.ic_push_pin),
-                    contentDescription = stringResource(R.string.menu_pin_shortcut, shortcut.label),
-                    tint = MaterialTheme.colorScheme.primary,
-                )
+        trailing = if (!pinnable) {
+            null
+        } else {
+            {
+                IconButton(
+                    onClick = {
+                        dismiss()
+                        controller.pinToHome(shortcut)
+                    },
+                    enabled = shortcut.enabled,
+                ) {
+                    Icon(
+                        painterResource(R.drawable.ic_push_pin),
+                        contentDescription = stringResource(R.string.menu_pin_shortcut, shortcut.label),
+                        tint = MaterialTheme.colorScheme.primary,
+                    )
+                }
             }
         },
     )

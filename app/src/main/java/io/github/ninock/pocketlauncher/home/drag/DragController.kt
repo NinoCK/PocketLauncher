@@ -24,6 +24,7 @@ import io.github.ninock.pocketlauncher.R
 import io.github.ninock.pocketlauncher.core.apps.AppKey
 import io.github.ninock.pocketlauncher.core.drag.Box
 import io.github.ninock.pocketlauncher.core.drag.Drop
+import io.github.ninock.pocketlauncher.core.home.HomeAction
 import io.github.ninock.pocketlauncher.core.drag.DropPreview
 import io.github.ninock.pocketlauncher.core.drag.DropTarget
 import io.github.ninock.pocketlauncher.core.drag.Point
@@ -303,6 +304,8 @@ class DragController(
     /**
      * A long press on an item: opens its menu and arms a drag that starts once the finger moves away. A previous drop
      * still settling (its picture in flight) ends at once, so the new press is never lost; its write carries on.
+     * While home is locked (I4) nothing is armed: every drag (on home, in the dock, out of a folder, from the drawer)
+     * starts here, so the menu opens and moving on does nothing.
      */
     fun longPress(pickUp: PickUp, at: Offset) {
         val previous = session
@@ -312,7 +315,7 @@ class DragController(
         }
         haptics.performHapticFeedback(HapticFeedbackType.LongPress)
         pickUp.menu?.let(state::openMenu)
-        armed = if (pointerDown) Armed(pickUp, at) else null
+        armed = if (pointerDown && state.allows(HomeAction.DRAG)) Armed(pickUp, at) else null
     }
 
     /** True while the controller owns the pointer stream: the root consumes every change then. */

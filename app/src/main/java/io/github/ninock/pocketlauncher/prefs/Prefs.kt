@@ -202,6 +202,15 @@ object Prefs {
      * home role can bring, and never starts over at the welcome.
      */
     val OnboardingStep = enumSetting("onboarding_step", io.github.ninock.pocketlauncher.core.onboarding.OnboardingStep.WELCOME)
+
+    // I4: lock the home screen
+
+    /**
+     * Settings › Home › Lock home screen (off by default): while on, nothing on home, in the dock, in folders, from
+     * the drawer or in the left panel's cards changes the layout (`:core`'s HomeLock). Opening things, an app's
+     * shortcuts and App info still work, and other apps' pin requests still show their card.
+     */
+    val LockHome = BoolSetting("lock_home", false)
 }
 
 class SettingsStore(private val dataStore: DataStore<Preferences>) {

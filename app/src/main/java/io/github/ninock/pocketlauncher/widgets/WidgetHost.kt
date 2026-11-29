@@ -37,7 +37,9 @@ import io.github.ninock.pocketlauncher.core.widgets.WidgetSpans
 import io.github.ninock.pocketlauncher.core.widgets.sweepOrphans as decideSweep
 import io.github.ninock.pocketlauncher.core.widgets.widgetIds
 import io.github.ninock.pocketlauncher.core.widgets.widgetSpansNow
-import io.github.ninock.pocketlauncher.core.widgets.spanSizeDp
+import io.github.ninock.pocketlauncher.core.widgets.reportedDp
+import io.github.ninock.pocketlauncher.core.widgets.widgetReconfigurable
+import io.github.ninock.pocketlauncher.core.widgets.widgetSizeDp
 import io.github.ninock.pocketlauncher.data.LayoutRepository
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -77,7 +79,8 @@ class WidgetProvider(val choice: WidgetChoice, val info: AppWidgetProviderInfo, 
  * - **Views:** [LauncherWidgetHostView]s, created with the application context and inflated off the main thread
  *   (`setExecutor`), kept in [registry] by widget id, outside composition.
  * - **The add flow's binder** ([WidgetBinder]): allocate, bind, configure, delete, always under [HOST_ID].
- * - **Sizes** reported to each provider in dp from the view's measured size ([reportSize]).
+ * - **Sizes** reported to each provider in dp from the view's measured size ([reportSize]): the size the widget is
+ *   drawn at, its Padding's inset already taken off (the inset is outside the view), once per size.
  * - **The orphan sweep** at startup ([sweepOrphans]) and freeing removed widgets' ids ([release]).
  * - **[touch]:** the widget the current gesture started on, for home's gesture arbiter.
  *
@@ -233,7 +236,10 @@ class WidgetHost(
     override fun bindIfAllowed(widgetId: Int, provider: String, userSerial: Long, span: Span): Boolean {
         val component = ComponentName.unflattenFromString(provider) ?: return false
         val user = catalog.userFor(userSerial) ?: return false
-        return manager.bindAppWidgetIdIfAllowed(widgetId, user, component, bindOptions(span))
+        val bound = manager.bindAppWidgetIdIfAllowed(widgetId, user, component, bindOptions(span))
+        // The bind carried the size it will be drawn at: its first layout at that size has nothing new to tell.
+        if (bound) cellSize()?.let { cell -> reported[widgetId] = widgetSizeDp(span, cell, padding = true).let { (w, h) -> w.roundToInt() to h.roundToInt() } }
+        return bound
     }
 
     @WorkerThread
@@ -267,10 +273,17 @@ class WidgetHost(
         scope.launch(Dispatchers.IO) { ids.forEach(::delete) }
     }
 
-    /** True when [info]'s widget can be configured again after it was placed (its menu's Reconfigure). */
+    /**
+     * True when [info]'s widget can be configured again after it was placed (its menu's Reconfigure): it has a
+     * configure activity, and declares `WIDGET_FEATURE_RECONFIGURABLE`, or any configure activity before Android 12
+     * (`:core`'s [widgetReconfigurable]).
+     */
     @AnyThread
-    fun canReconfigure(info: AppWidgetProviderInfo): Boolean =
-        info.configure != null && info.widgetFeatures and AppWidgetProviderInfo.WIDGET_FEATURE_RECONFIGURABLE != 0
+    fun canReconfigure(info: AppWidgetProviderInfo): Boolean = widgetReconfigurable(
+        hasConfigureActivity = info.configure != null,
+        declaresReconfigurable = info.widgetFeatures and AppWidgetProviderInfo.WIDGET_FEATURE_RECONFIGURABLE != 0,
+        sdk = Build.VERSION.SDK_INT,
+    )
 
     /**
      * Starts [widgetId]'s configure activity for a result to [activity] under [requestCode], through the host (a
@@ -303,13 +316,13 @@ class WidgetHost(
     // Sizes.
 
     /**
-     * Tells [widgetId]'s provider its size: the view's measured [widthPx] × [heightPx] in dp, as the min and max size
-     * options and (API 31+) the one-entry size list. Sent once per size, off the main thread.
+     * Tells [widgetId]'s provider its size: the view's measured [widthPx] × [heightPx] in whole dp (`:core`'s
+     * [reportedDp]; the view is exactly the size the widget is drawn at, its Padding's inset outside it), as the min
+     * and max size options and (API 31+) the one-entry size list. Sent once per size, off the main thread.
      */
     @AnyThread
     fun reportSize(widgetId: Int, widthPx: Int, heightPx: Int) {
-        val w = (widthPx / density).roundToInt()
-        val h = (heightPx / density).roundToInt()
+        val (w, h) = reportedDp(widthPx, heightPx, density)
         if (reported.put(widgetId, w to h) == w to h) return
         scope.launch(Dispatchers.IO) {
             try {
@@ -325,8 +338,9 @@ class WidgetHost(
         val options = Bundle()
         options.putInt(AppWidgetManager.OPTION_APPWIDGET_HOST_CATEGORY, AppWidgetProviderInfo.WIDGET_CATEGORY_HOME_SCREEN)
         cellSize()?.let { cell ->
-            val (w, h) = spanSizeDp(span, cell)
-            options.putAll(sizeOptions(w, h))
+            // A new widget's Padding is on: the size it will be drawn at, in dp.
+            val (w, h) = widgetSizeDp(span, cell, padding = true)
+            options.putAll(sizeOptions(w.roundToInt().toFloat(), h.roundToInt().toFloat()))
         }
         return options
     }
@@ -390,11 +404,12 @@ class WidgetHost(
     }
 
     /**
-     * The spans a widget declaring [size] gets on home's grid now (a typical phone's until home has measured itself):
-     * what the picker shows, an add uses and a pin request places with. The one place that does this sum.
+     * The spans a widget declaring [size] gets on home's grid now (a typical phone's until home has measured itself),
+     * drawn with [padding] (a new widget's is on): what the picker shows, an add uses, a pin request places with and a
+     * resize is limited by. The one place that does this sum.
      */
     @AnyThread
-    fun spansFor(size: WidgetSizeSpec): WidgetSpans = widgetSpansNow(size, cellSize(), grid())
+    fun spansFor(size: WidgetSizeSpec, padding: Boolean = true): WidgetSpans = widgetSpansNow(size, cellSize(), grid(), padding)
 
     /** A home cell's size now, in dp (a typical phone's until home has measured itself). */
     @AnyThread
