@@ -125,6 +125,7 @@ fun DrawerLayer(state: HomeState, vm: HomeViewModel) {
     val window = LocalWindowInfo.current
     val keys = remember(view, keyboard, focusManager) { DrawerKeyboard(view, keyboard, focusManager) }
     val keyboardOnOpen by rememberUpdatedState(vm.drawerKeyboard.collectAsState().value)
+    val letterBar by vm.drawerLetterBar.collectAsState()
     val webFailedMessage = stringResource(R.string.search_web_failed)
     val copiedMessage = stringResource(R.string.search_calc_copied)
 
@@ -268,9 +269,10 @@ fun DrawerLayer(state: HomeState, vm: HomeViewModel) {
                                 onCopied = { scope.launch { snackbar.showSnackbar(copiedMessage) } },
                                 onLaunchFailed = onLaunchFailed,
                                 closeDrag = closeResults,
+                                letterBar = letterBar,
                             )
-                            (tab ?: DrawerTab.ALL) == DrawerTab.ALL -> AllTab(m, columns, recentKeys, showHint, allGrid, vm, onLaunchFailed, closeAll)
-                            else -> WorkTab(m, columns, workGrid, vm, onLaunchFailed, onWorkToggled, closeWork, Modifier.fillMaxSize())
+                            (tab ?: DrawerTab.ALL) == DrawerTab.ALL -> AllTab(m, columns, recentKeys, showHint, allGrid, vm, onLaunchFailed, closeAll, letterBar)
+                            else -> WorkTab(m, columns, workGrid, vm, onLaunchFailed, onWorkToggled, closeWork, Modifier.fillMaxSize(), letterBar)
                         }
                         SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter))
                     }
@@ -290,6 +292,7 @@ private fun AllTab(
     vm: HomeViewModel,
     onLaunchFailed: () -> Unit,
     closeDrag: NestedScrollConnection,
+    letterBar: Boolean,
 ) {
     val byKey = remember(model) { (model.all + model.work.orEmpty()).associateBy { it.key } }
     val recents = remember(recentKeys, byKey) { recentKeys.mapNotNull { byKey[it] } }
@@ -304,6 +307,7 @@ private fun AllTab(
         nestedScroll = closeDrag,
         modifier = Modifier.fillMaxSize(),
         headers = headers,
+        letterBar = letterBar,
     )
 }
 
@@ -325,6 +329,7 @@ private fun FilteredTab(
     onCopied: () -> Unit,
     onLaunchFailed: () -> Unit,
     closeDrag: NestedScrollConnection,
+    letterBar: Boolean,
 ) {
     val apps = remember(results) { results.apps.map { it.item } }
     // The list starts again at the top for every new query.
@@ -356,6 +361,8 @@ private fun FilteredTab(
             }
             else -> null
         },
+        // The filtered list has no letters to jump to; it keeps the same width as the tab it filters.
+        letterBar = letterBar,
     )
 }
 

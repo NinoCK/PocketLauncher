@@ -447,4 +447,8 @@
     <string name="settings_drawer_keyboard">Show keyboard when the drawer opens</string>
     <string name="settings_drawer_keyboard_summary">Ready to type the name of the app you want</string>
     <string name="drawer_search_pocketsearch">Search for “%1$s” with PocketSearch</string>
+
+    <!-- I2: the drawer's letter bar, the full-screen folder -->
+    <string name="settings_drawer_letter_bar">Show the letter bar</string>
+    <string name="settings_drawer_letter_bar_summary">Letters along the right edge to jump through your apps</string>
 </resources>

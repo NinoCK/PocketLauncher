@@ -427,4 +427,8 @@
     <string name="settings_drawer_keyboard">Εμφάνιση πληκτρολογίου όταν ανοίγει το συρτάρι</string>
     <string name="settings_drawer_keyboard_summary">Έτοιμο για να πληκτρολογήσετε το όνομα της εφαρμογής που θέλετε</string>
     <string name="drawer_search_pocketsearch">Αναζήτηση για «%1$s» με το PocketSearch</string>
+
+    <!-- I2: the drawer's letter bar, the full-screen folder -->
+    <string name="settings_drawer_letter_bar">Εμφάνιση της γραμμής γραμμάτων</string>
+    <string name="settings_drawer_letter_bar_summary">Γράμματα στη δεξιά άκρη για γρήγορη μετάβαση στις εφαρμογές σας</string>
 </resources>

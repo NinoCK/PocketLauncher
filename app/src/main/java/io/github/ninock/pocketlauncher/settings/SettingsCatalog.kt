@@ -198,6 +198,12 @@ object SettingsCatalog {
                         summary = R.string.settings_drawer_keyboard_summary,
                         setting = Prefs.DrawerKeyboard,
                     ),
+                    SwitchRow(
+                        id = "drawer_letter_bar",
+                        title = R.string.settings_drawer_letter_bar,
+                        summary = R.string.settings_drawer_letter_bar_summary,
+                        setting = Prefs.DrawerLetterBar,
+                    ),
                 ),
             ),
             RowGroup(
