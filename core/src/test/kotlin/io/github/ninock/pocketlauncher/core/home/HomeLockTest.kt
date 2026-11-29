@@ -47,6 +47,27 @@ class HomeLockTest {
             .forEach { assertTrue("$it is refused", !homeAllows(it, locked = true)) }
     }
 
+    @Test fun locked_addPageIsRefused() {
+        // I fix wave: edit mode's add-page slot wrote to the layout whatever the lock said.
+        assertTrue(HomeAction.ADD_PAGE.changesLayout)
+        assertTrue(!homeAllows(HomeAction.ADD_PAGE, locked = true))
+        assertTrue(homeAllows(HomeAction.ADD_PAGE, locked = false))
+    }
+
+    @Test fun lockingCloses_everyModeOpenOnlyToChangeTheLayout() {
+        val all = LayoutMode.entries.toSet()
+        assertEquals("edit mode, a drag, the resize frame, the picker, a card's resize", all, lockCloses(all, locked = true))
+        LayoutMode.entries.forEach { mode ->
+            assertEquals("$mode alone", setOf(mode), lockCloses(setOf(mode), locked = true))
+            assertTrue("$mode changes the layout", mode.action.changesLayout)
+        }
+    }
+
+    @Test fun unlocked_orNothingOpen_closesNothing() {
+        assertEquals(emptySet<LayoutMode>(), lockCloses(LayoutMode.entries.toSet(), locked = false))
+        assertEquals(emptySet<LayoutMode>(), lockCloses(emptySet(), locked = true))
+    }
+
     @Test fun aLongPressOnEmptySpace_isEditMode_orTheLockedMessage() {
         assertEquals(EmptySpacePress.EDIT_MODE, emptySpacePress(locked = false))
         assertEquals(EmptySpacePress.LOCKED_MESSAGE, emptySpacePress(locked = true))

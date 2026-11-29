@@ -21,8 +21,10 @@ import io.github.ninock.pocketlauncher.core.home.HomeAction
 import io.github.ninock.pocketlauncher.core.home.HomeEvent
 import io.github.ninock.pocketlauncher.core.home.Layer
 import io.github.ninock.pocketlauncher.core.home.LayerStack
+import io.github.ninock.pocketlauncher.core.home.LayoutMode
 import io.github.ninock.pocketlauncher.core.home.folderPullCloses
 import io.github.ninock.pocketlauncher.core.home.homeAllows
+import io.github.ninock.pocketlauncher.core.home.lockCloses
 import io.github.ninock.pocketlauncher.core.onboarding.OnboardingStep
 import io.github.ninock.pocketlauncher.home.menu.MenuRequest
 import io.github.ninock.pocketlauncher.ui.theme.Motion
@@ -282,7 +284,9 @@ class HomeState(
     var resize: WidgetResize? by mutableStateOf(null)
         private set
 
+    /** Shows [request]'s resize handles; never while home is locked. */
     fun startResize(request: WidgetResize) {
+        if (!allows(HomeAction.WIDGET_RESIZE)) return
         resize = request
         layers = layers.push(Layer.WIDGET_RESIZE)
     }
@@ -290,6 +294,23 @@ class HomeState(
     fun stopResize() {
         resize = null
         if (Layer.WIDGET_RESIZE in layers.layers) layers = layers.close(Layer.WIDGET_RESIZE)
+    }
+
+    /**
+     * The panel's widget card in its menu's Resize (I4: its height handle stands out, the card outlined) until a resize
+     * is let go, another card is long-pressed or the tab goes; null otherwise. It is drawn inside the panel's own layer,
+     * so it is not a layer of its own. Kept here with the rest of what the lock closes.
+     */
+    var panelResize: String? by mutableStateOf(null)
+        private set
+
+    /** Card [cardId]'s height handle stands out; never while home is locked. */
+    fun startPanelResize(cardId: String) {
+        if (allows(HomeAction.PANEL_RESIZE)) panelResize = cardId
+    }
+
+    fun stopPanelResize() {
+        panelResize = null
     }
 
     private val panel = SheetProgress(Layer.PANEL)
@@ -450,11 +471,51 @@ class HomeState(
 
     // I4: the home screen lock, in one place.
 
+    private var lockedNow by mutableStateOf(false)
+
     /**
-     * Settings › Home › Lock home screen, as home sees it now (the home controller follows the setting). Snapshot
-     * state, so what hides with it (the panel's Add card, a card's height handle) follows it.
+     * Settings › Home › Lock home screen, as home sees it now (the home controller follows the setting, [setLock]).
+     * Snapshot state, so what hides with it (the panel's Add card, a card's height handle) follows it.
      */
-    var locked: Boolean by mutableStateOf(false)
+    val locked: Boolean get() = lockedNow
+
+    /**
+     * True once the lock's stored value has reached home ([setLock]). It is read a moment after a cold start, and home
+     * holds its model back until then, so a long press in the first moments can't open edit mode on a locked home.
+     */
+    var lockKnown: Boolean by mutableStateOf(false)
+        private set
+
+    /**
+     * The lock's setting as stored now. Turning it on closes at once whatever is open only to change the layout
+     * (`:core`'s [lockCloses]): edit mode (opened before the lock, from edit mode's Settings, say), a drag, a widget's
+     * resize frame, the widget picker and a panel card's Resize. Edit mode's leaving then removes the pages left empty,
+     * as it always does.
+     */
+    fun setLock(on: Boolean) {
+        lockKnown = true
+        lockedNow = on
+        for (mode in lockCloses(openLayoutModes(), on)) {
+            when (mode) {
+                LayoutMode.EDIT_MODE -> exitEditMode()
+                LayoutMode.DRAG -> interrupt?.invoke()
+                LayoutMode.WIDGET_RESIZE -> stopResize()
+                LayoutMode.WIDGET_PICKER -> closeWidgetPicker()
+                LayoutMode.PANEL_RESIZE -> stopPanelResize()
+            }
+        }
+    }
+
+    private fun openLayoutModes(): Set<LayoutMode> = buildSet {
+        if (editMode) add(LayoutMode.EDIT_MODE)
+        if (dragging?.invoke() == true) add(LayoutMode.DRAG)
+        if (resize != null) add(LayoutMode.WIDGET_RESIZE)
+        if (Layer.WIDGET_PICKER in layers.layers) add(LayoutMode.WIDGET_PICKER)
+        if (panelResize != null) add(LayoutMode.PANEL_RESIZE)
+    }
+
+    /** True while a drag is armed or under way (set by the drag controller), so the lock can end it. */
+    var dragging: (() -> Boolean)? = null
 
     /**
      * The lock's gate (`:core`'s [homeAllows]): everything that would change the layout from home, the dock, folders,

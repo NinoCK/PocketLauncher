@@ -65,7 +65,7 @@ class HomeLockTest {
         rule.waitUntil(10_000) { rule.onAllNodesWithTag(HOME_TILE_TAG_PREFIX + "b").fetchSemanticsNodes().isNotEmpty() }
         // Home follows the setting through its view model; wait until it has.
         val vm = rule.runOnUiThread { ViewModelProvider(rule.activity)[HomeViewModel::class.java] }
-        rule.waitUntil(5_000) { vm.homeLocked.value }
+        rule.waitUntil(5_000) { vm.homeLocked.value == true }
         rule.waitForIdle()
     }
 

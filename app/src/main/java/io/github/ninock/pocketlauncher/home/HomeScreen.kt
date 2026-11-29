@@ -267,8 +267,9 @@ fun HomeScreen(
                 val barItems = bar?.items.orEmpty()
                 HomeWorkspace(
                     // Nothing is laid out until the real settings are in, so the first page shown is the default page
-                    // and the search bar is where it belongs.
-                    model = model.takeIf { look != null && bar != null },
+                    // and the search bar is where it belongs; nor before the lock is known, so a long press in the first
+                    // moments after a cold start can't open edit mode on a locked home.
+                    model = model.takeIf { look != null && bar != null && state.lockKnown },
                     look = look ?: HomeLook(),
                     state = state,
                     labelStyle = labelStyle,

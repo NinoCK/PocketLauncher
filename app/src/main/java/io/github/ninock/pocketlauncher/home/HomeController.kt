@@ -71,6 +71,7 @@ import io.github.ninock.pocketlauncher.widgets.WidgetTarget
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -149,9 +150,10 @@ class HomeController(
     override fun removed(before: Layout, after: Layout) = offerUndo(R.string.home_removed, before, after)
 
     init {
-        // I4: the home screen lock follows its setting; a refused action says so.
+        // I4: the home screen lock follows its setting (once it has loaded); a refused action says so. Turning it on
+        // closes edit mode and the rest of what changes the layout (HomeState.setLock).
         state.onLocked = ::showLocked
-        scope.launch { vm.homeLocked.collect { state.locked = it } }
+        scope.launch { vm.homeLocked.filterNotNull().collect(state::setLock) }
     }
 
     /** The pager settled on page [pageId] (null for the page after the last). */
@@ -366,8 +368,9 @@ class HomeController(
 
     // Edit mode.
 
-    /** The add-page slot: a new empty page after the last, kept until edit mode closes. */
+    /** The add-page slot: a new empty page after the last, kept until edit mode closes. Never while home is locked. */
     fun addPage() {
+        if (!allowed(HomeAction.ADD_PAGE)) return
         val id = newPageKey
         scope.launch {
             val result = vm.editor.edit { layout, _ -> addPage(layout, id) }
@@ -510,13 +513,17 @@ class HomeController(
         scope.launch { report(vm.editor.edit { layout, _ -> loweredBelow(layout, id) }) {} }
     }
 
-    /** A tap on a widget in the picker: added to the picker's target (home: the page in view's first fitting spot). */
+    /**
+     * A tap on a widget in the picker: added to the picker's target (home: the page in view's first fitting spot).
+     * Nothing is added while home is locked (the picker closes).
+     */
     fun addWidget(provider: WidgetProvider) {
         val target = when (val t = state.pickerTarget) {
             PickerTarget.Home -> WidgetTarget.HomePage(currentRealPage())
             is PickerTarget.PanelCard -> WidgetTarget.PanelCard(t.position)
         }
         state.closeWidgetPicker()
+        if (!allowed(if (target is WidgetTarget.PanelCard) HomeAction.PANEL_ADD else HomeAction.ADD_WIDGET)) return
         vm.widgets.add(provider, target)
     }
 
@@ -544,6 +551,7 @@ class HomeController(
     }
 
     private fun placeDropped(provider: WidgetProvider, drop: Drop, newPageId: String) {
+        if (!allowed(HomeAction.ADD_WIDGET)) return
         val target = when (drop) {
             is Drop.OnPage -> WidgetTarget.HomeCell(drop.pageId, drop.cell.x, drop.cell.y)
             is Drop.OnNewPage -> WidgetTarget.HomeNewPage(newPageId, drop.cell.x, drop.cell.y)

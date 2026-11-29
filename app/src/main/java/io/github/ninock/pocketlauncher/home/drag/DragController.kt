@@ -248,6 +248,8 @@ class DragController(
             dragged?.let { springBack(it) }
             dragged != null
         }
+        // Turning the home screen lock on ends a drag armed or under way the same way (HomeState.setLock).
+        state.dragging = { ownsPointer }
     }
 
     // Registration.

@@ -2,9 +2,6 @@ package io.github.ninock.pocketlauncher.panel
 
 import android.appwidget.AppWidgetProviderInfo
 import androidx.compose.runtime.Stable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.geometry.Rect
 import io.github.ninock.pocketlauncher.R
 import io.github.ninock.pocketlauncher.actions.Action
@@ -94,19 +91,17 @@ class PanelController(
 
     /**
      * The widget card showing its height handle for a resize (its menu's Resize, I4), or null. The handle is there for
-     * every resizable widget card; in this mode it stands out, with the card outlined, until it is let go.
+     * every resizable widget card; in this mode it stands out, with the card outlined, until it is let go. Kept in
+     * [HomeState.panelResize], so turning the lock on ends it with everything else that changes the layout.
      */
-    var resizing: String? by mutableStateOf(null)
-        private set
+    val resizing: String? get() = state.panelResize
 
     /** The card menu's Resize: [card]'s height handle stands out until a resize is let go. */
     fun startResize(card: PanelCard) {
-        if (allowed(HomeAction.PANEL_RESIZE)) resizing = card.id
+        if (allowed(HomeAction.PANEL_RESIZE)) state.startPanelResize(card.id)
     }
 
-    fun stopResize() {
-        resizing = null
-    }
+    fun stopResize() = state.stopPanelResize()
 
     /**
      * The heights widget card [info]'s widget may have, in dp, with its Padding counted (`:core`'s [panelCardHeights]);

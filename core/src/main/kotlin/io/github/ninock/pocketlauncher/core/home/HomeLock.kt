@@ -52,6 +52,9 @@ enum class HomeAction(val changesLayout: Boolean) {
     /** Pin a shortcut to home from an app's menu. */
     PIN_SHORTCUT(true),
 
+    /** Add a page (edit mode's add-page slot). */
+    ADD_PAGE(true),
+
     /** The accessible moves: to another page, to the dock, out of a folder. */
     MOVE(true),
 
@@ -100,3 +103,28 @@ enum class EmptySpacePress {
 
 fun emptySpacePress(locked: Boolean): EmptySpacePress =
     if (homeAllows(HomeAction.EDIT_MODE, locked)) EmptySpacePress.EDIT_MODE else EmptySpacePress.LOCKED_MESSAGE
+
+/**
+ * Something open on home only to change the layout. Turning the lock on closes whatever of these is open at once
+ * ([lockCloses]): an edit mode opened before it (from edit mode's Settings, say) never survives it.
+ */
+enum class LayoutMode(val action: HomeAction) {
+    /** Edit mode, with its add-page slot. */
+    EDIT_MODE(HomeAction.EDIT_MODE),
+
+    /** A drag, armed or under way. */
+    DRAG(HomeAction.DRAG),
+
+    /** A home widget's resize frame. */
+    WIDGET_RESIZE(HomeAction.WIDGET_RESIZE),
+
+    /** The widget picker (adding to home or as a panel card). */
+    WIDGET_PICKER(HomeAction.ADD_WIDGET),
+
+    /** A panel widget card's Resize (its height handle standing out). */
+    PANEL_RESIZE(HomeAction.PANEL_RESIZE),
+}
+
+/** Which of the [open] modes must close now that the lock is [locked]: each one the one rule no longer allows. */
+fun lockCloses(open: Set<LayoutMode>, locked: Boolean): Set<LayoutMode> =
+    open.filterTo(LinkedHashSet()) { !homeAllows(it.action, locked) }

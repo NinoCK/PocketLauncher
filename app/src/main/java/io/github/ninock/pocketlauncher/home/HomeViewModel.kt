@@ -483,9 +483,12 @@ class HomeViewModel(private val graph: AppGraph, savedState: SavedStateHandle) :
 
     // I4: the home screen lock.
 
-    /** Settings › Home › Lock home screen: while on, nothing on home or in the panel's cards changes the layout. */
-    val homeLocked: StateFlow<Boolean> = graph.settings.flow(Prefs.LockHome)
-        .stateIn(viewModelScope, SharingStarted.Eagerly, Prefs.LockHome.default)
+    /**
+     * Settings › Home › Lock home screen: while on, nothing on home or in the panel's cards changes the layout. Null
+     * until the store has answered (a moment after a cold start); home holds its model back until then.
+     */
+    val homeLocked: StateFlow<Boolean?> = graph.settings.flow(Prefs.LockHome)
+        .stateIn(viewModelScope, SharingStarted.Eagerly, null)
 
     private companion object {
         const val STOP_TIMEOUT_MS = 5_000L
