@@ -22,6 +22,7 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
@@ -29,6 +30,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.ui.platform.LocalDensity
@@ -51,6 +53,9 @@ import io.github.ninock.pocketlauncher.core.home.HomeEvent
 import io.github.ninock.pocketlauncher.core.home.Layer
 import io.github.ninock.pocketlauncher.core.home.classifyHomeIntent
 import io.github.ninock.pocketlauncher.core.home.drawerCoversStatusBar
+import io.github.ninock.pocketlauncher.home.folder.FolderWallpaperBlur
+import io.github.ninock.pocketlauncher.home.folder.LocalWallpaperBlur
+import io.github.ninock.pocketlauncher.home.folder.WallpaperBlur
 import io.github.ninock.pocketlauncher.searchbar.SearchBarSources
 import io.github.ninock.pocketlauncher.searchbar.VoiceSearchHost
 import io.github.ninock.pocketlauncher.ui.theme.PocketLauncherTheme
@@ -58,6 +63,7 @@ import io.github.ninock.pocketlauncher.ui.theme.rememberUserTheme
 import io.github.ninock.pocketlauncher.widgets.WidgetScreens
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlin.math.roundToInt
 
 class HomeActivity : ComponentActivity(), WidgetScreens, VoiceSearchHost {
     private var roleHeld by mutableStateOf(false)
@@ -74,6 +80,9 @@ class HomeActivity : ComponentActivity(), WidgetScreens, VoiceSearchHost {
      * light theme, light for dark.
      */
     private var surfaceDarkIcons: Boolean? = null
+
+    /** J1: the window's blur of the wallpaper behind it, under a large folder open full screen (Android 12+). */
+    private var wallpaperBlur: WallpaperBlur? = null
 
     private var stoppedSinceResume = false
     private var focusGainedAt: Long? = null
@@ -127,6 +136,10 @@ class HomeActivity : ComponentActivity(), WidgetScreens, VoiceSearchHost {
         enableEdgeToEdge()
         window.isNavigationBarContrastEnforced = false
         roleHeld = HomeRole.isHeld(this)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            val radius = (FolderWallpaperBlur.value * resources.displayMetrics.density).roundToInt()
+            wallpaperBlur = WallpaperBlur(window, radius).also { it.attach() }
+        }
         val settings = graph.settings
         viewModel.widgets.attach(this)
 
@@ -160,14 +173,27 @@ class HomeActivity : ComponentActivity(), WidgetScreens, VoiceSearchHost {
                 val windowHeightPx = LocalWindowInfo.current.containerSize.height.toFloat()
                 val surfaceCovers by remember(state, statusBarPx, windowHeightPx) {
                     derivedStateOf {
-                        drawerCoversStatusBar(state.drawerProgress, windowHeightPx, statusBarPx) || state.panelProgress > 0.5f ||
-                            // A large folder open full screen covers the bar with the theme's surface too.
-                            (state.folderShown?.fullScreen == true && state.folderProgress > 0.5f)
+                        drawerCoversStatusBar(state.drawerProgress, windowHeightPx, statusBarPx) || state.panelProgress > 0.5f
                     }
                 }
-                LaunchedEffect(surfaceCovers, darkTheme) {
-                    surfaceDarkIcons = if (surfaceCovers) !darkTheme else null
+                // J1: a large folder open full screen has no surface: over the blurred wallpaper the bar's icons follow
+                // the wallpaper, as its labels do; over the darker dim used when the wallpaper can't be blurred, light.
+                val blurs = wallpaperBlur?.available == true
+                val folderDims by remember(state, blurs) {
+                    derivedStateOf { !blurs && state.folderShown?.fullScreen == true && state.folderProgress > 0.5f }
+                }
+                LaunchedEffect(surfaceCovers, folderDims, darkTheme) {
+                    surfaceDarkIcons = when {
+                        surfaceCovers -> !darkTheme
+                        folderDims -> false
+                        else -> null
+                    }
                     updateStatusBarIcons()
+                }
+                // J1: the wallpaper blurs behind the window while a large folder is open full screen, and stops as it
+                // starts to close; the system fades it in and out.
+                LaunchedEffect(state, blurs) {
+                    snapshotFlow { state.folder?.fullScreen == true }.collect { wallpaperBlur?.blurBehind(it && blurs) }
                 }
                 // The window's one action runner, made here so hardware keys typed on home reach search through it.
                 val view = LocalView.current
@@ -180,15 +206,17 @@ class HomeActivity : ComponentActivity(), WidgetScreens, VoiceSearchHost {
                         if (homeRunner === runner) homeRunner = null
                     }
                 }
-                HomeScreen(
-                    state = state,
-                    viewModel = viewModel,
-                    settings = settings,
-                    roleHeld = roleHeld,
-                    wallpaperDarkText = wallpaperDarkText,
-                    onRoleHeldChanged = { roleHeld = it },
-                    runner = runner,
-                )
+                CompositionLocalProvider(LocalWallpaperBlur provides blurs) {
+                    HomeScreen(
+                        state = state,
+                        viewModel = viewModel,
+                        settings = settings,
+                        roleHeld = roleHeld,
+                        wallpaperDarkText = wallpaperDarkText,
+                        onRoleHeldChanged = { roleHeld = it },
+                        runner = runner,
+                    )
+                }
             }
         }
 
@@ -341,6 +369,7 @@ class HomeActivity : ComponentActivity(), WidgetScreens, VoiceSearchHost {
     }
 
     override fun onDestroy() {
+        wallpaperBlur?.detach()
         viewModel.widgets.detach(this)
         unregisterReceiver(screenOffReceiver)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {

@@ -72,6 +72,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.filterNotNull
+
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -183,9 +184,6 @@ class HomeController(
             ItemKind.WIDGET -> Unit
         }
     }
-
-    /** The drawer's column count (Settings › Drawer), which the full-screen folder's grid uses too. */
-    val drawerColumns: StateFlow<Int> get() = vm.drawerColumns
 
     private fun launch(action: Action) {
         if (!runner.run(action)) vm.say(R.string.launch_failed)

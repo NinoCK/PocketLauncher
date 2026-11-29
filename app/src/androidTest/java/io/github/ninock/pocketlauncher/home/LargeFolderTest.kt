@@ -1,8 +1,12 @@
 package io.github.ninock.pocketlauncher.home
 
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.click
+import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onAllNodesWithTag
@@ -10,6 +14,7 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeDown
+import androidx.lifecycle.ViewModelProvider
 import androidx.test.core.app.ApplicationProvider
 import io.github.ninock.pocketlauncher.PocketLauncherApp
 import io.github.ninock.pocketlauncher.core.apps.AppEntry
@@ -26,12 +31,14 @@ import io.github.ninock.pocketlauncher.core.layout.Span
 import io.github.ninock.pocketlauncher.home.edit.EDIT_BAR_TAG
 import io.github.ninock.pocketlauncher.home.folder.FOLDER_CARD_TAG
 import io.github.ninock.pocketlauncher.home.folder.FOLDER_OVERFLOW_TAG_PREFIX
-import io.github.ninock.pocketlauncher.home.folder.FOLDER_SCREEN_CLOSE_TAG
+import io.github.ninock.pocketlauncher.home.folder.FOLDER_SCREEN_GRID_TAG
 import io.github.ninock.pocketlauncher.home.folder.FOLDER_SCREEN_TAG
+import io.github.ninock.pocketlauncher.home.folder.FOLDER_TITLE_TAG
 import io.github.ninock.pocketlauncher.home.folder.LARGE_FOLDER_TAG_PREFIX
 import io.github.ninock.pocketlauncher.home.menu.FOLDER_SIZE_TAG_PREFIX
 import io.github.ninock.pocketlauncher.home.menu.MENU_ITEM_TAG_PREFIX
 import io.github.ninock.pocketlauncher.home.menu.MENU_TAG
+import io.github.ninock.pocketlauncher.prefs.Prefs
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
@@ -80,6 +87,26 @@ class LargeFolderTest {
     }
 
     private fun shown(tag: String) = rule.onAllNodesWithTag(tag).fetchSemanticsNodes().isNotEmpty()
+
+    private fun bounds(tag: String) = rule.onNodeWithTag(tag).fetchSemanticsNode().boundsInRoot
+
+    /** App [id]'s tile in the full-screen folder's grid (its first apps are tiles of the card on home too). */
+    private fun screenTile(id: String) =
+        rule.onNode(hasTestTag(HOME_TILE_TAG_PREFIX + id) and hasAnyAncestor(hasTestTag(FOLDER_SCREEN_TAG))).fetchSemanticsNode().boundsInRoot
+
+    /** Opens folder "f" full screen from its overflow slot, and waits until its apps have landed. */
+    private fun openFullScreen() {
+        rule.onNodeWithTag(FOLDER_OVERFLOW_TAG_PREFIX + "f").performClick()
+        rule.waitUntil(5_000) { shown(FOLDER_SCREEN_TAG) }
+        rule.waitForIdle()
+    }
+
+    /** Taps the full-screen folder at [at] (root pixels): it closes. */
+    private fun tapClosesIt(at: Offset) {
+        val screen = bounds(FOLDER_SCREEN_TAG)
+        rule.onNodeWithTag(FOLDER_SCREEN_TAG).performTouchInput { click(at - screen.topLeft) }
+        rule.waitUntil(5_000) { !shown(FOLDER_SCREEN_TAG) }
+    }
 
     @Test fun large4_fromTheEditModeMenu_makesTheFolderTwoByTwo_everyAppInASlot_withNoOverflowSlot() {
         val count = minOf(apps.size, 4)
@@ -157,16 +184,87 @@ class LargeFolderTest {
         assertTrue("not the pop-up card", !shown(FOLDER_CARD_TAG))
         for (i in apps.indices) rule.waitUntil(5_000) { shown(HOME_TILE_TAG_PREFIX + "m$i") }
 
-        // The close button puts it back into its card.
-        rule.onNodeWithTag(FOLDER_SCREEN_CLOSE_TAG).performClick()
+        // Its apps sit three across, below the name, low on the screen (J1, the owner's reference).
+        val name = bounds(FOLDER_TITLE_TAG)
+        val first = screenTile("m0")
+        val fourth = screenTile("m3")
+        assertTrue("the second row is below the first", fourth.top > first.bottom)
+        assertEquals("three across: the fourth app starts the second row", first.center.x, fourth.center.x, 2f)
+        assertTrue("the grid is below the name", first.top > name.bottom)
+        assertTrue("the grid is in the lower part of the screen", first.top > bounds(FOLDER_SCREEN_TAG).height * 0.3f)
+
+        // Back puts it back into its card.
+        rule.runOnUiThread { rule.activity.onBackPressedDispatcher.onBackPressed() }
         rule.waitUntil(5_000) { !shown(FOLDER_SCREEN_TAG) }
 
-        // A pull down from the top of its grid closes it too.
+        // A pull down closes it too.
         rule.onNodeWithTag(FOLDER_OVERFLOW_TAG_PREFIX + "f").performClick()
         rule.waitUntil(5_000) { shown(FOLDER_SCREEN_TAG) }
         rule.waitForIdle()
         rule.onNodeWithTag(FOLDER_SCREEN_TAG).performTouchInput { swipeDown(startY = height * 0.3f, endY = height * 0.9f, durationMillis = 250) }
         rule.waitUntil(5_000) { !shown(FOLDER_SCREEN_TAG) }
+    }
+
+    /**
+     * The owner's rule (J1): a tap on any empty space of the full-screen folder closes it, above the name, between and
+     * around the icons (their cells' padding too), and below the grid; a tap on the name never does (it renames, or
+     * does nothing while home is locked).
+     */
+    @Test fun fullScreen_aTapOnEmptySpaceClosesIt_aboveTheName_besideAndBetweenTheIcons_andBelowTheGrid_butNotOnTheName() {
+        check(apps.size >= 5) { "needs five installed apps, so a Large · 4 folder overflows" }
+        storeFolder(apps.size, FolderStyle.LARGE_4)
+        rule.waitUntil(5_000) { shown(LARGE_FOLDER_TAG_PREFIX + "f") }
+        val dp = rule.density.density
+
+        // Above the name.
+        openFullScreen()
+        val name = bounds(FOLDER_TITLE_TAG)
+        tapClosesIt(Offset(name.center.x, name.top / 2f))
+
+        // Between two icons of a row: the gap between their cells.
+        openFullScreen()
+        val first = screenTile("m0")
+        val second = screenTile("m1")
+        assertTrue("a gap between the icons", second.left - first.right > 8 * dp)
+        tapClosesIt(Offset((first.right + second.left) / 2f, first.top + 8 * dp))
+
+        // Beside an icon, inside its own cell, level with it.
+        openFullScreen()
+        val icon = screenTile("m1")
+        tapClosesIt(Offset(icon.left - 4 * dp, icon.top + 8 * dp))
+
+        // Just above an icon, inside its cell.
+        openFullScreen()
+        val lower = screenTile("m4")
+        tapClosesIt(Offset(lower.center.x, lower.top - 4 * dp))
+
+        // Below the grid.
+        openFullScreen()
+        val grid = bounds(FOLDER_SCREEN_GRID_TAG)
+        val screen = bounds(FOLDER_SCREEN_TAG)
+        assertTrue("room below the grid", screen.bottom - grid.bottom > 16 * dp)
+        tapClosesIt(Offset(screen.center.x, (grid.bottom + screen.bottom) / 2f))
+
+        // On the name: it turns into the rename field, and the folder stays open.
+        openFullScreen()
+        rule.onNodeWithTag(FOLDER_TITLE_TAG).performClick()
+        rule.waitForIdle()
+        assertTrue("the name keeps its tap", shown(FOLDER_SCREEN_TAG))
+        rule.onNodeWithTag(FOLDER_TITLE_TAG).assert(hasSetTextAction())
+        rule.runOnUiThread { rule.activity.onBackPressedDispatcher.onBackPressed() }
+        rule.waitUntil(5_000) { !shown(FOLDER_SCREEN_TAG) }
+
+        // Locked: the name can't rename, and a tap on it still doesn't close the folder.
+        runBlocking { withTimeout(5_000) { check(graph.settings.set(Prefs.LockHome, true)) { "the lock could not be turned on" } } }
+        val vm = rule.runOnUiThread { ViewModelProvider(rule.activity)[HomeViewModel::class.java] }
+        rule.waitUntil(5_000) { vm.homeLocked.value }
+        openFullScreen()
+        rule.onNodeWithTag(FOLDER_TITLE_TAG).performClick()
+        rule.waitForIdle()
+        assertTrue("locked, the name still keeps its tap", shown(FOLDER_SCREEN_TAG))
+        rule.onNodeWithTag(FOLDER_TITLE_TAG).assert(!hasSetTextAction())
+        // Empty space still closes it.
+        tapClosesIt(Offset(bounds(FOLDER_SCREEN_TAG).center.x, bounds(FOLDER_TITLE_TAG).top / 2f))
     }
 
     private companion object {

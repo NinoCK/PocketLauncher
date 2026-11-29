@@ -57,10 +57,13 @@ object Motion {
      */
     fun <T> editLeave(): FiniteAnimationSpec<T> = spring(Spring.DampingRatioNoBouncy, EDIT_LEAVE_STIFFNESS)
 
-    /** A folder opening: the card out of its icon, the full-screen view out of its large card. */
+    /**
+     * A folder opening: the card out of its icon; a large folder's apps flying out of its card to the full-screen grid,
+     * and home blurring behind them.
+     */
     fun <T> folderOpen(): FiniteAnimationSpec<T> = spatial()
 
-    /** A folder closing back into its icon or card, a little quicker than it opened. */
+    /** A folder closing back into its icon, or its apps flying back into its card, a little quicker than it opened. */
     fun <T> folderClose(): FiniteAnimationSpec<T> = fastSpatial()
 
     /** A long-press menu growing out of its anchor (its shape morph and scale). */
@@ -83,9 +86,6 @@ object Motion {
 
     /** A pressed tile, button or plate shrinking a little, and growing back. */
     fun <T> press(): FiniteAnimationSpec<T> = fastSpatial()
-
-    /** The full-screen folder standing back while one of its apps is dragged, and coming forward again. */
-    fun <T> standBack(): FiniteAnimationSpec<T> = fastSpatial()
 
     /** Edit mode's leave: H2's 1.6 times Expressive's default stiffness (380), as in 1.0. */
     const val EDIT_LEAVE_STIFFNESS = 608f

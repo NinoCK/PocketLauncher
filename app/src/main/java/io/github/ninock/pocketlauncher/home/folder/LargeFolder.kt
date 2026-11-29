@@ -34,6 +34,10 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.min
 import io.github.ninock.pocketlauncher.R
+import io.github.ninock.pocketlauncher.core.home.LARGE_FOLDER_ICON
+import io.github.ninock.pocketlauncher.core.home.LARGE_FOLDER_PADDING
+import io.github.ninock.pocketlauncher.core.home.OVERFLOW_PADDING
+import io.github.ninock.pocketlauncher.core.home.overflowGapDp
 import io.github.ninock.pocketlauncher.core.layout.Cell
 import io.github.ninock.pocketlauncher.core.layout.FolderSlot
 import io.github.ninock.pocketlauncher.core.layout.Grid
@@ -42,6 +46,7 @@ import io.github.ninock.pocketlauncher.core.layout.Span
 import io.github.ninock.pocketlauncher.core.layout.largeFolderSlots
 import io.github.ninock.pocketlauncher.home.CellPage
 import io.github.ninock.pocketlauncher.home.HomeLabelStyle
+import io.github.ninock.pocketlauncher.home.HomeState
 import io.github.ninock.pocketlauncher.home.HomeTile
 import io.github.ninock.pocketlauncher.home.HomeTileView
 import io.github.ninock.pocketlauncher.home.ItemIcon
@@ -96,8 +101,10 @@ fun LargeFolderCard(
         }
     }
     val overflow = slots.lastOrNull() as? FolderSlot.Overflow
-    val drag = LocalHomeController.current?.drag?.takeIf { interactive }
-    val effects = remember(drag) { drag?.let(::MemberEffects) }
+    val controller = LocalHomeController.current?.takeIf { interactive }
+    val effects = remember(controller, folder.id) { controller?.let { MemberEffects(it.drag, it.state, folder.id) } }
+    // J1: while this folder is open full screen its apps are out there (they flew out of these slots, and fly back).
+    val out: () -> Boolean = remember(controller, folder.id) { { controller?.state?.isOutFullScreen(folder.id) == true } }
     BoxWithConstraints(
         modifier
             .then(if (interactive) Modifier.testTag(LARGE_FOLDER_TAG_PREFIX + folder.id) else Modifier)
@@ -105,13 +112,13 @@ fun LargeFolderCard(
             .background(MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = PLATE_ALPHA)),
     ) {
         val side = min(maxWidth, maxHeight)
-        val padding = side * PADDING_FRACTION
+        val padding = side * LARGE_FOLDER_PADDING
         val slot = (side - padding * 2) / columns
-        val fitted = slot * ICON_FRACTION
+        val fitted = slot * LARGE_FOLDER_ICON
         val icon = if (iconCap != null) min(fitted, iconCap) else fitted
         CellPage(tiles, Grid(columns, columns), Modifier.fillMaxSize().padding(padding), effects) { tile ->
             when {
-                tile.id == overflowId && overflow != null -> OverflowSlot(folder, overflow, icon, interactive, onOpen, onLongPress)
+                tile.id == overflowId && overflow != null -> OverflowSlot(folder, overflow, icon, interactive, onOpen, onLongPress, out)
                 interactive -> HomeTileView(tile, icon, showLabel = false, labelStyle = labelStyle, onClick = { _, _ -> })
                 else -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { ItemIcon(tile, Modifier.size(icon)) }
             }
@@ -132,6 +139,7 @@ private fun OverflowSlot(
     interactive: Boolean,
     onOpen: () -> Unit,
     onLongPress: ((Offset) -> Unit)?,
+    out: () -> Boolean,
 ) {
     val name = folder.label.ifEmpty { stringResource(R.string.folder_unnamed) }
     val description = pluralStringResource(R.plurals.folder_expand_more, slot.remaining, name, slot.remaining)
@@ -177,7 +185,15 @@ private fun OverflowSlot(
                 .background(MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = OVERFLOW_PLATE_ALPHA)),
             contentAlignment = Alignment.Center,
         ) {
-            MiniGrid(apps, slot.columns, Modifier.fillMaxSize().padding(icon * MINI_PADDING_FRACTION))
+            // While the folder is open full screen its tiny apps are out there; the plate stays, as part of the card.
+            MiniGrid(
+                apps,
+                slot.columns,
+                Modifier
+                    .fillMaxSize()
+                    .padding(icon * OVERFLOW_PADDING)
+                    .graphicsLayer { alpha = if (out()) 0f else 1f },
+            )
         }
     }
 }
@@ -185,7 +201,7 @@ private fun OverflowSlot(
 /** Tiny icons, [columns] across and as many rows, in reading order; the rest of the grid stays empty. */
 @Composable
 private fun MiniGrid(tiles: List<HomeTile>, columns: Int, modifier: Modifier) {
-    val gap = if (columns > 2) 1.dp else 2.dp
+    val gap = overflowGapDp(columns).dp
     Column(modifier, verticalArrangement = Arrangement.spacedBy(gap)) {
         for (row in 0 until columns) {
             Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(gap)) {
@@ -201,14 +217,15 @@ private fun MiniGrid(tiles: List<HomeTile>, columns: Int, modifier: Modifier) {
 
 /**
  * The drag controller's effects for the apps inside a large folder: the app being dragged out is hidden while its
- * picture follows the finger. They never shift (that preview is for page and open-folder slots) nor grow (only a page
- * item or a folder takes a drop).
+ * picture follows the finger, and every app is while the folder is open full screen (J1: they flew out of the card,
+ * and fly back into it as it closes). They never shift (that preview is for page and open-folder slots) nor grow (only
+ * a page item or a folder takes a drop). Read while drawing.
  */
 @Stable
-private class MemberEffects(private val drag: TileEffects) : TileEffects {
+private class MemberEffects(private val drag: TileEffects, private val state: HomeState, private val folderId: String) : TileEffects {
     override fun shiftOf(id: String, cell: Cell): Offset = Offset.Zero
 
-    override fun isHidden(id: String): Boolean = drag.isHidden(id)
+    override fun isHidden(id: String): Boolean = drag.isHidden(id) || state.isOutFullScreen(folderId)
 
     override fun scaleOf(id: String): Float = 1f
 }
@@ -216,7 +233,7 @@ private class MemberEffects(private val drag: TileEffects) : TileEffects {
 private const val OVERFLOW_ID_PREFIX = "\u0000overflow:"
 private const val PLATE_ALPHA = 0.7f
 private const val OVERFLOW_PLATE_ALPHA = 0.9f
-private const val PADDING_FRACTION = 0.05f
-private const val ICON_FRACTION = 0.8f
-private const val MINI_PADDING_FRACTION = 0.12f
 private const val PRESSED_SCALE = 0.88f
+
+/** True while large folder [folderId] is open full screen, or closing (J1): its apps are drawn there, not in its card. */
+internal fun HomeState.isOutFullScreen(folderId: String): Boolean = folderShown?.let { it.folderId == folderId && it.fullScreen } == true

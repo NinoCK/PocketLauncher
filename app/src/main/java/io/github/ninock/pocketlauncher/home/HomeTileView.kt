@@ -16,6 +16,8 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -117,7 +119,10 @@ data class HomeLabelStyle(val color: Color, val shadow: Shadow?) {
  * Inside the home window (a [LocalHomeController] is provided) a tap opens it and a long press opens its menu, and a
  * drag from there moves it; it also carries its label, an Open and a menu action, and the custom accessibility
  * actions that stand in for dragging. Elsewhere (the settings preview, tests) a tap passes the tile's root bounds to
- * [onClick].
+ * [onClick]. [labelAlpha], when given, fades the label while drawing (J1: the full-screen folder's labels appear as
+ * their icons land). With [labelWidth] (J1, the full-screen folder, given a tile as wide as its icon), the label may be
+ * up to that wide, centred under the icon past the tile's sides: a tap lands on the app only on its icon or its label,
+ * never on the space beside the icon.
  */
 @Composable
 fun HomeTileView(
@@ -127,6 +132,8 @@ fun HomeTileView(
     labelStyle: HomeLabelStyle,
     onClick: (HomeTile, IntRect) -> Unit,
     modifier: Modifier = Modifier,
+    labelAlpha: (() -> Float)? = null,
+    labelWidth: Dp? = null,
 ) {
     if (tile.kind == ItemKind.WIDGET) {
         WidgetTileView(tile, modifier)
@@ -227,7 +234,10 @@ fun HomeTileView(
                 text = tile.label.ifEmpty { if (tile.kind == ItemKind.FOLDER) stringResource(R.string.folder_unnamed) else "" },
                 style = appLabelStyle().copy(color = labelStyle.color, shadow = labelStyle.shadow),
                 greyed = tile.greyed,
-                modifier = Modifier.padding(horizontal = 2.dp),
+                modifier = Modifier
+                    .padding(horizontal = 2.dp)
+                    .then(if (labelAlpha != null) Modifier.graphicsLayer { alpha = labelAlpha() } else Modifier)
+                    .then(if (labelWidth != null) Modifier.wrapContentWidth(unbounded = true).widthIn(max = labelWidth) else Modifier),
             )
         }
     }
