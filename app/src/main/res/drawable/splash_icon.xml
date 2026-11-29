@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
     The starting-window icon, drawn like the launcher icon (ic_launcher_foreground): the outlined pocket with its
-    stitch line springs up from small with an overshoot while its four dots pop in one after another. Static (the
+    stitch line eases up from small (no overshoot, as the app's calm motion) while its four dots pop in one after another. Static (the
     final frame) below API 31, where splash icons don't animate.
 -->
 <animated-vector xmlns:android="http://schemas.android.com/apk/res/android"
@@ -45,13 +45,13 @@
             <set>
                 <objectAnimator
                     android:duration="450"
-                    android:interpolator="@android:anim/overshoot_interpolator"
+                    android:interpolator="@android:anim/decelerate_interpolator"
                     android:propertyName="scaleX"
                     android:valueFrom="0.55"
                     android:valueTo="1" />
                 <objectAnimator
                     android:duration="450"
-                    android:interpolator="@android:anim/overshoot_interpolator"
+                    android:interpolator="@android:anim/decelerate_interpolator"
                     android:propertyName="scaleY"
                     android:valueFrom="0.55"
                     android:valueTo="1" />
@@ -61,32 +61,32 @@
     <target android:name="dot1">
         <aapt:attr name="android:animation">
             <set>
-                <objectAnimator android:duration="220" android:startOffset="180" android:interpolator="@android:anim/overshoot_interpolator" android:propertyName="scaleX" android:valueFrom="0" android:valueTo="1" />
-                <objectAnimator android:duration="220" android:startOffset="180" android:interpolator="@android:anim/overshoot_interpolator" android:propertyName="scaleY" android:valueFrom="0" android:valueTo="1" />
+                <objectAnimator android:duration="220" android:startOffset="180" android:interpolator="@android:anim/decelerate_interpolator" android:propertyName="scaleX" android:valueFrom="0" android:valueTo="1" />
+                <objectAnimator android:duration="220" android:startOffset="180" android:interpolator="@android:anim/decelerate_interpolator" android:propertyName="scaleY" android:valueFrom="0" android:valueTo="1" />
             </set>
         </aapt:attr>
     </target>
     <target android:name="dot2">
         <aapt:attr name="android:animation">
             <set>
-                <objectAnimator android:duration="220" android:startOffset="240" android:interpolator="@android:anim/overshoot_interpolator" android:propertyName="scaleX" android:valueFrom="0" android:valueTo="1" />
-                <objectAnimator android:duration="220" android:startOffset="240" android:interpolator="@android:anim/overshoot_interpolator" android:propertyName="scaleY" android:valueFrom="0" android:valueTo="1" />
+                <objectAnimator android:duration="220" android:startOffset="240" android:interpolator="@android:anim/decelerate_interpolator" android:propertyName="scaleX" android:valueFrom="0" android:valueTo="1" />
+                <objectAnimator android:duration="220" android:startOffset="240" android:interpolator="@android:anim/decelerate_interpolator" android:propertyName="scaleY" android:valueFrom="0" android:valueTo="1" />
             </set>
         </aapt:attr>
     </target>
     <target android:name="dot3">
         <aapt:attr name="android:animation">
             <set>
-                <objectAnimator android:duration="220" android:startOffset="300" android:interpolator="@android:anim/overshoot_interpolator" android:propertyName="scaleX" android:valueFrom="0" android:valueTo="1" />
-                <objectAnimator android:duration="220" android:startOffset="300" android:interpolator="@android:anim/overshoot_interpolator" android:propertyName="scaleY" android:valueFrom="0" android:valueTo="1" />
+                <objectAnimator android:duration="220" android:startOffset="300" android:interpolator="@android:anim/decelerate_interpolator" android:propertyName="scaleX" android:valueFrom="0" android:valueTo="1" />
+                <objectAnimator android:duration="220" android:startOffset="300" android:interpolator="@android:anim/decelerate_interpolator" android:propertyName="scaleY" android:valueFrom="0" android:valueTo="1" />
             </set>
         </aapt:attr>
     </target>
     <target android:name="dot4">
         <aapt:attr name="android:animation">
             <set>
-                <objectAnimator android:duration="220" android:startOffset="360" android:interpolator="@android:anim/overshoot_interpolator" android:propertyName="scaleX" android:valueFrom="0" android:valueTo="1" />
-                <objectAnimator android:duration="220" android:startOffset="360" android:interpolator="@android:anim/overshoot_interpolator" android:propertyName="scaleY" android:valueFrom="0" android:valueTo="1" />
+                <objectAnimator android:duration="220" android:startOffset="360" android:interpolator="@android:anim/decelerate_interpolator" android:propertyName="scaleX" android:valueFrom="0" android:valueTo="1" />
+                <objectAnimator android:duration="220" android:startOffset="360" android:interpolator="@android:anim/decelerate_interpolator" android:propertyName="scaleY" android:valueFrom="0" android:valueTo="1" />
             </set>
         </aapt:attr>
     </target>
