@@ -16,6 +16,7 @@ import io.github.ninock.pocketlauncher.core.layout.ItemKind
 import io.github.ninock.pocketlauncher.core.layout.HomeGeometry
 import io.github.ninock.pocketlauncher.core.layout.fit
 import io.github.ninock.pocketlauncher.core.layout.resolveGeometry
+import io.github.ninock.pocketlauncher.core.searchbar.SearchBarPosition
 import io.github.ninock.pocketlauncher.home.GridArea
 import io.github.ninock.pocketlauncher.home.HomeLook
 import io.github.ninock.pocketlauncher.home.HomeModel
@@ -25,6 +26,7 @@ import io.github.ninock.pocketlauncher.prefs.Prefs
 import io.github.ninock.pocketlauncher.prefs.Setting
 import io.github.ninock.pocketlauncher.prefs.SettingsStore
 import io.github.ninock.pocketlauncher.prefs.StringSetSetting
+import io.github.ninock.pocketlauncher.prefs.StringSetting
 import io.github.ninock.pocketlauncher.R
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -71,6 +73,11 @@ class SettingsViewModel(private val graph: AppGraph) : ViewModel() {
 
     /** Stores a change to a string-set setting (hidden apps, say), read and written in one transaction. */
     fun update(setting: StringSetSetting, change: (Set<String>) -> Set<String>) {
+        viewModelScope.launch { if (!store.update(setting, change)) say(R.string.settings_save_failed) }
+    }
+
+    /** I1: stores a change to a string setting (the search bar's items), read and written in one transaction. */
+    fun update(setting: StringSetting, change: (String) -> String) {
         viewModelScope.launch { if (!store.update(setting, change)) say(R.string.settings_save_failed) }
     }
 
@@ -131,6 +138,10 @@ class SettingsViewModel(private val graph: AppGraph) : ViewModel() {
         live(Prefs.LabelSizePercent),
     ) { size, labels, pill, page, labelSize -> HomeLook(size, labels, pill, page, labelSize) }
         .stateIn(viewModelScope, SharingStarted.Eagerly, null)
+
+    /** I1: where the preview draws the search bar, as set. */
+    val previewBarPosition: StateFlow<SearchBarPosition> = store.flow(Prefs.SearchBarPosition)
+        .stateIn(viewModelScope, SharingStarted.Eagerly, Prefs.SearchBarPosition.default)
 
     /** The stored layout fitted to [previewGeometry], built off the main thread; null until everything is known. */
     val previewModel: StateFlow<HomeModel?> = combine(

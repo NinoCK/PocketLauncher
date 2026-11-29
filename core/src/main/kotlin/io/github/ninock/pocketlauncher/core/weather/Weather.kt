@@ -19,6 +19,9 @@ data class WeatherPlace(
     val detail: String? = null,
 )
 
+/** Where the weather is for: the phone's approximate location (the default), or a city chosen in the settings. */
+enum class WeatherLocationMode { DEVICE, CITY }
+
 /** The conditions now. [time] is when Open-Meteo measured them; [isDay] whether the sun is up there then. */
 @Serializable
 data class CurrentWeather(

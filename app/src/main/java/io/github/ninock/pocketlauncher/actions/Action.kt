@@ -97,10 +97,18 @@ sealed interface Action {
 
     /** Opens what the media card shows: its session's own activity, else its app. */
     data object OpenMediaSession : Action
+
+    // I1: the search bar's items
+
+    /** The system's speech recogniser; what it hears is searched like typed text ([OpenSearch]). */
+    data object VoiceSearch : Action
+
+    /** Turns the flashlight on, or off. */
+    data object ToggleFlashlight : Action
 }
 
 /** The sections of the settings screen (spec §5.7), for [Action.OpenSettings]. */
-enum class SettingsSection { HOME, DOCK, DRAWER, SEARCH, PANEL, ICONS_AND_LOOK, GESTURES, HIDDEN_APPS, ABOUT }
+enum class SettingsSection { HOME, DOCK, DRAWER, SEARCH, PANEL, ICONS_AND_LOOK, GESTURES, HIDDEN_APPS, ABOUT, SEARCH_BAR }
 
 /** Carries out [Action]s. */
 fun interface ActionRunner {

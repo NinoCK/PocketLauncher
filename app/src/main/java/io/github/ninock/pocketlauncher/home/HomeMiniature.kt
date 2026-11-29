@@ -18,13 +18,14 @@ import androidx.compose.ui.layout.layout
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import io.github.ninock.pocketlauncher.core.searchbar.SearchBarPosition
 import kotlin.math.min
 import kotlin.math.roundToInt
 
 /**
- * A miniature of home: page [pageIndex] of [model] with its page dots, the dock and (when shown) the search pill. It
- * is laid out at home's real size for [area], with home's own spacing and icon fitting, then scaled down to fit, so
- * it shows exactly what home will show. Touches are swallowed; nothing in it can be pressed.
+ * A miniature of home: page [pageIndex] of [model] with its page dots, the dock and (when shown) the search pill, at
+ * [barPosition]. It is laid out at home's real size for [area], with home's own spacing and icon fitting, then scaled
+ * down to fit, so it shows exactly what home will show. Touches are swallowed; nothing in it can be pressed.
  */
 @Composable
 fun HomeMiniature(
@@ -34,13 +35,14 @@ fun HomeMiniature(
     area: GridArea,
     labelStyle: HomeLabelStyle,
     modifier: Modifier = Modifier,
+    barPosition: SearchBarPosition = SearchBarPosition.BOTTOM,
 ) {
     val width = area.widthDp.dp
     val height = area.heightDp.dp + ReservedBelowGrid
     Box(modifier) {
         Box(Modifier.scaledToFit(width, height)) {
             CompositionLocalProvider(LocalLabelScale provides look.labelScale) {
-                HomeFrame(model, look, pageIndex, labelStyle)
+                HomeFrame(model, look, pageIndex, labelStyle, barPosition)
             }
         }
         // On top of the tiles, so presses never reach them.
@@ -54,11 +56,19 @@ fun HomeMiniature(
 
 /** Mirrors the column of [HomeWorkspace] for one page. */
 @Composable
-private fun HomeFrame(model: HomeModel, look: HomeLook, pageIndex: Int, labelStyle: HomeLabelStyle) {
+private fun HomeFrame(model: HomeModel, look: HomeLook, pageIndex: Int, labelStyle: HomeLabelStyle, barPosition: SearchBarPosition) {
     val page = model.pages.getOrNull(pageIndex.coerceIn(0, (model.pages.size - 1).coerceAtLeast(0)))
     val iconDp = look.iconSizeDp.dp
     val noClick: (HomeTile, androidx.compose.ui.unit.IntRect) -> Unit = { _, _ -> }
+    val atTop = barPosition == SearchBarPosition.TOP
     Column(Modifier.fillMaxSize()) {
+        if (look.searchPillVisible && atTop) {
+            SearchPill(
+                onClick = {},
+                onLongClick = {},
+                modifier = Modifier.padding(start = PillSidePadding, end = PillSidePadding, top = PillBottomPadding, bottom = PillTopPadding),
+            )
+        }
         BoxWithConstraints(
             Modifier
                 .weight(1f)
@@ -84,7 +94,7 @@ private fun HomeFrame(model: HomeModel, look: HomeLook, pageIndex: Int, labelSty
                 HomeTileView(tile, iconSize, showLabel = false, labelStyle = labelStyle, onClick = noClick)
             }
         }
-        if (look.searchPillVisible) {
+        if (look.searchPillVisible && !atTop) {
             SearchPill(
                 onClick = {},
                 onLongClick = {},

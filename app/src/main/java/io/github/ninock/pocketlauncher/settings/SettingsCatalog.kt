@@ -24,6 +24,10 @@ import io.github.ninock.pocketlauncher.core.panel.panelModeChoices
 import io.github.ninock.pocketlauncher.news.FeedCheck
 import io.github.ninock.pocketlauncher.news.PocketNews
 import io.github.ninock.pocketlauncher.core.settings.IntScale
+import io.github.ninock.pocketlauncher.core.searchbar.SearchBarPosition
+import io.github.ninock.pocketlauncher.core.weather.TemperatureChoice
+import io.github.ninock.pocketlauncher.core.weather.TemperatureUnit
+import io.github.ninock.pocketlauncher.home.searchbar.regionTemperatureUnit
 import io.github.ninock.pocketlauncher.prefs.Prefs
 import io.github.ninock.pocketlauncher.prefs.SearchProvider
 import io.github.ninock.pocketlauncher.prefs.ThemeMode
@@ -121,12 +125,7 @@ object SettingsCatalog {
             RowGroup(
                 R.string.settings_group_layout,
                 listOf(
-                    SwitchRow(
-                        id = "search_pill",
-                        title = R.string.settings_search_pill,
-                        summary = R.string.settings_search_pill_summary,
-                        setting = Prefs.SearchPillVisible,
-                    ),
+                    // The search bar's switch is in Settings › Search bar (I1), with its position and items.
                     ChoiceRow(
                         id = "default_page",
                         title = R.string.settings_default_page,
@@ -534,17 +533,125 @@ object SettingsCatalog {
     )
 
     /**
+     * I1: the search bar (batch I): shown or hidden, at the top or the bottom, its items in order (at most three
+     * show), and the weather's place and units. The weather is Open-Meteo's, the launcher's only network use.
+     */
+    private val searchBar = SectionSpec(
+        section = SettingsSection.SEARCH_BAR,
+        title = R.string.settings_section_search_bar,
+        summary = R.string.settings_section_search_bar_summary,
+        groups = listOf(
+            RowGroup(
+                null,
+                listOf(
+                    SwitchRow(
+                        id = "search_pill",
+                        title = R.string.settings_search_pill,
+                        summary = R.string.settings_search_pill_summary,
+                        setting = Prefs.SearchPillVisible,
+                    ),
+                    ChoiceRow(
+                        id = "search_bar_position",
+                        title = R.string.settings_search_bar_position,
+                        summary = R.string.settings_search_bar_position_summary,
+                        setting = Prefs.SearchBarPosition,
+                        options = {
+                            listOf(
+                                ChoiceOption(
+                                    SearchBarPosition.TOP,
+                                    stringResource(R.string.settings_search_bar_top),
+                                    stringResource(R.string.settings_search_bar_top_summary),
+                                ),
+                                ChoiceOption(
+                                    SearchBarPosition.BOTTOM,
+                                    stringResource(R.string.settings_search_bar_bottom),
+                                    stringResource(R.string.settings_search_bar_bottom_summary),
+                                ),
+                            )
+                        },
+                    ),
+                ),
+            ),
+            RowGroup(
+                R.string.settings_group_search_bar_items,
+                listOf(
+                    CustomRow(
+                        id = "search_bar_items",
+                        title = R.string.settings_search_bar_items,
+                        summary = R.string.settings_search_bar_items_summary,
+                        cells = { searchBarItemCells() },
+                        edits = listOf(Prefs.SearchBarItems),
+                    ),
+                ),
+            ),
+            RowGroup(
+                R.string.settings_group_weather,
+                listOf(
+                    CustomRow(
+                        id = "weather_location",
+                        title = R.string.settings_weather_location,
+                        summary = R.string.settings_weather_location_summary,
+                        cells = { weatherLocationCells() },
+                        edits = listOf(Prefs.WeatherLocation, Prefs.WeatherPlace),
+                    ),
+                    ChoiceRow(
+                        id = "weather_units",
+                        title = R.string.settings_weather_units,
+                        summary = R.string.settings_weather_units_summary,
+                        setting = Prefs.WeatherUnits,
+                        options = {
+                            listOf(
+                                ChoiceOption(
+                                    TemperatureChoice.CELSIUS,
+                                    stringResource(R.string.settings_weather_celsius),
+                                    stringResource(R.string.settings_weather_celsius_summary),
+                                ),
+                                ChoiceOption(
+                                    TemperatureChoice.FAHRENHEIT,
+                                    stringResource(R.string.settings_weather_fahrenheit),
+                                    stringResource(R.string.settings_weather_fahrenheit_summary),
+                                ),
+                            )
+                        },
+                        // Until one is picked, the region's own unit (°F in the US) is the one in effect.
+                        shownAs = { stored, _ ->
+                            when (stored) {
+                                TemperatureChoice.BY_REGION ->
+                                    if (regionTemperatureUnit() == TemperatureUnit.FAHRENHEIT) TemperatureChoice.FAHRENHEIT else TemperatureChoice.CELSIUS
+                                else -> stored
+                            }
+                        },
+                    ),
+                    InfoRow(
+                        id = "weather_source",
+                        title = R.string.settings_weather_source,
+                        summary = R.string.settings_weather_source_summary,
+                        value = { stringResource(R.string.settings_weather_source_value) },
+                    ),
+                ),
+            ),
+        ),
+    )
+
+    /**
      * The [ResumedCheck]s that rows' `available` reads; the settings screen refreshes each one on every resume. A row
      * whose availability depends on something outside the app (a permission, another app) declares its check here.
      */
     val resumedChecks: List<ResumedCheck<*>> = listOf(serviceOn, shadeWorks)
 
     /** Every section, in root order. Each [SettingsSection] has exactly one. */
-    val sections: List<SectionSpec> = listOf(home, dock, drawer, search, panel, iconsAndLook, gestures, hiddenApps, about)
+    val sections: List<SectionSpec> = listOf(home, dock, drawer, search, searchBar, panel, iconsAndLook, gestures, hiddenApps, about)
 
     /** How the root groups its sections; a section shows once it has rows. */
     val rootGroups: List<List<SettingsSection>> = listOf(
-        listOf(SettingsSection.HOME, SettingsSection.DOCK, SettingsSection.DRAWER, SettingsSection.SEARCH, SettingsSection.PANEL),
+        listOf(
+            SettingsSection.HOME,
+            SettingsSection.DOCK,
+            SettingsSection.DRAWER,
+            SettingsSection.SEARCH,
+            SettingsSection.SEARCH_BAR,
+            SettingsSection.PANEL,
+        ),
         listOf(SettingsSection.ICONS_AND_LOOK, SettingsSection.GESTURES, SettingsSection.HIDDEN_APPS),
         listOf(SettingsSection.ABOUT),
     )

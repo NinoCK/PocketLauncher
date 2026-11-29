@@ -48,6 +48,9 @@ inline fun <reified E : Enum<E>> enumSetting(key: String, default: E): EnumSetti
 /** A set of strings; empty by default. */
 class StringSetSetting(key: String) : Setting<Set<String>>(key, emptySet())
 
+/** One string, [default] until something is stored; what it holds is its owner's to encode (the bar's items, say). */
+class StringSetting(key: String, default: String = "") : Setting<String>(key, default)
+
 /**
  * A map of strings to strings, stored as a string set of `key<US>value` entries (US is the ASCII unit separator,
  * which never appears in package names, activity names or the labels people type: [sanitizeValue] drops control
@@ -202,6 +205,26 @@ object Prefs {
      * home role can bring, and never starts over at the welcome.
      */
     val OnboardingStep = enumSetting("onboarding_step", io.github.ninock.pocketlauncher.core.onboarding.OnboardingStep.WELCOME)
+
+    // I1: the search bar's position and items, and the weather
+
+    /** Where home's search bar sits: below the dock (the default, as in 1.0.0) or under the status bar. */
+    val SearchBarPosition = enumSetting("search_bar_position", io.github.ninock.pocketlauncher.core.searchbar.SearchBarPosition.BOTTOM)
+
+    /**
+     * The search bar's items, in order, each on or off, as core `SearchBarItems.encode` writes them; empty for the
+     * defaults (voice search only). At most three show at once.
+     */
+    val SearchBarItems = StringSetting("search_bar_items")
+
+    /** Where the weather is for: the phone's approximate location (asked for from the setting), or a chosen city. */
+    val WeatherLocation = enumSetting("weather_location", io.github.ninock.pocketlauncher.core.weather.WeatherLocationMode.DEVICE)
+
+    /** The city the weather is for, as core `encodePlace` writes it; empty until one is chosen. */
+    val WeatherPlace = StringSetting("weather_place")
+
+    /** °C or °F; by default the region's (°F in the US). */
+    val WeatherUnits = enumSetting("weather_units", io.github.ninock.pocketlauncher.core.weather.TemperatureChoice.BY_REGION)
 }
 
 class SettingsStore(private val dataStore: DataStore<Preferences>) {
@@ -227,6 +250,10 @@ class SettingsStore(private val dataStore: DataStore<Preferences>) {
             val k = stringSetPreferencesKey(s.key)
             dataStore.data.map { s.decode(it[k]) }
         }
+        is StringSetting -> {
+            val k = stringPreferencesKey(s.key)
+            dataStore.data.map { it[k] ?: s.default }
+        }
     }.distinctUntilChanged() as Flow<T>
 
     /**
@@ -241,6 +268,15 @@ class SettingsStore(private val dataStore: DataStore<Preferences>) {
             is EnumSetting<*> -> dataStore.edit { it[stringPreferencesKey(s.key)] = (value as Enum<*>).name }
             is StringSetSetting -> dataStore.edit { it[stringSetPreferencesKey(s.key)] = value as Set<String> }
             is StringMapSetting -> dataStore.edit { it[stringSetPreferencesKey(s.key)] = s.encode(value as Map<String, String>) }
+            is StringSetting -> dataStore.edit { it[stringPreferencesKey(s.key)] = value as String }
+        }
+    }
+
+    /** Like [update], for a string setting: [change] gets what is stored (or the default) and returns what to store. */
+    suspend fun update(s: StringSetting, change: (String) -> String): Boolean = guarded(s.key) {
+        dataStore.edit {
+            val k = stringPreferencesKey(s.key)
+            it[k] = change(it[k] ?: s.default)
         }
     }
 

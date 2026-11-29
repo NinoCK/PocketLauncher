@@ -36,6 +36,7 @@ import io.github.ninock.pocketlauncher.panel.PanelSources
 import io.github.ninock.pocketlauncher.prefs.Prefs
 import io.github.ninock.pocketlauncher.prefs.SearchProvider
 import io.github.ninock.pocketlauncher.search.PocketSearch
+import io.github.ninock.pocketlauncher.searchbar.SearchBarSources
 import io.github.ninock.pocketlauncher.widgets.WidgetController
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -182,6 +183,9 @@ class HomeViewModel(private val graph: AppGraph, savedState: SavedStateHandle) :
      * dormant until the panel shows what it feeds.
      */
     val panel: PanelSources = PanelSources(graph, viewModelScope)
+
+    /** I1: the search bar's position and items, the weather, the flashlight and voice search. */
+    val searchBar: SearchBarSources = SearchBarSources(graph, viewModelScope)
 
     /** The drawer label override of [key], or null. */
     fun appLabel(key: AppKey): String? = appLabels.value[key.flatten()]
@@ -346,6 +350,7 @@ class HomeViewModel(private val graph: AppGraph, savedState: SavedStateHandle) :
      */
     fun refreshOnResume() {
         panel.refreshOnResume()
+        searchBar.refreshOnResume()
         // Usage access may have been given in the system screen the first-run flow or the drawer's hint opened.
         refreshUsageAccess()
         viewModelScope.launch(Dispatchers.IO) {
