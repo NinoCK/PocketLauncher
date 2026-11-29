@@ -73,6 +73,7 @@ import io.github.ninock.pocketlauncher.home.widget.WidgetTileView
 import io.github.ninock.pocketlauncher.icons.rememberAppIcon
 import io.github.ninock.pocketlauncher.icons.rememberShortcutIcon
 import io.github.ninock.pocketlauncher.icons.rememberWorkBadge
+import io.github.ninock.pocketlauncher.ui.theme.Motion
 import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.unit.IntSize
 import kotlin.math.roundToInt
@@ -138,7 +139,7 @@ fun HomeTileView(
     val pressed by interaction.collectIsPressedAsState()
     val scale by animateFloatAsState(
         targetValue = if (pressed) (if (large) LARGE_PRESSED_SCALE else PRESSED_SCALE) else 1f,
-        animationSpec = MaterialTheme.motionScheme.fastSpatialSpec(),
+        animationSpec = Motion.press(),
         label = "press",
     )
     val coordinates = remember { arrayOfNulls<LayoutCoordinates>(1) }

@@ -8,7 +8,6 @@ import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.MaterialExpressiveTheme
-import androidx.compose.material3.MotionScheme
 import androidx.compose.material3.Typography
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.dynamicDarkColorScheme
@@ -146,8 +145,9 @@ private val PocketTypography = Typography(
 )
 
 /**
- * The app's Material 3 Expressive theme. [dynamicColor] takes the colours from the wallpaper on API 31+; otherwise,
- * and below API 31, the brand scheme is used. Changing either parameter recomposes; nothing is recreated.
+ * The app's Material 3 Expressive theme, with calm motion ([Motion.scheme], Material's standard motion scheme).
+ * [dynamicColor] takes the colours from the wallpaper on API 31+; otherwise, and below API 31, the brand scheme is used.
+ * Changing either parameter recomposes; nothing is recreated.
  */
 @Composable
 fun PocketLauncherTheme(
@@ -159,7 +159,7 @@ fun PocketLauncherTheme(
     val colors: ColorScheme = colorSchemeFor(context, darkTheme, dynamicColor)
     MaterialExpressiveTheme(
         colorScheme = colors,
-        motionScheme = MotionScheme.expressive(),
+        motionScheme = Motion.scheme,
         typography = PocketTypography,
         content = content,
     )

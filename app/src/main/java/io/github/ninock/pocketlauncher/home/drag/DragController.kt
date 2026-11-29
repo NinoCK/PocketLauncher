@@ -4,7 +4,6 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.AnimationSpec
 import androidx.compose.animation.core.AnimationVector2D
 import androidx.compose.animation.core.VectorConverter
-import androidx.compose.animation.core.spring
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
@@ -45,6 +44,7 @@ import io.github.ninock.pocketlauncher.home.HomeModel
 import io.github.ninock.pocketlauncher.home.HomeState
 import io.github.ninock.pocketlauncher.home.TileEffects
 import io.github.ninock.pocketlauncher.home.menu.MenuRequest
+import io.github.ninock.pocketlauncher.ui.theme.Motion
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -193,8 +193,8 @@ class DragController(
     private val density: Density,
     private val haptics: HapticFeedback,
     private val host: DragHost,
-    private val flightSpec: AnimationSpec<Offset> = spring(),
-    private val liftSpec: AnimationSpec<Float> = spring(),
+    private val flightSpec: AnimationSpec<Offset> = Motion.dragFlight(),
+    private val liftSpec: AnimationSpec<Float> = Motion.dragLift(),
 ) : TileEffects {
     /** The drag in progress or settling; null when none is. Changes only when a drag starts or ends. */
     var session: DragSession? by mutableStateOf(null)
@@ -441,7 +441,7 @@ class DragController(
         highlighted = id
         scope.launch {
             highlight.snapTo(0f)
-            if (id != null) highlight.animateTo(1f, spring())
+            if (id != null) highlight.animateTo(1f, Motion.dragHighlight())
         }
     }
 
@@ -645,7 +645,7 @@ class DragController(
         if (session !== s) return
         s.flight = Animatable(s.topLeft, Offset.VectorConverter)
         scope.launch { s.lift.animateTo(VANISH_SCALE, liftSpec) }
-        s.fade.animateTo(0f, spring())
+        s.fade.animateTo(0f, Motion.dragVanish())
         end(s)
     }
 

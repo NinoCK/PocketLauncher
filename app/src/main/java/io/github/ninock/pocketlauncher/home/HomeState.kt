@@ -2,14 +2,11 @@ package io.github.ninock.pocketlauncher.home
 
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.AnimationSpec
-import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.SpringSpec
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.text.input.clearText
 import androidx.compose.foundation.text.input.placeCursorAtEnd
 import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
@@ -25,6 +22,7 @@ import io.github.ninock.pocketlauncher.core.home.Layer
 import io.github.ninock.pocketlauncher.core.home.LayerStack
 import io.github.ninock.pocketlauncher.core.onboarding.OnboardingStep
 import io.github.ninock.pocketlauncher.home.menu.MenuRequest
+import io.github.ninock.pocketlauncher.ui.theme.Motion
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Job
@@ -185,7 +183,7 @@ class HomeState(
     val editMode: Boolean get() = Layer.EDIT in layers.layers && edit.target > 0f
 
     /**
-     * How far edit mode is in: 0 = home, 1 = edit mode (a little past 1 while its spring bounces). This one value drives
+     * How far edit mode is in: 0 = home, 1 = edit mode (a hair past 1 as its spring settles). This one value drives
      * the whole transition; read it while drawing, never in composition.
      */
     val editProgress: Float get() = edit.progress
@@ -580,7 +578,7 @@ class HomeState(
 
     /**
      * Edit mode's one progress value, with the layer contract: [Layer.EDIT] is pushed as it leaves 0 and removed once
-     * it is back at 0. It has no upper bound, so the entering spring's little bounce shows. Every enter or leave
+     * it is back at 0. It has no upper bound, so the entering spring is never cut short at 1. Every enter or leave
      * animates on from the current value and velocity, so a quick leave while it is still coming in turns around
      * smoothly. It runs in the composition's scope, under the window's animator duration scale: with animations
      * removed it lands at once.
@@ -642,15 +640,7 @@ class HomeState(
 @Composable
 fun rememberHomeState(): HomeState {
     val scope = rememberCoroutineScope()
-    val motion = MaterialTheme.motionScheme
-    val spec = motion.defaultSpatialSpec<Float>()
-    // Edit mode comes in on the Expressive spatial spring, with its little bounce, and leaves the same way, a little
-    // faster and without the bounce.
-    val leave: AnimationSpec<Float> = (spec as? SpringSpec<Float>)
-        ?.let { spring<Float>(Spring.DampingRatioNoBouncy, it.stiffness * EDIT_LEAVE_SPEEDUP) }
-        ?: motion.fastSpatialSpec<Float>()
-    return remember(scope) { HomeState(scope, spec, editEnterSpec = spec, editExitSpec = leave) }
+    // The app's calm springs (ui.theme.Motion): the sheets and edit mode's enter on the spatial spring, edit mode's
+    // leave critically damped.
+    return remember(scope) { HomeState(scope, Motion.sheet(), editEnterSpec = Motion.editEnter(), editExitSpec = Motion.editLeave()) }
 }
-
-/** How much stiffer edit mode's leaving spring is than its entering one. */
-private const val EDIT_LEAVE_SPEEDUP = 1.6f

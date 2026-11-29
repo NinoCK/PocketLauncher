@@ -50,6 +50,7 @@ import io.github.ninock.pocketlauncher.home.ItemIcon
 import io.github.ninock.pocketlauncher.home.LocalHomeController
 import io.github.ninock.pocketlauncher.home.TileEffects
 import io.github.ninock.pocketlauncher.home.drag.itemGestures
+import io.github.ninock.pocketlauncher.ui.theme.Motion
 
 /** Test tag of a large folder's card: this prefix plus the folder id. */
 const val LARGE_FOLDER_TAG_PREFIX = "large_folder:"
@@ -144,7 +145,7 @@ private fun ExpandButton(
     val pressed by interaction.collectIsPressedAsState()
     val scale by animateFloatAsState(
         targetValue = if (pressed) PRESSED_SCALE else 1f,
-        animationSpec = MaterialTheme.motionScheme.fastSpatialSpec(),
+        animationSpec = Motion.press(),
         label = "expandPress",
     )
     Box(

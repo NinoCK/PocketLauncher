@@ -82,6 +82,7 @@ import io.github.ninock.pocketlauncher.home.HomeTileView
 import io.github.ninock.pocketlauncher.home.LocalLabelScale
 import io.github.ninock.pocketlauncher.home.labelHeight
 import io.github.ninock.pocketlauncher.home.OpenFolder
+import io.github.ninock.pocketlauncher.ui.theme.Motion
 import kotlin.math.roundToInt
 
 /** Test tag of the open folder card, and of its title. */
@@ -101,8 +102,8 @@ fun FolderLayer(controller: HomeController, model: HomeModel?, iconSize: Dp, sho
     var shown by remember { mutableStateOf<OpenFolder?>(null) }
     val progress = remember { Animatable(0f) }
     val open = state.folder
-    val enter = MaterialTheme.motionScheme.defaultSpatialSpec<Float>()
-    val exit = MaterialTheme.motionScheme.fastSpatialSpec<Float>()
+    val enter = Motion.folderOpen<Float>()
+    val exit = Motion.folderClose<Float>()
     LaunchedEffect(open) {
         if (open != null) {
             shown = open
