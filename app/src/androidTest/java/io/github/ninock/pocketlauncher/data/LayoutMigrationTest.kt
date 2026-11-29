@@ -159,6 +159,73 @@ class LayoutMigrationTest {
         }
     }
 
+    /**
+     * I fix wave (review M11): a 1.0 database (version 1) brought to version 3 in one go, as a phone that skipped a
+     * release meets it: both migrations run in turn, the result matches app/schemas/.../3.json, every row is kept, and
+     * the app's own database class reads the folders as small and the widgets and cards as Padding on.
+     */
+    @Test fun migrate_1_to_3_inOneGo_keepsEveryRow() {
+        helper.createDatabase(DB, 1).use { db ->
+            db.execSQL("INSERT INTO pages (id, position) VALUES ('p1', 0)")
+            db.execSQL(
+                "INSERT INTO items (id, kind, container_type, container_id, cell_x, cell_y, span_w, span_h, rank, z, label) " +
+                    "VALUES ('f', 'FOLDER', 'PAGE', 'p1', 4, 0, 1, 1, 0, 0, 'Tools')",
+            )
+            db.execSQL(
+                "INSERT INTO items (id, kind, container_type, container_id, cell_x, cell_y, span_w, span_h, rank, z, " +
+                    "package_name, class_name, user_serial) VALUES ('m', 'APP', 'FOLDER', 'f', 0, 0, 1, 1, 1, 0, 'com.a', 'com.a.Main', 0)",
+            )
+            db.execSQL(
+                "INSERT INTO items (id, kind, container_type, container_id, cell_x, cell_y, span_w, span_h, rank, z, " +
+                    "widget_id, widget_provider, user_serial, min_span_w, min_span_h) " +
+                    "VALUES ('w', 'WIDGET', 'PAGE', 'p1', 0, 1, 4, 2, 0, 0, 42, 'com.c/com.c.Clock', 0, 2, 1)",
+            )
+            db.execSQL("INSERT INTO panel_cards (id, type, position) VALUES ('m1', 'MEDIA', 0)")
+            db.execSQL("INSERT INTO panel_cards (id, type, widget_id, widget_provider, height, position) VALUES ('c', 'WIDGET', 7, 'com.c/com.c.W', 160, 1)")
+        }
+        helper.runMigrationsAndValidate(DB, 3, true, *LayoutDatabase.MIGRATIONS).use { db ->
+            db.query("SELECT COUNT(*) FROM items").use { c ->
+                c.moveToFirst()
+                assertEquals(3, c.getInt(0))
+            }
+            db.query("SELECT folder_style, widget_padding FROM items WHERE id = 'f'").use { c ->
+                assertTrue(c.moveToFirst())
+                assertTrue(c.isNull(0))
+                assertTrue(c.isNull(1))
+            }
+            db.query("SELECT widget_padding, min_span_w, min_span_h FROM items WHERE id = 'w'").use { c ->
+                assertTrue(c.moveToFirst())
+                assertTrue(c.isNull(0))
+                assertEquals(2, c.getInt(1))
+                assertEquals(1, c.getInt(2))
+            }
+            db.query("SELECT COUNT(*) FROM panel_cards").use { c ->
+                c.moveToFirst()
+                assertEquals(2, c.getInt(0))
+            }
+        }
+        val db = Room.databaseBuilder(instrumentation.targetContext, LayoutDatabase::class.java, DB)
+            .addMigrations(*LayoutDatabase.MIGRATIONS)
+            .build()
+        try {
+            val items = runBlocking { db.layoutDao().items() }.associate { it.id to it.toModel() }
+            assertEquals(FolderStyle.SMALL, items.getValue("f").folderStyle)
+            assertEquals("Tools", items.getValue("f").label)
+            assertEquals("f", (items.getValue("m").container as Container.Folder).folderId)
+            val widget = items.getValue("w")
+            assertTrue(widget.widgetPadding)
+            assertEquals(Span(4, 2), widget.span)
+            assertEquals(Cell(0, 1), widget.cell)
+            assertEquals(Span(2, 1), widget.target.minSpan)
+            val cards = runBlocking { db.panelCardDao().cards() }.associate { it.id to it.toModel() }
+            assertEquals(setOf("m1", "c"), cards.keys)
+            assertTrue(cards.getValue("c").padding)
+            assertEquals(160, cards.getValue("c").heightDp)
+        } finally {
+            db.close()
+        }
+    }
+
     private companion object {
         const val DB = "migration-test.db"
     }
