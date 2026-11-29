@@ -1,9 +1,16 @@
-# PocketNews feed contract, version 1: what PocketLauncher relies on
+# PocketNews feed contract, versions 1 and 2: what PocketLauncher relies on
 
 PocketLauncher's News tab (the left panel, spec §5.4) draws PocketNews's headlines itself, from data PocketNews
 shares (spec §6.9). This is the launcher's copy of that contract: only what the launcher uses and assumes. PocketNews's
-own doc (`docs/contracts/pocketnews-feed.md` in the PocketNews repo, on its `launcher-feed` branch) is the full
-description and the source of truth; where the two differ, PocketNews's implementation wins and this file is fixed.
+own doc (`docs/contracts/pocketnews-feed.md` in the PocketNews repo; version 2 on its `feed-v2` branch, PocketNews
+1.4.0) is the full description and the source of truth; where the two differ, PocketNews's implementation wins and
+this file is fixed.
+
+- **Version 2** (PocketNews 1.4.0) lets the tab mirror PocketNews's Headlines screen: its own tabs, in its order, with
+  its labels in its own language (its *All* tab included), and in each tab what that tab shows in PocketNews (the
+  languages followed, the language filter it remembers, its top story first). The launcher adds no *All* of its own.
+- **Version 1** (PocketNews 1.3.0) is what the tab did before, and still does with a 1.3.0: the launcher's own *All*
+  chip, then PocketNews's topics, each with its stories newest first.
 
 The launcher's names live in one file, `core/src/main/kotlin/io/github/ninock/pocketlauncher/core/news/Feed.kt`
 (`FeedContract`), pinned by `FeedTest`. There is no shared library: each app keeps its own copy.
@@ -27,7 +34,7 @@ defaults PocketNews pinned (below).
 | Packages, in the order looked for | `com.pocketnews.app` (release), then `com.pocketnews.app.debug` |
 | Authority | the package name + `.feed` |
 | Permission | `com.pocketnews.permission.READ_FEED` (release), `com.pocketnews.debug.permission.READ_FEED` (debug); `protectionLevel="normal"` |
-| Contract version needed | `1` (from `info`) |
+| Contract version needed | `1` (from `info`); spoken: the lower of `info`'s and `2` |
 
 - **Manifest.** Both packages are in `<queries>` (`<package>`), and both permissions are `<uses-permission>`. The
   launcher has no `QUERY_ALL_PACKAGES`. Its `INTERNET` (batch I) is for the search bar's Open-Meteo weather only; the
@@ -40,6 +47,8 @@ defaults PocketNews pinned (below).
 - **The version, when the News tab connects:** `call("info")`. Its `contract_version` (Int) below 1, a missing key or
   a `null` bundle (a provider without `info`) means *too old*. Version 1 is the first with a provider, so in practice
   *too old* is the installed-but-no-provider case above.
+- **The version spoken** (core `spokenContract`): the lower of `contract_version` and 2, read again by every load (the
+  tab may stay open across a PocketNews update). 2 or more: version 2, below; 1: version 1, as before.
 - **The states the launcher shows** (`core` `feedStatus`):
 
   | Provider? | Package installed? | Permission? | `info` | State | The tab and settings say |
@@ -72,15 +81,26 @@ reference when the provider's process dies. Every call is caught; nothing Pocket
 While the News tab is shown, the launcher also holds one unstable client, which keeps PocketNews's process at the
 launcher's priority while a refresh runs (PocketNews has no foreground service); it is released when the tab hides.
 
-### `content://<authority>/topics`
+### `content://<authority>/topics` (version 1), `content://<authority>/topics?contract=2` (version 2)
 
-Read columns, by name: `id` (TEXT, a `Category` name such as `WORLD`), `label` (TEXT, in PocketNews's language),
-`position` (INTEGER). The chips are *All* (the launcher's own) and then these, by `position`. Rows without an id or a
-label are skipped.
+Read columns, by name: `id` (TEXT), `label` (TEXT, in PocketNews's language), `position` (INTEGER). Rows without an id
+or a label are skipped; the rest are the chips, by `position`.
 
-### `content://<authority>/headlines?topic=<id>&limit=50`
+- **Version 2:** the rows are PocketNews's tab row, exactly: its *All* (`id` `ALL`, position 0, labelled by PocketNews:
+  *All*, *Όλα* or *Tout*), then the topics switched on, in PocketNews's order. The chips are these alone. The labels are
+  marked as being in `info`'s `ui_locale` (a `LocaleList` span), so TalkBack reads them in PocketNews's language.
+- **Version 1:** the rows are the topics alone (`id` a `Category` name such as `WORLD`); the chips are *All* (the
+  launcher's own string) and then these.
 
-`topic` is left out for *All*. A topic that disappeared from `topics` (switched off in PocketNews) falls back to *All*.
+### `content://<authority>/headlines?contract=2&topic=<id>&limit=50` (version 2), `…/headlines?topic=<id>&limit=50` (version 1)
+
+- **Version 2:** `topic` is always a row's `id`, `ALL` included. The tab opens on PocketNews's first tab (its *All*,
+  which its screen opens on); a chosen tab that disappeared from `topics` (switched off in PocketNews) falls back to it
+  (core `shownTopic`). The rows are that tab as PocketNews shows it, in its order: the top story first (`featured` 1),
+  then newest first. The launcher keeps that order.
+- **Version 1:** `topic` is left out for the launcher's *All*. A topic that disappeared from `topics` falls back to
+  *All*.
+
 The launcher always asks for 50 (PocketNews: 1–500, 100 when left out).
 
 Read columns, by name (a missing column reads as absent):
@@ -94,9 +114,10 @@ Read columns, by name (a missing column reads as absent):
 | `published_at` | INTEGER epoch ms, or NULL | "2 h", "3 d", or a date after a week; nothing when NULL |
 | `link` | TEXT (http/https) | `OPEN_ARTICLE`'s `link`, and Share |
 | `has_image` | INTEGER 0/1 | 1: a thumbnail is asked for |
+| `featured` | INTEGER 0/1 (version 2) | 1: PocketNews's top story (its screen's large card, always the first row): the row says *Top story* above its title, in PocketNews's wording (*Κύριο θέμα*, *À la une*), so it doesn't read as out of date order. Absent in version 1 |
 
-Order is PocketNews's (newest first). Rows without an id, a title or an http(s) link are skipped, and an id is shown
-once.
+Order is PocketNews's (version 2: the top story, then newest first; version 1: newest first). Rows without an id, a
+title or an http(s) link are skipped, and an id is shown once.
 
 ### `content://<authority>/thumbnails/<id>`
 
@@ -116,7 +137,9 @@ PocketNews fills when the image is ready (up to 30 s). The launcher:
 
 `ContentProviderClient.call(method, arg, extras)`:
 
-- **`info`** → `contract_version` (Int), `last_refreshed_at` (Long, epoch ms, 0 = never), `refreshing` (Boolean).
+- **`info`** → `contract_version` (Int), `last_refreshed_at` (Long, epoch ms, 0 = never), `refreshing` (Boolean), and
+  in version 2 `ui_locale` (String: `en`, `el` or `fr`, the language of PocketNews's labels). Each load asks it first,
+  for the version to read the topics and headlines in.
 - **`refresh`** → the same bundle. Asked when the News tab opens and `last_refreshed_at` is more than 15 minutes old,
   and on pull to refresh. PocketNews refreshes only when its headlines are stale; when nothing was started
   (`refreshing` false) the launcher says the headlines are up to date, and when the call itself failed, that PocketNews
@@ -127,7 +150,9 @@ PocketNews fills when the image is ready (up to 30 s). The launcher:
 ### Change notices
 
 A `ContentObserver` on `content://<authority>/headlines` (descendants included), registered only while the News tab is
-shown. Each burst of notices (merged over 250 ms) reloads the topics, the chosen topic's headlines and `info`.
+shown. Each burst of notices (merged over 250 ms) reloads `info`, the topics and the chosen topic's headlines. PocketNews
+1.4.0 sends one whenever its configuration changes (topics switched on or off, sources, languages followed, its language
+filter, its app language), so the tab follows it live.
 
 ## Opening an article
 

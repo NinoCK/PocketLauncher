@@ -141,8 +141,10 @@ PocketSearch is a separate app, so it doesn't know about the launcher's hidden a
 
 ### PocketNews
 The panel's News tab shows PocketNews's headlines, drawn by the launcher in its own style from data PocketNews shares:
-- topic chips (All, plus the topics turned on in PocketNews), and a list of headlines with thumbnails, sources and
-  times;
+- the same tabs as PocketNews, in its order and with its labels (with PocketNews 1.4.0: its All tab and the topics
+  turned on in it; with 1.3.0: All plus those topics), and a list of headlines with thumbnails, sources and times, each
+  tab holding what it holds in PocketNews (its languages, its language filter, its top story first). It follows
+  PocketNews's settings as soon as they change;
 - pull to refresh, and a refresh request when the headlines are more than 15 minutes old;
 - a tap opens the article in PocketNews's reader; a long press offers *Save for later* and *Share*.
 

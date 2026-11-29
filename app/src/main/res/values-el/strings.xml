@@ -556,4 +556,8 @@
     <string name="oss_material_symbols_artwork">Γραφικά Material Symbols</string>
     <!-- I fix wave: the weather when something unexpected went wrong. -->
     <string name="weather_problem_failed">Δεν ήταν δυνατή η ενημέρωση του καιρού. Δοκιμάστε ξανά σε λίγο.</string>
+
+
+    <!-- J2: the News tab mirrors PocketNews's tabs (feed contract version 2); PocketNews's own wording for its top story -->
+    <string name="news_top_story">Κύριο θέμα</string>
 </resources>

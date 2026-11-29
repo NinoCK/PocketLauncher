@@ -1,13 +1,21 @@
 package io.github.ninock.pocketlauncher.core.news
 
 /**
- * The launcher's constants for PocketNews's feed contract, version 1 (spec §6.9; `docs/contracts/pocketnews-feed.md`).
- * Each app keeps its own copy of these names; there is no shared library. They follow PocketNews's implementation on
- * its `launcher-feed` branch, including its per-build permission names.
+ * The launcher's constants for PocketNews's feed contract, versions 1 and 2 (spec §6.9;
+ * `docs/contracts/pocketnews-feed.md`). Each app keeps its own copy of these names; there is no shared library. They
+ * follow PocketNews's implementation (version 2: PocketNews 1.4.0, its `feed-v2` branch), including its per-build
+ * permission names.
  */
 object FeedContract {
-    /** The contract version this launcher needs (`info`'s `contract_version`). */
+    /** The contract version this launcher needs (`info`'s `contract_version`): below it, PocketNews is too old. */
     const val VERSION = 1
+
+    /**
+     * The newest version this launcher speaks. Version 2 mirrors PocketNews's Headlines screen: its own tabs (All
+     * included) with its labels, and each tab's stories as it shows them. With a version 1 PocketNews the launcher
+     * speaks version 1 (its own All chip, then the topics).
+     */
+    const val LATEST = 2
 
     const val RELEASE_PACKAGE = "com.pocketnews.app"
     const val DEBUG_PACKAGE = "com.pocketnews.app.debug"
@@ -32,6 +40,9 @@ object FeedContract {
     const val PARAM_TOPIC = "topic"
     const val PARAM_LIMIT = "limit"
 
+    /** Version 2: the topics and headlines URIs answer version 2's rows to `contract=2`, version 1's without it. */
+    const val PARAM_CONTRACT = "contract"
+
     const val METHOD_INFO = "info"
     const val METHOD_REFRESH = "refresh"
     const val METHOD_SAVE = "save"
@@ -40,6 +51,9 @@ object FeedContract {
     const val KEY_LAST_REFRESHED_AT = "last_refreshed_at"
     const val KEY_REFRESHING = "refreshing"
     const val KEY_SAVED = "saved"
+
+    /** Version 2 `info` key: the language of PocketNews's UI, and so of its tab labels (`en`, `el` or `fr`). */
+    const val KEY_UI_LOCALE = "ui_locale"
 
     const val TOPIC_ID = "id"
     const val TOPIC_LABEL = "label"
@@ -53,6 +67,9 @@ object FeedContract {
     const val HEADLINE_LINK = "link"
     const val HEADLINE_HAS_IMAGE = "has_image"
 
+    /** Version 2: 1 for the tab's top story (PocketNews's large card), always the first row. */
+    const val HEADLINE_FEATURED = "featured"
+
     /** Opens an article in PocketNews's reader: an explicit intent with this action, to the detected package. */
     const val ACTION_OPEN_ARTICLE = "com.pocketnews.app.action.OPEN_ARTICLE"
     const val EXTRA_ARTICLE_ID = "article_id"
@@ -65,12 +82,15 @@ object FeedContract {
     const val STALE_AFTER_MS = 15 * 60_000L
 }
 
-/** A topic PocketNews has switched on: [id] (`WORLD`, `TECH`…), its [label] in PocketNews's language, its [position]. */
+/**
+ * A tab of PocketNews's: [id] is what `headlines?topic=` takes (`WORLD`, `TECH`…, and in version 2 `ALL` for its All
+ * tab), its [label] as PocketNews shows it, in PocketNews's language, and its [position].
+ */
 data class Topic(val id: String, val label: String, val position: Int)
 
 /**
- * A headline from PocketNews's feed: [publishedAt] in epoch ms (null when the feed gave no date), and [hasImage] when a
- * thumbnail can be asked for.
+ * A headline from PocketNews's feed: [publishedAt] in epoch ms (null when the feed gave no date), [hasImage] when a
+ * thumbnail can be asked for, and [featured] for the tab's top story (version 2; the first row).
  */
 data class Headline(
     val id: String,
@@ -80,11 +100,13 @@ data class Headline(
     val publishedAt: Long?,
     val link: String,
     val hasImage: Boolean,
+    val featured: Boolean = false,
 )
 
 /**
  * A headline from one row of the feed's cursor, or null for a row the News tab can't show: no id, no title, or no
- * web link (the reader and Share both need it). [hasImage] is the `has_image` INTEGER (1 = yes).
+ * web link (the reader and Share both need it). [hasImage] and [featured] are the `has_image` and `featured` INTEGERs
+ * (1 = yes; `featured` is absent in version 1).
  */
 fun headlineOf(
     id: String?,
@@ -94,6 +116,7 @@ fun headlineOf(
     publishedAt: Long?,
     link: String?,
     hasImage: Long?,
+    featured: Long? = null,
 ): Headline? {
     if (id.isNullOrBlank() || title.isNullOrBlank() || link.isNullOrBlank()) return null
     if (!isWebLink(link)) return null
@@ -105,8 +128,39 @@ fun headlineOf(
         publishedAt = publishedAt?.takeIf { it > 0 },
         link = link,
         hasImage = hasImage == 1L,
+        featured = featured == 1L,
     )
 }
+
+/**
+ * The contract version the launcher speaks with a PocketNews whose `info` says [providerVersion]: the lower of that
+ * and [FeedContract.LATEST]. Version 1 (PocketNews 1.3.0) keeps today's tab; 2 and later mirror PocketNews's screen.
+ */
+fun spokenContract(providerVersion: Int): Int = providerVersion.coerceIn(FeedContract.VERSION, FeedContract.LATEST)
+
+/** Whether the News tab adds its own *All* chip before PocketNews's topics: only in version 1, which has no All row. */
+fun ownAllChip(contract: Int): Boolean = contract < 2
+
+/** The topics URI's query parameters in [contract]: `contract=2` asks for PocketNews's whole tab row. */
+fun topicsQuery(contract: Int): List<Pair<String, String>> =
+    if (contract >= 2) listOf(FeedContract.PARAM_CONTRACT to contract.toString()) else emptyList()
+
+/**
+ * The headlines URI's query parameters for the tab [topic] in [contract]: version 2 asks for the tab as PocketNews
+ * shows it (`contract=2`); [topic] null (version 1's own All) leaves `topic` out; always the News tab's limit.
+ */
+fun headlinesQuery(topic: String?, contract: Int): List<Pair<String, String>> =
+    topicsQuery(contract) +
+        listOfNotNull(topic?.let { FeedContract.PARAM_TOPIC to it }) +
+        (FeedContract.PARAM_LIMIT to FeedContract.HEADLINES_LIMIT.toString())
+
+/**
+ * The tab the News tab shows among [topics]: the [chosen] one while PocketNews still has it; otherwise, in version 2,
+ * PocketNews's first tab (its All, which its screen opens on and falls back to), and in version 1 null, the
+ * launcher's own All.
+ */
+fun shownTopic(topics: List<Topic>, chosen: String?, contract: Int): String? =
+    chosen?.takeIf { id -> topics.any { it.id == id } } ?: if (contract >= 2) topics.firstOrNull()?.id else null
 
 /** A topic from one row of the topics cursor, or null without an id or a label. */
 fun topicOf(id: String?, label: String?, position: Long?): Topic? {

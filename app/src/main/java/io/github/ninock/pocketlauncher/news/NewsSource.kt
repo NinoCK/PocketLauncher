@@ -13,6 +13,8 @@ import io.github.ninock.pocketlauncher.core.news.FeedContract
 import io.github.ninock.pocketlauncher.core.news.Headline
 import io.github.ninock.pocketlauncher.core.news.Topic
 import io.github.ninock.pocketlauncher.core.news.needsRefresh
+import io.github.ninock.pocketlauncher.core.news.shownTopic
+import io.github.ninock.pocketlauncher.core.news.spokenContract
 import io.github.ninock.pocketlauncher.core.panel.FeedSeen
 import io.github.ninock.pocketlauncher.core.panel.FeedStatus
 import io.github.ninock.pocketlauncher.core.panel.mergePresence
@@ -33,9 +35,13 @@ import kotlinx.coroutines.withContext
 
 /**
  * What the News tab shows: PocketNews's [status] (null until checked) and build ([packageName]), its [topics], the
- * chosen [topic] (null: All), the [headlines] of that topic (null while they load), and whether a refresh is running.
- * [statusFromInfo] is true when [status] is what the provider's own `info` (or a read) said. [connection] counts the
- * tab's connections, so what the tab asks for while shown (thumbnails, its clock) starts afresh after each one.
+ * chosen [topic], the [headlines] of that topic (null while they load), and whether a refresh is running.
+ * [contract] is the contract version spoken with it (`:core`'s `spokenContract`): in version 2 [topics] are
+ * PocketNews's whole tab row, its All tab first, and [topic] is one of their ids once loaded; in version 1 they are its
+ * topics after the launcher's own All, which [topic] null stands for. [uiLocale] is the language of PocketNews's labels
+ * (version 2; null when unknown). [statusFromInfo] is true when [status] is what the provider's own `info` (or a read)
+ * said. [connection] counts the tab's connections, so what the tab asks for while shown (thumbnails, its clock) starts
+ * afresh after each one.
  */
 @Immutable
 data class NewsState(
@@ -48,6 +54,8 @@ data class NewsState(
     val lastRefreshedAt: Long = 0L,
     val statusFromInfo: Boolean = false,
     val connection: Int = 0,
+    val contract: Int = FeedContract.VERSION,
+    val uiLocale: String? = null,
 )
 
 /** What a pull to refresh got from PocketNews. */
@@ -145,7 +153,7 @@ class NewsSource(context: Context, private val scope: CoroutineScope) {
         }
     }
 
-    /** Shows the headlines of topic [id] (All when null). */
+    /** Shows the headlines of the tab [id] (version 1: the launcher's own All when null). */
     @MainThread
     fun selectTopic(id: String?) {
         if (_state.value.topic == id) return
@@ -176,13 +184,20 @@ class NewsSource(context: Context, private val scope: CoroutineScope) {
     private suspend fun runSession() {
         val found = withContext(io) { PocketNews.check(app) }
         _state.update {
+            val contract = if (found.status == FeedStatus.READY) spokenContract(found.contractVersion) else it.contract
+            // Another build, or another version: what was shown belongs to the other one.
+            val same = found.status == FeedStatus.READY && it.packageName == found.packageName && it.contract == contract
             it.copy(
                 status = found.status,
                 packageName = found.packageName,
                 statusFromInfo = found.fromInfo,
                 refreshing = found.refreshing,
                 lastRefreshedAt = found.lastRefreshedAt,
-                headlines = if (found.status == FeedStatus.READY && it.packageName == found.packageName) it.headlines else null,
+                contract = contract,
+                uiLocale = if (found.status == FeedStatus.READY) found.uiLocale else it.uiLocale,
+                topics = if (same) it.topics else emptyList(),
+                topic = if (same) it.topic else null,
+                headlines = if (same) it.headlines else null,
             )
         }
         val pkg = found.packageName
@@ -239,25 +254,30 @@ class NewsSource(context: Context, private val scope: CoroutineScope) {
     }
 
     /**
-     * Loads the topics, the chosen topic's headlines and the refresh state. False, with the state set to what went
-     * wrong, when PocketNews couldn't be read.
+     * Loads the topics, the chosen topic's headlines and the refresh state, in the contract version `info` gives now.
+     * False, with the state set to what went wrong, when PocketNews couldn't be read.
      */
     private suspend fun load(pkg: String): Boolean {
         val topic = _state.value.topic
         val result = withContext(io) {
             try {
                 PocketNews.withClient(app, pkg) { client ->
-                    val topics = client.query(PocketNews.uri(pkg, FeedContract.PATH_TOPICS), null, null, null, null)?.use(::readTopics).orEmpty()
-                    // A topic switched off in PocketNews meanwhile: back to All.
-                    val shown = topic?.takeIf { id -> topics.any { it.id == id } }
-                    val headlines = client.query(PocketNews.headlinesUri(pkg, shown), null, null, null, null)?.use { readHeadlines(it) }.orEmpty()
+                    // First: the version to ask in (PocketNews may have been updated since the tab connected).
                     val info = client.call(FeedContract.METHOD_INFO, null, null)
+                    val version = info?.getInt(FeedContract.KEY_CONTRACT_VERSION, 0) ?: 0
+                    val contract = if (version >= FeedContract.VERSION) spokenContract(version) else _state.value.contract
+                    val topics = client.query(PocketNews.topicsUri(pkg, contract), null, null, null, null)?.use(::readTopics).orEmpty()
+                    // A topic switched off in PocketNews meanwhile: back to All (version 2: PocketNews's first tab).
+                    val shown = shownTopic(topics, topic, contract)
+                    val headlines = client.query(PocketNews.headlinesUri(pkg, shown, contract), null, null, null, null)?.use { readHeadlines(it) }.orEmpty()
                     Loaded(
                         topics,
                         shown,
                         headlines,
                         refreshing = info?.getBoolean(FeedContract.KEY_REFRESHING, false) ?: false,
                         lastRefreshedAt = info?.getLong(FeedContract.KEY_LAST_REFRESHED_AT, 0L) ?: 0L,
+                        contract = contract,
+                        uiLocale = info?.getString(FeedContract.KEY_UI_LOCALE)?.takeIf { it.isNotBlank() },
                     )
                 }
             } catch (e: CancellationException) {
@@ -274,8 +294,15 @@ class NewsSource(context: Context, private val scope: CoroutineScope) {
             is Loaded -> {
                 _state.update {
                     // The chosen topic may have changed while this loaded: its headlines come with the next notice.
+                    // The topics go with the version they were read in, so they always stay together.
                     if (it.topic != topic) {
-                        it.copy(topics = result.topics, refreshing = result.refreshing, lastRefreshedAt = result.lastRefreshedAt)
+                        it.copy(
+                            topics = result.topics,
+                            contract = result.contract,
+                            uiLocale = result.uiLocale,
+                            refreshing = result.refreshing,
+                            lastRefreshedAt = result.lastRefreshedAt,
+                        )
                     } else {
                         it.copy(
                             status = FeedStatus.READY,
@@ -285,6 +312,8 @@ class NewsSource(context: Context, private val scope: CoroutineScope) {
                             headlines = result.headlines,
                             refreshing = result.refreshing,
                             lastRefreshedAt = result.lastRefreshedAt,
+                            contract = result.contract,
+                            uiLocale = result.uiLocale,
                         )
                     }
                 }
@@ -319,6 +348,8 @@ class NewsSource(context: Context, private val scope: CoroutineScope) {
         val headlines: List<Headline>,
         val refreshing: Boolean,
         val lastRefreshedAt: Long,
+        val contract: Int,
+        val uiLocale: String?,
     )
 
     private companion object {
