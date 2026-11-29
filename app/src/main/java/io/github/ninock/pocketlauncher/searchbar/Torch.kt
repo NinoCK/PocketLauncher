@@ -21,9 +21,18 @@ import kotlinx.coroutines.withContext
  * permission. [available] says whether the phone has a flash at all (null until [check]ed, once, off the main thread);
  * [on] follows the torch, including changes made elsewhere (the quick settings tile), while someone [follow]s it: the
  * bar's button, while home's window is started. Every camera-service call runs on the IO dispatcher.
+ *
+ * The [CameraManager] itself is fetched only when it is first needed, on IO ([camera]): once the Flashlight item is
+ * turned on ([check]), never for a phone that doesn't use it. Making it can start a thread and register with the camera
+ * service, which home's start on the main thread must never wait for.
  */
 class Torch(context: Context, private val scope: CoroutineScope) {
-    private val camera: CameraManager? = context.getSystemService(CameraManager::class.java)
+    private val app = context.applicationContext
+
+    /** Read on the IO dispatcher only (see the class comment). */
+    private val manager: CameraManager? by lazy { app.getSystemService(CameraManager::class.java) }
+
+    private suspend fun camera(): CameraManager? = withContext(Dispatchers.IO) { manager }
 
     private val _available = MutableStateFlow<Boolean?>(null)
     val available: StateFlow<Boolean?> = _available.asStateFlow()
@@ -52,14 +61,14 @@ class Torch(context: Context, private val scope: CoroutineScope) {
         if (checked) return
         checked = true
         scope.launch(Dispatchers.IO) {
-            cameraId = flashCamera(camera)
+            cameraId = flashCamera(manager)
             _available.value = cameraId != null
         }
     }
 
     /** Follows the torch's state until cancelled. */
     suspend fun follow() {
-        val manager = camera ?: return
+        val manager = camera() ?: return
         val registered = withContext(Dispatchers.IO) {
             try {
                 manager.registerTorchCallback(Dispatchers.Default.asExecutor(), callback)
@@ -79,8 +88,8 @@ class Torch(context: Context, private val scope: CoroutineScope) {
 
     /** Turns the torch on when it is off and off when it is on; [onFailed] (on the main thread) when it can't. */
     fun toggle(onFailed: () -> Unit) {
-        val manager = camera ?: return onFailed()
         scope.launch {
+            val manager = camera() ?: return@launch onFailed()
             val id = cameraId
             val target = !_on.value
             val done = id != null && withContext(Dispatchers.IO) {
