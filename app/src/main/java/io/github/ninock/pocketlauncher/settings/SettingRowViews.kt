@@ -129,7 +129,8 @@ private fun SliderCell(row: SliderRow, shapes: ListItemShapes, highlighted: Bool
     val stored = rememberStored(row.setting)
     val drafts by vm.drafts.collectAsStateWithLifecycle()
     val value = drafts[row.setting.key] ?: stored ?: row.setting.default
-    val scale = row.scale.withoutAuto()
+    // One scale (and so one slider state) per row: IntScale compares by identity.
+    val scale = remember(row.scale) { row.scale.withoutAuto() }
     val hasAuto = row.scale.auto != null
     val resolved = row.resolved?.invoke()
     val shown = scale.positionOf(row.scale.shownValue(value, resolved)).toFloat()
