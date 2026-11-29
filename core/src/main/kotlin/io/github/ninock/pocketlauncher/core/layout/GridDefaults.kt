@@ -5,17 +5,20 @@ import kotlin.math.floor
 /** The settings value meaning "work it out from the screen size". */
 const val AUTO = 0
 
-/** The ranges the home settings allow. */
+/**
+ * The ranges the home settings allow. Four columns and four rows at the least (I4: the owner's "the minimum is 4"): a
+ * phone's smallest sensible grid, and the narrowest Auto ever picks.
+ */
 object GridLimits {
-    val COLUMNS = 3..8
-    val ROWS = 3..10
+    val COLUMNS = 4..8
+    val ROWS = 4..10
     val DOCK_SLOTS = 3..7
 }
 
 /** Height a home cell needs at the default icon size: a 56dp icon, a one-line label and breathing room. */
 const val TARGET_CELL_HEIGHT_DP = 96f
 
-/** About 5 columns on a typical phone, 4 below 360dp, more on wide screens. */
+/** About 5 columns on a typical phone (360 dp and wider), 4 below 360 dp, more on wide screens. */
 fun defaultColumns(widthDp: Float): Int {
     val columns = when {
         widthDp < 360f -> 4

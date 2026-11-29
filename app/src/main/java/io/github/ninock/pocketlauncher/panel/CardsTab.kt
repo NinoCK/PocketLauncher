@@ -32,6 +32,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
@@ -64,6 +65,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.ninock.pocketlauncher.R
+import io.github.ninock.pocketlauncher.core.home.HomeAction
 import io.github.ninock.pocketlauncher.core.panel.CardSlot
 import io.github.ninock.pocketlauncher.core.panel.PanelCard
 import io.github.ninock.pocketlauncher.core.panel.PanelCardKind
@@ -97,6 +99,8 @@ fun CardsTab(controller: PanelController, active: Boolean) {
     val sources = controller.sources
     val stored by sources.cards.collectAsStateWithLifecycle()
     var unreadable by remember { mutableStateOf(false) }
+    // A resize the card menu began ends when the tab goes (the panel closed, or the other tab shows).
+    DisposableEffect(controller) { onDispose { controller.stopResize() } }
     // Read (and a new panel seeded with its built-in cards) when the tab shows, and again once readable cards appear.
     LaunchedEffect(sources, stored == null) { unreadable = sources.loadCards() == null }
     val cards = stored
@@ -119,10 +123,11 @@ fun CardsTab(controller: PanelController, active: Boolean) {
 
     val onLongPress: (PanelCard, LayoutCoordinates) -> Unit = { card, coordinates ->
         rootBounds(coordinates)?.let { anchor ->
-            val menu = controller.cardMenu(card, anchor)
-            controller.state.openMenu(menu)
-            drag.arm(card.id, menu)
             haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+            // While home is locked (I4) there may be no menu (the "locked" message shows), and nothing is dragged.
+            val menu = controller.cardMenu(card, anchor) ?: return@let
+            controller.state.openMenu(menu)
+            if (controller.state.allows(HomeAction.PANEL_REORDER)) drag.arm(card.id, menu)
         }
     }
     val onDrop: () -> Unit = drop@{
@@ -201,7 +206,8 @@ fun CardsTab(controller: PanelController, active: Boolean) {
                 }
             }
         }
-        item(key = ADD_KEY) {
+        // No Add card while home is locked (I4).
+        if (controller.state.allows(HomeAction.PANEL_ADD)) item(key = ADD_KEY) {
             val coordinates = remember { arrayOfNulls<LayoutCoordinates>(1) }
             Box(Modifier.fillMaxWidth().padding(vertical = 8.dp), contentAlignment = Alignment.Center) {
                 FilledTonalButton(
@@ -217,12 +223,13 @@ fun CardsTab(controller: PanelController, active: Boolean) {
     }
 }
 
-/** A card's accessible alternatives to dragging: move up, move down. */
+/** A card's accessible alternatives to dragging: move up, move down (none while home is locked). */
 @Composable
 private fun cardMoves(controller: PanelController, card: PanelCard, index: Int, count: Int): List<CustomAccessibilityAction> {
     val up = stringResource(R.string.a11y_card_move_up)
     val down = stringResource(R.string.a11y_card_move_down)
     val scope = rememberCoroutineScope()
+    if (!controller.state.allows(HomeAction.PANEL_REORDER)) return emptyList()
     return buildList {
         if (index > 0) add(CustomAccessibilityAction(up) { scope.launch { controller.move(card.id, index - 1) }; true })
         if (index < count - 1) add(CustomAccessibilityAction(down) { scope.launch { controller.move(card.id, index + 1) }; true })

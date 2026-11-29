@@ -71,6 +71,24 @@ class SettingsActivityTest {
         rule.waitUntil(5_000) { stored(Prefs.DrawerColumns) == Prefs.DrawerColumns.range.last }
     }
 
+    /**
+     * I4: the home columns slider's left end is its minimum, 4 (Auto is a chip of its own, not the slider's first
+     * stop), and the chip turns Auto back on.
+     */
+    @Test fun columnsSlider_startsAtFour_andAutoIsAChip() {
+        rule.onNodeWithTag(SECTION_TAG_PREFIX + "HOME").performClick()
+        val slider = SLIDER_TAG_PREFIX + "home_columns"
+        rule.waitUntil(5_000) { rule.onAllNodes(hasTestTag(slider) and isEnabled()).fetchSemanticsNodes().isNotEmpty() }
+        rule.onNodeWithTag(slider).performTouchInput {
+            down(Offset(1f, centerY))
+            moveTo(Offset(2f, centerY))
+            up()
+        }
+        rule.waitUntil(5_000) { stored(Prefs.HomeColumns) == 4 }
+        rule.onNodeWithTag(SLIDER_AUTO_TAG_PREFIX + "home_columns").performClick()
+        rule.waitUntil(5_000) { stored(Prefs.HomeColumns) == io.github.ninock.pocketlauncher.core.layout.AUTO }
+    }
+
     @Test fun search_findsARowInAnotherSection_andOpensIt() {
         rule.onNodeWithTag(SETTINGS_SEARCH_TAG).performTextInput("app names")
         rule.onNodeWithTag(SEARCH_RESULT_TAG_PREFIX + "show_labels").assertIsDisplayed().performClick()

@@ -44,6 +44,8 @@ class LayoutDatabaseTest {
             LayoutItem("w", ItemKind.WIDGET, Container.Page("p2"), Cell(0, 1), Span(4, 2), z = 1, target = ItemTarget.widget(12, "com.c/com.c.Clock", 0, Span(2, 1))),
             LayoutItem("g", ItemKind.FOLDER, Container.Page("p1"), Cell(2, 0), Span(2, 2), label = "Big", folderStyle = FolderStyle.LARGE_9),
             LayoutItem("n", ItemKind.APP, Container.Folder("g"), rank = 0, target = ItemTarget.app(AppKey("com.n", "com.n.Main", 0))),
+            // I4: a widget with Padding off.
+            LayoutItem("v", ItemKind.WIDGET, Container.Page("p1"), Cell(0, 3), Span(2, 1), target = ItemTarget.widget(13, "com.c/com.c.Clock", 0), widgetPadding = false),
         ),
     )
 
@@ -62,7 +64,7 @@ class LayoutDatabaseTest {
             assertEquals(layout.items.toSet(), dao.items().map { it.toModel() }.toSet())
             dao.deleteItems(listOf("a", "w"))
             dao.deletePages(listOf("p2"))
-            assertEquals(setOf("f", "m", "s", "g", "n"), dao.items().map { it.id }.toSet())
+            assertEquals(setOf("f", "m", "s", "g", "n", "v"), dao.items().map { it.id }.toSet())
             assertEquals(listOf("p1"), dao.pages().map { it.id })
 
             val cards = db.panelCardDao()
@@ -70,6 +72,17 @@ class LayoutDatabaseTest {
             assertEquals(listOf("c0", "c1"), cards.cards().map { it.id })
             cards.delete(listOf("c0"))
             assertEquals(listOf("c1"), cards.cards().map { it.id })
+            // A widget card's Padding (schema 3) round trips; one written without it reads as on.
+            val off = io.github.ninock.pocketlauncher.core.panel.PanelCard(
+                "c2",
+                io.github.ninock.pocketlauncher.core.panel.PanelCardKind.WIDGET,
+                widgetId = 8,
+                widgetProvider = "com.c/com.c.W",
+                position = 2,
+                padding = false,
+            )
+            cards.upsert(listOf(off.toEntity()))
+            assertEquals(listOf(true, false), cards.cards().map { it.toModel().padding })
         } finally {
             db.close()
         }

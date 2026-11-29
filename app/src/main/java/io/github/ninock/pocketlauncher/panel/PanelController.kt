@@ -1,10 +1,15 @@
 package io.github.ninock.pocketlauncher.panel
 
+import android.appwidget.AppWidgetProviderInfo
 import androidx.compose.runtime.Stable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.geometry.Rect
 import io.github.ninock.pocketlauncher.R
 import io.github.ninock.pocketlauncher.actions.Action
 import io.github.ninock.pocketlauncher.actions.ActionRunner
+import io.github.ninock.pocketlauncher.core.home.HomeAction
 import io.github.ninock.pocketlauncher.core.news.Headline
 import io.github.ninock.pocketlauncher.core.panel.PanelCard
 import io.github.ninock.pocketlauncher.core.panel.PanelCardKind
@@ -13,7 +18,12 @@ import io.github.ninock.pocketlauncher.core.panel.missingBuiltIns
 import io.github.ninock.pocketlauncher.core.panel.movePanelCard
 import io.github.ninock.pocketlauncher.core.panel.removePanelCard
 import io.github.ninock.pocketlauncher.core.panel.setPanelCardHeight
+import io.github.ninock.pocketlauncher.core.panel.setPanelCardPadding
 import io.github.ninock.pocketlauncher.core.panel.undoPanelRemoval
+import io.github.ninock.pocketlauncher.core.widgets.WIDGET_CELL_PADDING_DP
+import io.github.ninock.pocketlauncher.core.widgets.WidgetMenuFacts
+import io.github.ninock.pocketlauncher.core.widgets.panelCardHeights
+import io.github.ninock.pocketlauncher.core.widgets.widgetMenuRows
 import io.github.ninock.pocketlauncher.data.PanelEditResult
 import io.github.ninock.pocketlauncher.home.HomeController
 import io.github.ninock.pocketlauncher.home.HomeState
@@ -57,23 +67,61 @@ class PanelController(
     // Cards.
 
     /** Moves card [id] to index [to] (a long-press drag let go there); false when it wasn't saved. */
-    suspend fun move(id: String, to: Int): Boolean = when (vm.editor.editPanel { movePanelCard(it, id, to) }) {
-        is PanelEditResult.Saved, is PanelEditResult.Unchanged -> true
-        is PanelEditResult.Refused -> {
-            vm.say(R.string.home_save_failed)
-            false
+    suspend fun move(id: String, to: Int): Boolean {
+        if (!allowed(HomeAction.PANEL_REORDER)) return false
+        return when (vm.editor.editPanel { movePanelCard(it, id, to) }) {
+            is PanelEditResult.Saved, is PanelEditResult.Unchanged -> true
+            is PanelEditResult.Refused -> {
+                vm.say(R.string.home_save_failed)
+                false
+            }
+            is PanelEditResult.NotPossible -> false
         }
-        is PanelEditResult.NotPossible -> false
     }
 
     /** Gives widget card [id] the height [heightDp] (its handle let go); false when it wasn't saved. */
-    suspend fun setHeight(id: String, heightDp: Int): Boolean = when (vm.editor.editPanel { setPanelCardHeight(it, id, heightDp) }) {
-        is PanelEditResult.Saved, is PanelEditResult.Unchanged -> true
-        is PanelEditResult.Refused -> {
-            vm.say(R.string.home_save_failed)
-            false
+    suspend fun setHeight(id: String, heightDp: Int): Boolean {
+        if (!allowed(HomeAction.PANEL_RESIZE)) return false
+        return when (vm.editor.editPanel { setPanelCardHeight(it, id, heightDp) }) {
+            is PanelEditResult.Saved, is PanelEditResult.Unchanged -> true
+            is PanelEditResult.Refused -> {
+                vm.say(R.string.home_save_failed)
+                false
+            }
+            is PanelEditResult.NotPossible -> false
         }
-        is PanelEditResult.NotPossible -> false
+    }
+
+    /**
+     * The widget card showing its height handle for a resize (its menu's Resize, I4), or null. The handle is there for
+     * every resizable widget card; in this mode it stands out, with the card outlined, until it is let go.
+     */
+    var resizing: String? by mutableStateOf(null)
+        private set
+
+    /** The card menu's Resize: [card]'s height handle stands out until a resize is let go. */
+    fun startResize(card: PanelCard) {
+        if (allowed(HomeAction.PANEL_RESIZE)) resizing = card.id
+    }
+
+    fun stopResize() {
+        resizing = null
+    }
+
+    /**
+     * The heights widget card [info]'s widget may have, in dp, with its Padding counted (`:core`'s [panelCardHeights]);
+     * null when its provider can't be resized vertically.
+     */
+    fun heights(info: AppWidgetProviderInfo, padding: Boolean): IntRange? =
+        panelCardHeights(widgets.host.sizeSpecOf(info), if (padding) WIDGET_CELL_PADDING_DP else 0f)
+
+    /** The card menu's Padding (I4): widget card [card]'s widget inset in the card, or edge to edge. */
+    fun setPadding(card: PanelCard, padding: Boolean) {
+        if (!allowed(HomeAction.WIDGET_PADDING)) return
+        scope.launch {
+            val result = vm.editor.editPanel { setPanelCardPadding(it, card.id, padding) }
+            if (result is PanelEditResult.Refused) vm.say(R.string.home_save_failed)
+        }
     }
 
     /**
@@ -81,6 +129,7 @@ class PanelController(
      * offer is decided, and is freed only if it didn't come back.
      */
     fun remove(card: PanelCard) {
+        if (!allowed(HomeAction.PANEL_REMOVE)) return
         scope.launch {
             when (val result = vm.editor.editPanel(undoable = true) { removePanelCard(it, card.id) }) {
                 is PanelEditResult.Saved -> home.offerUndo(
@@ -102,6 +151,7 @@ class PanelController(
      * calendar) was removed, a small menu at [anchor] offers it back beside "Widget".
      */
     fun addCard(anchor: Rect?) {
+        if (!allowed(HomeAction.PANEL_ADD)) return
         val missing = missingBuiltIns(sources.cards.value.orEmpty())
         if (missing.isEmpty() || anchor == null) {
             addWidgetCard()
@@ -115,14 +165,42 @@ class PanelController(
 
     /** Adds the built-in card [kind] at the end. */
     fun addBuiltIn(kind: PanelCardKind) {
+        if (!allowed(HomeAction.PANEL_ADD)) return
         scope.launch {
             val result = vm.editor.editPanel { addBuiltInCard(it, kind) { UUID.randomUUID().toString() } }
             if (result is PanelEditResult.Refused) vm.say(R.string.home_save_failed)
         }
     }
 
-    /** [card]'s menu at [anchor] (its bounds, root pixels): Remove, and Reconfigure for a widget that allows it. */
-    fun cardMenu(card: PanelCard, anchor: Rect): MenuRequest = MenuRequest(anchor, tag = PANEL_CARD_MENU_TAG) { CardMenu(this@PanelController, card) }
+    /**
+     * [card]'s menu at [anchor] (its bounds, root pixels): for a widget card the same rows as a home widget's (Resize,
+     * its height; Padding; Reconfigure; Remove), for a built-in card Remove. Null while home is locked and nothing is
+     * left to show (the "locked" message shows instead).
+     */
+    fun cardMenu(card: PanelCard, anchor: Rect): MenuRequest? {
+        // Another long press ends a resize the menu's Resize began.
+        stopResize()
+        if (state.locked && !lockedCardHasMenu(card)) {
+            home.showLocked()
+            return null
+        }
+        return MenuRequest(anchor, tag = PANEL_CARD_MENU_TAG) { CardMenu(this@PanelController, card) }
+    }
+
+    /** While home is locked, a card's menu has something to show only for a widget that can be reconfigured. */
+    private fun lockedCardHasMenu(card: PanelCard): Boolean {
+        val id = card.widgetId?.takeIf { card.kind == PanelCardKind.WIDGET } ?: return false
+        val info = widgets.host.cachedInfo(id)
+        val facts = WidgetMenuFacts(bound = info != null, resizable = false, reconfigurable = info != null && widgets.host.canReconfigure(info), locked = true)
+        return widgetMenuRows(facts).isNotEmpty()
+    }
+
+    /** The lock's gate for a card change ([HomeState.allows]): refused while home is locked, with its message. */
+    private fun allowed(action: HomeAction): Boolean {
+        if (state.allows(action)) return true
+        home.showLocked()
+        return false
+    }
 
     /** Opens widget card [card]'s configure screen again. */
     fun reconfigure(card: PanelCard) {

@@ -71,6 +71,7 @@ import androidx.compose.ui.util.lerp
 import io.github.ninock.pocketlauncher.R
 import io.github.ninock.pocketlauncher.core.drag.folderColumns
 import io.github.ninock.pocketlauncher.core.drag.folderRows
+import io.github.ninock.pocketlauncher.core.home.HomeAction
 import io.github.ninock.pocketlauncher.core.layout.Cell
 import io.github.ninock.pocketlauncher.core.layout.Grid
 import io.github.ninock.pocketlauncher.home.CellPage
@@ -261,7 +262,11 @@ internal fun FolderTitle(
                 maxLines = 1,
                 modifier = Modifier
                     .testTag(FOLDER_TITLE_TAG)
-                    .clickable(onClickLabel = stringResource(R.string.menu_rename_folder)) { onRenaming(true) }
+                    // I4: no renaming while home is locked.
+                    .clickable(
+                        enabled = controller.state.allows(HomeAction.FOLDER_RENAME),
+                        onClickLabel = stringResource(R.string.menu_rename_folder),
+                    ) { onRenaming(true) }
                     .padding(horizontal = 16.dp, vertical = 8.dp),
             )
         }

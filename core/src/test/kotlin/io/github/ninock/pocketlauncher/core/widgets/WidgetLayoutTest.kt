@@ -73,20 +73,70 @@ class WidgetLayoutTest {
         assertEquals("shrinking stops at what it is", Span(1, 3), resizeBounds(l, "w", ResizeEdge.RIGHT, -1, Span(2, 2), Span(4, 2), grid)!!.span)
     }
 
-    @Test fun growth_stopsAtNeighbours() {
+    @Test fun growth_pushesNeighboursAside_insteadOfStoppingAtThem() {
+        // I4: the owner found no resizing on a full home page, where every handle ran into an icon at once.
         val l = layout(widget("w", 0, 0, 2, 2), app("a", x = 3, y = 1), app("b", x = 0, y = 3))
-        assertEquals("column 2 is free, column 3 isn't (row 1)", Span(3, 2), resizeBounds(l, "w", ResizeEdge.RIGHT, 3, any, big, grid)!!.span)
-        assertEquals("row 2 is free, row 3 isn't (column 0)", Span(2, 3), resizeBounds(l, "w", ResizeEdge.BOTTOM, 3, any, big, grid)!!.span)
+        assertEquals("over a, which moves aside", Span(4, 2), resizeBounds(l, "w", ResizeEdge.RIGHT, 2, any, big, grid)!!.span)
+        assertEquals("over b, which moves aside", Span(2, 4), resizeBounds(l, "w", ResizeEdge.BOTTOM, 2, any, big, grid)!!.span)
     }
 
-    @Test fun resizeWidget_writesTheBounds_orRefusesAnOverlap() {
-        val l = layout(widget("w", 0, 0, 2, 2), app("a", x = 3, y = 0))
+    @Test fun growth_stopsWhereThePageCanMakeNoMoreRoom() {
+        // A full 5×5 page but for the widget: growing has nowhere to push the icons, so it stays.
+        val icons = (0 until 5).flatMap { y -> (0 until 5).map { x -> app("i$x,$y", x = x, y = y) } }.filterNot { it.cell.x < 2 && it.cell.y < 2 }
+        val l = layout(widget("w", 0, 0, 2, 2), *icons.toTypedArray())
+        assertEquals(Span(2, 2), resizeBounds(l, "w", ResizeEdge.RIGHT, 2, any, big, grid)!!.span)
+        // With one free cell left, one more column fits only if the icons it covers can go somewhere: they can't.
+        val roomy = layout(widget("w", 0, 0, 2, 2), *icons.filterNot { it.id == "i4,4" || it.id == "i4,3" }.toTypedArray())
+        assertEquals("two free cells take the two icons of column 2", Span(3, 2), resizeBounds(roomy, "w", ResizeEdge.RIGHT, 2, any, big, grid)!!.span)
+    }
+
+    @Test fun resizeWidget_writesTheBounds_pushingWhatItCovers() {
+        val l = layout(widget("w", 0, 0, 2, 2), app("a", x = 3, y = 0), app("c", x = 2, y = 1))
         val grown = resizeWidget(l, "w", CellBounds(Cell(0, 0), Span(3, 2)), grid)!!
         assertEquals(Span(3, 2), grown.item("w")!!.span)
-        assertNull("covers a", resizeWidget(l, "w", CellBounds(Cell(0, 0), Span(4, 2)), grid))
+        assertEquals(Cell(0, 0), grown.item("w")!!.cell)
+        // c stood in the new column: it moved aside, and nothing overlaps or is lost.
+        assertTrue(grown.item("c")!!.cell.x >= 3 || grown.item("c")!!.cell.y >= 2)
+        assertEquals(l.items.map { it.id }, grown.items.map { it.id })
+        val wider = resizeWidget(l, "w", CellBounds(Cell(0, 0), Span(4, 2)), grid)!!
+        assertEquals("covers a too, which moves aside", Span(4, 2), wider.item("w")!!.span)
+        listOf(grown, wider).forEach { out ->
+            val cells = out.items.flatMap { item -> (0 until item.span.w).flatMap { dx -> (0 until item.span.h).map { dy -> Cell(item.cell.x + dx, item.cell.y + dy) } } }
+            assertEquals("no overlap", cells.size, cells.toSet().size)
+            assertTrue("inside", cells.all { it.x in 0 until 5 && it.y in 0 until 5 })
+        }
         assertNull("leaves the grid", resizeWidget(l, "w", CellBounds(Cell(4, 0), Span(2, 2)), grid))
         assertNull("not a widget", resizeWidget(l, "a", CellBounds(Cell(3, 0), Span(2, 1)), grid))
         assertSame("unchanged", l, resizeWidget(l, "w", CellBounds(Cell(0, 0), Span(2, 2)), grid))
+    }
+
+    @Test fun resizeWidget_refusesWhenThePageHasNoRoom() {
+        val icons = (0 until 5).flatMap { y -> (0 until 5).map { x -> app("i$x,$y", x = x, y = y) } }.filterNot { it.cell.x < 2 && it.cell.y < 2 }
+        val l = layout(widget("w", 0, 0, 2, 2), *icons.toTypedArray())
+        assertNull(resizeWidget(l, "w", CellBounds(Cell(0, 0), Span(3, 2)), grid))
+        // Shrinking always fits.
+        assertEquals(Span(1, 2), resizeWidget(l, "w", CellBounds(Cell(0, 0), Span(1, 2)), grid)!!.item("w")!!.span)
+    }
+
+    // Padding.
+
+    @Test fun padding_isOnByDefault_andSetPerWidget() {
+        val l = layout(widget("w", 0, 0, 2, 2), widget("v", 2, 0, 2, 2, widgetId = 8), app("a", x = 4))
+        assertTrue(l.item("w")!!.widgetPadding)
+        val off = setWidgetPadding(l, "w", false)!!
+        assertFalse(off.item("w")!!.widgetPadding)
+        assertTrue("the other widget keeps its own", off.item("v")!!.widgetPadding)
+        assertEquals("nothing else changes", l.items.map { it.copy(widgetPadding = true) }, off.items.map { it.copy(widgetPadding = true) })
+        assertSame("already off", off, setWidgetPadding(off, "w", false))
+        assertTrue(setWidgetPadding(off, "w", true)!!.item("w")!!.widgetPadding)
+        assertNull("not a widget", setWidgetPadding(l, "a", false))
+        assertNull("no such item", setWidgetPadding(l, "nope", false))
+    }
+
+    @Test fun padding_followsTheWidgetThroughMovesAndResizes() {
+        val l = setWidgetPadding(layout(widget("w", 0, 0, 2, 2), app("a", x = 2, y = 0)), "w", false)!!
+        val grown = resizeWidget(l, "w", CellBounds(Cell(0, 0), Span(3, 2)), grid)!!
+        assertFalse(grown.item("w")!!.widgetPadding)
     }
 
     @Test fun resizeEdges_onlyAlongAxesTheWidgetMayChange() {

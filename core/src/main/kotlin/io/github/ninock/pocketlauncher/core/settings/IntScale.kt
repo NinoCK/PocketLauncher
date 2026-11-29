@@ -6,7 +6,11 @@ import kotlin.math.roundToInt
  * Maps an integer setting onto the stops of a slider. Values run over [range] in [step]s. With [auto] set, the first
  * stop (position 0) means "Auto" and stores that sentinel; the range then starts at position 1.
  *
- * For example `IntScale(3..8, auto = 0)` has 7 stops: Auto, 3, 4, 5, 6, 7, 8.
+ * For example `IntScale(4..8, auto = 0)` has 6 stops: Auto, 4, 5, 6, 7, 8.
+ *
+ * A settings row doesn't draw that Auto stop on its slider: an Auto at the left end reads as the smallest value (the
+ * owner took "Auto (5)" there for the minimum). The row's slider runs over [range] alone ([withoutAuto]), smallest on
+ * the left, with the thumb where Auto resolves to now ([shownValue]), and Auto is a toggle of its own.
  */
 class IntScale(val range: IntRange, val step: Int = 1, val auto: Int? = null) {
     init {
@@ -45,4 +49,13 @@ class IntScale(val range: IntRange, val step: Int = 1, val auto: Int? = null) {
 
     /** [value] as the scale would store it: Auto stays Auto, anything else snaps to the nearest stop. */
     fun snap(value: Int): Int = valueAt(positionOf(value).toFloat())
+
+    /** The scale's values without the Auto stop: [range] alone, the smallest at position 0. Itself when it has no Auto. */
+    fun withoutAuto(): IntScale = if (auto == null) this else IntScale(range, step)
+
+    /**
+     * Where a slider over [withoutAuto] shows [value]: Auto at [resolved] (what Auto stands for now; the first value
+     * while that isn't known yet), anything else at its own stop, clamped and snapped.
+     */
+    fun shownValue(value: Int, resolved: Int?): Int = withoutAuto().snap(if (isAuto(value)) resolved ?: range.first else value)
 }

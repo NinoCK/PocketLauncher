@@ -106,8 +106,8 @@ class WidgetController(
     /** A home cell's size now, in dp ([WidgetHost.cellSizeNow]). */
     fun cellSizeNow(): CellSize = host.cellSizeNow()
 
-    /** The spans a widget declaring [size] gets on home's grid now ([WidgetHost.spansFor]). */
-    fun spansFor(size: WidgetSizeSpec): WidgetSpans = host.spansFor(size)
+    /** The spans a widget declaring [size] gets on home's grid now, drawn with [padding] ([WidgetHost.spansFor]). */
+    fun spansFor(size: WidgetSizeSpec, padding: Boolean = true): WidgetSpans = host.spansFor(size, padding)
 
     /** Adds [provider]'s widget at [target] (spec §6.6's five steps); the outcome is told in the snackbar. */
     @MainThread

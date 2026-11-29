@@ -207,6 +207,14 @@ object Prefs {
 
     /** The drawer's letter bar along its right edge (spec §5.2), on by default; off, the grid takes the whole width. */
     val DrawerLetterBar = BoolSetting("drawer_letter_bar", true)
+    // I4: lock the home screen
+
+    /**
+     * Settings › Home › Lock home screen (off by default): while on, nothing on home, in the dock, in folders, from
+     * the drawer or in the left panel's cards changes the layout (`:core`'s HomeLock). Opening things, an app's
+     * shortcuts and App info still work, and other apps' pin requests still show their card.
+     */
+    val LockHome = BoolSetting("lock_home", false)
 }
 
 class SettingsStore(private val dataStore: DataStore<Preferences>) {

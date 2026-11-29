@@ -476,6 +476,12 @@ class HomeViewModel(private val graph: AppGraph, savedState: SavedStateHandle) :
         panel.close()
     }
 
+    // I4: the home screen lock.
+
+    /** Settings › Home › Lock home screen: while on, nothing on home or in the panel's cards changes the layout. */
+    val homeLocked: StateFlow<Boolean> = graph.settings.flow(Prefs.LockHome)
+        .stateIn(viewModelScope, SharingStarted.Eagerly, Prefs.LockHome.default)
+
     private companion object {
         const val STOP_TIMEOUT_MS = 5_000L
         const val ZERO_INSETS_GRACE_MS = 300L

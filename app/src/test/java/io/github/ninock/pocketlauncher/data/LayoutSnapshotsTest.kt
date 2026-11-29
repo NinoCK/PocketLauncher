@@ -79,6 +79,41 @@ class LayoutSnapshotsTest {
         assertEquals(FolderStyle.SMALL, read.item("g")!!.folderStyle)
     }
 
+    @Test fun widgetPadding_roundTrips_onHomeAndInThePanel_andOlderSnapshotsReadAsOn() {
+        val dir = tmp.newFolder()
+        var now = 1_000L
+        val snapshots = LayoutSnapshots(dir, clock = { now })
+        val layout = Layout(
+            listOf(Page("p1", 0)),
+            listOf(
+                LayoutItem("on", ItemKind.WIDGET, Container.Page("p1"), Cell(0, 0), Span(2, 2), target = ItemTarget.widget(41, "a/a.W", 0)),
+                LayoutItem("off", ItemKind.WIDGET, Container.Page("p1"), Cell(2, 0), Span(2, 2), target = ItemTarget.widget(42, "a/a.W", 0), widgetPadding = false),
+                LayoutItem("app", ItemKind.APP, Container.Page("p1"), Cell(4, 0), target = ItemTarget.app(AppKey("a", "a.B", 0))),
+            ),
+        )
+        val cards = listOf(
+            PanelCard("c1", PanelCardKind.WIDGET, widgetId = 9, widgetProvider = "a/a.W", position = 0),
+            PanelCard("c2", PanelCardKind.WIDGET, widgetId = 10, widgetProvider = "a/a.W", position = 1, padding = false),
+            PanelCard("c3", PanelCardKind.MEDIA, position = 2),
+        )
+        snapshots.write(layout, cards)
+        assertEquals(LayoutSnapshot(layout, cards), snapshots.newestSnapshot())
+        // Only an Off is written, so Padding on reads the same in a version without it.
+        val written = snapshots.files().first().readText()
+        assertEquals(2, Regex("\"widget_padding\":false").findAll(written).count())
+        assertEquals(0, Regex("\"widget_padding\":true").findAll(written).count())
+
+        // A snapshot from before Padding (no widget_padding at all): every widget, on home and in the panel, is on.
+        now += 1_000
+        val old = """{"version":1,"takenAt":3000,"pages":[{"id":"p1","position":0}],"items":[""" +
+            """{"id":"w","kind":"WIDGET","container_type":"PAGE","container_id":"p1","span_w":2,"span_h":2,"widget_id":5,"widget_provider":"a/a.W"}],""" +
+            """"panel_cards":[{"id":"c","type":"WIDGET","widget_id":6,"widget_provider":"a/a.W","position":0}]}"""
+        File(dir, "layout-3000.json").writeText(old)
+        val read = snapshots.newestSnapshot()!!
+        assertTrue(read.layout.item("w")!!.widgetPadding)
+        assertTrue(read.panelCards!!.single().padding)
+    }
+
     @Test fun panelCards_roundTrip_andOlderSnapshotsHaveNone() {
         val dir = tmp.newFolder()
         val snapshots = LayoutSnapshots(dir, clock = { 1_000 })

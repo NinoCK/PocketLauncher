@@ -59,9 +59,10 @@ interface PanelCardDao {
  * The home layout database. Every version's schema is exported to `app/schemas`, and every later version needs a
  * migration ([MIGRATIONS]):
  * - 1: pages, items and panel cards;
- * - 2: `items.folder_style`, a large folder's style (null for everything else).
+ * - 2: `items.folder_style`, a large folder's style (null for everything else);
+ * - 3: `items.widget_padding` and `panel_cards.widget_padding`, a widget's Padding (false when off, null when on).
  */
-@Database(entities = [PageEntity::class, ItemEntity::class, PanelCardEntity::class], version = 2, exportSchema = true)
+@Database(entities = [PageEntity::class, ItemEntity::class, PanelCardEntity::class], version = 3, exportSchema = true)
 abstract class LayoutDatabase : RoomDatabase() {
     abstract fun layoutDao(): LayoutDao
 
@@ -77,8 +78,19 @@ abstract class LayoutDatabase : RoomDatabase() {
             }
         }
 
+        /**
+         * Version 3 adds a widget's Padding, on home and on panel cards: one nullable column in each table, so every
+         * existing widget reads as Padding on, as it was drawn before.
+         */
+        val MIGRATION_2_3 = object : Migration(2, 3) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE `items` ADD COLUMN `widget_padding` INTEGER")
+                db.execSQL("ALTER TABLE `panel_cards` ADD COLUMN `widget_padding` INTEGER")
+            }
+        }
+
         /** Every migration, oldest first. */
-        val MIGRATIONS: Array<Migration> = arrayOf(MIGRATION_1_2)
+        val MIGRATIONS: Array<Migration> = arrayOf(MIGRATION_1_2, MIGRATION_2_3)
 
         /**
          * Opens [name]. There is deliberately no destructive fallback: a database from a newer version, or a corrupt

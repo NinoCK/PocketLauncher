@@ -436,4 +436,10 @@
     <string name="settings_drawer_letter_bar">Afficher la barre des lettres</string>
     <string name="settings_drawer_letter_bar_summary">Des lettres sur le bord droit pour parcourir vos applis</string>
     <string name="folder_close">Fermer le dossier</string>
+    <!-- I4: widget Padding, and locking the home screen -->
+    <string name="menu_widget_padding">Marges</string>
+    <string name="settings_lock_home">Verrouiller l’écran d’accueil</string>
+    <string name="settings_lock_home_summary">Rien sur l’écran d’accueil ni dans le panneau ne peut être déplacé, retiré ou redimensionné par erreur</string>
+    <string name="home_locked">L’écran d’accueil est verrouillé</string>
+    <string name="home_unlock">Déverrouiller</string>
 </resources>

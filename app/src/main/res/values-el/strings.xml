@@ -431,4 +431,10 @@
     <string name="settings_drawer_letter_bar">Εμφάνιση της γραμμής γραμμάτων</string>
     <string name="settings_drawer_letter_bar_summary">Γράμματα στη δεξιά άκρη για γρήγορη μετάβαση στις εφαρμογές σας</string>
     <string name="folder_close">Κλείσιμο φακέλου</string>
+    <!-- I4: widget Padding, and locking the home screen -->
+    <string name="menu_widget_padding">Περιθώριο</string>
+    <string name="settings_lock_home">Κλείδωμα αρχικής οθόνης</string>
+    <string name="settings_lock_home_summary">Τίποτα στην αρχική οθόνη ή στο πάνελ δεν μετακινείται, δεν αφαιρείται και δεν αλλάζει μέγεθος κατά λάθος</string>
+    <string name="home_locked">Η αρχική οθόνη είναι κλειδωμένη</string>
+    <string name="home_unlock">Ξεκλείδωμα</string>
 </resources>

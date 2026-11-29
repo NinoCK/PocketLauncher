@@ -97,6 +97,68 @@ class LayoutMigrationTest {
         }
     }
 
+    /**
+     * Version 3 adds a widget's Padding: `items.widget_padding` and `panel_cards.widget_padding`. Every row is kept, and
+     * every widget, on home and in the panel, reads as Padding on, as it was drawn before.
+     */
+    @Test fun migrate_2_to_3_keepsEveryRow_andWidgetsReadAsPaddingOn() {
+        helper.createDatabase(DB, 2).use { db ->
+            db.execSQL("INSERT INTO pages (id, position) VALUES ('p1', 0)")
+            db.execSQL(
+                "INSERT INTO items (id, kind, container_type, container_id, cell_x, cell_y, span_w, span_h, rank, z, " +
+                    "widget_id, widget_provider, user_serial, min_span_w, min_span_h) " +
+                    "VALUES ('w', 'WIDGET', 'PAGE', 'p1', 1, 2, 3, 2, 0, 1, 42, 'com.c/com.c.Clock', 0, 2, 1)",
+            )
+            db.execSQL(
+                "INSERT INTO items (id, kind, container_type, container_id, cell_x, cell_y, span_w, span_h, rank, z, folder_style) " +
+                    "VALUES ('g', 'FOLDER', 'PAGE', 'p1', 0, 0, 2, 2, 0, 0, 'LARGE_4')",
+            )
+            db.execSQL("INSERT INTO panel_cards (id, type, widget_id, widget_provider, height, position) VALUES ('c', 'WIDGET', 7, 'com.c/com.c.W', 180, 0)")
+        }
+        // Runs the real migrations and checks the result against app/schemas/.../3.json.
+        helper.runMigrationsAndValidate(DB, 3, true, *LayoutDatabase.MIGRATIONS).use { db ->
+            db.query("SELECT widget_padding, cell_x, cell_y, span_w, span_h, widget_id FROM items WHERE id = 'w'").use { c ->
+                assertTrue(c.moveToFirst())
+                assertTrue("no Padding before it was kept", c.isNull(0))
+                assertEquals(1, c.getInt(1))
+                assertEquals(2, c.getInt(2))
+                assertEquals(3, c.getInt(3))
+                assertEquals(2, c.getInt(4))
+                assertEquals(42, c.getInt(5))
+            }
+            db.query("SELECT widget_padding, height FROM panel_cards WHERE id = 'c'").use { c ->
+                assertTrue(c.moveToFirst())
+                assertTrue(c.isNull(0))
+                assertEquals(180, c.getInt(1))
+            }
+            // A widget and a card with Padding off, written after the migration.
+            db.execSQL(
+                "INSERT INTO items (id, kind, container_type, container_id, cell_x, cell_y, span_w, span_h, rank, z, widget_id, widget_provider, user_serial, widget_padding) " +
+                    "VALUES ('v', 'WIDGET', 'PAGE', 'p1', 0, 4, 2, 1, 0, 0, 43, 'com.c/com.c.Clock', 0, 0)",
+            )
+            db.execSQL("INSERT INTO panel_cards (id, type, widget_id, widget_provider, position, widget_padding) VALUES ('d', 'WIDGET', 8, 'com.c/com.c.W', 1, 0)")
+        }
+        // The app's own database class opens the migrated file, and the rows decode into the models.
+        val db = Room.databaseBuilder(instrumentation.targetContext, LayoutDatabase::class.java, DB)
+            .addMigrations(*LayoutDatabase.MIGRATIONS)
+            .build()
+        try {
+            val items = runBlocking { db.layoutDao().items() }.associate { it.id to it.toModel() }
+            val migrated = items.getValue("w")
+            assertTrue("an existing widget keeps its padding", migrated.widgetPadding)
+            assertEquals(Span(3, 2), migrated.span)
+            assertEquals(Span(2, 1), migrated.target.minSpan)
+            assertEquals(FolderStyle.LARGE_4, items.getValue("g").folderStyle)
+            assertEquals(false, items.getValue("v").widgetPadding)
+            val cards = runBlocking { db.panelCardDao().cards() }.associate { it.id to it.toModel() }
+            assertTrue(cards.getValue("c").padding)
+            assertEquals(180, cards.getValue("c").heightDp)
+            assertEquals(false, cards.getValue("d").padding)
+        } finally {
+            db.close()
+        }
+    }
+
     private companion object {
         const val DB = "migration-test.db"
     }

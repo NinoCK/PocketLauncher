@@ -48,6 +48,8 @@ class SwitchRow(
 /**
  * A number on a stepped slider, with its value shown next to the title by [valueLabel]. While the slider is dragged
  * the value is a draft (see [SettingsViewModel.drafts]): it is shown, and previewed, but stored only on release.
+ * A [scale] with an Auto value draws Auto as a chip of its own, not a stop of the slider; [resolved] is what Auto
+ * stands for now (null while that isn't known), where the slider's thumb sits while Auto is on.
  */
 class SliderRow(
     id: String,
@@ -57,6 +59,7 @@ class SliderRow(
     val scale: IntScale,
     val valueLabel: @Composable (Int) -> String,
     available: () -> Boolean = Always,
+    val resolved: (@Composable () -> Int?)? = null,
 ) : SettingRow(id, title, summary, available)
 
 /**
