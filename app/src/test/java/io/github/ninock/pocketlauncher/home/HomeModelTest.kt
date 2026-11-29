@@ -141,5 +141,8 @@ class HomeModelTest {
         assertEquals("Maps", tile.label)
         val stack = model(w, app("a", mail, 4)).pages.single().tiles.map { it.id }
         assertEquals("drawn in z order", listOf("a", "w"), stack)
+        // I4: its Padding, on by default, is what the tile draws.
+        assertEquals(true, tile.widget!!.padding)
+        assertEquals(false, model(w.copy(widgetPadding = false)).tileOf("w").widget!!.padding)
     }
 }
