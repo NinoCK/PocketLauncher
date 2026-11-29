@@ -35,6 +35,7 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -285,7 +286,7 @@ private fun Day(day: DayWeather, name: String, unit: TemperatureUnit) {
         Text(name, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
         Text(chance ?: "", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.tertiary)
         Icon(painterResource(iconOf(condition, isDay = true).drawable()), contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(24.dp))
-        Text(range, style = MaterialTheme.typography.labelLarge, modifier = Modifier.width(76.dp), maxLines = 1)
+        Text(range, style = MaterialTheme.typography.labelLarge, modifier = Modifier.width(88.dp), maxLines = 1, textAlign = TextAlign.End)
     }
 }
 
