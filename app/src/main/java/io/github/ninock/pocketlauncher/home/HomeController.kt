@@ -124,6 +124,9 @@ class HomeController(
 
     override fun shown(): HomeModel? = vm.home.value
 
+    /** What home shows now, followed live (a menu showing an item's stored state reads it). */
+    val model: StateFlow<HomeModel?> get() = vm.home
+
     override suspend fun edit(undoable: Boolean, transform: (Layout, HomeGeometry) -> Layout?): EditResult =
         vm.editor.edit(undoable = undoable, transform = transform)
 

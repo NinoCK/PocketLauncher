@@ -5,6 +5,7 @@ import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.DateRange
 import androidx.compose.material.icons.rounded.Share
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
 import androidx.compose.ui.Modifier
@@ -63,9 +64,11 @@ fun MenuScope.CardMenu(controller: PanelController, card: PanelCard) {
             locked = controller.state.locked,
         ),
     )
+    // The card's Padding as stored now, so the switch shows what was saved (I fix wave), not what was tapped.
+    val cards by controller.sources.cards.collectAsState()
     WidgetMenuRows(
         rows,
-        padding = card.padding,
+        padding = cards?.firstOrNull { it.id == card.id }?.padding ?: card.padding,
         onResize = {
             dismiss()
             controller.startResize(card)

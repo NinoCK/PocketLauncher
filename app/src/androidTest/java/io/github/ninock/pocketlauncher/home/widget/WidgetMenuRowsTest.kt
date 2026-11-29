@@ -2,6 +2,9 @@ package io.github.ninock.pocketlauncher.home.widget
 
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.test.assertIsDisplayed
@@ -30,8 +33,9 @@ import org.junit.Test
 
 /**
  * I4: a widget's long-press menu, on home and on a panel widget card (both draw [WidgetMenuRows] from `:core`'s
- * [widgetMenuRows]), in the real in-tree menu: Resize and Padding show; Padding is a switch that keeps the menu open;
- * Resize gives way to the resize frame; a widget of one size shows Resize greyed; while home is locked they are gone.
+ * [widgetMenuRows]), in the real in-tree menu: Resize and Padding show; Padding is a switch that keeps the menu open
+ * and shows the stored Padding (a refused change never shows as made); Resize gives way to the resize frame; a widget
+ * of one size shows Resize greyed; while home is locked they are gone.
  */
 class WidgetMenuRowsTest {
     @get:Rule val rule = createComposeRule()
@@ -40,7 +44,12 @@ class WidgetMenuRowsTest {
     private val padding = mutableListOf<Boolean>()
     private var resized = 0
 
+    /** The widget's Padding as stored; [saves] false makes every change refused, as a failed write is. */
+    private var stored by mutableStateOf(true)
+    private var saves = true
+
     private fun show(facts: WidgetMenuFacts, startPadding: Boolean = true) {
+        stored = startPadding
         rule.setContent {
             PocketLauncherTheme {
                 state = rememberHomeState()
@@ -52,12 +61,15 @@ class WidgetMenuRowsTest {
                 MenuRequest(Rect(300f, 900f, 600f, 1100f)) {
                     WidgetMenuRows(
                         widgetMenuRows(facts),
-                        padding = startPadding,
+                        padding = stored,
                         onResize = {
                             dismiss()
                             resized++
                         },
-                        onPadding = { padding += it },
+                        onPadding = {
+                            padding += it
+                            if (saves) stored = it
+                        },
                         onReconfigure = { dismiss() },
                         onRemove = { dismiss() },
                     )
@@ -84,6 +96,17 @@ class WidgetMenuRowsTest {
         rule.onNodeWithTag(MENU_ITEM_TAG_PREFIX + "padding").performClick()
         rule.onNodeWithTag(MENU_ITEM_TAG_PREFIX + "padding").assertIsOn()
         assertEquals(listOf(false, true), padding)
+    }
+
+    @Test fun padding_thatCouldntBeSaved_staysAsItWas() {
+        // I fix wave (review M10): the switch follows the stored Padding, not the tap.
+        saves = false
+        show(WidgetMenuFacts(bound = true, resizable = true, reconfigurable = false))
+        rule.onNodeWithTag(MENU_ITEM_TAG_PREFIX + "padding").performClick()
+        rule.waitForIdle()
+        assertEquals("the change was asked for", listOf(false), padding)
+        rule.onNodeWithTag(MENU_ITEM_TAG_PREFIX + "padding").assertIsOn()
+        rule.onNodeWithTag(MENU_TAG).assertIsDisplayed()
     }
 
     @Test fun resize_givesWayToTheFrame() {
