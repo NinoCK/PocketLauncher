@@ -7,6 +7,7 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -26,11 +27,15 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import io.github.ninock.pocketlauncher.R
 import kotlin.math.roundToInt
@@ -41,11 +46,20 @@ const val SEARCH_PILL_TAG = "search_pill"
 val SearchPillHeight = 56.dp
 
 /**
- * The search pill under the dock. Tap searches, long-press opens settings. Pressing it morphs the pill's corners
- * tighter and spins the cookie-shaped badge, both on the Expressive fast spatial spring.
+ * The search pill, under the dock or at the top. Tap searches, long-press opens settings. Pressing it morphs the pill's
+ * corners tighter and spins the cookie-shaped badge, both on the Expressive fast spatial spring.
+ *
+ * [items] (batch I) are the bar's own buttons and chips, at its end, opposite the hint; each takes its own taps. They
+ * get the pill's bounds in the root (read when asked, never in composition), for what opens anchored to the bar.
  */
 @Composable
-fun SearchPill(onClick: () -> Unit, onLongClick: () -> Unit, modifier: Modifier = Modifier) {
+fun SearchPill(
+    onClick: () -> Unit,
+    onLongClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    items: (@Composable RowScope.(bar: () -> Rect) -> Unit)? = null,
+) {
+    val bounds = remember { arrayOf(Rect.Zero) }
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
     val spring = MaterialTheme.motionScheme.fastSpatialSpec<Float>()
@@ -59,6 +73,7 @@ fun SearchPill(onClick: () -> Unit, onLongClick: () -> Unit, modifier: Modifier 
             .testTag(SEARCH_PILL_TAG)
             .fillMaxWidth()
             .height(SearchPillHeight)
+            .then(if (items != null) Modifier.onGloballyPositioned { bounds[0] = it.boundsInRoot() } else Modifier)
             .graphicsLayer {
                 scaleX = squash
                 scaleY = squash
@@ -77,7 +92,7 @@ fun SearchPill(onClick: () -> Unit, onLongClick: () -> Unit, modifier: Modifier 
             ),
         contentAlignment = Alignment.CenterStart,
     ) {
-        Row(Modifier.padding(start = 8.dp, end = 20.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.padding(start = 8.dp, end = if (items != null) 8.dp else 20.dp), verticalAlignment = Alignment.CenterVertically) {
             Box(
                 Modifier
                     .size(40.dp)
@@ -94,7 +109,19 @@ fun SearchPill(onClick: () -> Unit, onLongClick: () -> Unit, modifier: Modifier 
                 )
             }
             Spacer(Modifier.width(12.dp))
-            Text(label, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            if (items == null) {
+                Text(label, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            } else {
+                Text(
+                    label,
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f),
+                )
+                items { bounds[0] }
+            }
         }
     }
 }

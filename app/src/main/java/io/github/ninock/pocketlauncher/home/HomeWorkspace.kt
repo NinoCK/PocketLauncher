@@ -5,6 +5,7 @@ import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxSize
@@ -32,6 +33,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.TransformOrigin
@@ -65,6 +67,12 @@ import io.github.ninock.pocketlauncher.core.home.pageOrigin
 import io.github.ninock.pocketlauncher.core.home.pagesRaise
 import io.github.ninock.pocketlauncher.core.layout.Grid
 import io.github.ninock.pocketlauncher.core.layout.ItemKind
+import io.github.ninock.pocketlauncher.core.searchbar.SearchBarPosition
+import io.github.ninock.pocketlauncher.core.searchbar.barSlots
+import io.github.ninock.pocketlauncher.core.searchbar.dragClearance
+import io.github.ninock.pocketlauncher.core.searchbar.editBarPosition
+import io.github.ninock.pocketlauncher.core.searchbar.editBarRoom
+import io.github.ninock.pocketlauncher.core.searchbar.pagesDrop
 import io.github.ninock.pocketlauncher.home.drag.DragPageClearance
 import io.github.ninock.pocketlauncher.home.drag.dropTarget
 import io.github.ninock.pocketlauncher.home.edit.AddPageSlot
@@ -94,7 +102,8 @@ val DockHeight: Dp = (IconCache.BASE_DP * Prefs.IconSizePercent.range.last / 100
 
 /**
  * Space below the grid that the Auto rows count on: the page padding, indicator, dock and search pill. It is
- * counted even while the pill is hidden, so toggling the pill never changes the grid.
+ * counted even while the pill is hidden, so toggling the pill never changes the grid, and wherever the pill is (with
+ * the bar at the top its slot is above the pages instead, the same height), so moving it never does either.
  */
 internal val ReservedBelowGrid = PageTopPadding + PageIndicatorHeight + DockHeight + PillTopPadding + SearchPillHeight + PillBottomPadding
 
@@ -133,6 +142,10 @@ private const val NEW_PAGE_KEY = "\u0000new-page"
  * where the pages shrink, an add-page slot follows the last page, and the search pill gives way to the edit bar.
  * With [doubleTapLocks], a double tap on empty space locks the screen (spec §5.5). Only empty space listens for it,
  * so a tap on an icon is never held back waiting for a second one.
+ *
+ * The search pill sits at [barPosition] (batch I): below the dock, or under the status bar above the pages, in a slot
+ * of the same height either way, so the grid is the same wherever it is. Edit mode's bar takes its place. [barItems]
+ * are the bar's buttons and chips, drawn at its end.
  */
 @Composable
 fun HomeWorkspace(
@@ -144,6 +157,8 @@ fun HomeWorkspace(
     onLaunchFailed: () -> Unit,
     modifier: Modifier = Modifier,
     doubleTapLocks: Boolean = false,
+    barPosition: SearchBarPosition = SearchBarPosition.BOTTOM,
+    barItems: (@Composable RowScope.(bar: () -> Rect) -> Unit)? = null,
 ) {
     val runner = LocalActionRunner.current
     val controller = LocalHomeController.current
@@ -173,8 +188,14 @@ fun HomeWorkspace(
         // Edit mode's parts are here from the moment it starts coming in until it has gone; this changes only then, so
         // the transition itself, read from state.editProgress while drawing, never recomposes.
         val editShown = Layer.EDIT in state.layers.layers
-        // How far the edit bar stands above the search pill's slot, in px: the dock and the indicator rise by it.
+        // How far the edit bar stands out of the search pill's slot, in px: at the bottom the dock and the indicator rise
+        // by it, at the top it hangs over the pages.
         val barRise = remember { mutableFloatStateOf(0f) }
+        // The search bar's slot (the same height wherever it is, so the grid never changes), and where edit mode's bar
+        // stands: in the search bar's place, or at the bottom while it is hidden.
+        val slotHeight = PillTopPadding + SearchPillHeight + PillBottomPadding
+        val barSlot = barSlots(barPosition, look.searchPillVisible, slotHeight.value)
+        val editAt = editBarPosition(barPosition, look.searchPillVisible)
         val haptics = LocalHapticFeedback.current
         val slideDirection = if (LocalLayoutDirection.current == LayoutDirection.Rtl) -1f else 1f
         // The page after the last: something to drop onto while dragging, the add-page slot in edit mode. It is shown
@@ -254,6 +275,9 @@ fun HomeWorkspace(
                     },
                 ),
         ) {
+            if (barSlot.above > 0f) {
+                BarSlot(barSlot.above.dp, top = true, editAt, look, state, editShown, barRise, onLaunchFailed, barItems)
+            }
             HorizontalPager(
                 state = pagerState,
                 beyondViewportPageCount = 1,
@@ -268,14 +292,22 @@ fun HomeWorkspace(
                         // and Uninstall targets (spring-loaded, as in Launcher3).
                         val edit = state.editProgress
                         val drag = dragProgress.value
-                        val scale = pageScale(size.height, edit, drag, DragPageClearance.toPx())
+                        // A search bar at the top already keeps the first row clear of the drag's targets.
+                        val clearance = dragClearance(barPosition, look.searchPillVisible, slotHeight.toPx(), DragPageClearance.toPx())
+                        val scale = pageScale(size.height, edit, drag, clearance)
                         val pressed = state.editPressedAt?.takeIf { size.width > 0f && size.height > 0f }?.let { PagePoint(it.x / size.width, it.y / size.height) }
                         val origin = pageOrigin(scale, edit, drag, pressed)
                         scaleX = scale.scale
                         scaleY = scale.scale
                         transformOrigin = TransformOrigin(origin.x, origin.y)
-                        // Clear of the indicator, should the edit bar lift it further than the pages shrink.
-                        translationY = -pagesRaise(scale.scale, origin, size.height, barRise.floatValue * edit.coerceAtLeast(0f))
+                        // Clear of the indicator, should the edit bar lift it further than the pages shrink; or, at the
+                        // top, of the edit bar hanging down over them.
+                        val room = editBarRoom(editAt, barRise.floatValue, edit)
+                        translationY = if (editAt == SearchBarPosition.TOP) {
+                            pagesDrop(scale.scale, origin, size.height, room.hang)
+                        } else {
+                            -pagesRaise(scale.scale, origin, size.height, room.dockLift)
+                        }
                     }
                     // After the layer: the drag controller sees the pager as drawn, zoom included.
                     .then(if (controller != null) Modifier.onPlaced { controller.drag.trackPager(it) } else Modifier),
@@ -317,8 +349,8 @@ fun HomeWorkspace(
                     }
                 }
             }
-            // The indicator and the dock rise over a tall edit bar, with edit mode's progress.
-            val lift = Modifier.graphicsLayer { translationY = -barRise.floatValue * state.editProgress.coerceAtLeast(0f) }
+            // The indicator and the dock rise over a tall edit bar at the bottom, with edit mode's progress.
+            val lift = Modifier.graphicsLayer { translationY = -editBarRoom(editAt, barRise.floatValue, state.editProgress).dockLift }
             // The page after the last has its dot: there at once while dragging, fading and sliding in with edit mode.
             val ghost = controller != null && !madeReal
             PageIndicator(
@@ -349,40 +381,73 @@ fun HomeWorkspace(
                     HomeTileView(tile, iconSize, showLabel = false, labelStyle = labelStyle, onClick = onTileClick)
                 }
             }
-            // The search pill's slot, its height fixed whatever shows in it, so the pages never change size: the pill,
-            // and over it in edit mode the edit bar, which rises as the pill sinks and fades. The bar stands as tall as
-            // its labels need, above the slot if it must; the indicator and the dock rise by that much.
-            val padding = Modifier.padding(start = PillSidePadding, end = PillSidePadding, top = PillTopPadding, bottom = PillBottomPadding)
-            val slot = if (look.searchPillVisible) PillTopPadding + SearchPillHeight + PillBottomPadding else 0.dp
-            Box(Modifier.fillMaxWidth().height(slot)) {
-                if (look.searchPillVisible) {
-                    SearchPill(
-                        // In edit mode (the bar's gaps reach it) it is empty space: a tap leaves edit mode.
-                        onClick = { if (state.editMode) state.exitEditMode() else runner.run(Action.OpenSearch()) },
-                        onLongClick = { if (!state.editMode) runner.run(Action.OpenSettings()) },
-                        modifier = padding
-                            .graphicsLayer {
-                                val gone = editFade(state.editProgress)
-                                alpha = 1f - gone
-                                translationY = gone * PillSink.toPx()
-                            }
-                            .then(if (editShown) Modifier.clearAndSetSemantics {} else Modifier),
-                    )
-                }
-                if (editShown && controller != null) {
-                    EditModeBar(
-                        runner,
-                        onFailed = onLaunchFailed,
-                        modifier = Modifier.standingIn(barRise).then(padding),
-                        progress = { state.editProgress },
-                    )
-                }
-            }
+            // The search pill's slot below the dock (none while the bar is at the top or hidden; edit mode's bar still
+            // stands here then).
+            BarSlot(barSlot.below.dp, top = false, editAt, look, state, editShown, barRise, onLaunchFailed, barItems)
         }
     }
 }
 
-/** How far the search pill sinks as edit mode's bar takes its place. */
+/**
+ * The search pill's slot, its height ([height]) fixed whatever shows in it, so the pages never change size: the pill,
+ * and over it in edit mode the edit bar, which comes in as the pill gives way (sinking at the bottom, rising at the top)
+ * and fades. The bar stands as tall as its labels need, out of the slot if it must: above it at the bottom, where the
+ * indicator and the dock rise by that much, and hanging below it at the top ([top]), over the pages. [editAt] is where
+ * edit mode's bar stands; a slot shows it only when that is this slot.
+ */
+@Composable
+private fun BarSlot(
+    height: Dp,
+    top: Boolean,
+    editAt: SearchBarPosition,
+    look: HomeLook,
+    state: HomeState,
+    editShown: Boolean,
+    barRise: MutableFloatState,
+    onLaunchFailed: () -> Unit,
+    items: (@Composable RowScope.(bar: () -> Rect) -> Unit)?,
+) {
+    val runner = LocalActionRunner.current
+    val controller = LocalHomeController.current
+    val atTop = editAt == SearchBarPosition.TOP
+    if (height <= 0.dp && (top || atTop)) return
+    // At the top, the larger gap is the status bar's side; the pages add their own below.
+    val padding = Modifier.padding(
+        start = PillSidePadding,
+        end = PillSidePadding,
+        top = if (top) PillBottomPadding else PillTopPadding,
+        bottom = if (top) PillTopPadding else PillBottomPadding,
+    )
+    val pillHere = look.searchPillVisible && height > 0.dp
+    Box(Modifier.fillMaxWidth().height(height)) {
+        if (pillHere) {
+            SearchPill(
+                // In edit mode (the bar's gaps reach it) it is empty space: a tap leaves edit mode.
+                onClick = { if (state.editMode) state.exitEditMode() else runner.run(Action.OpenSearch()) },
+                onLongClick = { if (!state.editMode) runner.run(Action.OpenSettings()) },
+                modifier = padding
+                    .graphicsLayer {
+                        val gone = editFade(state.editProgress)
+                        alpha = 1f - gone
+                        translationY = gone * PillSink.toPx() * if (top) -1f else 1f
+                    }
+                    .then(if (editShown) Modifier.clearAndSetSemantics {} else Modifier),
+                items = items,
+            )
+        }
+        if (editShown && controller != null && atTop == top) {
+            EditModeBar(
+                runner,
+                onFailed = onLaunchFailed,
+                modifier = Modifier.standingIn(barRise, hanging = top).then(padding),
+                progress = { state.editProgress },
+                fromTop = top,
+            )
+        }
+    }
+}
+
+/** How far the search pill sinks (or, at the top, rises) as edit mode's bar takes its place. */
 private val PillSink = 16.dp
 
 /** How far the add-page slot slides in from as edit mode comes in. */
@@ -392,14 +457,15 @@ private val SlotSlide = 48.dp
 private val OutlineWidth = 1.5.dp
 
 /**
- * Lays the edit bar out at its own height in the pill's slot, its bottom on the slot's: what it stands above the slot,
- * in px, goes to [rise]. The slot itself keeps its height, so nothing else is laid out again.
+ * Lays the edit bar out at its own height in the pill's slot, its bottom on the slot's (or, [hanging] from a slot at
+ * the top, its top on the slot's): what it stands out of the slot, in px, goes to [rise]. The slot itself keeps its
+ * height, so nothing else is laid out again.
  */
-private fun Modifier.standingIn(rise: MutableFloatState): Modifier = layout { measurable, constraints ->
+private fun Modifier.standingIn(rise: MutableFloatState, hanging: Boolean = false): Modifier = layout { measurable, constraints ->
     val bar = measurable.measure(constraints.copy(minHeight = 0, maxHeight = Constraints.Infinity))
     val slot = if (constraints.hasBoundedHeight) constraints.maxHeight else bar.height
     rise.floatValue = (bar.height - slot).coerceAtLeast(0).toFloat()
-    layout(bar.width, slot) { bar.place(0, slot - bar.height) }
+    layout(bar.width, slot) { bar.place(0, if (hanging) 0 else slot - bar.height) }
 }
 
 /**
