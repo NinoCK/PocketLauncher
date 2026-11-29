@@ -39,6 +39,7 @@ fun WorkTab(
     onWorkToggled: (WorkToggleResult) -> Unit,
     nestedScroll: NestedScrollConnection,
     modifier: Modifier = Modifier,
+    letterBar: Boolean = true,
 ) {
     val paused = model.workPaused
     val toggle: (Boolean) -> Unit = { target -> onWorkToggled(vm.setWorkPaused(target)) }
@@ -60,6 +61,7 @@ fun WorkTab(
         footer = if (paused) null else ({ PauseButton(onPause = { toggle(true) }) }),
         // Every app here is a work app: no badge needed.
         workBadges = false,
+        letterBar = letterBar,
     )
 }
 

@@ -125,6 +125,7 @@ fun DrawerLayer(state: HomeState, vm: HomeViewModel) {
     val window = LocalWindowInfo.current
     val keys = remember(view, keyboard, focusManager) { DrawerKeyboard(view, keyboard, focusManager) }
     val keyboardOnOpen by rememberUpdatedState(vm.drawerKeyboard.collectAsState().value)
+    val letterBar by vm.drawerLetterBar.collectAsState()
     val webFailedMessage = stringResource(R.string.search_web_failed)
     val copiedMessage = stringResource(R.string.search_calc_copied)
 
@@ -268,9 +269,10 @@ fun DrawerLayer(state: HomeState, vm: HomeViewModel) {
                                 onCopied = { scope.launch { snackbar.showSnackbar(copiedMessage) } },
                                 onLaunchFailed = onLaunchFailed,
                                 closeDrag = closeResults,
+                                letterBar = letterBar,
                             )
-                            (tab ?: DrawerTab.ALL) == DrawerTab.ALL -> AllTab(m, columns, recentKeys, showHint, allGrid, vm, onLaunchFailed, closeAll)
-                            else -> WorkTab(m, columns, workGrid, vm, onLaunchFailed, onWorkToggled, closeWork, Modifier.fillMaxSize())
+                            (tab ?: DrawerTab.ALL) == DrawerTab.ALL -> AllTab(m, columns, recentKeys, showHint, allGrid, vm, onLaunchFailed, closeAll, letterBar)
+                            else -> WorkTab(m, columns, workGrid, vm, onLaunchFailed, onWorkToggled, closeWork, Modifier.fillMaxSize(), letterBar)
                         }
                         SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter))
                     }
@@ -290,6 +292,7 @@ private fun AllTab(
     vm: HomeViewModel,
     onLaunchFailed: () -> Unit,
     closeDrag: NestedScrollConnection,
+    letterBar: Boolean,
 ) {
     val byKey = remember(model) { (model.all + model.work.orEmpty()).associateBy { it.key } }
     val recents = remember(recentKeys, byKey) { recentKeys.mapNotNull { byKey[it] } }
@@ -304,6 +307,7 @@ private fun AllTab(
         nestedScroll = closeDrag,
         modifier = Modifier.fillMaxSize(),
         headers = headers,
+        letterBar = letterBar,
     )
 }
 
@@ -325,6 +329,7 @@ private fun FilteredTab(
     onCopied: () -> Unit,
     onLaunchFailed: () -> Unit,
     closeDrag: NestedScrollConnection,
+    letterBar: Boolean,
 ) {
     val apps = remember(results) { results.apps.map { it.item } }
     // The list starts again at the top for every new query.
@@ -356,6 +361,8 @@ private fun FilteredTab(
             }
             else -> null
         },
+        // The filtered list has no letters to jump to; it keeps the same width as the tab it filters.
+        letterBar = letterBar,
     )
 }
 
@@ -388,8 +395,9 @@ private class DrawerKeyboard(
 
 /**
  * Turns a downward drag on a grid already at its top into a drawer close drag. While that drag is live it also
- * takes upward movement, so the drawer follows the finger back up before the grid scrolls. With the keyboard up, that
- * first swipe down only puts the keyboard away, and the next one closes the drawer, as launchers commonly do.
+ * takes upward movement, so the drawer follows the finger back up before the grid scrolls. With the keyboard up, the
+ * same swipe closes the drawer straight away (the owner's call, over H1's keyboard-first swipe): the keyboard goes as
+ * the drawer starts to close.
  */
 private class CloseDragConnection(
     private val state: HomeState,
@@ -399,13 +407,9 @@ private class CloseDragConnection(
 ) : NestedScrollConnection {
     private var token: Int? = null
 
-    /** True through a swipe that put the keyboard away: its downward movement goes nowhere. */
-    private var hidingKeyboard = false
-
     override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
         if (source != NestedScrollSource.UserInput) return Offset.Zero
         val dy = available.y
-        if (hidingKeyboard) return Offset(0f, dy.coerceAtLeast(0f))
         val current = token
         val height = heightPx()
         if (current != null) {
@@ -424,22 +428,15 @@ private class CloseDragConnection(
         }
         val atTop = grid.firstVisibleItemIndex == 0 && grid.firstVisibleItemScrollOffset == 0
         if (dy <= 0f || !atTop) return Offset.Zero
-        if (keys.isUp) {
-            keys.hide()
-            hidingKeyboard = true
-            return Offset(0f, dy)
-        }
+        // The drawer starts to close: the keyboard goes now, in this same swipe (the drawer's effect would also put it
+        // away a frame later, as the drawer stops being settled open).
+        if (keys.isUp) keys.hide()
         val gesture = state.beginDrag().also { token = it }
         state.dragDrawerBy(-dy / height, gesture)
         return Offset(0f, dy)
     }
 
     override suspend fun onPreFling(available: Velocity): Velocity {
-        if (hidingKeyboard) {
-            hidingKeyboard = false
-            // A downward fling would only stretch the grid at its top; an upward one still scrolls it.
-            return if (available.y > 0f) Velocity(0f, available.y) else Velocity.Zero
-        }
         val gesture = token ?: return Velocity.Zero
         token = null
         state.settleDrawer(-available.y / heightPx(), gesture)

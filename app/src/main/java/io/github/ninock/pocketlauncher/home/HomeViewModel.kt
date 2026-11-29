@@ -401,6 +401,10 @@ class HomeViewModel(private val graph: AppGraph, savedState: SavedStateHandle) :
     val drawerKeyboard: StateFlow<Boolean> = graph.settings.flow(Prefs.DrawerKeyboard)
         .stateIn(viewModelScope, SharingStarted.Eagerly, Prefs.DrawerKeyboard.default)
 
+    /** Whether the drawer shows its letter bar along the right edge (Settings › Drawer). */
+    val drawerLetterBar: StateFlow<Boolean> = graph.settings.flow(Prefs.DrawerLetterBar)
+        .stateIn(viewModelScope, SharingStarted.Eagerly, Prefs.DrawerLetterBar.default)
+
     /**
      * What Enter does for [query], worked out now (not from results that may lag a fast typist): the top hit among
      * every app ([tab] null, the search layer) or the drawer tab's, else a web search.

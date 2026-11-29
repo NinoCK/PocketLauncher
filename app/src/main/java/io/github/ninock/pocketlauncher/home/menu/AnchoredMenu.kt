@@ -54,6 +54,7 @@ import androidx.graphics.shapes.RoundedPolygon
 import androidx.graphics.shapes.TransformResult
 import androidx.graphics.shapes.rectangle
 import io.github.ninock.pocketlauncher.home.HomeState
+import io.github.ninock.pocketlauncher.ui.theme.Motion
 import kotlin.math.min
 import kotlin.math.roundToInt
 
@@ -67,7 +68,7 @@ fun MenuLayer(state: HomeState) {
 /**
  * [request]'s menu: a column of [MenuGroup]s next to its anchor, over a transparent scrim that takes the next tap
  * outside (closing the menu, so that tap can't also open what lies under it). It enters growing out of the anchor
- * with an Expressive shape morph, a soft cookie opening into the menu's own outline, on the default spatial spring.
+ * with an Expressive shape morph, a soft cookie opening into the menu's own outline, on [Motion.menuOpen].
  */
 @Composable
 private fun AnchoredMenu(request: MenuRequest, onDismiss: () -> Unit) {
@@ -84,7 +85,7 @@ private fun AnchoredMenu(request: MenuRequest, onDismiss: () -> Unit) {
     // Set by the layout: true when the menu sits above its anchor, so it grows from its bottom edge.
     val placedAbove = remember { booleanArrayOf(true) }
     val progress = remember { Animatable(0f) }
-    val spec = MaterialTheme.motionScheme.defaultSpatialSpec<Float>()
+    val spec = Motion.menuOpen<Float>()
     LaunchedEffect(Unit) { progress.animateTo(1f, spec) }
     val reveal = remember { RevealShapes() }
     val anchor = request.anchor
@@ -119,7 +120,7 @@ private fun AnchoredMenu(request: MenuRequest, onDismiss: () -> Unit) {
                         }
                         // A tap on the menu itself is the menu's, not the scrim's.
                         .pointerInput(Unit) { detectTapGestures { } }
-                        .animateContentSize(MaterialTheme.motionScheme.fastSpatialSpec()),
+                        .animateContentSize(Motion.menuResize()),
                     verticalArrangement = Arrangement.spacedBy(MenuGroupGap),
                 ) { shown.value(scope) }
             },

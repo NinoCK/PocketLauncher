@@ -9,7 +9,6 @@ import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.systemGestureExclusion
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.Composable
@@ -71,6 +70,7 @@ import io.github.ninock.pocketlauncher.panel.PanelController
 import io.github.ninock.pocketlauncher.panel.PanelLayer
 import io.github.ninock.pocketlauncher.prefs.Prefs
 import io.github.ninock.pocketlauncher.prefs.SettingsStore
+import io.github.ninock.pocketlauncher.ui.theme.Motion
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.filter
 
@@ -132,8 +132,8 @@ fun HomeScreen(
     val resources = LocalResources.current
     val density = LocalDensity.current
     val haptics = LocalHapticFeedback.current
-    val flight = MaterialTheme.motionScheme.defaultSpatialSpec<androidx.compose.ui.geometry.Offset>()
-    val lift = MaterialTheme.motionScheme.fastSpatialSpec<Float>()
+    val flight = Motion.dragFlight<androidx.compose.ui.geometry.Offset>()
+    val lift = Motion.dragLift<Float>()
     val controller = remember(state, viewModel, actions) {
         HomeController(state, viewModel, actions, scope, snackbar, resources).also {
             it.drag = DragController(scope, state, density, haptics, it, flight, lift)

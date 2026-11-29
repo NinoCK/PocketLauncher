@@ -412,7 +412,6 @@
     <string name="folder_size_large_4">Μεγάλος · 4</string>
     <string name="folder_size_large_9">Μεγάλος · 9</string>
     <string name="folder_size_no_room">Δεν υπάρχει χώρος σε αυτή τη σελίδα για μεγάλο φάκελο</string>
-    <string name="folder_expand">Άνοιγμα φακέλου %1$s</string>
     <plurals name="folder_expand_more">
         <item quantity="one">Άνοιγμα φακέλου %1$s, ακόμη %2$d εφαρμογή</item>
         <item quantity="other">Άνοιγμα φακέλου %1$s, ακόμη %2$d εφαρμογές</item>
@@ -427,4 +426,9 @@
     <string name="settings_drawer_keyboard">Εμφάνιση πληκτρολογίου όταν ανοίγει το συρτάρι</string>
     <string name="settings_drawer_keyboard_summary">Έτοιμο για να πληκτρολογήσετε το όνομα της εφαρμογής που θέλετε</string>
     <string name="drawer_search_pocketsearch">Αναζήτηση για «%1$s» με το PocketSearch</string>
+
+    <!-- I2: the drawer's letter bar, the full-screen folder -->
+    <string name="settings_drawer_letter_bar">Εμφάνιση της γραμμής γραμμάτων</string>
+    <string name="settings_drawer_letter_bar_summary">Γράμματα στη δεξιά άκρη για γρήγορη μετάβαση στις εφαρμογές σας</string>
+    <string name="folder_close">Κλείσιμο φακέλου</string>
 </resources>

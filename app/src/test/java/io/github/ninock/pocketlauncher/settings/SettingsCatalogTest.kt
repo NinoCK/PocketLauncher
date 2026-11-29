@@ -103,6 +103,8 @@ class SettingsCatalogTest {
         assertTrue("calendar access", "calendar_access" in rows("calendar"))
         assertTrue("the drawer's keyboard", "drawer_keyboard" in rows("keyboard"))
         assertEquals("the drawer's keyboard is the Drawer section's", "DRAWER", catalog.sectionOfRow("drawer_keyboard")?.section?.name)
+        assertTrue("the drawer's letter bar", "drawer_letter_bar" in rows("letter bar"))
+        assertEquals("the letter bar is the Drawer section's", "DRAWER", catalog.sectionOfRow("drawer_letter_bar")?.section?.name)
         // Rows unavailable here (wallpaper colours needs API 31) are not found.
         assertFalse("dynamic_color" in rows("wallpaper"))
     }

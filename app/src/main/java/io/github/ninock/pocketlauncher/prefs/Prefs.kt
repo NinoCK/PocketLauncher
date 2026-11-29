@@ -202,6 +202,11 @@ object Prefs {
      * home role can bring, and never starts over at the welcome.
      */
     val OnboardingStep = enumSetting("onboarding_step", io.github.ninock.pocketlauncher.core.onboarding.OnboardingStep.WELCOME)
+
+    // I2: the drawer's letter bar
+
+    /** The drawer's letter bar along its right edge (spec §5.2), on by default; off, the grid takes the whole width. */
+    val DrawerLetterBar = BoolSetting("drawer_letter_bar", true)
 }
 
 class SettingsStore(private val dataStore: DataStore<Preferences>) {

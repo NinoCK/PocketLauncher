@@ -28,7 +28,9 @@ system's per-app language settings.
 - **Drag and drop** apps, shortcuts, folders and widgets across pages and the dock. Other items move out of the way,
   holding at a screen edge flips the page, and *Remove* and *Uninstall* targets appear at the top. Removals offer Undo.
 - **Folders:** drop an app on an app to make one. A folder opens in place out of its icon; rename it, reorder its apps,
-  or drag them out. A folder left with one app turns back into that app.
+  or drag them out. A folder left with one app turns back into that app. From its menu a folder can also be made
+  *Large · 4* or *Large · 9* (2×2 cells): its apps open straight from it, and when it holds more than its grid, the
+  last slot shows the rest as tiny icons and opens the whole folder full screen.
 - **Edit mode:** long press empty space. Pages shrink, with buttons for Widgets, Wallpaper and Home settings, and a
   slot that adds a page. Empty pages are removed automatically.
 - **Widgets:** a picker grouped by app, with search and a Work label for work-profile widgets. A placed widget can be
@@ -38,7 +40,7 @@ system's per-app language settings.
 
 ### App drawer
 - Swipe up for an A–Z grid with a fast scroller and letter bubble, a search field, and a row of recent apps at the top.
-  Drag an app out of it onto home.
+  Drag an app out of it onto home. The letter bar can be hidden (Settings › Drawer).
 - With the optional **usage access**, the recent apps include those opened from notifications, PocketSearch or other
   apps, not only from home.
 - **All | Work** tabs when there is a work profile. A paused work profile shows greyed, with a button to resume it.
@@ -81,8 +83,8 @@ Locking, and opening the notifications on phones where the status bar can't be p
 launcher's own accessibility service. It is explained when one of those gestures needs it, and it is never required.
 
 ### Look
-- Material 3 Expressive throughout: spring motion, shape morphing (a folder grows out of its icon, menus unfold from
-  a Material shape).
+- Material 3 Expressive throughout: calm spring motion with no bounce, shape morphing (a folder grows out of its icon,
+  menus unfold from a Material shape).
 - Wallpaper colours on Android 12 and later (a fixed brand scheme before that), and a light, dark or follow-system
   theme.
 - Icon shapes: Device (the phone's own mask), Circle, Squircle, Rounded square, Cookie, Scallop, Clover and Sunny.

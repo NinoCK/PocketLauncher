@@ -142,7 +142,11 @@ class HomeActivity : ComponentActivity(), WidgetScreens {
                 val statusBarPx = WindowInsets.statusBars.getTop(LocalDensity.current).toFloat()
                 val windowHeightPx = LocalWindowInfo.current.containerSize.height.toFloat()
                 val surfaceCovers by remember(state, statusBarPx, windowHeightPx) {
-                    derivedStateOf { drawerCoversStatusBar(state.drawerProgress, windowHeightPx, statusBarPx) || state.panelProgress > 0.5f }
+                    derivedStateOf {
+                        drawerCoversStatusBar(state.drawerProgress, windowHeightPx, statusBarPx) || state.panelProgress > 0.5f ||
+                            // A large folder open full screen covers the bar with the theme's surface too.
+                            (state.folderShown?.fullScreen == true && state.folderProgress > 0.5f)
+                    }
                 }
                 LaunchedEffect(surfaceCovers, darkTheme) {
                     surfaceDarkIcons = if (surfaceCovers) !darkTheme else null

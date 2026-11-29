@@ -6,7 +6,6 @@ import io.github.ninock.pocketlauncher.core.apps.AppKey
 import io.github.ninock.pocketlauncher.core.apps.ProfileKind
 import io.github.ninock.pocketlauncher.core.layout.Cell
 import io.github.ninock.pocketlauncher.core.layout.Container
-import io.github.ninock.pocketlauncher.core.layout.EXPAND_PREVIEW
 import io.github.ninock.pocketlauncher.core.layout.FittedLayout
 import io.github.ninock.pocketlauncher.core.layout.FolderStyle
 import io.github.ninock.pocketlauncher.core.layout.HomeGeometry
@@ -150,7 +149,7 @@ fun buildHomeModel(fitted: FittedLayout, catalog: CatalogState, labels: Map<Stri
                     span = if (style.isLarge) item.span else Span.ONE,
                     label = item.label.orEmpty(),
                     // The apps whose icons it draws, so they are warmed with the page.
-                    folderPreview = members.mapNotNull { it.target.appKey }.take(if (style.isLarge) style.slots - 1 + EXPAND_PREVIEW else FOLDER_PREVIEW),
+                    folderPreview = members.mapNotNull { it.target.appKey }.take(if (style.isLarge) style.drawnApps else FOLDER_PREVIEW),
                     folderSize = members.size,
                     container = item.container,
                     z = item.z,

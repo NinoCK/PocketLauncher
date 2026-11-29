@@ -130,34 +130,67 @@ class FolderStyleTest {
 
     // The visible slots.
 
-    @Test fun large4_showsThreeApps_andTheExpandButton() {
-        assertEquals(
-            listOf(FolderSlot.App(0), FolderSlot.App(1), FolderSlot.App(2), FolderSlot.Expand(emptyList(), 0)),
-            largeFolderSlots(FolderStyle.LARGE_4, 3),
-        )
+    @Test fun allFit_everySlotIsAnApp_andThereIsNoOverflowSlot() {
+        // As many apps as slots: each is an app of its own, none stands for the rest.
+        assertEquals((0 until 4).map { FolderSlot.App(it) }, largeFolderSlots(FolderStyle.LARGE_4, 4))
+        assertEquals((0 until 9).map { FolderSlot.App(it) }, largeFolderSlots(FolderStyle.LARGE_9, 9))
+        // Fewer: the apps, then empty slots, and still no overflow slot.
+        assertEquals(listOf(FolderSlot.App(0), FolderSlot.App(1), FolderSlot.App(2), FolderSlot.Empty), largeFolderSlots(FolderStyle.LARGE_4, 3))
+        val two = largeFolderSlots(FolderStyle.LARGE_9, 2)
+        assertEquals(listOf(FolderSlot.App(0), FolderSlot.App(1)), two.take(2))
+        assertEquals(9, two.size)
+        assertTrue(two.drop(2).all { it == FolderSlot.Empty })
+        assertTrue("an empty folder draws only empty slots", largeFolderSlots(FolderStyle.LARGE_4, 0).all { it == FolderSlot.Empty })
+        for (style in listOf(FolderStyle.LARGE_4, FolderStyle.LARGE_9)) {
+            for (members in 0..style.slots) {
+                assertTrue("$style with $members apps", largeFolderSlots(style, members).none { it is FolderSlot.Overflow })
+            }
+        }
     }
 
-    @Test fun large4_withMoreApps_previewsTheRestInTheExpandButton() {
-        val slots = largeFolderSlots(FolderStyle.LARGE_4, 9)
-        assertEquals(listOf(FolderSlot.App(0), FolderSlot.App(1), FolderSlot.App(2)), slots.take(3))
-        assertEquals(FolderSlot.Expand(listOf(3, 4, 5, 6), 6), slots.last())
-        assertEquals(4, slots.size)
+    @Test fun large4_withMore_showsThreeApps_andAnOverflowSlotOfTheRest_twoByTwo() {
+        // Five apps: three of their own, the last slot two more.
+        val five = largeFolderSlots(FolderStyle.LARGE_4, 5)
+        assertEquals(listOf(FolderSlot.App(0), FolderSlot.App(1), FolderSlot.App(2), FolderSlot.Overflow(listOf(3, 4), 2, 2)), five)
+        // Nine: the mini grid holds four of the six it stands for.
+        val nine = largeFolderSlots(FolderStyle.LARGE_4, 9)
+        assertEquals(4, nine.size)
+        assertEquals(FolderSlot.Overflow(listOf(3, 4, 5, 6), 6, 2), nine.last())
     }
 
-    @Test fun large9_showsEightApps_andTheExpandButton() {
-        val eight = largeFolderSlots(FolderStyle.LARGE_9, 8)
-        assertEquals((0 until 8).map { FolderSlot.App(it) }, eight.take(8))
-        assertEquals(FolderSlot.Expand(emptyList(), 0), eight.last())
-        assertEquals(9, eight.size)
-        assertEquals(FolderSlot.Expand(listOf(8, 9, 10, 11), 5), largeFolderSlots(FolderStyle.LARGE_9, 13).last())
+    @Test fun large9_withMore_showsEightApps_andAnOverflowSlotOfTheRest_upToThreeByThree() {
+        // Ten apps: eight of their own, the last slot two more, 2×2.
+        val ten = largeFolderSlots(FolderStyle.LARGE_9, 10)
+        assertEquals((0 until 8).map { FolderSlot.App(it) }, ten.take(8))
+        assertEquals(9, ten.size)
+        assertEquals(FolderSlot.Overflow(listOf(8, 9), 2, 2), ten.last())
+        // Twelve: four more, still 2×2.
+        assertEquals(FolderSlot.Overflow(listOf(8, 9, 10, 11), 4, 2), largeFolderSlots(FolderStyle.LARGE_9, 12).last())
+        // Thirteen: five more, 3×3.
+        assertEquals(FolderSlot.Overflow(listOf(8, 9, 10, 11, 12), 5, 3), largeFolderSlots(FolderStyle.LARGE_9, 13).last())
+        // Twenty: nine drawn of the twelve it stands for.
+        assertEquals(FolderSlot.Overflow((8 until 17).toList(), 12, 3), largeFolderSlots(FolderStyle.LARGE_9, 20).last())
     }
 
-    @Test fun fewerAppsThanSlots_leaveEmptySlots_beforeTheExpandButtonLast() {
-        val slots = largeFolderSlots(FolderStyle.LARGE_9, 2)
-        assertEquals(listOf(FolderSlot.App(0), FolderSlot.App(1)), slots.take(2))
-        assertTrue(slots.subList(2, 8).all { it == FolderSlot.Empty })
-        assertEquals(FolderSlot.Expand(emptyList(), 0), slots.last())
-        assertEquals(listOf(FolderSlot.App(0), FolderSlot.App(1), FolderSlot.Empty, FolderSlot.Expand(emptyList(), 0)), largeFolderSlots(FolderStyle.LARGE_4, 2))
+    @Test fun theOverflowSlot_standsForEveryAppTheGridDoesntShow() {
+        for (style in listOf(FolderStyle.LARGE_4, FolderStyle.LARGE_9)) {
+            for (members in style.slots + 1..30) {
+                val slots = largeFolderSlots(style, members)
+                assertEquals(style.slots, slots.size)
+                val overflow = slots.last() as FolderSlot.Overflow
+                assertEquals("$style with $members: N − 1 apps of their own", (0 until style.slots - 1).map { FolderSlot.App(it) }, slots.dropLast(1))
+                assertEquals("$style with $members: the rest", members - (style.slots - 1), overflow.remaining)
+                assertEquals(minOf(overflow.remaining, overflow.columns * overflow.columns), overflow.apps.size)
+                assertEquals("they follow the apps shown, in rank order", (style.slots - 1 until style.slots - 1 + overflow.apps.size).toList(), overflow.apps)
+                assertTrue(overflow.columns <= style.overflowColumns)
+            }
+        }
+    }
+
+    @Test fun theDrawnApps_coverTheGridAndAFullOverflowSlot() {
+        assertEquals(3 + 4, FolderStyle.LARGE_4.drawnApps)
+        assertEquals(8 + 9, FolderStyle.LARGE_9.drawnApps)
+        assertEquals(0, FolderStyle.SMALL.drawnApps)
     }
 
     @Test fun small_hasNoSlots() {
