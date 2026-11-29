@@ -120,8 +120,14 @@ class WidgetHost(
     /** Ids handed out in this process: the sweep spares them (an add or a pin request may be binding one). */
     private val allocated: MutableSet<Int> = ConcurrentHashMap.newKeySet()
 
-    /** The size last reported per widget id, in whole dp, so a size is sent once. */
+    /** The size the provider was last told per widget id (by a report, or the bind's options), in whole dp. */
     private val reported = ConcurrentHashMap<Int, Pair<Int, Int>>()
+
+    /** The size each widget's view was last laid out at, in whole dp: what the next report sends. */
+    private val laidOut = ConcurrentHashMap<Int, Pair<Int, Int>>()
+
+    /** Size reports go out one at a time, in order (K1). */
+    private val reports = Dispatchers.IO.limitedParallelism(1)
 
     private val swept = AtomicBoolean(false)
 
@@ -271,6 +277,7 @@ class WidgetHost(
         }
         infos.remove(widgetId)
         reported.remove(widgetId)
+        laidOut.remove(widgetId)
         main.post { registry.release(widgetId) }
     }
 
@@ -326,15 +333,21 @@ class WidgetHost(
     /**
      * Tells [widgetId]'s provider its size: the view's measured [widthPx] × [heightPx] in whole dp (`:core`'s
      * [reportedDp]; the view is exactly the size the widget is drawn at, its Padding's inset outside it), as the min
-     * and max size options and (API 31+) the one-entry size list. Sent once per size, off the main thread.
+     * and max size options and (API 31+) the one-entry size list, so it lays itself out to fill that size. Off the main
+     * thread, one report at a time in the order the layouts happened, each sending the size the widget was laid out at
+     * last (K1): a resize that lays it out twice in quick succession can't leave the provider on the older size. A size
+     * the provider already has is not sent again.
      */
     @AnyThread
     fun reportSize(widgetId: Int, widthPx: Int, heightPx: Int) {
-        val (w, h) = reportedDp(widthPx, heightPx, density)
-        if (reported.put(widgetId, w to h) == w to h) return
-        scope.launch(Dispatchers.IO) {
+        laidOut[widgetId] = reportedDp(widthPx, heightPx, density)
+        // Always queued: whether the provider has this size already is only known in order, on the reports' thread.
+        scope.launch(reports) {
+            val latest = laidOut[widgetId] ?: return@launch
+            if (reported[widgetId] == latest) return@launch
             try {
-                manager.updateAppWidgetOptions(widgetId, sizeOptions(w.toFloat(), h.toFloat()))
+                manager.updateAppWidgetOptions(widgetId, sizeOptions(latest.first.toFloat(), latest.second.toFloat()))
+                reported[widgetId] = latest
             } catch (e: RuntimeException) {
                 Log.w(TAG, "Couldn't report the size of widget $widgetId", e)
                 reported.remove(widgetId)
