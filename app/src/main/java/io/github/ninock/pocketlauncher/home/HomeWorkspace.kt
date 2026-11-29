@@ -195,6 +195,8 @@ fun HomeWorkspace(
         // stands: in the search bar's place, or at the bottom while it is hidden.
         val slotHeight = PillTopPadding + SearchPillHeight + PillBottomPadding
         val barSlot = barSlots(barPosition, look.searchPillVisible, slotHeight.value)
+        // The long press below reads the slot above the pages as it is now (the bar may move while home stays composed).
+        val slotAbove by rememberUpdatedState(barSlot.above.dp)
         val editAt = editBarPosition(barPosition, look.searchPillVisible)
         val haptics = LocalHapticFeedback.current
         val slideDirection = if (LocalLayoutDirection.current == LayoutDirection.Rtl) -1f else 1f
@@ -261,12 +263,13 @@ fun HomeWorkspace(
                                 } else {
                                     null
                                 },
-                                // Felt at once; edit mode grows out of the pressed point (in the pages' own pixels:
-                                // the pager starts where this area does).
+                                // Felt at once; edit mode grows out of the pressed point, in the pages' own pixels:
+                                // the pager starts where this area does, or below the search bar's slot when the bar
+                                // is at the top.
                                 onLongPress = { at ->
                                     if (!state.editMode) {
                                         haptics.performHapticFeedback(HapticFeedbackType.LongPress)
-                                        state.enterEditMode(at)
+                                        state.enterEditMode(at - Offset(0f, slotAbove.toPx()))
                                     }
                                 },
                                 onTap = { if (state.editMode) state.exitEditMode() },
