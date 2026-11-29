@@ -106,8 +106,7 @@ private fun AnchoredMenu(request: MenuRequest, onDismiss: () -> Unit) {
                 Column(
                     Modifier
                         .testTag(request.tag)
-                        .width(IntrinsicSize.Max)
-                        .widthIn(min = MenuMinWidth, max = MenuMaxWidth)
+                        .then(request.width?.let { Modifier.width(it) } ?: Modifier.width(IntrinsicSize.Max).widthIn(min = MenuMinWidth, max = MenuMaxWidth))
                         .graphicsLayer {
                             val p = progress.value
                             val s = lerp(ENTER_SCALE, 1f, p.coerceIn(0f, 1.2f))

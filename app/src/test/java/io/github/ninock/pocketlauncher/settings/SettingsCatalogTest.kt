@@ -107,6 +107,20 @@ class SettingsCatalogTest {
         assertEquals("the letter bar is the Drawer section's", "DRAWER", catalog.sectionOfRow("drawer_letter_bar")?.section?.name)
         // Rows unavailable here (wallpaper colours needs API 31) are not found.
         assertFalse("dynamic_color" in rows("wallpaper"))
+        // I1: the search bar's own section holds its switch, its position, its items and the weather.
+        assertTrue("the search bar section", "SEARCH_BAR" in rows("search bar"))
+        assertEquals("the search bar's switch moved there", "SEARCH_BAR", catalog.sectionOfRow("search_pill")?.section?.name)
+        assertTrue("the position", "search_bar_position" in rows("position"))
+        assertTrue("the items, by their summary", "search_bar_items" in rows("buttons"))
+        assertTrue("the weather's place", "weather_location" in rows("city"))
+        assertTrue("the units", "weather_units" in rows("fahrenheit"))
+        assertTrue("where the weather comes from", "weather_source" in rows("weather data"))
+    }
+
+    @Test fun theSearchBarSection_isOnTheRoot_afterSearch() {
+        val first = catalog.rootGroups.first()
+        assertEquals(first.indexOf(SettingsSection.SEARCH) + 1, first.indexOf(SettingsSection.SEARCH_BAR))
+        assertEquals(listOf("search_pill", "search_bar_position", "search_bar_items", "weather_location", "weather_units", "weather_source"), catalog.section(SettingsSection.SEARCH_BAR).rows.map { it.id })
     }
 
     @Test fun search_entriesList_sectionsFirst_thenRowsInCatalogueOrder() {

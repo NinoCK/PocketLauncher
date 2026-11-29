@@ -2,6 +2,8 @@ import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 
 plugins {
     alias(libs.plugins.kotlin.jvm)
+    // I1: the weather's Open-Meteo responses and its cache are read and written with kotlinx.serialization.
+    alias(libs.plugins.kotlin.serialization)
 }
 
 java {
@@ -16,5 +18,6 @@ kotlin {
 }
 
 dependencies {
+    implementation(libs.kotlinx.serialization.json)
     testImplementation(libs.junit)
 }

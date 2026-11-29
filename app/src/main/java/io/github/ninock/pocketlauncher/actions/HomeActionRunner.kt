@@ -16,6 +16,7 @@ import io.github.ninock.pocketlauncher.home.HomeViewModel
 import io.github.ninock.pocketlauncher.news.PocketNews
 import io.github.ninock.pocketlauncher.panel.CalendarSource
 import io.github.ninock.pocketlauncher.search.PocketSearch
+import io.github.ninock.pocketlauncher.searchbar.VoiceSearchHost
 import io.github.ninock.pocketlauncher.settings.SettingsActivity
 import io.github.ninock.pocketlauncher.system.PocketNotificationListener
 import io.github.ninock.pocketlauncher.system.SystemActions
@@ -80,6 +81,12 @@ class HomeActionRunner(
                 val launch = context.packageManager.getLaunchIntentForPackage(packageName)?.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                 view.post { if (launch == null || !start(launch)) vm.say(R.string.launch_failed) }
             }
+            true
+        }
+        // The recogniser's answer comes back to the activity, which searches it through this runner.
+        Action.VoiceSearch -> (context as? VoiceSearchHost)?.startVoiceSearch() ?: false
+        Action.ToggleFlashlight -> {
+            vm.searchBar.torch.toggle { vm.say(R.string.search_bar_flashlight_failed) }
             true
         }
     }

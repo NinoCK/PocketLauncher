@@ -17,6 +17,14 @@
     -->
     <uses-permission android:name="com.pocketnews.permission.READ_FEED" />
     <uses-permission android:name="com.pocketnews.debug.permission.READ_FEED" />
+    <!--
+        I1: the search bar's weather, the owner's decision (it overrides the first release's "no INTERNET"). The only
+        network use is Open-Meteo (api.open-meteo.com, and geocoding-api.open-meteo.com for the settings' city search),
+        over HTTPS, and only while Weather is on. No other network permission.
+    -->
+    <uses-permission android:name="android.permission.INTERNET" />
+    <!-- The weather's "Use my location": approximate only, asked for from Settings › Search bar, never from home. -->
+    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
 
     <queries>
         <intent>
@@ -94,6 +102,10 @@
         <package android:name="com.pocketnews.app.debug" />
         <!-- The panel's calendar card: the calendar provider's instances. -->
         <provider android:authorities="com.android.calendar" />
+        <!-- I1: the search bar's voice search, offered only when a speech recogniser answers it. -->
+        <intent>
+            <action android:name="android.speech.action.RECOGNIZE_SPEECH" />
+        </intent>
     </queries>
 
     <application
@@ -104,6 +116,7 @@
         android:icon="@mipmap/ic_launcher"
         android:label="@string/app_name"
         android:supportsRtl="true"
+        android:usesCleartextTraffic="false"
         android:theme="@style/Theme.PocketLauncher">
 
         <activity

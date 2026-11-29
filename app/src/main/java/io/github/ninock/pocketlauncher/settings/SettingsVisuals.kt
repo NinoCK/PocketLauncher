@@ -72,6 +72,7 @@ private fun lookOf(section: SettingsSection): SectionLook = when (section) {
     SettingsSection.GESTURES -> SectionLook(res(R.drawable.ic_gesture), MaterialShapes.Sunny, 0)
     SettingsSection.HIDDEN_APPS -> SectionLook(res(R.drawable.ic_visibility_off), MaterialShapes.Pentagon, 1)
     SettingsSection.ABOUT -> SectionLook({ Icons.Rounded.Info }, MaterialShapes.Cookie9Sided, 2)
+    SettingsSection.SEARCH_BAR -> SectionLook(res(R.drawable.ic_manage_search), MaterialShapes.Slanted, 2)
 }
 
 /** A section's icon on its shaped badge. */
@@ -102,6 +103,7 @@ internal fun HomePreviewHeader() {
     val look by vm.previewLook.collectAsStateWithLifecycle()
     val area by vm.area.collectAsStateWithLifecycle()
     val backdrop by vm.backdrop.collectAsStateWithLifecycle()
+    val barPosition by vm.previewBarPosition.collectAsStateWithLifecycle()
     val scheme = MaterialTheme.colorScheme
     val top = backdrop?.let { Color(it.top) } ?: scheme.primaryContainer
     val bottom = backdrop?.let { Color(it.bottom) } ?: scheme.tertiaryContainer
@@ -132,6 +134,7 @@ internal fun HomePreviewHeader() {
                 modifier = Modifier
                     .clip(RoundedCornerShape(20.dp))
                     .background(Brush.verticalGradient(listOf(top, bottom))),
+                barPosition = barPosition,
             )
         } else {
             LoadingIndicator()

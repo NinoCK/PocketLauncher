@@ -2,7 +2,8 @@
 
 PocketLauncher is a fast, private home screen for Android phones, written from scratch in Kotlin with Jetpack Compose
 and Material 3 Expressive. It has what a full launcher needs (pages, a dock, folders, widgets, an app drawer, gestures
-and a side panel), declares no internet permission, and keeps everything it knows on the phone.
+and a side panel), and keeps everything it knows on the phone. Its only network use is the search bar's optional
+weather, from Open-Meteo; with the weather off it never goes online.
 
 It is the home screen of the Pocket family of small Android apps: search opens PocketSearch, and the left panel can show
 PocketNews's headlines. It also stands on its own. Without the other Pocket apps it is a complete launcher with its own
@@ -14,7 +15,8 @@ system's per-app language settings.
 ## Features
 
 ### Home screen
-- Pages of icons and widgets, with a page indicator, a dock, and a search bar under the dock that can be turned off.
+- Pages of icons and widgets, with a page indicator, a dock, and a search bar under the dock or at the top, which can
+  be turned off.
 - An adjustable grid: columns 3–8 and rows 3–10, or Auto from the screen size. Icon size goes from 70% to 130%, and
   app names can be turned off or resized (80–130%).
 - Changing the grid never loses a layout. The layout is fitted to the new grid and shown, and going back to the old
@@ -31,8 +33,8 @@ system's per-app language settings.
   or drag them out. A folder left with one app turns back into that app. From its menu a folder can also be made
   *Large · 4* or *Large · 9* (2×2 cells): its apps open straight from it, and when it holds more than its grid, the
   last slot shows the rest as tiny icons and opens the whole folder full screen.
-- **Edit mode:** long press empty space. Pages shrink, with buttons for Widgets, Wallpaper and Home settings, and a
-  slot that adds a page. Empty pages are removed automatically.
+- **Edit mode:** long press empty space. Pages shrink, with buttons for Widgets, Wallpaper and Settings (the whole
+  app's settings), and a slot that adds a page. Empty pages are removed automatically.
 - **Widgets:** a picker grouped by app, with search and a Work label for work-profile widgets. A placed widget can be
   moved, resized with handles, reconfigured, brought to front or sent to back, and removed.
 - **"Add to home screen"** requests from other apps, for shortcuts and widgets.
@@ -60,6 +62,21 @@ system's per-app language settings.
   prefix, word start, substring and initials, then allows one typo, and ignores case and accents (Greek included).
   Enter opens the top result. It also has a small calculator, and a "Search the web" row when an app on the phone
   handles web searches.
+
+### Search bar
+- Settings › Search bar puts it **under the dock** (the default) or **at the top**, under the status bar; the grid is
+  the same either way. Edit mode's buttons and the in-home hints follow it.
+- **Items:** small buttons on the bar, opposite its hint. Turn each on or off and put them in order; up to three show at
+  once.
+  - **Weather** (off by default): the temperature and an icon. A tap shows a card with the conditions now (feels-like,
+    high and low, wind, humidity), the next 12 hours and the next 5 days. It is for your approximate location or a city
+    you choose, in °C or °F (by default your region's). Data by [Open-Meteo.com](https://open-meteo.com), free and
+    without an account. It is fetched only while home is in view and the item is on, at most every 30 minutes, and the
+    last forecast is kept for when you're offline.
+  - **Voice search** (on by default): the phone's speech recogniser; what you say is searched like typed text.
+  - **Today's date**: opens your calendar at today.
+  - **Flashlight**: on and off, following the quick settings tile.
+  - **Settings**: opens PocketLauncher's settings.
 
 ### Left panel
 - Swipe right on the first page, or from the left edge of any page. Back, Home or a swipe left closes it.
@@ -93,10 +110,10 @@ launcher's own accessibility service. It is explained when one of those gestures
   or for all apps, where those without one get a themed icon made from their own artwork.
 
 ### Settings
-- Its own screen, opened by a long press on the search bar, from the drawer, from edit mode, or from the system's
-  "app settings" link.
-- Sections: Home, Dock, Drawer, Search, Panel, Icons & look, Gestures, Hidden apps and About, with a search across all
-  of them.
+- Its own screen, opened by a long press on the search bar, from the drawer, from edit mode, from the search bar's
+  gear, or from the system's "app settings" link.
+- Sections: Home, Dock, Drawer, Search, Search bar, Panel, Icons & look, Gestures, Hidden apps and About, with a search
+  across all of them.
 - A live preview of home while you drag the grid, icon-size and label-size sliders, and in the icon-shape picker.
 - Reset home layout, which saves a snapshot first.
 - About: the version, the MIT license, and the licenses of every library in the app.
@@ -139,9 +156,17 @@ if PocketNews is installed later, reinstall or update PocketLauncher to connect 
 
 ## Permissions and privacy
 
-PocketLauncher has **no `INTERNET` permission**. A launcher sees every app and every launch, so it should not be able
-to send anything anywhere. It also doesn't ask for `QUERY_ALL_PACKAGES`, contacts or phone permissions, and Android's
-backup is turned off for it, so its data stays on the phone.
+A launcher sees every app and every launch, so PocketLauncher keeps all of that on the phone. Its **only network use
+is the search bar's weather**, which is off until you turn it on:
+- it asks Open-Meteo (`api.open-meteo.com`) for the forecast of your approximate location, rounded to about a
+  kilometre, or of the city you chose, and nothing else: no analytics, no accounts, no other hosts;
+- the settings' city search asks Open-Meteo's geocoding (`geocoding-api.open-meteo.com`) for the name you type;
+- only over HTTPS (cleartext traffic is off), one request at a time, and only while home is in view with the weather
+  shown on the bar;
+- with the weather off, nothing is sent at all.
+
+It doesn't ask for `QUERY_ALL_PACKAGES`, contacts, phone or precise-location permissions, and Android's backup is
+turned off for it, so its data stays on the phone.
 
 | Permission or service | What it's for |
 |---|---|
@@ -149,6 +174,8 @@ backup is turned off for it, so its data stays on the phone.
 | `REQUEST_DELETE_PACKAGES` | Uninstall, through the system's own confirmation |
 | `EXPAND_STATUS_BAR` | Swipe down to open the notification shade |
 | `READ_CALENDAR` | The calendar card, asked for from the card |
+| `INTERNET` | The search bar's weather only, from Open-Meteo, while it is turned on |
+| `ACCESS_COARSE_LOCATION` | Optional: the weather for where you are, approximately. Asked for from Settings › Search bar, never on its own; or choose a city instead |
 | `com.pocketnews.permission.READ_FEED` | The News tab (the debug PocketNews build uses `com.pocketnews.debug.permission.READ_FEED`) |
 | Notification listener, "PocketLauncher media card" | Turned on by you, from the media card or Settings › Panel: Android shows the playing media sessions only to an app with notification access. PocketLauncher reads no notifications |
 | Accessibility service, "PocketLauncher gestures" | Turned on by you: locking the screen with a double tap, and opening the notifications where the status bar can't be pulled down directly. It receives no events and can't read the screen |

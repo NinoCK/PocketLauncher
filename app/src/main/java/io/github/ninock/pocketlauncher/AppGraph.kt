@@ -31,6 +31,9 @@ import io.github.ninock.pocketlauncher.ui.theme.ThemeSettings
 import io.github.ninock.pocketlauncher.usage.LaunchLog
 import io.github.ninock.pocketlauncher.usage.RecentsRepository
 import io.github.ninock.pocketlauncher.usage.SystemUsage
+import io.github.ninock.pocketlauncher.weather.DeviceLocation
+import io.github.ninock.pocketlauncher.weather.OpenMeteoHttp
+import io.github.ninock.pocketlauncher.weather.WeatherRepository
 import io.github.ninock.pocketlauncher.widgets.WidgetHost
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -135,6 +138,11 @@ class AppGraph(val app: Application) {
 
     /** Builds the first-run layout; also what a "reset home layout" rebuilds. */
     val firstRun: FirstRunLayout by lazy { FirstRunLayout(app, catalog, layout) }
+
+    /** I1: the search bar's weather, Open-Meteo's forecast kept on disk; the launcher's only network use. */
+    val weather: WeatherRepository by lazy {
+        WeatherRepository(settings, File(app.filesDir, "weather"), OpenMeteoHttp(), DeviceLocation(app))
+    }
 
     private val seeding = AtomicBoolean(false)
 
