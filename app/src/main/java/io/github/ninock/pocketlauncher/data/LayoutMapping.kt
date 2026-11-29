@@ -55,6 +55,7 @@ fun LayoutItem.toEntity(): ItemEntity {
         minSpanH = target.minSpan?.h,
         label = label,
         folderStyle = folderStyle.takeIf { kind == ItemKind.FOLDER && it.isLarge }?.name,
+        widgetPadding = storedPadding(kind == ItemKind.WIDGET, widgetPadding),
     )
 }
 
@@ -89,6 +90,7 @@ fun ItemEntity.toModel(): LayoutItem = try {
         ),
         label = label,
         folderStyle = folderStyleOf(folderStyle),
+        widgetPadding = widgetPadding != false,
     )
 } catch (e: IllegalArgumentException) {
     throw LayoutDecodeException("Can't decode item $id: ${e.message}", e)
@@ -101,6 +103,12 @@ fun ItemEntity.toModel(): LayoutItem = try {
 internal fun folderStyleOf(stored: String?): FolderStyle =
     stored?.let { name -> FolderStyle.entries.firstOrNull { it.name == name } } ?: FolderStyle.SMALL
 
+/**
+ * A widget's Padding as stored: false when it is off, null when it is on (and for everything that isn't a widget), so
+ * rows and snapshots from before it was kept, which have none, read as on.
+ */
+internal fun storedPadding(isWidget: Boolean, padding: Boolean): Boolean? = if (isWidget && !padding) false else null
+
 /** A panel card's row. */
 fun PanelCard.toEntity() = PanelCardEntity(
     id = id,
@@ -109,6 +117,7 @@ fun PanelCard.toEntity() = PanelCardEntity(
     widgetProvider = widgetProvider,
     height = heightDp,
     position = position,
+    widgetPadding = storedPadding(kind == PanelCardKind.WIDGET, padding),
 )
 
 /**
@@ -122,4 +131,5 @@ fun PanelCardEntity.toModel(): PanelCard = PanelCard(
     widgetProvider = widgetProvider,
     heightDp = height,
     position = position,
+    padding = widgetPadding != false,
 )
