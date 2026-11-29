@@ -1,7 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-    The starting-window icon: the pocket springs up from small with an overshoot while its four dots pop in one after
-    another. Static (the final frame) below API 31, where splash icons don't animate.
+    The starting-window icon, drawn like the launcher icon (ic_launcher_foreground): the outlined pocket with its
+    stitch line springs up from small with an overshoot while its four dots pop in one after another. Static (the
+    final frame) below API 31, where splash icons don't animate.
 -->
 <animated-vector xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:aapt="http://schemas.android.com/aapt">
@@ -14,21 +15,26 @@
             <group
                 android:name="pocket"
                 android:pivotX="54"
-                android:pivotY="57">
+                android:pivotY="54">
+                <path
+                    android:strokeColor="#F2F0FF"
+                    android:strokeWidth="3.2"
+                    android:strokeLineJoin="round"
+                    android:pathData="M38,32 H70 A5,5 0 0 1 75,37 V60.5 Q75,64.3 71.8,66.2 L56.6,75.1 Q54,76.6 51.4,75.1 L36.2,66.2 Q33,64.3 33,60.5 V37 A5,5 0 0 1 38,32 Z" />
                 <path
                     android:fillColor="#F2F0FF"
-                    android:pathData="M32,34h44a4,4 0 0 1 4,4v18c0,13.3 -10.7,24 -24,24h-4c-13.3,0 -24,-10.7 -24,-24v-18a4,4 0 0 1 4,-4z" />
-                <group android:name="dot1" android:pivotX="46" android:pivotY="46">
-                    <path android:fillColor="#3B3F9E" android:pathData="M42,46a4,4 0 1,0 8,0a4,4 0 1,0 -8,0z" />
+                    android:pathData="M37.3,37.8h2.6v1.6h-2.6z M41.7,37.8h2.6v1.6h-2.6z M46.1,37.8h2.6v1.6h-2.6z M50.5,37.8h2.6v1.6h-2.6z M54.9,37.8h2.6v1.6h-2.6z M59.3,37.8h2.6v1.6h-2.6z M63.7,37.8h2.6v1.6h-2.6z M68.1,37.8h2.6v1.6h-2.6z" />
+                <group android:name="dot1" android:pivotX="48.6" android:pivotY="50.1">
+                    <path android:fillColor="#F2F0FF" android:pathData="M45.5,50.1a3.1,3.1 0 1,0 6.2,0a3.1,3.1 0 1,0 -6.2,0z" />
                 </group>
-                <group android:name="dot2" android:pivotX="62" android:pivotY="46">
-                    <path android:fillColor="#3B3F9E" android:pathData="M58,46a4,4 0 1,0 8,0a4,4 0 1,0 -8,0z" />
+                <group android:name="dot2" android:pivotX="59.4" android:pivotY="50.1">
+                    <path android:fillColor="#F2F0FF" android:pathData="M56.3,50.1a3.1,3.1 0 1,0 6.2,0a3.1,3.1 0 1,0 -6.2,0z" />
                 </group>
-                <group android:name="dot3" android:pivotX="46" android:pivotY="62">
-                    <path android:fillColor="#3B3F9E" android:pathData="M42,62a4,4 0 1,0 8,0a4,4 0 1,0 -8,0z" />
+                <group android:name="dot3" android:pivotX="48.6" android:pivotY="60.9">
+                    <path android:fillColor="#F2F0FF" android:pathData="M45.5,60.9a3.1,3.1 0 1,0 6.2,0a3.1,3.1 0 1,0 -6.2,0z" />
                 </group>
-                <group android:name="dot4" android:pivotX="62" android:pivotY="62">
-                    <path android:fillColor="#3B3F9E" android:pathData="M58,62a4,4 0 1,0 8,0a4,4 0 1,0 -8,0z" />
+                <group android:name="dot4" android:pivotX="59.4" android:pivotY="60.9">
+                    <path android:fillColor="#F2F0FF" android:pathData="M56.3,60.9a3.1,3.1 0 1,0 6.2,0a3.1,3.1 0 1,0 -6.2,0z" />
                 </group>
             </group>
         </vector>
