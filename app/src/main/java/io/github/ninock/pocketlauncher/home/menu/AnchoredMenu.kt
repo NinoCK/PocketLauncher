@@ -106,7 +106,10 @@ private fun AnchoredMenu(request: MenuRequest, onDismiss: () -> Unit) {
                 Column(
                     Modifier
                         .testTag(request.tag)
-                        .then(request.width?.let { Modifier.width(it) } ?: Modifier.width(IntrinsicSize.Max).widthIn(min = MenuMinWidth, max = MenuMaxWidth))
+                        .then(
+                            request.width?.let { Modifier.width(it) }
+                                ?: Modifier.width(IntrinsicSize.Max).widthIn(min = MenuMinWidth, max = request.maxWidth ?: MenuMaxWidth),
+                        )
                         .graphicsLayer {
                             val p = progress.value
                             val s = lerp(ENTER_SCALE, 1f, p.coerceIn(0f, 1.2f))
@@ -213,7 +216,7 @@ fun MenuItem(
             .fillMaxWidth()
             .heightIn(min = MenuItemHeight)
             .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
-            .padding(start = 16.dp, end = if (trailing != null) 4.dp else 16.dp),
+            .padding(start = MenuRowInset, end = if (trailing != null) 4.dp else MenuRowInset),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
@@ -235,7 +238,11 @@ fun MenuItem(
 
 private val MenuMinWidth = 200.dp
 private val MenuMaxWidth = 280.dp
-private val MenuItemHeight = 48.dp
+/** A menu row's least height; other controls in a menu (the folder size group's segments) match it. */
+internal val MenuItemHeight = 48.dp
+
+/** Where a menu row's content starts (and ends) inside its group; a group's header and controls line up with it. */
+internal val MenuRowInset = 16.dp
 private val MenuGroupGap = 4.dp
 private val Margin = 12.dp
 private val AnchorGap = 8.dp
