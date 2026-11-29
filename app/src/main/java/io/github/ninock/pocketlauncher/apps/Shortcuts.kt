@@ -4,6 +4,9 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.pm.LauncherApps
 import android.content.pm.ShortcutInfo
+import android.os.Handler
+import android.os.Looper
+import android.os.UserHandle
 import android.os.UserManager
 import android.util.Log
 import androidx.annotation.WorkerThread
@@ -11,6 +14,7 @@ import androidx.compose.runtime.Immutable
 import io.github.ninock.pocketlauncher.core.apps.AppKey
 import io.github.ninock.pocketlauncher.core.shortcuts.PinChange
 import io.github.ninock.pocketlauncher.core.shortcuts.mergePinned
+import java.util.concurrent.ConcurrentHashMap
 
 /**
  * One of an app's shortcuts, as its long-press menu lists it. [info] is kept for rendering the icon off the main
@@ -42,6 +46,31 @@ class Shortcuts(context: Context) : ShortcutPinner {
     private val launcherApps = context.applicationContext.getSystemService(LauncherApps::class.java)
     private val userManager = context.applicationContext.getSystemService(UserManager::class.java)
 
+    /**
+     * The menus' shortcut lists by app, so a long press shows its menu whole on the first frame (the menu still reads
+     * them again, in the background). Only lists with shortcuts are kept, and a package's go when its shortcuts or the
+     * package change.
+     */
+    private val menuCache = ConcurrentHashMap<AppKey, List<AppShortcut>>()
+
+    init {
+        launcherApps.registerCallback(object : LauncherApps.Callback() {
+            override fun onShortcutsChanged(packageName: String, shortcuts: MutableList<ShortcutInfo>, user: UserHandle) = forget(packageName)
+            override fun onPackageRemoved(packageName: String, user: UserHandle) = forget(packageName)
+            override fun onPackageAdded(packageName: String, user: UserHandle) = forget(packageName)
+            override fun onPackageChanged(packageName: String, user: UserHandle) = forget(packageName)
+            override fun onPackagesAvailable(packageNames: Array<out String>, user: UserHandle, replacing: Boolean) = forget(*packageNames)
+            override fun onPackagesUnavailable(packageNames: Array<out String>, user: UserHandle, replacing: Boolean) = forget(*packageNames)
+        }, Handler(Looper.getMainLooper()))
+    }
+
+    private fun forget(vararg packageNames: String) {
+        menuCache.keys.removeAll { it.packageName in packageNames }
+    }
+
+    /** [forApp]'s last list for [key] when it had shortcuts and nothing changed since; no binder call. */
+    fun cachedForApp(key: AppKey): List<AppShortcut>? = menuCache[key]
+
     /** True while this app may read and pin shortcuts (it is the default home app). */
     @WorkerThread
     fun available(): Boolean = try {
@@ -64,7 +93,7 @@ class Shortcuts(context: Context) : ShortcutPinner {
             .setActivity(ComponentName(key.packageName, key.activityName))
             .setQueryFlags(LauncherApps.ShortcutQuery.FLAG_MATCH_MANIFEST or LauncherApps.ShortcutQuery.FLAG_MATCH_DYNAMIC)
         val found = query(query, user) ?: return emptyList()
-        return found
+        val list = found
             .sortedWith(compareBy<ShortcutInfo>({ if (it.isDeclaredInManifest) 0 else 1 }, { it.rank }))
             .take(MAX_IN_MENU)
             .map { info ->
@@ -77,6 +106,8 @@ class Shortcuts(context: Context) : ShortcutPinner {
                     info = info,
                 )
             }
+        if (list.isNotEmpty()) menuCache[key] = list else menuCache.remove(key)
+        return list
     }
 
     /**

@@ -293,6 +293,12 @@ object SettingsCatalog {
                         setting = Prefs.PanelMode,
                         options = { panelModeOptions(pocketNews.watch()) },
                     ),
+                    SwitchRow(
+                        id = "news_in_browser",
+                        title = R.string.settings_news_in_browser,
+                        summary = R.string.settings_news_in_browser_summary,
+                        setting = Prefs.NewsInBrowser,
+                    ),
                     InfoRow(
                         id = "pocketnews_state",
                         title = R.string.settings_pocketnews,

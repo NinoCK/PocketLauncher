@@ -16,6 +16,7 @@ import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.util.Log
+import android.util.LruCache
 import android.util.SizeF
 import android.widget.RemoteViews
 import androidx.annotation.AnyThread
@@ -131,6 +132,13 @@ class WidgetHost(
 
     private val swept = AtomicBoolean(false)
 
+    /** The picker's last provider list, with the app list it was labelled from; dropped when providers change. */
+    @Volatile
+    private var providerCache: Pair<List<*>, List<WidgetProvider>>? = null
+
+    /** Preview layouts made off the main thread, by provider and profile; dropped when providers change. */
+    private val previewViews = LruCache<String, RemoteViews>(PREVIEW_CACHE_SIZE)
+
     private val _providersChanged = MutableSharedFlow<Unit>(extraBufferCapacity = 1, onBufferOverflow = BufferOverflow.DROP_OLDEST)
 
     /** Widget providers were installed, updated or removed: the picker reloads. */
@@ -141,7 +149,23 @@ class WidgetHost(
             LauncherWidgetHostView(app, touch, ::reportSize).also { it.setExecutor(inflater) }
 
         override fun onProvidersChanged() {
-            infos.clear()
+            providerCache = null
+            previewViews.evictAll()
+            // Re-read the infos already known instead of dropping them: a tile composed meanwhile finds its info
+            // at once (no blink through loading), and a provider that went away is forgotten.
+            val known = infos.keys.toList()
+            if (known.isNotEmpty()) {
+                scope.launch(Dispatchers.IO) {
+                    for (id in known) {
+                        val fresh = try {
+                            manager.getAppWidgetInfo(id)
+                        } catch (e: RuntimeException) {
+                            null
+                        }
+                        if (fresh != null) infos[id] = fresh else infos.remove(id)
+                    }
+                }
+            }
             _providersChanged.tryEmit(Unit)
         }
 
@@ -201,18 +225,44 @@ class WidgetHost(
         registry.attach(widgetId) { host.createView(app, widgetId, info) as LauncherWidgetHostView }
 
     /**
-     * A view showing [info]'s preview layout (API 31+ `previewLayout`) for the picker, inflated off the main thread;
-     * null when the provider has none or it can't be shown. It isn't a widget, so it is never kept.
+     * [info]'s preview layout (API 31+ `previewLayout`) as RemoteViews, made once per provider and kept until providers
+     * change; null when it has none or it can't be made. Making it resolves the provider's package (and its label,
+     * which the view's setup reads), package-manager work: call it off the main thread.
+     */
+    @WorkerThread
+    fun previewRemoteViews(info: AppWidgetProviderInfo): RemoteViews? {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S || info.previewLayout == 0) return null
+        val key = previewKey(info)
+        previewViews.get(key)?.let { return it }
+        return try {
+            RemoteViews(info.provider.packageName, info.previewLayout).also {
+                info.loadLabel(app.packageManager)
+                previewViews.put(key, it)
+            }
+        } catch (e: RuntimeException) {
+            Log.w(TAG, "No preview layout for ${info.provider.flattenToShortString()}", e)
+            null
+        }
+    }
+
+    /** [previewRemoteViews] when it has been made already, without any package-manager work. */
+    @AnyThread
+    fun cachedPreviewRemoteViews(info: AppWidgetProviderInfo): RemoteViews? = previewViews.get(previewKey(info))
+
+    private fun previewKey(info: AppWidgetProviderInfo) = "${info.provider.flattenToString()}#${info.profile.hashCode()}"
+
+    /**
+     * A view showing [views], [info]'s preview layout from [previewRemoteViews], for the picker, inflated off the main
+     * thread; null when it can't be shown. It isn't a widget, so it is never kept.
      */
     @MainThread
-    fun previewView(info: AppWidgetProviderInfo): AppWidgetHostView? {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S || info.previewLayout == 0) return null
+    fun previewView(info: AppWidgetProviderInfo, views: RemoteViews): AppWidgetHostView? {
         return try {
             AppWidgetHostView(app).apply {
                 setExecutor(inflater)
                 setAppWidget(NO_WIDGET_ID, info)
                 setPadding(0, 0, 0, 0)
-                updateAppWidget(RemoteViews(info.provider.packageName, info.previewLayout))
+                updateAppWidget(views)
             }
         } catch (e: RuntimeException) {
             Log.w(TAG, "No preview layout for ${info.provider.flattenToShortString()}", e)
@@ -429,8 +479,10 @@ class WidgetHost(
      */
     @WorkerThread
     fun providers(): List<WidgetProvider> {
+        val apps = catalog.state.value.apps
+        cachedProviders()?.let { return it }
         val pm = app.packageManager
-        val labels = catalog.state.value.apps.groupBy { it.key.packageName to it.key.userSerial }
+        val labels = apps.groupBy { it.key.packageName to it.key.userSerial }
         val out = ArrayList<WidgetProvider>()
         for (profile in catalog.profiles()) {
             val infos = try {
@@ -456,8 +508,17 @@ class WidgetHost(
                 )
             }
         }
+        providerCache = apps to out
         return out
     }
+
+    /**
+     * The last [providers] list, while no provider and no app changed since; null otherwise. No binder call: the
+     * picker shows it at once and reloads only when it is stale.
+     */
+    @AnyThread
+    fun cachedProviders(): List<WidgetProvider>? =
+        providerCache?.takeIf { it.first === catalog.state.value.apps }?.second
 
     /** The label of [pkg]'s app in [info]'s profile, for a provider whose app has no launcher activity. */
     private fun appLabel(pkg: String, info: AppWidgetProviderInfo): String? = try {
@@ -536,6 +597,9 @@ class WidgetHost(
     }
 
     companion object {
+        /** How many providers' preview layouts are kept made, for scrolling back through the picker. */
+        private const val PREVIEW_CACHE_SIZE = 64
+
         /** The launcher's widget host id. Every widget id it binds is under this host. */
         const val HOST_ID = 0x504C
 

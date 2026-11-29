@@ -150,6 +150,9 @@ class NewsSource(context: Context, private val scope: CoroutineScope) {
             session = null
             refreshWatch?.cancel()
             refreshWatch = null
+            // Nothing watches the refresh any more: a stale true would keep the hidden tab's indicator animating
+            // (and home drawing every frame). The next session reads the real state from `info`.
+            _state.update { it.copy(refreshing = false) }
         }
     }
 

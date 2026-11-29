@@ -205,8 +205,11 @@ class PanelController(
 
     // Headlines.
 
-    fun openArticle(packageName: String, headline: Headline) =
-        run(Action.OpenArticle(packageName, headline.id, headline.link), R.string.news_open_failed)
+    /** Opens [headline] in PocketNews's reader, or in the default browser when Settings › Panel says so. */
+    fun openArticle(packageName: String, headline: Headline) = run(
+        if (sources.newsInBrowser.value) Action.OpenLink(headline.link) else Action.OpenArticle(packageName, headline.id, headline.link),
+        R.string.news_open_failed,
+    )
 
     fun share(headline: Headline) = run(Action.Share(headline.link, headline.title), R.string.news_share_failed)
 

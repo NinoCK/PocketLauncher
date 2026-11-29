@@ -70,6 +70,7 @@ import io.github.ninock.pocketlauncher.core.drawer.DrawerTab
 import io.github.ninock.pocketlauncher.core.drawer.resolveTab
 import io.github.ninock.pocketlauncher.core.search.EnterAction
 import io.github.ninock.pocketlauncher.core.search.SearchResults
+import io.github.ninock.pocketlauncher.core.apps.AppEntry
 import io.github.ninock.pocketlauncher.home.HomeState
 import io.github.ninock.pocketlauncher.home.HomeViewModel
 import io.github.ninock.pocketlauncher.home.search.CalculationRow
@@ -204,9 +205,12 @@ fun DrawerLayer(state: HomeState, vm: HomeViewModel) {
             Column(Modifier.statusBarsPadding().navigationBarsPadding()) {
                 val tab = model?.let { resolveTab(selected, it) }
                 LaunchedEffect(tab) { vm.drawerTab.value = tab ?: DrawerTab.ALL }
-                // The filter's results arrive a moment behind the field and the tabs; until they are for its text in
-                // the tab showing, no stale tiles show.
-                val current = results.forText(field.text.toString(), tab ?: DrawerTab.ALL)
+                // The filter's results arrive a moment behind the field and the tabs. While typing in one tab, the
+                // tiles for the keystroke before stay until this one's land (the grid isn't torn down and rebuilt on
+                // each key); another tab, or a cleared field, shows no stale tiles.
+                val lastShown = remember { arrayOfNulls<SearchResults<AppEntry>>(1) }
+                val current = results.forTyping(field.text.toString(), tab ?: DrawerTab.ALL, lastShown[0])
+                lastShown[0] = current
                 // The top row: the search field, and the settings button at the end.
                 Row(
                     Modifier.fillMaxWidth().padding(start = 16.dp, end = 4.dp, top = 8.dp, bottom = 4.dp),

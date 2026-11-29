@@ -43,6 +43,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
@@ -110,7 +111,8 @@ private fun WidgetPickerSheet(controller: HomeController) {
     val host = controller.widgets.host
     var version by remember { mutableIntStateOf(0) }
     LaunchedEffect(host) { host.providersChanged.collect { version++ } }
-    val providers by produceState<List<WidgetProvider>?>(null, version) {
+    // The last list at once when nothing changed since (no loading, no binder calls); otherwise loaded off the main thread.
+    val providers by produceState(host.cachedProviders(), version) {
         value = withContext(Dispatchers.IO) { host.providers() }
     }
     var query by remember { mutableStateOf("") }
@@ -237,7 +239,8 @@ private fun WidgetList(controller: HomeController, groups: List<WidgetGroup>, by
                 ) {
                     for (choice in group.choices) {
                         val provider = byChoice[choice.provider to choice.userSerial] ?: continue
-                        WidgetCard(controller, provider)
+                        // By provider, not by position: filtering shifts the cards, and each keeps its own preview.
+                        key(choice.provider, choice.userSerial) { WidgetCard(controller, provider) }
                     }
                 }
             }

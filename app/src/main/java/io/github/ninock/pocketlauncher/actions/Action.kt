@@ -80,6 +80,9 @@ sealed interface Action {
      */
     data class OpenArticle(val packageName: String, val articleId: String, val link: String) : Action
 
+    /** Opens the web link [url] (http or https only) in the phone's default browser app. */
+    data class OpenLink(val url: String) : Action
+
     /** Shares [text] (a headline's link) through the system's share sheet, with [subject] (its title) when given. */
     data class Share(val text: String, val subject: String? = null) : Action
 

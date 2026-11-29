@@ -52,6 +52,7 @@ import io.github.ninock.pocketlauncher.R
 import io.github.ninock.pocketlauncher.actions.Action
 import io.github.ninock.pocketlauncher.actions.LocalActionRunner
 import io.github.ninock.pocketlauncher.core.apps.AppEntry
+import io.github.ninock.pocketlauncher.core.search.SearchResults
 import io.github.ninock.pocketlauncher.core.apps.AppKey
 import io.github.ninock.pocketlauncher.core.apps.ProfileKind
 import io.github.ninock.pocketlauncher.core.search.EnterAction
@@ -107,9 +108,12 @@ private fun SearchSurface(state: HomeState, vm: HomeViewModel) {
         }
     }
     val text = field.text.toString()
-    // Results are worked out off the main thread, a moment behind the field. Until they are for its text, none are
-    // shown, so a reopened search never flashes the last query's rows.
-    val current = results.forText(text)
+    // Results are worked out off the main thread, a moment behind the field. While typing, the rows for the keystroke
+    // before stay until this one's land (they then change in place, by key); a blank field forgets them, so a
+    // reopened search never flashes the last query's rows. A plain holder, not state: reading it never recomposes.
+    val lastShown = remember { arrayOfNulls<SearchResults<AppEntry>>(1) }
+    val current = results.forTyping(text, scope = null, lastShown = lastShown[0])
+    lastShown[0] = current
     val recents = remember(recentKeys, drawer) {
         val byKey = drawer?.let { (it.all + it.work.orEmpty()).associateBy { app -> app.key } }.orEmpty()
         recentKeys.mapNotNull { byKey[it] }

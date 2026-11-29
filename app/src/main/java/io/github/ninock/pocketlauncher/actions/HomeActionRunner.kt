@@ -69,6 +69,7 @@ class HomeActionRunner(
             true
         }
         is Action.OpenArticle -> start(PocketNews.articleIntent(action.packageName, action.articleId, action.link))
+        is Action.OpenLink -> SystemActions.browserIntent(context, action.url)?.let(::start) ?: false
         is Action.Share -> share(action)
         is Action.OpenCalendarEvent -> start(CalendarSource.eventIntent(action.event))
         is Action.OpenCalendar -> start(CalendarSource.calendarIntent(action.at))

@@ -128,7 +128,6 @@ fun HomeScreen(
     val travel = remember { FloatArray(1) }
     val fired = remember { BooleanArray(1) }
     val touchSlop = LocalViewConfiguration.current.touchSlop
-    val drawerOpen = state.layers.top == Layer.DRAWER
     val actions = runner ?: remember(state, viewModel, view) { HomeActionRunner(context, view, state, viewModel) }
     val model by viewModel.home.collectAsStateWithLifecycle()
     val look by viewModel.look.collectAsStateWithLifecycle()
@@ -147,7 +146,9 @@ fun HomeScreen(
     }
     val panel = remember(state, viewModel, controller, actions) { PanelController(state, viewModel, controller, actions, scope) }
 
-    LaunchedEffect(drawerOpen) { if (drawerOpen) viewModel.onDrawerOpened() }
+    // Once the drawer has settled open, not on its first drag frame: the usage read stays out of the open animation,
+    // and a menu or search opening and closing over the drawer doesn't read again.
+    LaunchedEffect(state.drawerSettledOpen) { if (state.drawerSettledOpen) viewModel.onDrawerOpened() }
     LaunchedEffect(viewModel, snackbar, resources) {
         viewModel.messages.collect { snackbar.showSnackbar(resources.getString(it.text, *it.args.toTypedArray())) }
     }
