@@ -103,5 +103,23 @@ class SystemActions(private val context: Context) {
         fun launcherAppInfoIntent(context: Context): Intent =
             Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", context.packageName, null))
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+
+        /**
+         * Opens the web link [url] in the phone's default browser app: pinned to it, so a site's own app (an app link)
+         * doesn't take the link instead. With no default browser chosen, the system asks as for any link. Null when
+         * [url] isn't an http(s) link (headlines come from another app).
+         */
+        fun browserIntent(context: Context, url: String): Intent? {
+            val uri = runCatching { Uri.parse(url.trim()) }.getOrNull() ?: return null
+            if (uri.scheme?.lowercase() !in setOf("http", "https") || uri.host.isNullOrEmpty()) return null
+            val view = Intent(Intent.ACTION_VIEW, uri).addCategory(Intent.CATEGORY_BROWSABLE).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            // A link no app claims resolves to the default browser, or to the system's chooser ("android") without one.
+            val probe = Intent(Intent.ACTION_VIEW, Uri.parse("https://")).addCategory(Intent.CATEGORY_BROWSABLE)
+            val browser = runCatching {
+                context.packageManager.resolveActivity(probe, PackageManager.MATCH_DEFAULT_ONLY)?.activityInfo?.packageName
+            }.getOrNull()
+            if (browser != null && browser != "android") view.setPackage(browser)
+            return view
+        }
     }
 }

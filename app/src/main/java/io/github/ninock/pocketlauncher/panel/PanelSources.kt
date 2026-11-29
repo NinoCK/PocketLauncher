@@ -31,6 +31,10 @@ class PanelSources(private val graph: AppGraph, private val scope: CoroutineScop
     /** The tab last shown in Both mode. */
     val lastTab: StateFlow<PanelTab> = graph.settings.flow(Prefs.PanelLastTab).stateIn(scope, SharingStarted.Eagerly, Prefs.PanelLastTab.default)
 
+    /** Settings › Panel: headlines open in the default browser rather than PocketNews. */
+    val newsInBrowser: StateFlow<Boolean> =
+        graph.settings.flow(Prefs.NewsInBrowser).stateIn(scope, SharingStarted.Eagerly, Prefs.NewsInBrowser.default)
+
     /** The panel's cards in order; null until they are read (or while they can't be: a read-only session). */
     val cards: StateFlow<List<PanelCard>?> get() = graph.layout.panel
 

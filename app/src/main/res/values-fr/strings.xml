@@ -249,6 +249,8 @@
     <string name="settings_panel_checking">Vérification de PocketNews…</string>
     <string name="settings_pocketnews">PocketNews</string>
     <string name="settings_pocketnews_summary">L’appli d’où viennent les titres de l’onglet Actualités</string>
+    <string name="settings_news_in_browser">Ouvrir les titres dans le navigateur</string>
+    <string name="settings_news_in_browser_summary">Toucher un titre de l’onglet Actualités l’ouvre dans le navigateur par défaut du téléphone plutôt que dans PocketNews</string>
     <string name="settings_pocketnews_ready">Connecté</string>
     <string name="settings_pocketnews_ready_debug">Connecté (version de débogage)</string>
     <string name="settings_pocketnews_missing">Non installé</string>

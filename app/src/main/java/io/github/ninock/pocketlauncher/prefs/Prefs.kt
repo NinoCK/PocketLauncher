@@ -176,6 +176,12 @@ object Prefs {
      */
     val PanelMode = enumSetting("panel_mode", io.github.ninock.pocketlauncher.core.panel.PanelMode.BOTH)
 
+    /**
+     * A tap on a News headline opens its link in the phone's default browser instead of PocketNews's reader (off by
+     * default).
+     */
+    val NewsInBrowser = BoolSetting("news_in_browser", false)
+
     /** Internal: the panel tab last shown in Both mode; the panel opens on it again. */
     val PanelLastTab = enumSetting("panel_last_tab", PanelTab.CARDS)
 

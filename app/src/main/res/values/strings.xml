@@ -248,6 +248,8 @@
     <string name="settings_panel_checking">Checking PocketNews…</string>
     <string name="settings_pocketnews">PocketNews</string>
     <string name="settings_pocketnews_summary">The app the News tab’s headlines come from</string>
+    <string name="settings_news_in_browser">Open headlines in your browser</string>
+    <string name="settings_news_in_browser_summary">A tap on a News headline opens it in the phone’s default browser instead of PocketNews</string>
     <string name="settings_pocketnews_ready">Connected</string>
     <string name="settings_pocketnews_ready_debug">Connected (debug build)</string>
     <string name="settings_pocketnews_missing">Not installed</string>

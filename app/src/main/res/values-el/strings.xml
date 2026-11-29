@@ -248,6 +248,8 @@
     <string name="settings_panel_checking">Έλεγχος του PocketNews…</string>
     <string name="settings_pocketnews">PocketNews</string>
     <string name="settings_pocketnews_summary">Η εφαρμογή από την οποία προέρχονται οι ειδήσεις της καρτέλας Ειδήσεις</string>
+    <string name="settings_news_in_browser">Άνοιγμα ειδήσεων στον browser</string>
+    <string name="settings_news_in_browser_summary">Ένα πάτημα σε είδηση την ανοίγει στον προεπιλεγμένο browser του τηλεφώνου αντί για το PocketNews</string>
     <string name="settings_pocketnews_ready">Συνδεδεμένο</string>
     <string name="settings_pocketnews_ready_debug">Συνδεδεμένο (έκδοση εντοπισμού σφαλμάτων)</string>
     <string name="settings_pocketnews_missing">Δεν είναι εγκατεστημένο</string>

@@ -99,6 +99,8 @@ class SettingsCatalogTest {
         assertTrue("the panel section", "PANEL" in rows("panel"))
         assertTrue("the panel mode, by its summary", "panel_mode" in rows("headlines"))
         assertTrue("PocketNews's state", "pocketnews_state" in rows("pocketnews"))
+        assertTrue("headlines in the browser", "news_in_browser" in rows("browser"))
+        assertEquals("headlines in the browser is the Panel section's", "PANEL", catalog.sectionOfRow("news_in_browser")?.section?.name)
         assertTrue("notification access", "notification_access" in rows("notification"))
         assertTrue("calendar access", "calendar_access" in rows("calendar"))
         assertTrue("the drawer's keyboard", "drawer_keyboard" in rows("keyboard"))
