@@ -41,7 +41,6 @@ import androidx.compose.ui.unit.sp
 import io.github.ninock.pocketlauncher.R
 import io.github.ninock.pocketlauncher.actions.Action
 import io.github.ninock.pocketlauncher.actions.ActionRunner
-import io.github.ninock.pocketlauncher.actions.SettingsSection
 import io.github.ninock.pocketlauncher.core.home.editFade
 import io.github.ninock.pocketlauncher.core.home.staggered
 
@@ -59,7 +58,7 @@ val EditBarButtonMinHeight = 64.dp
 
 /**
  * Edit mode's bar, where the search pill was (spec §5.1): *Widgets* (only once the runner supports the widget
- * picker, Milestone D), *Wallpaper* (the system picker) and *Home settings*, as equal-width tonal buttons, each with its
+ * picker, Milestone D), *Wallpaper* (the system picker) and *Settings* (the whole app's), as equal-width tonal buttons, each with its
  * icon over its label. Labels take up to two lines and are never cut short at the normal font size, in every language
  * the app speaks; at the largest font sizes a label that still won't fit in two lines is set smaller instead. All the
  * buttons are as tall as the tallest, so the bar may stand taller than the pill's slot; the workspace makes room for
@@ -73,7 +72,7 @@ fun EditModeBar(runner: ActionRunner, onFailed: () -> Unit, modifier: Modifier =
     val widgets = runner.supports(Action.OpenWidgetPicker)
     val widgetsLabel = stringResource(R.string.edit_widgets)
     val wallpaperLabel = stringResource(R.string.edit_wallpaper)
-    val settingsLabel = stringResource(R.string.edit_home_settings)
+    val settingsLabel = stringResource(R.string.settings_title)
     val widgetsIcon = painterResource(R.drawable.ic_widgets)
     val wallpaperIcon = painterResource(R.drawable.ic_wallpaper)
     val settingsIcon = rememberVectorPainter(Icons.Rounded.Settings)
@@ -81,7 +80,8 @@ fun EditModeBar(runner: ActionRunner, onFailed: () -> Unit, modifier: Modifier =
     val buttons = buildList {
         if (widgets) add(BarAction(widgetsLabel, widgetsIcon, "widgets") { run(Action.OpenWidgetPicker) })
         add(BarAction(wallpaperLabel, wallpaperIcon, "wallpaper") { run(Action.OpenWallpaperPicker) })
-        add(BarAction(settingsLabel, settingsIcon, "settings") { run(Action.OpenSettings(SettingsSection.HOME)) })
+        // The whole app's settings, at their root, not only home's section (the owner's ask, batch I).
+        add(BarAction(settingsLabel, settingsIcon, "settings") { run(Action.OpenSettings()) })
     }
     // A plain row rather than a ButtonGroup: equal widths that never change on press, and no overflow menu (a window).
     Row(

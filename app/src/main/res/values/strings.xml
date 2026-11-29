@@ -44,7 +44,7 @@
     <string name="usage_hint">Show apps opened from anywhere</string>
     <string name="usage_hint_hide">Hide</string>
     <string name="search_pill_hint">Search</string>
-    <string name="search_pill_settings">Home settings</string>
+    <string name="search_pill_settings">Settings</string>
 
     <!-- Search (built-in, and the PocketSearch seam) -->
     <string name="search_field_hint">Search apps</string>
@@ -105,7 +105,6 @@
     <string name="drag_uninstall">Uninstall</string>
     <string name="edit_widgets">Widgets</string>
     <string name="edit_wallpaper">Wallpaper</string>
-    <string name="edit_home_settings">Home settings</string>
     <string name="edit_add_page">Add page</string>
     <string name="edit_new_page">New page</string>
 

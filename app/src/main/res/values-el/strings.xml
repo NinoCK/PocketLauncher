@@ -44,7 +44,7 @@
     <string name="usage_hint">Εμφάνιση εφαρμογών που ανοίγετε από οπουδήποτε</string>
     <string name="usage_hint_hide">Απόκρυψη</string>
     <string name="search_pill_hint">Αναζήτηση</string>
-    <string name="search_pill_settings">Ρυθμίσεις αρχικής οθόνης</string>
+    <string name="search_pill_settings">Ρυθμίσεις</string>
 
     <!-- Search (built-in, and the PocketSearch seam) -->
     <string name="search_field_hint">Αναζήτηση εφαρμογών</string>
@@ -105,7 +105,6 @@
     <string name="drag_uninstall">Απεγκατάσταση</string>
     <string name="edit_widgets">Γραφικά στοιχεία</string>
     <string name="edit_wallpaper">Ταπετσαρία</string>
-    <string name="edit_home_settings">Ρυθμίσεις</string>
     <string name="edit_add_page">Προσθήκη σελίδας</string>
     <string name="edit_new_page">Νέα σελίδα</string>
 

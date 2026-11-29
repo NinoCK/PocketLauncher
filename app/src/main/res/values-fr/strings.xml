@@ -44,7 +44,7 @@
     <string name="usage_hint">Afficher les applis ouvertes depuis n’importe où</string>
     <string name="usage_hint_hide">Masquer</string>
     <string name="search_pill_hint">Rechercher</string>
-    <string name="search_pill_settings">Paramètres de l’écran d’accueil</string>
+    <string name="search_pill_settings">Paramètres</string>
 
     <!-- Search (built-in, and the PocketSearch seam) -->
     <string name="search_field_hint">Rechercher des applis</string>
@@ -105,7 +105,6 @@
     <string name="drag_uninstall">Désinstaller</string>
     <string name="edit_widgets">Widgets</string>
     <string name="edit_wallpaper">Fond d’écran</string>
-    <string name="edit_home_settings">Paramètres</string>
     <string name="edit_add_page">Ajouter une page</string>
     <string name="edit_new_page">Nouvelle page</string>
 
