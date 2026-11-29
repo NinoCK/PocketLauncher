@@ -257,7 +257,7 @@ class LargeFolderTest {
         // Locked: the name can't rename, and a tap on it still doesn't close the folder.
         runBlocking { withTimeout(5_000) { check(graph.settings.set(Prefs.LockHome, true)) { "the lock could not be turned on" } } }
         val vm = rule.runOnUiThread { ViewModelProvider(rule.activity)[HomeViewModel::class.java] }
-        rule.waitUntil(5_000) { vm.homeLocked.value }
+        rule.waitUntil(5_000) { vm.homeLocked.value == true }
         openFullScreen()
         rule.onNodeWithTag(FOLDER_TITLE_TAG).performClick()
         rule.waitForIdle()
