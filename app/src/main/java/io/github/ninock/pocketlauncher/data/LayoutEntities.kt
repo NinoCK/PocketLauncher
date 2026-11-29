@@ -24,7 +24,8 @@ data class PageEntity(
  * One placed item: every field of `LayoutItem`, flattened. [containerType] is PAGE, DOCK or FOLDER and [containerId]
  * the page or folder id (null for the dock). Profiles are stored as user serial numbers, never `UserHandle`s.
  * [folderStyle] (schema 2) is a large folder's style, LARGE_4 or LARGE_9; null for a small folder and everything else,
- * so rows and snapshots from before it read as small folders.
+ * so rows and snapshots from before it read as small folders. [widgetPadding] (schema 3) is false for a widget whose
+ * Padding is off; null otherwise, so rows and snapshots from before it read as Padding on.
  */
 @Serializable
 @Entity(tableName = "items", indices = [Index(value = ["container_type", "container_id"])])
@@ -49,11 +50,13 @@ data class ItemEntity(
     @ColumnInfo(name = "min_span_h") @SerialName("min_span_h") val minSpanH: Int? = null,
     val label: String? = null,
     @ColumnInfo(name = "folder_style") @SerialName("folder_style") val folderStyle: String? = null,
+    @ColumnInfo(name = "widget_padding") @SerialName("widget_padding") val widgetPadding: Boolean? = null,
 )
 
 /**
  * A card in the left panel (milestone F): [type] is MEDIA, CALENDAR or WIDGET; widget cards carry [widgetId] and
- * [widgetProvider], and [height] in dp when the user set one.
+ * [widgetProvider], and [height] in dp when the user set one. [widgetPadding] (schema 3) is false for a widget card
+ * whose Padding is off; null otherwise, so rows and snapshots from before it read as Padding on.
  */
 @Serializable
 @Entity(tableName = "panel_cards")
@@ -64,4 +67,5 @@ data class PanelCardEntity(
     @ColumnInfo(name = "widget_provider") @SerialName("widget_provider") val widgetProvider: String? = null,
     val height: Int? = null,
     val position: Int,
+    @ColumnInfo(name = "widget_padding") @SerialName("widget_padding") val widgetPadding: Boolean? = null,
 )

@@ -59,9 +59,10 @@ const val RESIZE_HANDLE_TAG_PREFIX = "resize:"
  * rest); once the menu is gone a tap anywhere else closes the frame. Back and HOME close it too.
  *
  * Dragging a handle moves that edge in whole cells (`:core`'s [resizeBounds]: snapped, limited by the provider's
- * minimum and maximum spans, the grid, and the neighbours it would cover), the frame springing from cell to cell;
- * letting go writes the new bounds once, through the single writer, and the widget then tells its provider its new
- * size. A write that isn't saved springs the frame back to the widget's bounds ([frameAfterResize]).
+ * minimum and maximum spans, its resize modes and the grid; growing over neighbours pushes them aside with the drop's
+ * push logic, as far as the page can make room), the frame springing from cell to cell; letting go writes the new
+ * bounds once, through the single writer (the neighbours it covers move then), and the widget then tells its provider
+ * its new size. A write that isn't saved springs the frame back to the widget's bounds ([frameAfterResize]).
  */
 @Composable
 fun WidgetResizeLayer(controller: HomeController, model: HomeModel?) {
@@ -81,7 +82,8 @@ fun WidgetResizeLayer(controller: HomeController, model: HomeModel?) {
     val info by produceState(widgetId?.let { host.cachedInfo(it) }, widgetId) {
         if (widgetId != null) value = withContext(Dispatchers.IO) { host.info(widgetId) }
     }
-    val limits = info?.let { controller.widgets.spansFor(host.sizeSpecOf(it)) }
+    // Its Padding's inset counts against the provider's sizes, as when it was added.
+    val limits = info?.let { controller.widgets.spansFor(host.sizeSpecOf(it), item.widgetPadding) }
     val current = CellBounds(item.cell, item.span)
     // One state for the whole session (the handles' gestures write to it); a saved resize moves it to the new bounds.
     val previewState = remember(request) { mutableStateOf(current) }

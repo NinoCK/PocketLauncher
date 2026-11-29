@@ -28,6 +28,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.isSpecified
@@ -38,6 +39,9 @@ import androidx.compose.ui.platform.LocalDensity
 import kotlin.math.floor
 import kotlin.math.roundToInt
 import kotlinx.coroutines.launch
+
+/** Test tag of the letter bar's strip. */
+const val DRAWER_LETTER_BAR_TAG = "drawer_letter_bar"
 
 private val StripWidth = 28.dp
 
@@ -80,6 +84,7 @@ fun FastScroller(
         Layout(
             modifier = Modifier
                 .align(Alignment.CenterEnd)
+                .testTag(DRAWER_LETTER_BAR_TAG)
                 .fillMaxHeight()
                 .width(StripWidth)
                 .onSizeChanged { heightPx = it.height.toFloat().coerceAtLeast(1f) }

@@ -4,7 +4,6 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.AnimationSpec
 import androidx.compose.animation.core.AnimationVector2D
 import androidx.compose.animation.core.VectorConverter
-import androidx.compose.animation.core.spring
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
@@ -24,6 +23,7 @@ import io.github.ninock.pocketlauncher.R
 import io.github.ninock.pocketlauncher.core.apps.AppKey
 import io.github.ninock.pocketlauncher.core.drag.Box
 import io.github.ninock.pocketlauncher.core.drag.Drop
+import io.github.ninock.pocketlauncher.core.home.HomeAction
 import io.github.ninock.pocketlauncher.core.drag.DropPreview
 import io.github.ninock.pocketlauncher.core.drag.DropTarget
 import io.github.ninock.pocketlauncher.core.drag.Point
@@ -45,6 +45,7 @@ import io.github.ninock.pocketlauncher.home.HomeModel
 import io.github.ninock.pocketlauncher.home.HomeState
 import io.github.ninock.pocketlauncher.home.TileEffects
 import io.github.ninock.pocketlauncher.home.menu.MenuRequest
+import io.github.ninock.pocketlauncher.ui.theme.Motion
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -169,6 +170,13 @@ class DragSession internal constructor(
 private class PreviewShift(val from: Cell, val shift: Animatable<Offset, AnimationVector2D>)
 
 /**
+ * An open folder's grid as a drop target: [columns] × [rows] slots laid over [content] (the grid itself, scrolled with
+ * it), taking drops where [viewport] shows it. Its slots are measured from both at hit-test time, as drawn, so a
+ * scroll, the card's grow or the full-screen folder standing back are always included.
+ */
+private class FolderGridSpot(val folderId: String, val columns: Int, val rows: Int, val viewport: LayoutCoordinates, val content: LayoutCoordinates)
+
+/**
  * The one drag controller of the home window (spec §5.1, §6.2). It lives at the root of `HomeScreen`:
  * - **Input**: the root's pointer input ([dragInput]) reports every pointer in the Initial pass and consumes the
  *   stream only while a long press has armed a drag or a drag is in progress, so the pager, the drawer and the swipe
@@ -193,8 +201,8 @@ class DragController(
     private val density: Density,
     private val haptics: HapticFeedback,
     private val host: DragHost,
-    private val flightSpec: AnimationSpec<Offset> = spring(),
-    private val liftSpec: AnimationSpec<Float> = spring(),
+    private val flightSpec: AnimationSpec<Offset> = Motion.dragFlight(),
+    private val liftSpec: AnimationSpec<Float> = Motion.dragLift(),
 ) : TileEffects {
     /** The drag in progress or settling; null when none is. Changes only when a drag starts or ends. */
     var session: DragSession? by mutableStateOf(null)
@@ -210,6 +218,7 @@ class DragController(
     private var pointerDown = false
 
     private val targets = LinkedHashMap<String, Pair<DropTarget, LayoutCoordinates>>()
+    private val folderGrids = LinkedHashMap<String, FolderGridSpot>()
     private val icons = HashMap<String, LayoutCoordinates>()
     private var folderCard: LayoutCoordinates? = null
     private var pager: LayoutCoordinates? = null
@@ -251,6 +260,16 @@ class DragController(
     /** Forgets the target [key], if [coordinates] (when given) are still the ones registered. */
     fun unregister(key: String, coordinates: LayoutCoordinates? = null) {
         if (coordinates == null || targets[key]?.second === coordinates) targets.remove(key)
+        if (coordinates == null || folderGrids[key]?.viewport === coordinates) folderGrids.remove(key)
+    }
+
+    /**
+     * Registers the open folder [folderId]'s grid under [key]: [columns] × [rows] slots over [content], taking drops
+     * where [viewport] shows it (the card's, or the full-screen folder's). Its slots are measured as drawn when a drop
+     * is resolved, never from the numbers of the last layout.
+     */
+    fun registerFolderGrid(key: String, folderId: String, columns: Int, rows: Int, viewport: LayoutCoordinates, content: LayoutCoordinates) {
+        folderGrids[key] = FolderGridSpot(folderId, columns.coerceAtLeast(1), rows.coerceAtLeast(1), viewport, content)
     }
 
     /** Tracks the icon of item [id], so a drop can fly to it and a menu can anchor to it. */
@@ -303,6 +322,8 @@ class DragController(
     /**
      * A long press on an item: opens its menu and arms a drag that starts once the finger moves away. A previous drop
      * still settling (its picture in flight) ends at once, so the new press is never lost; its write carries on.
+     * While home is locked (I4) nothing is armed: every drag (on home, in the dock, out of a folder, from the drawer)
+     * starts here, so the menu opens and moving on does nothing.
      */
     fun longPress(pickUp: PickUp, at: Offset) {
         val previous = session
@@ -312,7 +333,7 @@ class DragController(
         }
         haptics.performHapticFeedback(HapticFeedbackType.LongPress)
         pickUp.menu?.let(state::openMenu)
-        armed = if (pointerDown) Armed(pickUp, at) else null
+        armed = if (pointerDown && state.allows(HomeAction.DRAG)) Armed(pickUp, at) else null
     }
 
     /** True while the controller owns the pointer stream: the root consumes every change then. */
@@ -379,7 +400,24 @@ class DragController(
     private fun activeAreas(): List<TargetArea> {
         val folderOpen = state.folder != null
         val shown = pagerBox()
-        return targets.values.mapNotNull { (target, coordinates) ->
+        val folderAreas = if (!folderOpen) {
+            emptyList()
+        } else {
+            folderGrids.values.mapNotNull { spot ->
+                if (!spot.viewport.isAttached || !spot.content.isAttached) return@mapNotNull null
+                val grid = rootBounds(spot.content)
+                val target = DropTarget.FolderGrid(
+                    folderId = spot.folderId,
+                    columns = spot.columns,
+                    slotWidth = grid.width / spot.columns,
+                    slotHeight = grid.height / spot.rows,
+                    originX = grid.left,
+                    originY = grid.top,
+                )
+                TargetArea(target, rootBounds(spot.viewport).toBox())
+            }
+        }
+        return folderAreas + targets.values.mapNotNull { (target, coordinates) ->
             if (!coordinates.isAttached) return@mapNotNull null
             // While a folder is open only it and the top targets take drops; home is under its scrim.
             val allowed = when (target) {
@@ -441,7 +479,7 @@ class DragController(
         highlighted = id
         scope.launch {
             highlight.snapTo(0f)
-            if (id != null) highlight.animateTo(1f, spring())
+            if (id != null) highlight.animateTo(1f, Motion.dragHighlight())
         }
     }
 
@@ -455,7 +493,9 @@ class DragController(
         for ((id, rank) in preview.ranks) {
             val was = layout.item(id) ?: continue
             val folderId = (was.container as? Container.Folder)?.folderId ?: continue
-            val columns = folderColumns(model.folders[folderId]?.members?.size ?: continue)
+            // The open grid's own columns (the full-screen folder uses the drawer's), else the card's for its size.
+            val columns = folderGrids.values.firstOrNull { it.folderId == folderId }?.columns
+                ?: folderColumns(model.folders[folderId]?.members?.size ?: continue)
             val from = rankCell(was.rank, columns)
             val to = rankCell(rank, columns)
             wanted[id] = from to Offset((to.x - from.x).toFloat(), (to.y - from.y).toFloat())
@@ -645,7 +685,7 @@ class DragController(
         if (session !== s) return
         s.flight = Animatable(s.topLeft, Offset.VectorConverter)
         scope.launch { s.lift.animateTo(VANISH_SCALE, liftSpec) }
-        s.fade.animateTo(0f, spring())
+        s.fade.animateTo(0f, Motion.dragVanish())
         end(s)
     }
 

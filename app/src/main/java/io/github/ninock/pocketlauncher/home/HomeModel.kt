@@ -6,7 +6,6 @@ import io.github.ninock.pocketlauncher.core.apps.AppKey
 import io.github.ninock.pocketlauncher.core.apps.ProfileKind
 import io.github.ninock.pocketlauncher.core.layout.Cell
 import io.github.ninock.pocketlauncher.core.layout.Container
-import io.github.ninock.pocketlauncher.core.layout.EXPAND_PREVIEW
 import io.github.ninock.pocketlauncher.core.layout.FittedLayout
 import io.github.ninock.pocketlauncher.core.layout.FolderStyle
 import io.github.ninock.pocketlauncher.core.layout.HomeGeometry
@@ -19,9 +18,12 @@ import io.github.ninock.pocketlauncher.core.layout.Span
 @Immutable
 data class ShortcutRef(val packageName: String, val shortcutId: String, val userSerial: Long)
 
-/** A widget placed on home: its bound [widgetId], its [provider] (a flattened `ComponentName`) and profile. */
+/**
+ * A widget placed on home: its bound [widgetId], its [provider] (a flattened `ComponentName`) and profile, and its
+ * [padding] (I4: inset in its cells, or edge to edge).
+ */
 @Immutable
-data class WidgetRef(val widgetId: Int, val provider: String, val userSerial: Long)
+data class WidgetRef(val widgetId: Int, val provider: String, val userSerial: Long, val padding: Boolean = true)
 
 /**
  * One thing drawn on a home page, in the dock or inside a folder: an app, shortcut, folder or widget, at its fitted
@@ -150,7 +152,7 @@ fun buildHomeModel(fitted: FittedLayout, catalog: CatalogState, labels: Map<Stri
                     span = if (style.isLarge) item.span else Span.ONE,
                     label = item.label.orEmpty(),
                     // The apps whose icons it draws, so they are warmed with the page.
-                    folderPreview = members.mapNotNull { it.target.appKey }.take(if (style.isLarge) style.slots - 1 + EXPAND_PREVIEW else FOLDER_PREVIEW),
+                    folderPreview = members.mapNotNull { it.target.appKey }.take(if (style.isLarge) style.drawnApps else FOLDER_PREVIEW),
                     folderSize = members.size,
                     container = item.container,
                     z = item.z,
@@ -169,7 +171,7 @@ fun buildHomeModel(fitted: FittedLayout, catalog: CatalogState, labels: Map<Stri
                     span = item.span,
                     // The app the widget belongs to names it for screen readers.
                     label = item.label ?: packages[owner to serial]?.firstOrNull()?.label ?: owner.orEmpty(),
-                    widget = if (target.widgetId != null && provider != null) WidgetRef(target.widgetId!!, provider, serial ?: 0L) else null,
+                    widget = if (target.widgetId != null && provider != null) WidgetRef(target.widgetId!!, provider, serial ?: 0L, item.widgetPadding) else null,
                     container = item.container,
                     z = item.z,
                     greyed = serial != null && serial == pausedSerial,

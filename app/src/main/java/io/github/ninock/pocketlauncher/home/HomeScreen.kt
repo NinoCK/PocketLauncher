@@ -8,8 +8,8 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.systemGestureExclusion
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.Composable
@@ -56,6 +56,7 @@ import io.github.ninock.pocketlauncher.core.gestures.downSwipeFires
 import io.github.ninock.pocketlauncher.core.gestures.resolveHomeSwipe
 import io.github.ninock.pocketlauncher.core.gestures.widgetMayKeepSwipe
 import io.github.ninock.pocketlauncher.core.home.Layer
+import io.github.ninock.pocketlauncher.core.searchbar.SearchBarPosition
 import io.github.ninock.pocketlauncher.drawer.DrawerLayer
 import io.github.ninock.pocketlauncher.home.drag.DragController
 import io.github.ninock.pocketlauncher.home.drag.DragOverlay
@@ -63,6 +64,7 @@ import io.github.ninock.pocketlauncher.home.drag.dragInput
 import io.github.ninock.pocketlauncher.home.folder.FolderLayer
 import io.github.ninock.pocketlauncher.home.menu.MenuLayer
 import io.github.ninock.pocketlauncher.home.search.SearchLayer
+import io.github.ninock.pocketlauncher.home.searchbar.SearchBarItemsRow
 import io.github.ninock.pocketlauncher.home.widget.WidgetPickerLayer
 import io.github.ninock.pocketlauncher.home.widget.WidgetResizeLayer
 import io.github.ninock.pocketlauncher.onboarding.OnboardingLayer
@@ -71,6 +73,7 @@ import io.github.ninock.pocketlauncher.panel.PanelController
 import io.github.ninock.pocketlauncher.panel.PanelLayer
 import io.github.ninock.pocketlauncher.prefs.Prefs
 import io.github.ninock.pocketlauncher.prefs.SettingsStore
+import io.github.ninock.pocketlauncher.ui.theme.Motion
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.filter
 
@@ -132,8 +135,8 @@ fun HomeScreen(
     val resources = LocalResources.current
     val density = LocalDensity.current
     val haptics = LocalHapticFeedback.current
-    val flight = MaterialTheme.motionScheme.defaultSpatialSpec<androidx.compose.ui.geometry.Offset>()
-    val lift = MaterialTheme.motionScheme.fastSpatialSpec<Float>()
+    val flight = Motion.dragFlight<androidx.compose.ui.geometry.Offset>()
+    val lift = Motion.dragLift<Float>()
     val controller = remember(state, viewModel, actions) {
         HomeController(state, viewModel, actions, scope, snackbar, resources).also {
             it.drag = DragController(scope, state, density, haptics, it, flight, lift)
@@ -157,6 +160,15 @@ fun HomeScreen(
     val exclusionPx = with(density) { LEFT_EDGE_EXCLUSION_DP.dp.toPx() }
     val doubleTap by viewModel.doubleTap.collectAsStateWithLifecycle()
     val serviceHint by viewModel.serviceHint.collectAsStateWithLifecycle()
+    // I1: where the search bar sits and what it shows; the hints follow it to the top or the bottom.
+    val bar by viewModel.searchBar.look.collectAsStateWithLifecycle()
+    val barAtTop = bar?.position == SearchBarPosition.TOP && (look ?: HomeLook()).searchPillVisible
+    val hintPlace = if (barAtTop) {
+        Modifier.statusBarsPadding().padding(16.dp)
+    } else {
+        Modifier.navigationBarsPadding().padding(16.dp)
+    }
+    val hintAlignment = if (barAtTop) Alignment.TopCenter else Alignment.BottomCenter
 
     CompositionLocalProvider(
         LocalActionRunner provides actions,
@@ -252,15 +264,19 @@ fun HomeScreen(
             val onboardingShown by remember(state) { derivedStateOf { Layer.ONBOARDING in state.layers.layers } }
             Box(Modifier.fillMaxSize().then(if (onboardingShown) Modifier.clearAndSetSemantics {} else Modifier)) {
                 // The home content fades out as the drawer rises, or as the panel comes in (giving way to the right).
+                val barItems = bar?.items.orEmpty()
                 HomeWorkspace(
-                    // Nothing is laid out until the real settings are in, so the first page shown is the default page.
-                    model = model.takeIf { look != null },
+                    // Nothing is laid out until the real settings are in, so the first page shown is the default page
+                    // and the search bar is where it belongs.
+                    model = model.takeIf { look != null && bar != null },
                     look = look ?: HomeLook(),
                     state = state,
                     labelStyle = labelStyle,
                     onGridArea = viewModel::onGridArea,
                     onLaunchFailed = { viewModel.say(R.string.launch_failed) },
                     doubleTapLocks = doubleTap == DoubleTapAction.LOCK_SCREEN,
+                    barPosition = bar?.position ?: SearchBarPosition.BOTTOM,
+                    barItems = if (barItems.isEmpty()) null else { anchor -> SearchBarItemsRow(barItems, anchor, state, viewModel, actions) },
                     modifier = Modifier.graphicsLayer {
                         val panelIn = state.panelProgress
                         alpha = (1f - state.drawerProgress) * (1f - panelIn)
@@ -289,10 +305,7 @@ fun HomeScreen(
                             if (!actions.run(Action.OpenAccessibilitySettings)) viewModel.say(R.string.settings_no_app)
                         },
                         onDismiss = viewModel::dismissServiceHint,
-                        modifier = Modifier
-                            .align(Alignment.BottomCenter)
-                            .navigationBarsPadding()
-                            .padding(16.dp),
+                        modifier = Modifier.align(hintAlignment).then(hintPlace),
                     )
                 } else if (!roleHeld && !asked && onboardingDone == true && state.layers.top == null) {
                     // The "Just once" safety: home picked once from the system's chooser, after a first-run flow that
@@ -303,10 +316,7 @@ fun HomeScreen(
                             request.launch(HomeRole.requestIntent(context))
                         },
                         onDismiss = markAsked,
-                        modifier = Modifier
-                            .align(Alignment.BottomCenter)
-                            .navigationBarsPadding()
-                            .padding(16.dp),
+                        modifier = Modifier.align(hintAlignment).then(hintPlace),
                     )
                 }
             }

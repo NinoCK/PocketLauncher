@@ -74,7 +74,8 @@ const val DRAWER_GRID_TAG = "drawer_grid"
 const val APP_TILE_TAG_PREFIX = "app:"
 internal const val RECENT_TILE_TAG_PREFIX = "recent:"
 
-private val IconSize = 56.dp
+/** The drawer's icon size; the full-screen folder's grid uses it too. */
+internal val DrawerIconSize = 56.dp
 
 /** Optional rows above the A-Z tiles. The scroller needs [count] to offset section indexes. */
 class GridHeaders(
@@ -87,7 +88,9 @@ class GridHeaders(
 
 /**
  * The tile grid shared by the All and Work tabs: [headers], then [apps] keyed by app key, then an optional [footer].
- * [greyAll] draws every tile greyed (paused work profile).
+ * [greyAll] draws every tile greyed (paused work profile). With [letterBar] (Settings › Drawer, on by default) the
+ * [FastScroller] runs down the right edge and the grid leaves room for it; without, there is no scroller at all and
+ * the grid takes the whole width.
  */
 @Composable
 fun AppGrid(
@@ -103,6 +106,7 @@ fun AppGrid(
     greyAll: Boolean = false,
     footer: (@Composable () -> Unit)? = null,
     workBadges: Boolean = true,
+    letterBar: Boolean = true,
 ) {
     val launch = rememberTileLauncher(onLaunchFailed)
     val context = LocalContext.current
@@ -111,7 +115,7 @@ fun AppGrid(
         columns = GridCells.Fixed(columns),
         state = gridState,
         modifier = Modifier.fillMaxSize().nestedScroll(nestedScroll).testTag(DRAWER_GRID_TAG),
-        contentPadding = PaddingValues(start = 8.dp, end = 32.dp, top = 8.dp, bottom = 24.dp),
+        contentPadding = PaddingValues(start = 8.dp, end = if (letterBar) LetterBarRoom else 8.dp, top = 8.dp, bottom = 24.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         if (headers.recents.isNotEmpty()) {
@@ -157,9 +161,12 @@ fun AppGrid(
             item(key = "footer", span = { GridItemSpan(maxLineSpan) }) { f() }
         }
     }
-    FastScroller(sections, gridState, headers.count, Modifier.fillMaxSize())
+    if (letterBar) FastScroller(sections, gridState, headers.count, Modifier.fillMaxSize())
     }
 }
+
+/** The room the grid leaves at its end for the letter bar. */
+private val LetterBarRoom = 32.dp
 
 @Composable
 private fun UsageHint(onOpen: () -> Unit, onDismiss: () -> Unit) {
@@ -254,7 +261,7 @@ private fun AppTile(
             .padding(vertical = 8.dp, horizontal = 2.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        val iconModifier = Modifier.size(IconSize).onPlaced { iconCoordinates[0] = it }.alpha(if (grey) 0.5f else 1f)
+        val iconModifier = Modifier.size(DrawerIconSize).onPlaced { iconCoordinates[0] = it }.alpha(if (grey) 0.5f else 1f)
         if (icon != null) {
             Image(
                 bitmap = icon,

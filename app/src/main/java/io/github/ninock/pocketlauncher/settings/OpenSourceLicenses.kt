@@ -48,6 +48,9 @@ val OpenSourceLibraries: List<OpenSourceLibrary> = listOf(
     // Not a library: icons the core set lacks, copied as vector drawables (res/drawable/ic_*.xml) from Google's
     // Material Icons, Round style, as bundled with Android Studio's Vector Asset tool.
     OpenSourceLibrary(R.string.oss_material_icons_artwork, listOf("com.google.material-design-icons:material-icons"), License.APACHE_2_0),
+    // I1: the weather's icons (res/drawable/ic_weather_*.xml), copied as vector drawables from Google's Material
+    // Symbols, Rounded style, filled.
+    OpenSourceLibrary(R.string.oss_material_symbols_artwork, listOf("com.google.material-design-icons:material-symbols"), License.APACHE_2_0),
     OpenSourceLibrary(R.string.oss_androidx_graphics_shapes, listOf("androidx.graphics:*"), License.APACHE_2_0),
     OpenSourceLibrary(
         R.string.oss_androidx_other,

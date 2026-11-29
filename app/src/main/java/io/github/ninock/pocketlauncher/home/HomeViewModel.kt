@@ -36,6 +36,7 @@ import io.github.ninock.pocketlauncher.panel.PanelSources
 import io.github.ninock.pocketlauncher.prefs.Prefs
 import io.github.ninock.pocketlauncher.prefs.SearchProvider
 import io.github.ninock.pocketlauncher.search.PocketSearch
+import io.github.ninock.pocketlauncher.searchbar.SearchBarSources
 import io.github.ninock.pocketlauncher.widgets.WidgetController
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -182,6 +183,9 @@ class HomeViewModel(private val graph: AppGraph, savedState: SavedStateHandle) :
      * dormant until the panel shows what it feeds.
      */
     val panel: PanelSources = PanelSources(graph, viewModelScope)
+
+    /** I1: the search bar's position and items, the weather, the flashlight and voice search. */
+    val searchBar: SearchBarSources = SearchBarSources(graph, viewModelScope)
 
     /** The drawer label override of [key], or null. */
     fun appLabel(key: AppKey): String? = appLabels.value[key.flatten()]
@@ -346,6 +350,7 @@ class HomeViewModel(private val graph: AppGraph, savedState: SavedStateHandle) :
      */
     fun refreshOnResume() {
         panel.refreshOnResume()
+        searchBar.refreshOnResume()
         // Usage access may have been given in the system screen the first-run flow or the drawer's hint opened.
         refreshUsageAccess()
         viewModelScope.launch(Dispatchers.IO) {
@@ -400,6 +405,10 @@ class HomeViewModel(private val graph: AppGraph, savedState: SavedStateHandle) :
     /** Whether the keyboard comes up on the drawer's field once the drawer has settled open (Settings › Drawer). */
     val drawerKeyboard: StateFlow<Boolean> = graph.settings.flow(Prefs.DrawerKeyboard)
         .stateIn(viewModelScope, SharingStarted.Eagerly, Prefs.DrawerKeyboard.default)
+
+    /** Whether the drawer shows its letter bar along the right edge (Settings › Drawer). */
+    val drawerLetterBar: StateFlow<Boolean> = graph.settings.flow(Prefs.DrawerLetterBar)
+        .stateIn(viewModelScope, SharingStarted.Eagerly, Prefs.DrawerLetterBar.default)
 
     /**
      * What Enter does for [query], worked out now (not from results that may lag a fast typist): the top hit among
@@ -471,6 +480,12 @@ class HomeViewModel(private val graph: AppGraph, savedState: SavedStateHandle) :
     override fun onCleared() {
         panel.close()
     }
+
+    // I4: the home screen lock.
+
+    /** Settings › Home › Lock home screen: while on, nothing on home or in the panel's cards changes the layout. */
+    val homeLocked: StateFlow<Boolean> = graph.settings.flow(Prefs.LockHome)
+        .stateIn(viewModelScope, SharingStarted.Eagerly, Prefs.LockHome.default)
 
     private companion object {
         const val STOP_TIMEOUT_MS = 5_000L

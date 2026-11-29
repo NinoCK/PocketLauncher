@@ -111,6 +111,8 @@ private fun HostedWidget(controller: HomeController, tile: HomeTile, widgetId: I
         create = { host.view(widgetId, info) },
         modifier = modifier
             .fillMaxSize()
+            // I4: inset in its cells unless its Padding is off; the view (and so its reported size) is the inset size.
+            .widgetInset(tile.span, tile.widget?.padding ?: true)
             .testTag(HOME_TILE_TAG_PREFIX + tile.id)
             .onPlaced { coordinates[0] = it }
             .dragIcon(controller.drag, tile.id)

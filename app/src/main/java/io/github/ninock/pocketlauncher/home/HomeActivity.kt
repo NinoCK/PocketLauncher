@@ -14,6 +14,7 @@ import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
+import android.speech.RecognizerIntent
 import android.view.KeyEvent
 import androidx.activity.ComponentActivity
 import androidx.activity.addCallback
@@ -41,6 +42,7 @@ import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import io.github.ninock.pocketlauncher.PocketLauncherApp
+import io.github.ninock.pocketlauncher.R
 import io.github.ninock.pocketlauncher.actions.Action
 import io.github.ninock.pocketlauncher.actions.ActionRunner
 import io.github.ninock.pocketlauncher.actions.HomeActionRunner
@@ -49,13 +51,15 @@ import io.github.ninock.pocketlauncher.core.home.HomeEvent
 import io.github.ninock.pocketlauncher.core.home.Layer
 import io.github.ninock.pocketlauncher.core.home.classifyHomeIntent
 import io.github.ninock.pocketlauncher.core.home.drawerCoversStatusBar
+import io.github.ninock.pocketlauncher.searchbar.SearchBarSources
+import io.github.ninock.pocketlauncher.searchbar.VoiceSearchHost
 import io.github.ninock.pocketlauncher.ui.theme.PocketLauncherTheme
 import io.github.ninock.pocketlauncher.ui.theme.rememberUserTheme
 import io.github.ninock.pocketlauncher.widgets.WidgetScreens
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 
-class HomeActivity : ComponentActivity(), WidgetScreens {
+class HomeActivity : ComponentActivity(), WidgetScreens, VoiceSearchHost {
     private var roleHeld by mutableStateOf(false)
     private var homeState: HomeState? = null
     private var homeRunner: ActionRunner? = null
@@ -82,6 +86,19 @@ class HomeActivity : ComponentActivity(), WidgetScreens {
     /** The system's "allow PocketLauncher to add widgets" screen, the add flow's step 3. */
     private val bindWidget = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) {
         viewModel.widgets.onBindResult(it.resultCode == RESULT_OK)
+    }
+
+    /** I1: the search bar's voice search. What the recogniser heard is searched as if typed (Action.OpenSearch). */
+    private val voiceSearch = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+        val heard = result.data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)?.firstOrNull()?.trim()
+        if (result.resultCode == RESULT_OK && !heard.isNullOrEmpty()) homeRunner?.run(Action.OpenSearch(heard))
+    }
+
+    override fun startVoiceSearch(): Boolean = try {
+        voiceSearch.launch(SearchBarSources.voiceIntent(getString(R.string.search_bar_voice_prompt)))
+        true
+    } catch (_: ActivityNotFoundException) {
+        false
     }
 
     private val screenOffReceiver = object : BroadcastReceiver() {
@@ -142,7 +159,11 @@ class HomeActivity : ComponentActivity(), WidgetScreens {
                 val statusBarPx = WindowInsets.statusBars.getTop(LocalDensity.current).toFloat()
                 val windowHeightPx = LocalWindowInfo.current.containerSize.height.toFloat()
                 val surfaceCovers by remember(state, statusBarPx, windowHeightPx) {
-                    derivedStateOf { drawerCoversStatusBar(state.drawerProgress, windowHeightPx, statusBarPx) || state.panelProgress > 0.5f }
+                    derivedStateOf {
+                        drawerCoversStatusBar(state.drawerProgress, windowHeightPx, statusBarPx) || state.panelProgress > 0.5f ||
+                            // A large folder open full screen covers the bar with the theme's surface too.
+                            (state.folderShown?.fullScreen == true && state.folderProgress > 0.5f)
+                    }
                 }
                 LaunchedEffect(surfaceCovers, darkTheme) {
                     surfaceDarkIcons = if (surfaceCovers) !darkTheme else null

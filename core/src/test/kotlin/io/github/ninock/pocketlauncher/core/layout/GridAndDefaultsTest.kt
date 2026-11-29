@@ -18,9 +18,21 @@ class GridAndDefaultsTest {
     @Test fun rows_fillTheHeightAboveTheDock() {
         assertEquals(6, defaultRows(593f))
         assertEquals(5, defaultRows(500f))
-        assertEquals(3, defaultRows(100f))
-        assertEquals(3, defaultRows(-5f))
+        assertEquals(4, defaultRows(100f))
+        assertEquals(4, defaultRows(-5f))
         assertEquals(10, defaultRows(5000f))
+    }
+
+    @Test fun theSettingsAllowFourColumnsAndFourRows_atTheLeast() {
+        // I4: the owner's "the minimum columns are 4"; rows have the same floor.
+        assertEquals(4..8, GridLimits.COLUMNS)
+        assertEquals(4..10, GridLimits.ROWS)
+        assertEquals(HomeGeometry(Grid(4, 4), DockSpec(4)), resolveGeometry(4, 4, AUTO, 393f, 593f))
+        // Below the floor is outside the range, so it behaves as Auto (the store clamps it to 4 before it gets here).
+        assertEquals(HomeGeometry(Grid(5, 6), DockSpec(5)), resolveGeometry(3, 3, AUTO, 393f, 593f))
+        // Auto picks 4 columns on a narrow screen (below 360 dp), 5 on a typical phone.
+        assertEquals(Grid(4, 6), resolveGeometry(AUTO, AUTO, AUTO, 340f, 593f).grid)
+        assertEquals(Grid(5, 6), resolveGeometry(AUTO, AUTO, AUTO, 393f, 593f).grid)
     }
 
     @Test fun resolve_autoComesFromTheScreen() {
@@ -29,7 +41,7 @@ class GridAndDefaultsTest {
 
     @Test fun resolve_explicitValuesWin_andDockFollowsColumns() {
         assertEquals(HomeGeometry(Grid(4, 7), DockSpec(4)), resolveGeometry(4, 7, AUTO, 393f, 593f))
-        assertEquals(HomeGeometry(Grid(8, 3), DockSpec(7)), resolveGeometry(8, 3, AUTO, 393f, 593f))
+        assertEquals(HomeGeometry(Grid(8, 4), DockSpec(7)), resolveGeometry(8, 4, AUTO, 393f, 593f))
         assertEquals(HomeGeometry(Grid(5, 6), DockSpec(3)), resolveGeometry(AUTO, AUTO, 3, 393f, 593f))
         // Out-of-range values behave as Auto.
         assertEquals(HomeGeometry(Grid(5, 6), DockSpec(5)), resolveGeometry(99, 1, 42, 393f, 593f))

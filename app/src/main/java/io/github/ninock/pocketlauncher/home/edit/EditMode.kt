@@ -41,7 +41,6 @@ import androidx.compose.ui.unit.sp
 import io.github.ninock.pocketlauncher.R
 import io.github.ninock.pocketlauncher.actions.Action
 import io.github.ninock.pocketlauncher.actions.ActionRunner
-import io.github.ninock.pocketlauncher.actions.SettingsSection
 import io.github.ninock.pocketlauncher.core.home.editFade
 import io.github.ninock.pocketlauncher.core.home.staggered
 
@@ -59,21 +58,28 @@ val EditBarButtonMinHeight = 64.dp
 
 /**
  * Edit mode's bar, where the search pill was (spec §5.1): *Widgets* (only once the runner supports the widget
- * picker, Milestone D), *Wallpaper* (the system picker) and *Home settings*, as equal-width tonal buttons, each with its
- * icon over its label. Labels take up to two lines and are never cut short at the normal font size, in every language
- * the app speaks; at the largest font sizes a label that still won't fit in two lines is set smaller instead. All the
- * buttons are as tall as the tallest, so the bar may stand taller than the pill's slot; the workspace makes room for
- * it.
+ * picker, Milestone D), *Wallpaper* (the system picker) and *Settings* (the whole app's, at its root: batch I), as
+ * equal-width tonal buttons, each with its icon over its label. Labels take up to two lines and are never cut short at
+ * the normal font size, in every language the app speaks; at the largest font sizes a label that still won't fit in
+ * two lines is set smaller instead. All the buttons are as tall as the tallest, so the bar may stand taller than the
+ * pill's slot; the workspace makes room for it.
  *
  * It comes in with edit mode's [progress] (read only while drawing): each button rises from below and fades in, one
- * after the other, and leaving they go the same way in reverse.
+ * after the other (or, [fromTop] for a bar at the top, comes down from above), and leaving they go the same way in
+ * reverse.
  */
 @Composable
-fun EditModeBar(runner: ActionRunner, onFailed: () -> Unit, modifier: Modifier = Modifier, progress: () -> Float = { 1f }) {
+fun EditModeBar(
+    runner: ActionRunner,
+    onFailed: () -> Unit,
+    modifier: Modifier = Modifier,
+    progress: () -> Float = { 1f },
+    fromTop: Boolean = false,
+) {
     val widgets = runner.supports(Action.OpenWidgetPicker)
     val widgetsLabel = stringResource(R.string.edit_widgets)
     val wallpaperLabel = stringResource(R.string.edit_wallpaper)
-    val settingsLabel = stringResource(R.string.edit_home_settings)
+    val settingsLabel = stringResource(R.string.settings_title)
     val widgetsIcon = painterResource(R.drawable.ic_widgets)
     val wallpaperIcon = painterResource(R.drawable.ic_wallpaper)
     val settingsIcon = rememberVectorPainter(Icons.Rounded.Settings)
@@ -81,7 +87,8 @@ fun EditModeBar(runner: ActionRunner, onFailed: () -> Unit, modifier: Modifier =
     val buttons = buildList {
         if (widgets) add(BarAction(widgetsLabel, widgetsIcon, "widgets") { run(Action.OpenWidgetPicker) })
         add(BarAction(wallpaperLabel, wallpaperIcon, "wallpaper") { run(Action.OpenWallpaperPicker) })
-        add(BarAction(settingsLabel, settingsIcon, "settings") { run(Action.OpenSettings(SettingsSection.HOME)) })
+        // The whole app's settings, at their root, not only home's section (the owner's ask, batch I).
+        add(BarAction(settingsLabel, settingsIcon, "settings") { run(Action.OpenSettings()) })
     }
     // A plain row rather than a ButtonGroup: equal widths that never change on press, and no overflow menu (a window).
     Row(
@@ -95,10 +102,11 @@ fun EditModeBar(runner: ActionRunner, onFailed: () -> Unit, modifier: Modifier =
                     .weight(1f)
                     .fillMaxHeight()
                     .graphicsLayer {
-                        // Its own turn of the one progress: up from below the screen's edge, fading in.
+                        // Its own turn of the one progress: up from below the screen's edge (down from above it, at
+                        // the top), fading in.
                         val shown = staggered(progress(), index)
                         alpha = editFade(shown)
-                        translationY = (1f - shown) * (size.height + BarRise.toPx())
+                        translationY = (1f - shown) * (size.height + BarRise.toPx()) * if (fromTop) -1f else 1f
                     },
             )
         }

@@ -30,7 +30,8 @@ import org.junit.runners.model.Statement
  * The first-run flow (spec §5.1) would cover home in every test that launches it, so once the owner's home is backed
  * up the guard marks the flow as finished ([onboarded], the default) before the test starts; the onboarding test asks
  * for it unfinished instead, at [onboardingStep] (the welcome unless a test resumes it elsewhere). Either way the
- * owner's own flag and step come back with the rest of the settings.
+ * owner's own flag and step come back with the rest of the settings. The home screen lock (I4) is turned off for the
+ * test the same way, since it refuses every layout change; the owner's own setting comes back after.
  *
  * The logic is [OwnerHomeBackup]'s (JVM-tested). Put this rule outside the activity rule (`RuleChain` or a lower
  * `order`), so it wraps the whole test, the activity's launch included.
@@ -46,6 +47,8 @@ class OwnerHomeGuard(
         override fun evaluate() = backup.guard(description.displayName, Timed) {
             check(Timed.run { app.graph.settings.set(Prefs.OnboardingDone, onboarded) }) { "the first-run flag couldn't be set" }
             check(Timed.run { app.graph.settings.set(Prefs.OnboardingStep, onboardingStep) }) { "the first-run step couldn't be set" }
+            // I4: an owner who locked their home screen would refuse every edit a test makes; it comes back after.
+            check(Timed.run { app.graph.settings.set(Prefs.LockHome, false) }) { "the home screen lock couldn't be turned off" }
             // The process's one copy of the step follows the store; wait until it has, so the test opens there.
             Timed.run { app.graph.onboarding.step.first { it == onboardingStep } }
             base.evaluate()

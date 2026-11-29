@@ -1,0 +1,102 @@
+package io.github.ninock.pocketlauncher.core.home
+
+/**
+ * What can be done on home, in the dock, in folders, in the drawer and in the left panel's cards, as the home screen
+ * lock (I4, Settings › Home › Lock home screen) sees it: whether each one changes the layout.
+ *
+ * While home is locked, nothing that changes the layout can be done there, so nothing is moved or removed by a long
+ * press by accident; opening things, an app's shortcuts and App info, and a widget's own settings still work. A pin
+ * request (another app asking to add a shortcut or a widget) still shows its card, because the user confirms it there
+ * explicitly. Uninstall stays too: it changes the apps, not the layout, and the system asks before it happens.
+ */
+enum class HomeAction(val changesLayout: Boolean) {
+    /** Open an app, a shortcut or a widget's content. */
+    LAUNCH(false),
+
+    /** Open a folder (its card, or a large folder full screen). */
+    OPEN_FOLDER(false),
+
+    /** An app's shortcuts in its menu, and opening one. */
+    SHORTCUTS(false),
+
+    /** App info, from an app's menu. */
+    APP_INFO(false),
+
+    /** Uninstall, from an app's menu (the system asks first). */
+    UNINSTALL(false),
+
+    /** A widget's own settings (Reconfigure), on home or on a panel card. */
+    WIDGET_RECONFIGURE(false),
+
+    /** Another app's pin request (a shortcut or a widget), confirmed on its card. */
+    PIN_REQUEST(false),
+
+    /** Edit mode, from a long press on empty space or from accessibility. */
+    EDIT_MODE(true),
+
+    /** Dragging anything: on home, in the dock, out of or inside a folder, from the drawer to home. */
+    DRAG(true),
+
+    /** Remove from home (an app, a shortcut, a folder with its apps, a widget). */
+    REMOVE(true),
+
+    /** Hide an app from the drawer. */
+    HIDE(true),
+
+    /** Edit: rename an item on home, or an app's drawer label. */
+    RENAME(true),
+
+    /** Add to home, from the drawer's menu. */
+    ADD_TO_HOME(true),
+
+    /** Pin a shortcut to home from an app's menu. */
+    PIN_SHORTCUT(true),
+
+    /** The accessible moves: to another page, to the dock, out of a folder. */
+    MOVE(true),
+
+    /** Add a widget (the widget picker), to home or as a panel card. */
+    ADD_WIDGET(true),
+
+    /** Resize a widget on home. */
+    WIDGET_RESIZE(true),
+
+    /** A widget's Padding, on home or on a panel card. */
+    WIDGET_PADDING(true),
+
+    /** Bring to front and Send to back. */
+    WIDGET_STACKING(true),
+
+    /** A folder's size: Small, Large · 4, Large · 9. */
+    FOLDER_SIZE(true),
+
+    /** Rename a folder. */
+    FOLDER_RENAME(true),
+
+    /** Reorder the panel's cards. */
+    PANEL_REORDER(true),
+
+    /** Remove a panel card. */
+    PANEL_REMOVE(true),
+
+    /** Add a panel card ("Add card"). */
+    PANEL_ADD(true),
+
+    /** Change a widget card's height. */
+    PANEL_RESIZE(true),
+}
+
+/** The one rule: while home is [locked], nothing that changes the layout is allowed. */
+fun homeAllows(action: HomeAction, locked: Boolean): Boolean = !locked || !action.changesLayout
+
+/** What a long press on empty home space does. */
+enum class EmptySpacePress {
+    /** Edit mode comes in. */
+    EDIT_MODE,
+
+    /** A short message, "Home screen is locked", with Unlock (which opens the setting). */
+    LOCKED_MESSAGE,
+}
+
+fun emptySpacePress(locked: Boolean): EmptySpacePress =
+    if (homeAllows(HomeAction.EDIT_MODE, locked)) EmptySpacePress.EDIT_MODE else EmptySpacePress.LOCKED_MESSAGE

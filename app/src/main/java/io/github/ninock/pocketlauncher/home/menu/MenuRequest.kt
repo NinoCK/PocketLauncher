@@ -3,6 +3,7 @@ package io.github.ninock.pocketlauncher.home.menu
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Stable
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.unit.Dp
 
 /**
  * A menu drawn in the home window's own Compose tree, never in a popup window (spec §4.3): anchored to [anchor] (root
@@ -23,6 +24,11 @@ class MenuRequest(
      * menu goes too (a widget's resize handles, say).
      */
     val onOutsideTap: (() -> Unit)? = null,
+    /**
+     * A card-like menu's own width (the search bar's weather, say), within the window's margins; null for a menu as
+     * wide as its items need, within the menus' usual bounds.
+     */
+    val width: Dp? = null,
     val content: @Composable MenuScope.() -> Unit,
 )
 
