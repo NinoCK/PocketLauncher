@@ -6,6 +6,7 @@ enum class PanelCardKind { MEDIA, CALENDAR, WIDGET }
 /**
  * A card in the left panel: a [kind], and for a widget card its [widgetId] and [widgetProvider] (a flattened
  * `ComponentName`). [heightDp] is the height the user gave it (null: its own), and [position] its index in the panel.
+ * [padding] is a widget card's Padding: its widget inset inside the card (true, the default) or edge to edge.
  */
 data class PanelCard(
     val id: String,
@@ -14,6 +15,7 @@ data class PanelCard(
     val widgetProvider: String? = null,
     val heightDp: Int? = null,
     val position: Int = 0,
+    val padding: Boolean = true,
 )
 
 /** The cards the panel always knows how to draw itself (no widget behind them), in the order a new panel shows them. */
@@ -83,6 +85,13 @@ fun setPanelCardHeight(cards: List<PanelCard>, id: String, heightDp: Int): List<
     val card = cards.firstOrNull { it.id == id && it.kind == PanelCardKind.WIDGET } ?: return null
     val height = clampCardHeight(heightDp)
     return cards.map { if (it === card) it.copy(heightDp = height) else it }
+}
+
+/** [cards] with the widget card [id]'s Padding on or off; null when there is no such widget card. */
+fun setPanelCardPadding(cards: List<PanelCard>, id: String, padding: Boolean): List<PanelCard>? {
+    val card = cards.firstOrNull { it.id == id && it.kind == PanelCardKind.WIDGET } ?: return null
+    if (card.padding == padding) return cards
+    return cards.map { if (it === card) it.copy(padding = padding) else it }
 }
 
 /**

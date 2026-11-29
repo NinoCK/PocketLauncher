@@ -68,6 +68,20 @@ class PanelCardsTest {
         assertEquals("the rest is untouched", panel.filter { it.id != "w1" }, setPanelCardHeight(panel, "w1", 300)!!.filter { it.id != "w1" })
     }
 
+    @Test fun padding_isOnByDefault_setPerWidgetCard_andKeptThroughMovesAndUndo() {
+        assertEquals(true, panel.all { it.padding })
+        val off = setPanelCardPadding(panel, "w1", false)!!
+        assertEquals(false, off.single { it.id == "w1" }.padding)
+        assertEquals("the rest is untouched", panel.filter { it.id != "w1" }, off.filter { it.id != "w1" })
+        assertEquals("already off", off, setPanelCardPadding(off, "w1", false))
+        assertNull("built-in cards have no widget to pad", setPanelCardPadding(panel, "m", false))
+        assertNull(setPanelCardPadding(panel, "gone", false))
+        assertEquals(false, movePanelCard(off, "w1", 0)!!.single { it.id == "w1" }.padding)
+        assertEquals(false, setPanelCardHeight(off, "w1", 300)!!.single { it.id == "w1" }.padding)
+        val removed = removePanelCard(off, "w1")
+        assertEquals(false, undoPanelRemoval(off, removed, removed)!!.single { it.id == "w1" }.padding)
+    }
+
     @Test fun undo_putsARemovedCardBackWhereItWas() {
         val after = removePanelCard(panel, "w1")
         assertEquals(setOf(11), panelWidgetIdsRemoved(panel, after))

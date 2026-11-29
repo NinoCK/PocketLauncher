@@ -8,6 +8,8 @@ import io.github.ninock.pocketlauncher.core.layout.Layout
 import io.github.ninock.pocketlauncher.core.layout.LayoutItem
 import io.github.ninock.pocketlauncher.core.layout.Occupancy
 import io.github.ninock.pocketlauncher.core.layout.Span
+import io.github.ninock.pocketlauncher.core.layout.applyMove
+import io.github.ninock.pocketlauncher.core.layout.planMove
 
 /** One of a widget's four edges, each with a resize handle. */
 enum class ResizeEdge { LEFT, TOP, RIGHT, BOTTOM }
@@ -36,14 +38,14 @@ fun resizeEdges(span: Span, minSpan: Span, maxSpan: Span): List<ResizeEdge> = bu
  * opposite edge stays put). The result snaps to cells and is limited by:
  * - [minSpan] and [maxSpan] (a span the widget already exceeds is allowed, so it is never forced to grow or shrink);
  * - the grid;
- * - the other items on its page: growth stops at the first column or row that isn't free.
+ * - the other items on its page: growing over them pushes them aside ([resizeWidget], the drop's push logic), one
+ *   column or row at a time, and growth stops where nothing more can be made room for.
  *
  * The widget's current bounds when it isn't on a page.
  */
 fun resizeBounds(layout: Layout, itemId: String, edge: ResizeEdge, delta: Int, minSpan: Span, maxSpan: Span, grid: Grid): CellBounds? {
     val item = layout.item(itemId) ?: return null
-    val pageId = (item.container as? Container.Page)?.pageId ?: return CellBounds(item.cell, item.span)
-    val others = Occupancy.of(layout, pageId, grid, ignoring = setOf(itemId))
+    if (item.container !is Container.Page) return CellBounds(item.cell, item.span)
     val x = item.cell.x
     val y = item.cell.y
     val w = item.span.w
@@ -54,39 +56,52 @@ fun resizeBounds(layout: Layout, itemId: String, edge: ResizeEdge, delta: Int, m
     val high = maxOf(if (horizontal) maxSpan.w else maxSpan.h, current)
     val growing = edge == ResizeEdge.RIGHT || edge == ResizeEdge.BOTTOM
     val wanted = (if (growing) current + delta else current - delta).coerceIn(low, high)
-    var size = current
-    if (wanted < current) {
-        size = wanted
-    } else {
-        // One column or row at a time, while it is inside the grid and free.
-        while (size < wanted && lineFree(others, edge, x, y, w, h, size, grid)) size++
-    }
-    return when (edge) {
+    fun bounds(size: Int) = when (edge) {
         ResizeEdge.RIGHT -> CellBounds(item.cell, Span(size, h))
         ResizeEdge.BOTTOM -> CellBounds(item.cell, Span(w, size))
         ResizeEdge.LEFT -> CellBounds(Cell(x + w - size, y), Span(size, h))
         ResizeEdge.TOP -> CellBounds(Cell(x, y + h - size), Span(w, size))
     }
-}
-
-/** True when the next column or row beyond a widget grown to [size] along [edge] lies inside the grid and is free. */
-private fun lineFree(others: Occupancy, edge: ResizeEdge, x: Int, y: Int, w: Int, h: Int, size: Int, grid: Grid): Boolean = when (edge) {
-    ResizeEdge.RIGHT -> x + size < grid.columns && (y until y + h).all { others.ownerAt(Cell(x + size, it)) == null }
-    ResizeEdge.LEFT -> x + w - size - 1 >= 0 && (y until y + h).all { others.ownerAt(Cell(x + w - size - 1, it)) == null }
-    ResizeEdge.BOTTOM -> y + size < grid.rows && (x until x + w).all { others.ownerAt(Cell(it, y + size)) == null }
-    ResizeEdge.TOP -> y + h - size - 1 >= 0 && (x until x + w).all { others.ownerAt(Cell(it, y + h - size - 1)) == null }
+    var size = current
+    if (wanted < current) {
+        size = wanted
+    } else {
+        // One column or row at a time, while it stays inside the grid and the page can make room for it.
+        while (size < wanted && resizeWidget(layout, itemId, bounds(size + 1), grid) != null) size++
+    }
+    return bounds(size)
 }
 
 /**
- * The widget [itemId] resized to [bounds] on its page. Null when it isn't a widget on a page, the bounds leave [grid],
- * or they cover another item.
+ * The widget [itemId] resized to [bounds] on its page, through the same push logic a drop uses (`:core`'s
+ * [planMove]): items the new bounds cover are pushed aside, cascading, or else moved to their nearest free cells. The
+ * widget itself always ends exactly at [bounds]. Null when it isn't a widget on a page, the bounds leave [grid], or the
+ * page can't make room.
  */
 fun resizeWidget(layout: Layout, itemId: String, bounds: CellBounds, grid: Grid): Layout? {
     val item = layout.item(itemId)?.takeIf { it.kind == ItemKind.WIDGET } ?: return null
     val pageId = (item.container as? Container.Page)?.pageId ?: return null
-    if (!Occupancy.of(layout, pageId, grid, ignoring = setOf(itemId)).isFree(bounds.cell, bounds.span)) return null
-    if (item.cell == bounds.cell && item.span == bounds.span) return layout
-    return layout.copy(items = layout.items.map { if (it.id == itemId) it.copy(cell = bounds.cell, span = bounds.span) else it })
+    val (cell, span) = bounds
+    if (cell.x < 0 || cell.y < 0 || cell.x + span.w > grid.columns || cell.y + span.h > grid.rows) return null
+    if (item.cell == cell && item.span == span) return layout
+    val resized = item.copy(cell = cell, span = span)
+    if (Occupancy.of(layout, pageId, grid, ignoring = setOf(itemId)).isFree(cell, span)) {
+        return layout.copy(items = layout.items.map { if (it.id == itemId) resized else it })
+    }
+    val plan = planMove(layout, resized, pageId, cell, grid)?.takeIf { it.cell == cell } ?: return null
+    val moved = applyMove(layout, resized, plan, grid) ?: return null
+    val placed = moved.item(itemId) ?: return null
+    // Keep the widget's place in the list (a plan writes the moved item last) and make sure it is where the frame is.
+    if (placed.cell != cell || placed.span != span) return null
+    val byId = moved.items.associateBy { it.id }
+    return moved.copy(items = layout.items.mapNotNull { byId[it.id] })
+}
+
+/** The widget [itemId] with its Padding on (inset in its cells) or off (edge to edge); null when it isn't a widget. */
+fun setWidgetPadding(layout: Layout, itemId: String, padding: Boolean): Layout? {
+    val item = layout.item(itemId)?.takeIf { it.kind == ItemKind.WIDGET } ?: return null
+    if (item.widgetPadding == padding) return layout
+    return layout.copy(items = layout.items.map { if (it.id == itemId) it.copy(widgetPadding = padding) else it })
 }
 
 /** True when the item [itemId] on a page overlaps another item there (only then does stacking order matter). */
