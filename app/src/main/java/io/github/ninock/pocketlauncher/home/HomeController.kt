@@ -63,6 +63,7 @@ import io.github.ninock.pocketlauncher.home.drag.PickUp
 import io.github.ninock.pocketlauncher.home.menu.MenuRequest
 import io.github.ninock.pocketlauncher.home.menu.AppMenu
 import io.github.ninock.pocketlauncher.home.menu.FolderMenu
+import io.github.ninock.pocketlauncher.home.menu.FolderMenuMaxWidth
 import io.github.ninock.pocketlauncher.home.menu.ShortcutMenu
 import io.github.ninock.pocketlauncher.home.widget.WidgetMenu
 import io.github.ninock.pocketlauncher.widgets.WidgetController
@@ -237,7 +238,8 @@ class HomeController(
             ItemKind.APP -> tile.app?.let { key -> MenuRequest(anchor) { AppMenu(this@HomeController, key, tile, place, icon) } }
             // Edit and Remove, and a folder's rename, remove and size, all change the layout.
             ItemKind.SHORTCUT -> if (state.locked) null else MenuRequest(anchor) { ShortcutMenu(this@HomeController, tile) }
-            ItemKind.FOLDER -> if (state.locked) null else MenuRequest(anchor) { FolderMenu(this@HomeController, tile) }
+            // K1: a folder's menu may grow wide enough for its size group's longest label on one line.
+            ItemKind.FOLDER -> if (state.locked) null else MenuRequest(anchor, maxWidth = FolderMenuMaxWidth) { FolderMenu(this@HomeController, tile) }
             ItemKind.WIDGET -> null
         }
     }

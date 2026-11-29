@@ -29,6 +29,11 @@ class MenuRequest(
      * wide as its items need, within the menus' usual bounds.
      */
     val width: Dp? = null,
+    /**
+     * For a menu as wide as its items need: how wide it may grow, when its items need more than the menus' usual
+     * ceiling (a folder's size group, K1); null for the usual ceiling.
+     */
+    val maxWidth: Dp? = null,
     val content: @Composable MenuScope.() -> Unit,
 )
 

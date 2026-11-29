@@ -3,9 +3,9 @@ package io.github.ninock.pocketlauncher.core.layout
 /**
  * How a folder is drawn on a home page:
  * - [SMALL]: one cell, an icon-sized 2×2 preview of its first apps; tapping it opens the folder's card;
- * - [LARGE_4] and [LARGE_9]: 2×2 cells, a card holding a [columns] × [columns] grid of its apps, which launch straight
- *   from it. When the folder holds more apps than that, the last slot shows the rest instead (see
- *   [largeFolderSlots]); tapping it, or the card around the apps, opens the folder full screen.
+ * - [LARGE_4] and [LARGE_9]: 2×2 cells, a card holding a [columns] × [columns] grid: its first apps, which launch
+ *   straight from it, and in the last slot, always, a mini 2×2 grid of the apps that didn't fit (see
+ *   [largeFolderSlots]); tapping that slot, or the card around the apps, opens the folder full screen.
  *
  * A folder's span always matches its style ([span]); in the dock and inside other containers a folder is always SMALL.
  */
@@ -23,19 +23,18 @@ enum class FolderStyle(val columns: Int) {
     /** Slots in a large folder's grid. */
     val slots: Int get() = columns * columns
 
-    /** The most columns (and rows) the overflow slot's mini grid has: 2×2 in Large · 4, up to 3×3 in Large · 9. */
-    val overflowColumns: Int get() = when (this) {
-        SMALL -> 0
-        LARGE_4 -> 2
-        LARGE_9 -> 3
-    }
+    /** Apps a large folder shows in slots of their own: every slot but the last, which is always the mini grid. */
+    val directApps: Int get() = if (isLarge) slots - 1 else 0
 
-    /** How many of its apps a large folder draws at most: its grid's direct apps and a full overflow slot. */
-    val drawnApps: Int get() = if (isLarge) slots - 1 + overflowColumns * overflowColumns else 0
+    /** How many of its apps a large folder draws at most: its direct apps and a full mini grid. */
+    val drawnApps: Int get() = if (isLarge) directApps + MINI_GRID_COLUMNS * MINI_GRID_COLUMNS else 0
 }
 
 /** The span of a large folder. */
 val LARGE_FOLDER_SPAN = Span(2, 2)
+
+/** The columns (and rows) of a large folder's mini grid, its last slot: 2×2 in both large sizes. */
+const val MINI_GRID_COLUMNS = 2
 
 /**
  * Folder [folderId] made [style]: its style and its span change together. What the folder menu's size choice (Small /
@@ -90,40 +89,33 @@ sealed interface FolderSlot {
     /** The folder's member at [index] (in rank order): it launches straight from the folder. */
     data class App(val index: Int) : FolderSlot
 
-    /** Nothing: the folder holds fewer apps than its grid shows. */
+    /** Nothing: the folder holds fewer apps than its direct slots. */
     data object Empty : FolderSlot
 
     /**
-     * The last slot of a folder holding more apps than its grid: the apps that didn't fit, as a mini grid of tiny
-     * icons, [columns] across and as many rows. [apps] are their member indexes in rank order, as many as the mini grid
-     * holds; [remaining] is how many apps the slot stands for (all of them, drawn or not). It never launches an app: a
-     * tap opens the folder full screen.
+     * The last slot of every large folder (K1, the owner's reference): a mini 2×2 grid ([MINI_GRID_COLUMNS]) of the
+     * apps that didn't fit in the other slots. [apps] are their member indexes in rank order, as many as the mini grid
+     * holds (0 to 4; its unused cells are drawn as faint placeholders); [remaining] is how many apps the slot stands
+     * for (all of them, drawn or not, 0 when every app has a slot of its own). It never launches an app: a tap opens
+     * the folder full screen.
      */
-    data class Overflow(val apps: List<Int>, val remaining: Int, val columns: Int) : FolderSlot
+    data class Overflow(val apps: List<Int>, val remaining: Int) : FolderSlot
 }
 
 /**
- * The slots of a large folder of [style] holding [members] apps, in reading order:
- * - **all fit** (no more apps than slots, 4 or 9): every app in a slot of its own, then empty slots; no overflow slot;
- * - **more**: the first `slots - 1` apps, and an [FolderSlot.Overflow] last for the rest, a mini grid of 2×2 in
- *   *Large · 4*, and in *Large · 9* 2×2 for up to four apps, else 3×3 (see [overflowColumns]).
+ * The slots of a large folder of [style] holding [members] apps, in reading order: its first `slots - 1` apps in slots
+ * of their own ([FolderStyle.directApps]: 3 in *Large · 4*, 8 in *Large · 9*), empty slots when it holds fewer, and
+ * last, always, the [FolderSlot.Overflow] mini grid of the rest (none left: four placeholders). The last slot is never
+ * an app, even when every app would fit in the grid.
  *
  * Empty for [FolderStyle.SMALL], which draws a preview instead.
  */
 fun largeFolderSlots(style: FolderStyle, members: Int): List<FolderSlot> {
     if (!style.isLarge) return emptyList()
     val count = members.coerceAtLeast(0)
-    if (count <= style.slots) return List(style.slots) { if (it < count) FolderSlot.App(it) else FolderSlot.Empty }
-    val direct = style.slots - 1
-    val remaining = count - direct
-    val columns = overflowColumns(style, remaining)
-    val drawn = minOf(remaining, columns * columns)
-    return List(direct) { FolderSlot.App(it) } + FolderSlot.Overflow(List(drawn) { direct + it }, remaining, columns)
+    val direct = style.directApps
+    val remaining = (count - direct).coerceAtLeast(0)
+    val drawn = minOf(remaining, MINI_GRID_COLUMNS * MINI_GRID_COLUMNS)
+    return List(direct) { if (it < count) FolderSlot.App(it) else FolderSlot.Empty } +
+        FolderSlot.Overflow(List(drawn) { direct + it }, remaining)
 }
-
-/**
- * The columns of the overflow slot's mini grid for [remaining] apps: as few as hold them, 2 or 3, never more than
- * [style] allows ([FolderStyle.overflowColumns]).
- */
-fun overflowColumns(style: FolderStyle, remaining: Int): Int =
-    if (remaining > 4) style.overflowColumns else minOf(2, style.overflowColumns)

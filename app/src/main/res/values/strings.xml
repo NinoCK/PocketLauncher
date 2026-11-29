@@ -580,4 +580,7 @@
 
     <!-- J2: the News tab mirrors PocketNews's tabs (feed contract version 2); PocketNews's own wording for its top story -->
     <string name="news_top_story">Top story</string>
+
+    <!-- K1: a large folder's last slot is always its mini grid; with no apps left over, it only opens the folder. -->
+    <string name="folder_expand">Open folder %1$s</string>
 </resources>

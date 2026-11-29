@@ -5,6 +5,7 @@ import android.appwidget.AppWidgetHostView
 import android.appwidget.AppWidgetProviderInfo
 import android.content.Context
 import android.graphics.Outline
+import android.graphics.Rect
 import android.os.Build
 import android.view.MotionEvent
 import android.view.View
@@ -12,6 +13,8 @@ import android.view.ViewConfiguration
 import android.view.ViewGroup
 import android.view.ViewOutlineProvider
 import android.widget.StackView
+import androidx.core.view.children
+import androidx.core.view.isVisible
 import kotlin.math.hypot
 
 /**
@@ -23,8 +26,12 @@ import kotlin.math.hypot
  * - **Padding** of the view itself is always zero (the framework re-applies its default after every `setAppWidget`):
  *   a widget's Padding (I4) is the launcher's inset around the view, so the view's size is the size the widget is
  *   drawn at, which is the size it reports.
- * - **Corners** (API 31+): clipped to the system's widget radius; the framework's own outline writes after each
- *   asynchronous apply are ignored while the launcher owns the outline.
+ * - **Corners** (API 31+, K1): clipped to the system's widget radius around the widget's own background (the view its
+ *   provider marked `@android:id/background`, else the one its content draws as a background), not around this view:
+ *   a background that doesn't fill the view (shorter after a resize, until or unless its provider lays itself out to
+ *   the new size) still gets the same radius on all four corners. When the provider clips its background to its own outline it
+ *   rounds its own corners, and the launcher clips nothing. Worked out again after every layout (a resize, new
+ *   content). The framework's own outline writes are ignored while the launcher owns the outline.
  * - **Scrolling:** a child calling `requestDisallowInterceptTouchEvent(true)` means the content scrolls under the
  *   finger; that is reported to [touch], so home's gestures stand down for the rest of the gesture. [canScrollAt]
  *   tells whether content under a point can scroll a given way, before it has.
@@ -60,6 +67,11 @@ class LauncherWidgetHostView(
     // Set once the launcher clips the corners; from then on the framework's outline writes are ignored.
     private var ownsOutline = false
 
+    // The corner clip, in this view's coordinates (API 31+): the widget's background, or empty when nothing is clipped.
+    private val corners = Rect()
+    private val scratch = Rect()
+    private var clipping = false
+
     init {
         super.setPadding(0, 0, 0, 0)
         clipCorners()
@@ -76,14 +88,48 @@ class LauncherWidgetHostView(
 
     private fun clipCorners() {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return
-        val radius = context.resources.getDimension(android.R.dimen.system_app_widget_background_radius)
         super.setOutlineProvider(
             object : ViewOutlineProvider() {
-                override fun getOutline(view: View, outline: Outline) = outline.setRoundRect(0, 0, view.width, view.height, radius)
+                override fun getOutline(view: View, outline: Outline) {
+                    if (corners.isEmpty) {
+                        outline.setEmpty()
+                    } else {
+                        outline.setRoundRect(corners, view.resources.getDimension(android.R.dimen.system_app_widget_background_radius))
+                    }
+                }
             },
         )
-        super.setClipToOutline(true)
         ownsOutline = true
+    }
+
+    override fun onLayout(changed: Boolean, left: Int, top: Int, right: Int, bottom: Int) {
+        super.onLayout(changed, left, top, right, bottom)
+        if (ownsOutline) fitCorners()
+    }
+
+    /**
+     * Puts the corner clip around the widget's background as it is laid out now ([widgetBackground]): no clip when the
+     * provider clips that background to its own outline (it draws its own rounded corners); this whole view when no
+     * background can be told apart.
+     */
+    private fun fitCorners() {
+        val content = children.firstOrNull()
+        val background = content?.let(::widgetBackground)
+        val clip = background?.clipToOutline != true
+        when {
+            !clip -> scratch.setEmpty()
+            background == null -> scratch.set(0, 0, width, height)
+            else -> {
+                scratch.set(0, 0, background.width, background.height)
+                offsetDescendantRectToMyCoords(background, scratch)
+                if (!scratch.intersect(0, 0, width, height)) scratch.set(0, 0, width, height)
+            }
+        }
+        if (clip == clipping && scratch == corners) return
+        corners.set(scratch)
+        clipping = clip
+        super.setClipToOutline(clip)
+        invalidateOutline()
     }
 
     override fun setOutlineProvider(provider: ViewOutlineProvider?) {
@@ -159,6 +205,41 @@ class LauncherWidgetHostView(
      * stack of cards (StackView) counts as scrolling both ways vertically: it is swiped up and down.
      */
     fun canScrollAt(x: Float, y: Float, vertical: Boolean, direction: Int): Boolean = scrolls(this, x, y, vertical, direction)
+
+    /**
+     * The view that draws a widget's background, in [content] (its provider's views): the one view marked
+     * `@android:id/background` (Android 12's widget guidelines); else, going down from [content] through views that draw
+     * no background and hold exactly one visible child, the first that draws a background of its own. Null when there
+     * is none to tell apart (several marked, or the content branches before anything draws a background).
+     */
+    private fun widgetBackground(content: View): View? {
+        var marked: View? = null
+        var count = 0
+        fun visit(view: View) {
+            if (count > 1 || !view.isVisible) return
+            if (view.id == android.R.id.background) {
+                marked = view
+                count++
+            }
+            if (view is ViewGroup) for (i in 0 until view.childCount) visit(view.getChildAt(i))
+        }
+        visit(content)
+        if (count == 1) return marked
+        var view = content
+        while (view.isVisible) {
+            if (view.background != null) return view
+            val group = view as? ViewGroup ?: return null
+            var only: View? = null
+            for (i in 0 until group.childCount) {
+                val child = group.getChildAt(i)
+                if (!child.isVisible) continue
+                if (only != null) return null
+                only = child
+            }
+            view = only ?: return null
+        }
+        return null
+    }
 
     private fun scrolls(view: View, x: Float, y: Float, vertical: Boolean, direction: Int): Boolean {
         if (view !== this && view.isShown) {

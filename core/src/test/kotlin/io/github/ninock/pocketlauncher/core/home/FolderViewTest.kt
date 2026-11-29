@@ -86,9 +86,14 @@ class FolderViewTest {
         // Large · 4, 200 px square: 10 px padding, slots of 90, icons of 72 (or the cap).
         val first = largeFolderIconBox(card, FolderStyle.LARGE_4, count = 4, index = 0, iconCap = 1000f, dp = 2f)
         assertEquals(Box(100f + 10f + 45f - 36f, 200f + 10f + 45f - 36f, 100f + 10f + 45f + 36f, 200f + 10f + 45f + 36f), first)
-        val last = largeFolderIconBox(card, FolderStyle.LARGE_4, count = 4, index = 3, iconCap = 1000f, dp = 2f)
-        assertEquals(100f + 10f + 135f, last.center.x, 0.01f)
-        assertEquals(200f + 10f + 135f, last.center.y, 0.01f)
+        val third = largeFolderIconBox(card, FolderStyle.LARGE_4, count = 4, index = 2, iconCap = 1000f, dp = 2f)
+        assertEquals(100f + 10f + 45f, third.center.x, 0.01f)
+        assertEquals(200f + 10f + 135f, third.center.y, 0.01f)
+        // K1: the last slot is always the mini grid, so the fourth of four flies from its first tiny icon.
+        val fourth = largeFolderIconBox(card, FolderStyle.LARGE_4, count = 4, index = 3, iconCap = 1000f, dp = 2f)
+        assertTrue(fourth.width < 36f)
+        assertEquals(100f + 10f + 135f - 36f + 72f * OVERFLOW_PADDING, fourth.left, 0.01f)
+        assertEquals(200f + 10f + 135f - 36f + 72f * OVERFLOW_PADDING, fourth.top, 0.01f)
         // Capped at home's icon size, still centred in its slot.
         val capped = largeFolderIconBox(card, FolderStyle.LARGE_4, count = 4, index = 0, iconCap = 50f, dp = 2f)
         assertEquals(50f, capped.width, 0.01f)
@@ -106,7 +111,7 @@ class FolderViewTest {
         val plateLeft = plateCenterX - 36f
         val plateTop = plateCenterY - 36f
         val inset = 72f * OVERFLOW_PADDING
-        val gap = overflowGapDp(2) * 2f
+        val gap = OVERFLOW_GAP_DP * 2f
         val tiny = (72f - 2f * inset - gap) / 2f
         val firstTiny = largeFolderIconBox(card, FolderStyle.LARGE_4, count = 9, index = 3, iconCap = 1000f, dp = 2f)
         assertEquals(plateLeft + inset, firstTiny.left, 0.01f)

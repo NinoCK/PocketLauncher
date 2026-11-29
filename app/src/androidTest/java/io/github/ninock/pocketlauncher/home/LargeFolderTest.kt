@@ -108,7 +108,7 @@ class LargeFolderTest {
         rule.waitUntil(5_000) { !shown(FOLDER_SCREEN_TAG) }
     }
 
-    @Test fun large4_fromTheEditModeMenu_makesTheFolderTwoByTwo_everyAppInASlot_withNoOverflowSlot() {
+    @Test fun large4_fromTheEditModeMenu_makesTheFolderTwoByTwo_threeAppsInSlots_andTheMiniGridLast() {
         val count = minOf(apps.size, 4)
         storeFolder(count)
         // Edit mode: a long press on empty space, far from the folder in the top-left cell.
@@ -123,10 +123,12 @@ class LargeFolderTest {
         assertEquals(Span(2, 2), graph.layout.layout.value!!.item("f")!!.span)
         assertEquals("its apps stay in it", count, graph.layout.layout.value!!.folderMembers("f").size)
 
-        // On screen: a card two cells wide, every app in a slot of its own (they all fit), and no overflow slot.
+        // On screen: a card two cells wide, its first three apps in slots of their own, and the last slot always the
+        // mini grid (K1), never an app, even when all four would fit.
         rule.waitUntil(5_000) { shown(LARGE_FOLDER_TAG_PREFIX + "f") }
-        for (i in 0 until count) rule.onNodeWithTag(HOME_TILE_TAG_PREFIX + "m$i").assertIsDisplayed()
-        assertTrue("all fit: no overflow slot", !shown(FOLDER_OVERFLOW_TAG_PREFIX + "f"))
+        for (i in 0 until minOf(count, 3)) rule.onNodeWithTag(HOME_TILE_TAG_PREFIX + "m$i").assertIsDisplayed()
+        for (i in 3 until count) assertTrue("m$i is only in the mini grid", !shown(HOME_TILE_TAG_PREFIX + "m$i"))
+        rule.onNodeWithTag(FOLDER_OVERFLOW_TAG_PREFIX + "f").assertIsDisplayed()
         val columns = graph.layout.geometry.value!!.grid.columns
         val cell = rule.onNodeWithTag(HOME_PAGE_TAG_PREFIX + PAGE).fetchSemanticsNode().boundsInRoot.width / columns
         val folder = rule.onNodeWithTag(HOME_TILE_TAG_PREFIX + "f").fetchSemanticsNode().boundsInRoot.width
@@ -139,9 +141,9 @@ class LargeFolderTest {
         rule.onNodeWithTag(FOLDER_SIZE_TAG_PREFIX + FolderStyle.LARGE_9.name).assertIsDisplayed().performClick()
         rule.waitUntil(5_000) { shown(LARGE_FOLDER_TAG_PREFIX + "f") }
         assertEquals(FolderStyle.LARGE_9, graph.layout.layout.value!!.item("f")!!.folderStyle)
-        // A 3×3 grid shows up to nine apps: all of these, with no overflow slot.
+        // A 3×3 grid shows eight apps in slots of their own (all of these), and the mini grid last.
         for (i in 0 until minOf(apps.size, 4)) rule.onNodeWithTag(HOME_TILE_TAG_PREFIX + "m$i").assertIsDisplayed()
-        assertTrue(!shown(FOLDER_OVERFLOW_TAG_PREFIX + "f"))
+        rule.onNodeWithTag(FOLDER_OVERFLOW_TAG_PREFIX + "f").assertIsDisplayed()
 
         // A long press on an app inside it is that app's menu.
         rule.onNodeWithTag(HOME_TILE_TAG_PREFIX + "m0").performTouchInput { longClick() }
@@ -149,7 +151,7 @@ class LargeFolderTest {
         rule.runOnUiThread { rule.activity.onBackPressedDispatcher.onBackPressed() }
         rule.waitUntil(5_000) { !shown(MENU_TAG) }
 
-        // A tap on the card's empty bottom-right slot opens the folder full screen, never the small card.
+        // A tap on the card's bottom-right slot (the mini grid) opens the folder full screen, never the small card.
         rule.onNodeWithTag(LARGE_FOLDER_TAG_PREFIX + "f").performTouchInput { click(Offset(width * 0.85f, height * 0.85f)) }
         rule.waitUntil(5_000) { shown(FOLDER_SCREEN_TAG) }
         assertTrue("not the pop-up card", !shown(FOLDER_CARD_TAG))
