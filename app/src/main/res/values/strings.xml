@@ -574,4 +574,7 @@
     <string name="settings_weather_source_summary">Where the weather comes from</string>
     <string name="settings_weather_source_value">Open-Meteo.com: free, no account. It is asked only while Weather is on, for the place set here.</string>
     <string name="oss_material_symbols_artwork">Material Symbols artwork</string>
+
+    <!-- J2: the News tab mirrors PocketNews's tabs (feed contract version 2); PocketNews's own wording for its top story -->
+    <string name="news_top_story">Top story</string>
 </resources>

@@ -554,4 +554,7 @@
     <string name="settings_weather_source_summary">Από πού προέρχεται ο καιρός</string>
     <string name="settings_weather_source_value">Open-Meteo.com: δωρεάν, χωρίς λογαριασμό. Ερωτάται μόνο όσο ο Καιρός είναι ενεργός, για το μέρος που ορίζετε εδώ.</string>
     <string name="oss_material_symbols_artwork">Γραφικά Material Symbols</string>
+
+    <!-- J2: the News tab mirrors PocketNews's tabs (feed contract version 2); PocketNews's own wording for its top story -->
+    <string name="news_top_story">Κύριο θέμα</string>
 </resources>

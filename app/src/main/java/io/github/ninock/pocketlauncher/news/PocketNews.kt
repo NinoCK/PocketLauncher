@@ -9,13 +9,16 @@ import android.os.RemoteException
 import android.util.Log
 import androidx.annotation.WorkerThread
 import io.github.ninock.pocketlauncher.core.news.FeedContract
+import io.github.ninock.pocketlauncher.core.news.headlinesQuery
+import io.github.ninock.pocketlauncher.core.news.topicsQuery
 import io.github.ninock.pocketlauncher.core.panel.FeedInfo
 import io.github.ninock.pocketlauncher.core.panel.FeedStatus
 import io.github.ninock.pocketlauncher.core.panel.feedStatus
 
 /**
  * What the launcher found of PocketNews: its [status], the build's [packageName], `info`'s refresh state, and whether
- * the status is what the provider's `info` answered ([fromInfo]) rather than what presence alone could tell.
+ * the status is what the provider's `info` answered ([fromInfo]) rather than what presence alone could tell; from
+ * `info` also its [contractVersion] (0 when not asked) and [uiLocale], the language of its labels (version 2).
  */
 data class FeedCheck(
     val status: FeedStatus,
@@ -23,6 +26,8 @@ data class FeedCheck(
     val lastRefreshedAt: Long = 0L,
     val refreshing: Boolean = false,
     val fromInfo: Boolean = false,
+    val contractVersion: Int = 0,
+    val uiLocale: String? = null,
 )
 
 /**
@@ -116,6 +121,8 @@ object PocketNews {
             lastRefreshedAt = bundle?.getLong(FeedContract.KEY_LAST_REFRESHED_AT, 0L) ?: 0L,
             refreshing = bundle?.getBoolean(FeedContract.KEY_REFRESHING, false) ?: false,
             fromInfo = true,
+            contractVersion = version,
+            uiLocale = bundle?.getString(FeedContract.KEY_UI_LOCALE)?.takeIf { it.isNotBlank() },
         )
     }
 
@@ -153,11 +160,18 @@ object PocketNews {
         .apply { if (path != null) appendPath(path) }
         .build()
 
-    /** The headlines of [topic] (All when null), at most [FeedContract.HEADLINES_LIMIT]. */
-    fun headlinesUri(packageName: String, topic: String?): Uri = uri(packageName, FeedContract.PATH_HEADLINES).buildUpon()
-        .apply { if (topic != null) appendQueryParameter(FeedContract.PARAM_TOPIC, topic) }
-        .appendQueryParameter(FeedContract.PARAM_LIMIT, FeedContract.HEADLINES_LIMIT.toString())
-        .build()
+    /** PocketNews's topics in [contract] (version 2: its whole tab row, All included). */
+    fun topicsUri(packageName: String, contract: Int): Uri = withQuery(uri(packageName, FeedContract.PATH_TOPICS), topicsQuery(contract))
+
+    /**
+     * The headlines of the tab [topic] in [contract] (version 1: All when null; version 2: as PocketNews's tab shows
+     * them), at most [FeedContract.HEADLINES_LIMIT].
+     */
+    fun headlinesUri(packageName: String, topic: String?, contract: Int): Uri =
+        withQuery(uri(packageName, FeedContract.PATH_HEADLINES), headlinesQuery(topic, contract))
+
+    private fun withQuery(base: Uri, query: List<Pair<String, String>>): Uri =
+        base.buildUpon().apply { query.forEach { (name, value) -> appendQueryParameter(name, value) } }.build()
 
     /** The thumbnail of headline [articleId]. */
     fun thumbnailUri(packageName: String, articleId: String): Uri =

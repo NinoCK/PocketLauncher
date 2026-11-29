@@ -13,7 +13,7 @@ import io.github.ninock.pocketlauncher.core.news.topicOf
  * link) is left out rather than failing the list. Ids are unique in what comes back, so the lists can key their rows.
  */
 
-/** The headlines in [cursor], newest first as PocketNews sorts them, at most [limit]. */
+/** The headlines in [cursor], in PocketNews's order (version 2: the top story first, then newest first), at most [limit]. */
 fun readHeadlines(cursor: Cursor, limit: Int = FeedContract.HEADLINES_LIMIT): List<Headline> {
     val id = cursor.getColumnIndex(FeedContract.HEADLINE_ID)
     val title = cursor.getColumnIndex(FeedContract.HEADLINE_TITLE)
@@ -22,6 +22,8 @@ fun readHeadlines(cursor: Cursor, limit: Int = FeedContract.HEADLINES_LIMIT): Li
     val published = cursor.getColumnIndex(FeedContract.HEADLINE_PUBLISHED_AT)
     val link = cursor.getColumnIndex(FeedContract.HEADLINE_LINK)
     val hasImage = cursor.getColumnIndex(FeedContract.HEADLINE_HAS_IMAGE)
+    // Version 2 only: absent in version 1, which reads as no top story.
+    val featured = cursor.getColumnIndex(FeedContract.HEADLINE_FEATURED)
     val seen = HashSet<String>()
     val out = ArrayList<Headline>()
     while (out.size < limit && cursor.moveToNext()) {
@@ -33,13 +35,14 @@ fun readHeadlines(cursor: Cursor, limit: Int = FeedContract.HEADLINES_LIMIT): Li
             publishedAt = cursor.number(published),
             link = cursor.text(link),
             hasImage = cursor.number(hasImage),
+            featured = cursor.number(featured),
         ) ?: continue
         if (seen.add(headline.id)) out += headline
     }
     return out
 }
 
-/** The topics in [cursor], in PocketNews's tab order. */
+/** The topics in [cursor], in PocketNews's tab order (version 2: its whole tab row, its All tab first). */
 fun readTopics(cursor: Cursor): List<Topic> {
     val id = cursor.getColumnIndex(FeedContract.TOPIC_ID)
     val label = cursor.getColumnIndex(FeedContract.TOPIC_LABEL)

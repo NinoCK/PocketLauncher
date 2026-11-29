@@ -49,7 +49,12 @@ import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.intl.LocaleList
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -59,6 +64,7 @@ import io.github.ninock.pocketlauncher.core.news.Headline
 import io.github.ninock.pocketlauncher.core.news.RelativeTime
 import io.github.ninock.pocketlauncher.core.news.Topic
 import io.github.ninock.pocketlauncher.core.news.ageTickDelay
+import io.github.ninock.pocketlauncher.core.news.ownAllChip
 import io.github.ninock.pocketlauncher.core.news.relativeTime
 import io.github.ninock.pocketlauncher.core.panel.FeedStatus
 import io.github.ninock.pocketlauncher.news.NewsSource
@@ -76,11 +82,14 @@ const val NEWS_HEADLINE_TAG_PREFIX = "headline:"
 const val NEWS_MESSAGE_TAG = "news_message"
 
 /**
- * The News tab (spec §5.4, §6.9), drawn by the launcher from what PocketNews shares: topic chips (All, then PocketNews's
- * switched-on topics), then the chosen topic's headlines with their thumbnail, title, source and how long ago. Pull to
- * refresh asks PocketNews to refresh, with the Expressive loading indicator; a tap opens the story in PocketNews's
- * reader; a long press offers Save for later and Share. When PocketNews is missing, too old, or hasn't let the launcher
- * in (installed after it), the tab says what to do instead. The source connects only while [active].
+ * The News tab (spec §5.4, §6.9), drawn by the launcher from what PocketNews shares: tab chips, then the chosen tab's
+ * headlines with their thumbnail, title, source and how long ago. With PocketNews 1.4.0 (contract version 2) the chips
+ * are exactly PocketNews's own tabs, in its order and with its labels (All included), and each holds what that tab
+ * shows in PocketNews, its top story first; with 1.3.0 (version 1) they are the launcher's All, then PocketNews's
+ * switched-on topics. Pull to refresh asks PocketNews to refresh, with the Expressive loading indicator; a tap opens
+ * the story in PocketNews's reader; a long press offers Save for later and Share. When PocketNews is missing, too old,
+ * or hasn't let the launcher in (installed after it), the tab says what to do instead. The source connects only while
+ * [active].
  */
 @Composable
 fun NewsTab(controller: PanelController, active: Boolean) {
@@ -115,7 +124,7 @@ private fun Feed(controller: PanelController, news: NewsSource, state: NewsState
     var pulling by remember { mutableStateOf(false) }
     val refresh = rememberPullToRefreshState()
     val refreshing = pulling || state.refreshing
-    Topics(state.topics, state.topic, news::selectTopic)
+    Topics(state.topics, state.topic, ownAllChip(state.contract), state.uiLocale, news::selectTopic)
     PullToRefreshBox(
         isRefreshing = refreshing,
         onRefresh = {
@@ -152,21 +161,37 @@ private fun Feed(controller: PanelController, news: NewsSource, state: NewsState
     }
 }
 
-/** All, then PocketNews's topics, as Expressive filter chips. */
+/**
+ * The tabs as Expressive filter chips: PocketNews's own (version 2), or, with [ownAll] (version 1), the launcher's All
+ * before its topics. PocketNews's labels are marked as being in its language [uiLocale] (when known), so TalkBack reads
+ * them in that language and they are laid out as such when it differs from the launcher's.
+ */
 @Composable
-private fun Topics(topics: List<Topic>, selected: String?, onSelect: (String?) -> Unit) {
+private fun Topics(topics: List<Topic>, selected: String?, ownAll: Boolean, uiLocale: String?, onSelect: (String?) -> Unit) {
     LazyRow(
         Modifier.fillMaxWidth().testTag(NEWS_TOPICS_TAG),
         contentPadding = PaddingValues(horizontal = 16.dp, vertical = 4.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        item(key = "\u0000all") {
-            FilterChip(selected = selected == null, onClick = { onSelect(null) }, label = { Text(stringResource(R.string.news_topic_all)) })
+        if (ownAll) {
+            item(key = "\u0000all") {
+                FilterChip(selected = selected == null, onClick = { onSelect(null) }, label = { Text(stringResource(R.string.news_topic_all)) })
+            }
         }
         items(topics, key = { it.id }) { topic ->
-            FilterChip(selected = selected == topic.id, onClick = { onSelect(topic.id) }, label = { Text(topic.label) })
+            FilterChip(
+                selected = selected == topic.id,
+                onClick = { onSelect(topic.id) },
+                label = { Text(remember(topic.label, uiLocale) { inLanguage(topic.label, uiLocale) }) },
+            )
         }
     }
+}
+
+/** [text] marked as being in [languageTag] (as is when null or unreadable). */
+private fun inLanguage(text: String, languageTag: String?): AnnotatedString {
+    val locales = languageTag?.let { runCatching { LocaleList(it) }.getOrNull() } ?: return AnnotatedString(text)
+    return buildAnnotatedString { withStyle(SpanStyle(localeList = locales)) { append(text) } }
 }
 
 /**
@@ -208,6 +233,17 @@ private fun HeadlineRow(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(Modifier.weight(1f)) {
+            // PocketNews's top story (version 2) comes first, as its screen's large card does: said so, or it would
+            // read as out of date order.
+            if (headline.featured) {
+                Text(
+                    stringResource(R.string.news_top_story),
+                    style = MaterialTheme.typography.labelMediumEmphasized,
+                    color = MaterialTheme.colorScheme.primary,
+                    maxLines = 1,
+                    modifier = Modifier.padding(bottom = 2.dp),
+                )
+            }
             Text(headline.title, style = MaterialTheme.typography.titleMedium, maxLines = 3, overflow = TextOverflow.Ellipsis)
             if (line.isNotEmpty()) {
                 Text(

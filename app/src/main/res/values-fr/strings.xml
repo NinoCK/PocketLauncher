@@ -559,4 +559,7 @@
     <string name="settings_weather_source_summary">D’où vient la météo</string>
     <string name="settings_weather_source_value">Open-Meteo.com : gratuit, sans compte. Il n’est interrogé que lorsque la météo est activée, pour le lieu choisi ici.</string>
     <string name="oss_material_symbols_artwork">Illustrations Material Symbols</string>
+
+    <!-- J2: the News tab mirrors PocketNews's tabs (feed contract version 2); PocketNews's own wording for its top story -->
+    <string name="news_top_story">À la une</string>
 </resources>

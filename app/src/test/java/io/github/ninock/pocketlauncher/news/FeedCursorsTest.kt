@@ -64,8 +64,8 @@ class FeedCursorsTest {
         val headlines = readHeadlines(c)
         assertEquals(
             listOf(
-                Headline("aaaaaaaaaaaaaaaaaaaaaaaa", "First", "Kathimerini", "el", 1_764_000_000_000L, "https://example.gr/1", true),
-                Headline("bbbbbbbbbbbbbbbbbbbbbbbb", "Second", "Le Monde", "fr", null, "https://example.fr/2", false),
+                Headline("aaaaaaaaaaaaaaaaaaaaaaaa", "First", "Kathimerini", "el", 1_764_000_000_000L, "https://example.gr/1", hasImage = true),
+                Headline("bbbbbbbbbbbbbbbbbbbbbbbb", "Second", "Le Monde", "fr", null, "https://example.fr/2", hasImage = false),
             ),
             headlines,
         )
@@ -102,6 +102,35 @@ class FeedCursorsTest {
 
     @Test fun anEmptyCursor_readsAsNoHeadlines() {
         assertTrue(readHeadlines(cursor(headlineColumns, emptyList())).isEmpty())
+    }
+
+    /** Version 2's headlines: the same columns plus `featured`, the top story first, as PocketNews orders them. */
+    @Test fun versionTwoHeadlines_keepPocketNewsOrder_andTheTopStory() {
+        val c = cursor(
+            headlineColumns + "featured",
+            listOf(
+                listOf("top", "Top story", "Le Monde", "fr", 1_000L, "https://example.fr/top", 1L, 1L),
+                listOf("newer", "Newer, no image", "BBC", "en", 9_000L, "https://example.org/n", 0L, 0L),
+                listOf("older", "Older", "Kathimerini", "el", 500L, "https://example.gr/o", 1L, 0L),
+            ),
+        )
+        val headlines = readHeadlines(c)
+        assertEquals("not re-sorted by date", listOf("top", "newer", "older"), headlines.map { it.id })
+        assertEquals(listOf(true, false, false), headlines.map { it.featured })
+        // Version 1 has no featured column: no top story.
+        assertTrue(readHeadlines(cursor(headlineColumns, listOf(listOf("a", "A", "S", "en", 5L, "https://x.org/a", 1L)))).none { it.featured })
+    }
+
+    /** Version 2's topics are PocketNews's whole tab row: its All first, with its own labels. */
+    @Test fun versionTwoTopics_arePocketNewsTabs_allFirst() {
+        val c = cursor(
+            listOf("id", "label", "position"),
+            listOf(listOf("WORLD", "Κόσμος", 2L), listOf("ALL", "Όλα", 0L), listOf("TOP", "Κύριες ειδήσεις", 1L), listOf("SPORTS", " ", 3L)),
+        )
+        assertEquals(
+            listOf(Topic("ALL", "Όλα", 0), Topic("TOP", "Κύριες ειδήσεις", 1), Topic("WORLD", "Κόσμος", 2)),
+            readTopics(c),
+        )
     }
 
     @Test fun topics_inTabOrder() {
