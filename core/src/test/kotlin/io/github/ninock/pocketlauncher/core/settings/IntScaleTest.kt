@@ -12,16 +12,39 @@ class IntScaleTest {
     private val iconSize = IntScale(70..130, step = 5)
 
     @Test fun autoScale_hasAutoAtZero_thenTheRange() {
-        assertEquals(7, columns.positions) // Auto, 3..8
-        assertEquals(5, columns.steps)
+        assertEquals(6, columns.positions) // Auto, 4..8
+        assertEquals(4, columns.steps)
         assertEquals(AUTO, columns.valueAt(0f))
-        assertEquals(3, columns.valueAt(1f))
-        assertEquals(8, columns.valueAt(6f))
+        assertEquals(4, columns.valueAt(1f))
+        assertEquals(8, columns.valueAt(5f))
         assertEquals(0, columns.positionOf(AUTO))
-        assertEquals(1, columns.positionOf(3))
-        assertEquals(6, columns.positionOf(8))
+        assertEquals(1, columns.positionOf(4))
+        assertEquals(5, columns.positionOf(8))
         assertTrue(columns.isAuto(AUTO))
-        assertFalse(columns.isAuto(3))
+        assertFalse(columns.isAuto(4))
+    }
+
+    @Test fun theRowsSlider_runsOverTheValuesAlone_smallestOnTheLeft() {
+        // I4: no Auto stop on the slider, so the left end is the minimum, 4, and every step right is one more.
+        val slider = columns.withoutAuto()
+        assertEquals(null, slider.auto)
+        assertEquals(5, slider.positions)
+        assertEquals((4..8).toList(), (0 until slider.positions).map { slider.valueAt(it.toFloat()) })
+        assertEquals(0, slider.positionOf(4))
+        assertTrue((0 until slider.positions - 1).all { slider.valueAt(it.toFloat()) < slider.valueAt(it + 1f) })
+        val plain = IntScale(3..7)
+        assertTrue(plain.withoutAuto() === plain)
+    }
+
+    @Test fun autoShowsWhereItResolvesTo_otherValuesAtTheirOwnStop() {
+        // Auto on a 393 dp phone stands for 5 columns: the thumb sits on 5, not at the left end.
+        assertEquals(5, columns.shownValue(AUTO, resolved = 5))
+        assertEquals(4, columns.shownValue(AUTO, resolved = 4))
+        assertEquals(4, columns.shownValue(AUTO, resolved = null))
+        assertEquals(6, columns.shownValue(6, resolved = 5))
+        // A stored 3 from before the minimum was 4 shows (and stores) as 4.
+        assertEquals(4, columns.shownValue(3, resolved = 5))
+        assertEquals(8, columns.shownValue(AUTO, resolved = 11))
     }
 
     @Test fun autoAndValues_roundTrip() {
@@ -33,18 +56,18 @@ class IntScaleTest {
 
     @Test fun positions_roundToTheNearestStop_andClampAtTheEnds() {
         assertEquals(AUTO, columns.valueAt(0.4f))
-        assertEquals(3, columns.valueAt(0.6f))
+        assertEquals(4, columns.valueAt(0.6f))
         assertEquals(8, columns.valueAt(42f))
         assertEquals(AUTO, columns.valueAt(-3f))
         assertEquals(AUTO, columns.valueAt(Float.NaN))
     }
 
     @Test fun valuesOutsideTheRange_clampButNeverBecomeAuto() {
-        // 1 and 2 are below the range, not the sentinel: they show (and store) as 3.
+        // 1 to 3 are below the range, not the sentinel: they show (and store) as 4.
         assertEquals(1, columns.positionOf(1))
-        assertEquals(1, columns.positionOf(2))
-        assertEquals(6, columns.positionOf(99))
-        assertEquals(3, columns.snap(-5))
+        assertEquals(1, columns.positionOf(3))
+        assertEquals(5, columns.positionOf(99))
+        assertEquals(4, columns.snap(-5))
         assertEquals(AUTO, columns.snap(AUTO))
     }
 

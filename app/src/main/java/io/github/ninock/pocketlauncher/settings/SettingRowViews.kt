@@ -7,9 +7,11 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.ListItemColors
 import androidx.compose.material3.ListItemDefaults
@@ -115,15 +117,24 @@ private fun SwitchCell(row: SwitchRow, shapes: ListItemShapes, highlighted: Bool
     ) { Text(stringResource(row.title)) }
 }
 
+/**
+ * A slider row. A setting with an Auto value (the home grid's columns and rows, the dock's slots) doesn't put Auto on
+ * the slider, where its left end read as the smallest value (I4): the slider runs over the values alone, smallest on
+ * the left, its thumb on what Auto stands for now while Auto is on, and an Auto chip beside the value turns it on
+ * (moving the slider picks a value of its own and turns it off).
+ */
 @Composable
 private fun SliderCell(row: SliderRow, shapes: ListItemShapes, highlighted: Boolean) {
     val vm = LocalSettingsViewModel.current
     val stored = rememberStored(row.setting)
     val drafts by vm.drafts.collectAsStateWithLifecycle()
     val value = drafts[row.setting.key] ?: stored ?: row.setting.default
-    val shown = row.scale.positionOf(value).toFloat()
-    val slider = remember(row.scale) {
-        SliderState(value = shown, steps = row.scale.steps, trackRange = 0f..row.scale.lastPosition.toFloat())
+    val scale = row.scale.withoutAuto()
+    val hasAuto = row.scale.auto != null
+    val resolved = row.resolved?.invoke()
+    val shown = scale.positionOf(row.scale.shownValue(value, resolved)).toFloat()
+    val slider = remember(scale) {
+        SliderState(value = shown, steps = scale.steps, trackRange = 0f..scale.lastPosition.toFloat())
     }
     // While the finger is down the slider follows it; otherwise it follows the stored (or drafted) value.
     var dragging by remember { mutableStateOf(false) }
@@ -142,7 +153,7 @@ private fun SliderCell(row: SliderRow, shapes: ListItemShapes, highlighted: Bool
                         dragging = true
                         slider.value = position
                         // Each stop the finger passes is a draft: shown and previewed, not stored.
-                        vm.draft(row.setting, row.scale.valueAt(position))
+                        vm.draft(row.setting, scale.valueAt(position))
                     },
                     onValueChangeFinished = {
                         dragging = false
@@ -159,9 +170,25 @@ private fun SliderCell(row: SliderRow, shapes: ListItemShapes, highlighted: Bool
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(stringResource(row.title), Modifier.weight(1f))
             Text(label, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+            val auto = row.scale.auto
+            if (hasAuto && auto != null) {
+                val isAuto = row.scale.isAuto(value)
+                Spacer(Modifier.width(8.dp))
+                FilterChip(
+                    selected = isAuto,
+                    // Auto on; tapped again, it keeps the value Auto stands for now as a value of its own.
+                    onClick = { vm.set(row.setting, if (isAuto) scale.valueAt(shown) else auto) },
+                    label = { Text(stringResource(R.string.settings_value_auto)) },
+                    enabled = stored != null,
+                    modifier = Modifier.testTag(SLIDER_AUTO_TAG_PREFIX + row.id),
+                )
+            }
         }
     }
 }
+
+/** Test tag of a slider row's Auto chip: this prefix plus the row id. */
+const val SLIDER_AUTO_TAG_PREFIX = "slider_auto:"
 
 @Suppress("UNCHECKED_CAST")
 @Composable

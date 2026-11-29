@@ -142,4 +142,63 @@ class FitTest {
         val committed = commitFitted(l, fit(l, G4x4, dock5))
         assertTrue(fit(committed, G4x4, dock5).isExact)
     }
+
+    /**
+     * I4 (change 9): the owner lowers home from 5 columns to 4 (Auto's dock follows: 5 slots to 4). A full first page,
+     * a 5-wide widget that may shrink, one that may not, a large folder in the last two columns, a small folder with
+     * its apps, and a full dock: whatever no longer fits takes the nearest free cell on its page, or flows onto new
+     * pages at the end, and nothing is lost.
+     */
+    @Test fun fiveColumnsLoweredToFour_refitsEverything_andLosesNothing() {
+        val five = Grid(5, 6)
+        val four = Grid(4, 6)
+        val firstPage = (0 until 4).flatMap { y -> (0 until 5).map { x -> app("a$x,$y", "p1", x, y) } }
+        val large = folder("big", page = "p2", x = 3, y = 0).copy(span = Span(2, 2), folderStyle = FolderStyle.LARGE_4)
+        val l = Layout(
+            pages("p1", "p2"),
+            firstPage + listOf(
+                widget("shrinks", page = "p1", x = 0, y = 4, w = 5, h = 2, min = Span(3, 1)),
+                large,
+                member("m1", "big", 0), member("m2", "big", 1),
+                widget("stiff", page = "p2", x = 0, y = 2, w = 5, h = 1, min = Span(5, 1)),
+                folder("small", page = "p2", x = 4, y = 4),
+                member("s1", "small", 0), member("s2", "small", 1),
+            ) + (0 until 5).map { docked("d$it", it) },
+        )
+        five.let { l.assertValidOn(it) }
+        val fitted = fit(l, four, DockSpec(4))
+        val out = fitted.layout
+
+        // Nothing is lost, and everything placed on a page is inside the 4 columns without overlapping.
+        assertEquals(l.ids(), out.ids())
+        out.assertValidOn(four)
+        out.items.filter { it.container is Container.Page }.forEach { assertTrue("${it.id} inside", it.cell.x + it.span.w <= 4) }
+        // The first page keeps its first four columns where they were; the fifth column's apps take the page's free
+        // cells (the two bottom rows), so the widget there, 4 wide now, has no room left and flows onto a new page.
+        (0 until 4).forEach { y -> (0 until 4).forEach { x -> assertEquals(Cell(x, y), out.cellOf("a$x,$y")) } }
+        (0 until 4).forEach { y ->
+            assertEquals("a4,$y stays on its page", "p1", out.pageOf("a4,$y"))
+            assertTrue("a4,$y in the free rows", out.cellOf("a4,$y").y >= 4)
+        }
+        val overflowPages = out.pages.drop(2).map { it.id }.toSet()
+        assertTrue(out.pageOf("shrinks") in overflowPages)
+        assertEquals("the widget shrinks to the 4 columns, as its minimum allows", Span(4, 2), out.item("shrinks")!!.span)
+        // The large folder pulls back inside its page, still 2×2 and large, with its apps.
+        assertEquals("p2", out.pageOf("big"))
+        assertEquals(Cell(2, 0), out.cellOf("big"))
+        assertEquals(FolderStyle.LARGE_4, out.item("big")!!.folderStyle)
+        assertEquals(listOf("m1", "m2"), out.folderMembers("big").map { it.id })
+        assertEquals("p2", out.pageOf("small"))
+        assertEquals(listOf("s1", "s2"), out.folderMembers("small").map { it.id })
+        // The widget that can't shrink gets a page of its own, drawn clamped to the grid.
+        assertTrue(out.pageOf("stiff") in overflowPages)
+        assertEquals(Span(4, 1), out.item("stiff")!!.span)
+        // Four dock slots: the fifth app flows onto a new page too.
+        assertEquals((0 until 4).map { "d$it" }, out.dockItems().map { it.id })
+        assertTrue(out.pageOf("d4") in overflowPages)
+        // Until the first edit the stored layout is untouched, and going back to 5 columns gives it back exactly.
+        assertEquals(l, fit(fitted.source, five, dock5).layout)
+        // The first edit stores the fitted positions; from then on 4 columns are exact.
+        assertTrue(fit(commitFitted(l, fitted), four, DockSpec(4)).isExact)
+    }
 }

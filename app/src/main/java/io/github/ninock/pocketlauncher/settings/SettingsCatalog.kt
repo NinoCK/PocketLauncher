@@ -80,6 +80,7 @@ object SettingsCatalog {
                         setting = Prefs.HomeColumns,
                         scale = IntScale(GridLimits.COLUMNS, auto = Prefs.HomeColumns.auto),
                         valueLabel = { gridValueLabel(it) { geometry -> geometry.grid.columns } },
+                        resolved = { resolvedGrid { geometry -> geometry.grid.columns } },
                     ),
                     SliderRow(
                         id = "home_rows",
@@ -88,6 +89,7 @@ object SettingsCatalog {
                         setting = Prefs.HomeRows,
                         scale = IntScale(GridLimits.ROWS, auto = Prefs.HomeRows.auto),
                         valueLabel = { gridValueLabel(it) { geometry -> geometry.grid.rows } },
+                        resolved = { resolvedGrid { geometry -> geometry.grid.rows } },
                     ),
                 ),
             ),
@@ -170,6 +172,7 @@ object SettingsCatalog {
                         setting = Prefs.DockSlots,
                         scale = IntScale(GridLimits.DOCK_SLOTS, auto = Prefs.DockSlots.auto),
                         valueLabel = { gridValueLabel(it) { geometry -> geometry.dock.slots } },
+                        resolved = { resolvedGrid { geometry -> geometry.dock.slots } },
                     ),
                 ),
             ),
@@ -578,6 +581,14 @@ private fun gridValueLabel(value: Int, resolved: (io.github.ninock.pocketlaunche
     val geometry by vm.previewGeometry.collectAsStateWithLifecycle()
     return geometry?.let { stringResource(R.string.settings_value_auto_resolved, resolved(it)) }
         ?: stringResource(R.string.settings_value_auto)
+}
+
+/** What Auto stands for now on this screen (the preview's geometry); null until home's size is known. */
+@Composable
+private fun resolvedGrid(resolved: (io.github.ninock.pocketlauncher.core.layout.HomeGeometry) -> Int): Int? {
+    val vm = LocalSettingsViewModel.current
+    val geometry by vm.previewGeometry.collectAsStateWithLifecycle()
+    return geometry?.let(resolved)
 }
 
 /** One option per home page, as "Page 1", "Page 2"… */
