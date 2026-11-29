@@ -125,8 +125,6 @@ internal fun FolderScreen(
                 .fillMaxSize()
                 .testTag(FOLDER_SCREEN_TAG)
                 .semantics { paneTitle = name }
-                // A drag that leaves it (standing back) for a moment closes it, as for the card.
-                .onGloballyPositioned { controller.drag.trackFolderCard(it) }
                 .graphicsLayer {
                     val s = standBack.value
                     val scale = lerp(1f, back.scale, s)
@@ -138,6 +136,9 @@ internal fun FolderScreen(
                     clip = true
                     shadowElevation = StandBackElevation.toPx() * s
                 }
+                // Inside the layer, so its bounds are as drawn, standing back included: a drag that leaves it for a
+                // moment closes it, as one leaving the card does.
+                .onGloballyPositioned { controller.drag.trackFolderCard(it) }
                 .drawBehind { drawRect(surface.copy(alpha = surface.alpha * (progress() * SURFACE_FILL).coerceIn(0f, 1f))) }
                 // Taps on it are its own, never home's underneath; one ends a rename.
                 .then(if (closing) Modifier else Modifier.pointerInput(open) { detectTapGestures { if (renaming) renaming = false } }),
