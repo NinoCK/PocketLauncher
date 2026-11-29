@@ -3,6 +3,7 @@ package io.github.ninock.pocketlauncher.core.home
 import io.github.ninock.pocketlauncher.core.drag.Box
 import io.github.ninock.pocketlauncher.core.layout.FolderSlot
 import io.github.ninock.pocketlauncher.core.layout.FolderStyle
+import io.github.ninock.pocketlauncher.core.layout.MINI_GRID_COLUMNS
 import io.github.ninock.pocketlauncher.core.layout.largeFolderSlots
 
 /**
@@ -104,17 +105,17 @@ const val LARGE_FOLDER_PADDING = 0.05f
 /** An app's icon in a large folder card's slot, as a share of the slot. */
 const val LARGE_FOLDER_ICON = 0.8f
 
-/** The inset of the overflow slot's mini grid in its plate, as a share of the plate. */
+/** The inset of the mini grid (a large folder's last slot) in its plate, as a share of the plate. */
 const val OVERFLOW_PADDING = 0.12f
 
-/** The gap between the overflow slot's tiny icons, in dp: 1 in a 3×3 mini grid, 2 in a 2×2. */
-fun overflowGapDp(columns: Int): Float = if (columns > 2) 1f else 2f
+/** The gap between the mini grid's tiny icons, in dp. */
+const val OVERFLOW_GAP_DP = 2f
 
 /**
  * Where a large folder's card at [card] (window pixels) draws its member [index] (rank order, of [count]) as the card
  * lays it out (`:core`'s [largeFolderSlots]): a slot's icon, centred in its cell, [LARGE_FOLDER_ICON] of the slot and
- * at most [iconCap] pixels; or, for an app in the overflow slot, its tiny icon in the mini grid ([dp] pixels per dp for
- * the gaps). An app the card doesn't draw at all (past the mini grid) gets an empty box at the overflow slot's centre:
+ * at most [iconCap] pixels; or, for an app in the last slot, its tiny icon in the 2×2 mini grid ([dp] pixels per dp
+ * for the gaps). An app the card doesn't draw at all (past the mini grid) gets an empty box at the mini grid's centre:
  * it grows out of there. What the full-screen folder's apps fly from as it opens, and back to as it closes.
  */
 fun largeFolderIconBox(card: Box, style: FolderStyle, count: Int, index: Int, iconCap: Float, dp: Float): Box {
@@ -138,9 +139,9 @@ fun largeFolderIconBox(card: Box, style: FolderStyle, count: Int, index: Int, ic
                 val plate = slotIcon(slot)
                 val at = shown.apps.indexOf(index)
                 if (at < 0) return point(plate)
-                val mini = shown.columns.coerceAtLeast(1)
+                val mini = MINI_GRID_COLUMNS
                 val inset = icon * OVERFLOW_PADDING
-                val gap = overflowGapDp(mini) * dp
+                val gap = OVERFLOW_GAP_DP * dp
                 val tiny = (icon - 2f * inset - gap * (mini - 1)) / mini
                 val left = plate.left + inset + (at % mini) * (tiny + gap)
                 val top = plate.top + inset + (at / mini) * (tiny + gap)

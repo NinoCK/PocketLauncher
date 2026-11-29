@@ -94,8 +94,8 @@ class HomeModelTest {
         assertEquals(Span(2, 2), tile.span)
         assertEquals((0 until 20).map { "m$it" }, tile.folderMembers.map { it.id })
         assertEquals(Container.Folder("f"), tile.folderMembers.first().container)
-        // Warmed with the page: the eight apps it shows and the nine its overflow slot draws (3×3).
-        assertEquals((0 until 17).map { "p$it" }, tile.folderPreview.map { it.packageName })
+        // Warmed with the page: the eight apps it shows and the four its mini grid draws (always 2×2, K1).
+        assertEquals((0 until 12).map { "p$it" }, tile.folderPreview.map { it.packageName })
     }
 
     @Test fun aFolderInTheDock_isAlwaysDrawnSmall() {
