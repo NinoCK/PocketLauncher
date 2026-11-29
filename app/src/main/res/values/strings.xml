@@ -432,7 +432,6 @@
     <string name="folder_size_large_4">Large · 4</string>
     <string name="folder_size_large_9">Large · 9</string>
     <string name="folder_size_no_room">There’s no room on this page for a large folder</string>
-    <string name="folder_expand">Open folder %1$s</string>
     <plurals name="folder_expand_more">
         <item quantity="one">Open folder %1$s, %2$d more app</item>
         <item quantity="other">Open folder %1$s, %2$d more apps</item>
@@ -451,4 +450,5 @@
     <!-- I2: the drawer's letter bar, the full-screen folder -->
     <string name="settings_drawer_letter_bar">Show the letter bar</string>
     <string name="settings_drawer_letter_bar_summary">Letters along the right edge to jump through your apps</string>
+    <string name="folder_close">Close folder</string>
 </resources>

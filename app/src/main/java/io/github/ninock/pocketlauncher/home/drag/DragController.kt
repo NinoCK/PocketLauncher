@@ -169,6 +169,13 @@ class DragSession internal constructor(
 private class PreviewShift(val from: Cell, val shift: Animatable<Offset, AnimationVector2D>)
 
 /**
+ * An open folder's grid as a drop target: [columns] × [rows] slots laid over [content] (the grid itself, scrolled with
+ * it), taking drops where [viewport] shows it. Its slots are measured from both at hit-test time, as drawn, so a
+ * scroll, the card's grow or the full-screen folder standing back are always included.
+ */
+private class FolderGridSpot(val folderId: String, val columns: Int, val rows: Int, val viewport: LayoutCoordinates, val content: LayoutCoordinates)
+
+/**
  * The one drag controller of the home window (spec §5.1, §6.2). It lives at the root of `HomeScreen`:
  * - **Input**: the root's pointer input ([dragInput]) reports every pointer in the Initial pass and consumes the
  *   stream only while a long press has armed a drag or a drag is in progress, so the pager, the drawer and the swipe
@@ -210,6 +217,7 @@ class DragController(
     private var pointerDown = false
 
     private val targets = LinkedHashMap<String, Pair<DropTarget, LayoutCoordinates>>()
+    private val folderGrids = LinkedHashMap<String, FolderGridSpot>()
     private val icons = HashMap<String, LayoutCoordinates>()
     private var folderCard: LayoutCoordinates? = null
     private var pager: LayoutCoordinates? = null
@@ -251,6 +259,16 @@ class DragController(
     /** Forgets the target [key], if [coordinates] (when given) are still the ones registered. */
     fun unregister(key: String, coordinates: LayoutCoordinates? = null) {
         if (coordinates == null || targets[key]?.second === coordinates) targets.remove(key)
+        if (coordinates == null || folderGrids[key]?.viewport === coordinates) folderGrids.remove(key)
+    }
+
+    /**
+     * Registers the open folder [folderId]'s grid under [key]: [columns] × [rows] slots over [content], taking drops
+     * where [viewport] shows it (the card's, or the full-screen folder's). Its slots are measured as drawn when a drop
+     * is resolved, never from the numbers of the last layout.
+     */
+    fun registerFolderGrid(key: String, folderId: String, columns: Int, rows: Int, viewport: LayoutCoordinates, content: LayoutCoordinates) {
+        folderGrids[key] = FolderGridSpot(folderId, columns.coerceAtLeast(1), rows.coerceAtLeast(1), viewport, content)
     }
 
     /** Tracks the icon of item [id], so a drop can fly to it and a menu can anchor to it. */
@@ -379,7 +397,24 @@ class DragController(
     private fun activeAreas(): List<TargetArea> {
         val folderOpen = state.folder != null
         val shown = pagerBox()
-        return targets.values.mapNotNull { (target, coordinates) ->
+        val folderAreas = if (!folderOpen) {
+            emptyList()
+        } else {
+            folderGrids.values.mapNotNull { spot ->
+                if (!spot.viewport.isAttached || !spot.content.isAttached) return@mapNotNull null
+                val grid = rootBounds(spot.content)
+                val target = DropTarget.FolderGrid(
+                    folderId = spot.folderId,
+                    columns = spot.columns,
+                    slotWidth = grid.width / spot.columns,
+                    slotHeight = grid.height / spot.rows,
+                    originX = grid.left,
+                    originY = grid.top,
+                )
+                TargetArea(target, rootBounds(spot.viewport).toBox())
+            }
+        }
+        return folderAreas + targets.values.mapNotNull { (target, coordinates) ->
             if (!coordinates.isAttached) return@mapNotNull null
             // While a folder is open only it and the top targets take drops; home is under its scrim.
             val allowed = when (target) {
@@ -455,7 +490,9 @@ class DragController(
         for ((id, rank) in preview.ranks) {
             val was = layout.item(id) ?: continue
             val folderId = (was.container as? Container.Folder)?.folderId ?: continue
-            val columns = folderColumns(model.folders[folderId]?.members?.size ?: continue)
+            // The open grid's own columns (the full-screen folder uses the drawer's), else the card's for its size.
+            val columns = folderGrids.values.firstOrNull { it.folderId == folderId }?.columns
+                ?: folderColumns(model.folders[folderId]?.members?.size ?: continue)
             val from = rankCell(was.rank, columns)
             val to = rankCell(rank, columns)
             wanted[id] = from to Offset((to.x - from.x).toFloat(), (to.y - from.y).toFloat())

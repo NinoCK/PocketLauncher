@@ -86,16 +86,16 @@ class HomeModelTest {
 
     @Test fun aLargeFolder_isTwoByTwo_andCarriesItsMembersAsTiles() {
         val folder = LayoutItem("f", ItemKind.FOLDER, Container.Page("p1"), Cell(1, 1), Span(2, 2), label = "Everyday", folderStyle = FolderStyle.LARGE_9)
-        val members = (0 until 14).map { i ->
+        val members = (0 until 20).map { i ->
             LayoutItem("m$i", ItemKind.APP, Container.Folder("f"), rank = i, target = ItemTarget.app(AppKey("p$i", "p$i.M", 0)))
         }
         val tile = model(folder, *members.toTypedArray()).tileOf("f")
         assertEquals(FolderStyle.LARGE_9, tile.folderStyle)
         assertEquals(Span(2, 2), tile.span)
-        assertEquals((0 until 14).map { "m$it" }, tile.folderMembers.map { it.id })
+        assertEquals((0 until 20).map { "m$it" }, tile.folderMembers.map { it.id })
         assertEquals(Container.Folder("f"), tile.folderMembers.first().container)
-        // Warmed with the page: the eight apps it shows and the four its expand button previews.
-        assertEquals((0 until 12).map { "p$it" }, tile.folderPreview.map { it.packageName })
+        // Warmed with the page: the eight apps it shows and the nine its overflow slot draws (3×3).
+        assertEquals((0 until 17).map { "p$it" }, tile.folderPreview.map { it.packageName })
     }
 
     @Test fun aFolderInTheDock_isAlwaysDrawnSmall() {

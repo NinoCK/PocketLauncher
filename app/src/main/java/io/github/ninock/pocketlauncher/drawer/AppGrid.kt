@@ -74,7 +74,8 @@ const val DRAWER_GRID_TAG = "drawer_grid"
 const val APP_TILE_TAG_PREFIX = "app:"
 internal const val RECENT_TILE_TAG_PREFIX = "recent:"
 
-private val IconSize = 56.dp
+/** The drawer's icon size; the full-screen folder's grid uses it too. */
+internal val DrawerIconSize = 56.dp
 
 /** Optional rows above the A-Z tiles. The scroller needs [count] to offset section indexes. */
 class GridHeaders(
@@ -260,7 +261,7 @@ private fun AppTile(
             .padding(vertical = 8.dp, horizontal = 2.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        val iconModifier = Modifier.size(IconSize).onPlaced { iconCoordinates[0] = it }.alpha(if (grey) 0.5f else 1f)
+        val iconModifier = Modifier.size(DrawerIconSize).onPlaced { iconCoordinates[0] = it }.alpha(if (grey) 0.5f else 1f)
         if (icon != null) {
             Image(
                 bitmap = icon,

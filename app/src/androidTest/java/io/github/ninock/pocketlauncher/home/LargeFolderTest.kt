@@ -2,12 +2,14 @@ package io.github.ninock.pocketlauncher.home
 
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.click
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeDown
 import androidx.test.core.app.ApplicationProvider
 import io.github.ninock.pocketlauncher.PocketLauncherApp
 import io.github.ninock.pocketlauncher.core.apps.AppEntry
@@ -23,7 +25,9 @@ import io.github.ninock.pocketlauncher.core.layout.Page
 import io.github.ninock.pocketlauncher.core.layout.Span
 import io.github.ninock.pocketlauncher.home.edit.EDIT_BAR_TAG
 import io.github.ninock.pocketlauncher.home.folder.FOLDER_CARD_TAG
-import io.github.ninock.pocketlauncher.home.folder.FOLDER_EXPAND_TAG_PREFIX
+import io.github.ninock.pocketlauncher.home.folder.FOLDER_OVERFLOW_TAG_PREFIX
+import io.github.ninock.pocketlauncher.home.folder.FOLDER_SCREEN_CLOSE_TAG
+import io.github.ninock.pocketlauncher.home.folder.FOLDER_SCREEN_TAG
 import io.github.ninock.pocketlauncher.home.folder.LARGE_FOLDER_TAG_PREFIX
 import io.github.ninock.pocketlauncher.home.menu.FOLDER_SIZE_TAG_PREFIX
 import io.github.ninock.pocketlauncher.home.menu.MENU_ITEM_TAG_PREFIX
@@ -39,9 +43,9 @@ import org.junit.Test
 import org.junit.rules.RuleChain
 
 /**
- * Big folders on the real home window: a known page with one small folder of four installed apps (three when the
- * phone has only three), whose size is changed from its long-press menu. [OwnerHomeGuard] wraps every test, so the
- * owner's layout and settings always come back.
+ * Big folders on the real home window: a known page with one folder of installed apps, small (whose size is changed
+ * from its long-press menu) or already large. [OwnerHomeGuard] wraps every test, so the owner's layout and settings
+ * always come back.
  */
 class LargeFolderTest {
     private val guard = OwnerHomeGuard()
@@ -57,11 +61,17 @@ class LargeFolderTest {
             apps = graph.catalog.state.first { it.loaded }.apps
                 .filter { it.profile == ProfileKind.PERSONAL && !it.suspended && !it.archived }
                 .distinctBy { it.key.packageName }
-                .take(4)
+                .take(6)
             check(apps.size >= 3) { "needs three installed apps" }
             graph.layout.geometry.first { it != null }
-            val folder = LayoutItem("f", ItemKind.FOLDER, Container.Page(PAGE), Cell(0, 0), label = "Big")
-            val members = apps.mapIndexed { rank, entry ->
+        }
+    }
+
+    /** Stores a page holding folder "f" of [count] of the apps (m0, m1, …), of [style], at the top-left cell. */
+    private fun storeFolder(count: Int, style: FolderStyle = FolderStyle.SMALL) = runBlocking {
+        withTimeout(15_000) {
+            val folder = LayoutItem("f", ItemKind.FOLDER, Container.Page(PAGE), Cell(0, 0), style.span, label = "Big", folderStyle = style)
+            val members = apps.take(count).mapIndexed { rank, entry ->
                 LayoutItem("m$rank", ItemKind.APP, Container.Folder("f"), rank = rank, target = ItemTarget.app(entry.key))
             }
             check(graph.layout.reset(Layout(listOf(Page(PAGE, 0)), listOf(folder) + members))) { "the test layout could not be stored" }
@@ -69,7 +79,11 @@ class LargeFolderTest {
         rule.waitUntil(10_000) { rule.onAllNodesWithTag(HOME_TILE_TAG_PREFIX + "f").fetchSemanticsNodes().isNotEmpty() }
     }
 
-    @Test fun large4_fromTheEditModeMenu_makesTheFolderTwoByTwo_showingThreeAppsAndTheExpandButton() {
+    private fun shown(tag: String) = rule.onAllNodesWithTag(tag).fetchSemanticsNodes().isNotEmpty()
+
+    @Test fun large4_fromTheEditModeMenu_makesTheFolderTwoByTwo_everyAppInASlot_withNoOverflowSlot() {
+        val count = minOf(apps.size, 4)
+        storeFolder(count)
         // Edit mode: a long press on empty space, far from the folder in the top-left cell.
         rule.onNodeWithTag(HOME_PAGE_TAG_PREFIX + PAGE).performTouchInput { longClick(Offset(width * 0.9f, height * 0.8f)) }
         rule.onNodeWithTag(EDIT_BAR_TAG).assertIsDisplayed()
@@ -80,44 +94,79 @@ class LargeFolderTest {
         // Stored through the one writer: the folder's style and span change together.
         rule.waitUntil(5_000) { graph.layout.layout.value?.item("f")?.folderStyle == FolderStyle.LARGE_4 }
         assertEquals(Span(2, 2), graph.layout.layout.value!!.item("f")!!.span)
-        assertEquals("its apps stay in it", apps.size, graph.layout.layout.value!!.folderMembers("f").size)
+        assertEquals("its apps stay in it", count, graph.layout.layout.value!!.folderMembers("f").size)
 
-        // On screen: a card two cells wide, its first three apps, and the expand button last.
-        rule.waitUntil(5_000) { rule.onAllNodesWithTag(LARGE_FOLDER_TAG_PREFIX + "f").fetchSemanticsNodes().isNotEmpty() }
-        for (i in 0 until 3) rule.onNodeWithTag(HOME_TILE_TAG_PREFIX + "m$i").assertIsDisplayed()
-        assertTrue("the fourth app is only in the expand button's preview", rule.onAllNodesWithTag(HOME_TILE_TAG_PREFIX + "m3").fetchSemanticsNodes().isEmpty())
-        rule.onNodeWithTag(FOLDER_EXPAND_TAG_PREFIX + "f").assertIsDisplayed()
+        // On screen: a card two cells wide, every app in a slot of its own (they all fit), and no overflow slot.
+        rule.waitUntil(5_000) { shown(LARGE_FOLDER_TAG_PREFIX + "f") }
+        for (i in 0 until count) rule.onNodeWithTag(HOME_TILE_TAG_PREFIX + "m$i").assertIsDisplayed()
+        assertTrue("all fit: no overflow slot", !shown(FOLDER_OVERFLOW_TAG_PREFIX + "f"))
         val columns = graph.layout.geometry.value!!.grid.columns
         val cell = rule.onNodeWithTag(HOME_PAGE_TAG_PREFIX + PAGE).fetchSemanticsNode().boundsInRoot.width / columns
         val folder = rule.onNodeWithTag(HOME_TILE_TAG_PREFIX + "f").fetchSemanticsNode().boundsInRoot.width
         assertEquals("the folder takes two columns", 2f, folder / cell, 0.1f)
     }
 
-    @Test fun large9_fromTheNormalMenu_andItsExpandButtonOpensTheFolder() {
+    @Test fun large9_fromTheNormalMenu_andATapAroundItsApps_opensItFullScreen() {
+        storeFolder(minOf(apps.size, 4))
         rule.onNodeWithTag(HOME_TILE_TAG_PREFIX + "f").performTouchInput { longClick() }
         rule.onNodeWithTag(FOLDER_SIZE_TAG_PREFIX + FolderStyle.LARGE_9.name).assertIsDisplayed().performClick()
-        rule.waitUntil(5_000) { rule.onAllNodesWithTag(LARGE_FOLDER_TAG_PREFIX + "f").fetchSemanticsNodes().isNotEmpty() }
+        rule.waitUntil(5_000) { shown(LARGE_FOLDER_TAG_PREFIX + "f") }
         assertEquals(FolderStyle.LARGE_9, graph.layout.layout.value!!.item("f")!!.folderStyle)
-        // A 3×3 grid shows up to eight apps: all of these.
-        for (i in apps.indices) rule.onNodeWithTag(HOME_TILE_TAG_PREFIX + "m$i").assertIsDisplayed()
+        // A 3×3 grid shows up to nine apps: all of these, with no overflow slot.
+        for (i in 0 until minOf(apps.size, 4)) rule.onNodeWithTag(HOME_TILE_TAG_PREFIX + "m$i").assertIsDisplayed()
+        assertTrue(!shown(FOLDER_OVERFLOW_TAG_PREFIX + "f"))
 
         // A long press on an app inside it is that app's menu.
         rule.onNodeWithTag(HOME_TILE_TAG_PREFIX + "m0").performTouchInput { longClick() }
         rule.onNodeWithTag(MENU_ITEM_TAG_PREFIX + "info").assertIsDisplayed()
         rule.runOnUiThread { rule.activity.onBackPressedDispatcher.onBackPressed() }
-        rule.waitUntil(5_000) { rule.onAllNodesWithTag(MENU_TAG).fetchSemanticsNodes().isEmpty() }
+        rule.waitUntil(5_000) { !shown(MENU_TAG) }
 
-        // The expand button opens the folder card.
-        rule.onNodeWithTag(FOLDER_EXPAND_TAG_PREFIX + "f").performClick()
-        rule.waitUntil(5_000) { rule.onAllNodesWithTag(FOLDER_CARD_TAG).fetchSemanticsNodes().isNotEmpty() }
+        // A tap on the card's empty bottom-right slot opens the folder full screen, never the small card.
+        rule.onNodeWithTag(LARGE_FOLDER_TAG_PREFIX + "f").performTouchInput { click(Offset(width * 0.85f, height * 0.85f)) }
+        rule.waitUntil(5_000) { shown(FOLDER_SCREEN_TAG) }
+        assertTrue("not the pop-up card", !shown(FOLDER_CARD_TAG))
+        // Back closes it, back into its card.
         rule.runOnUiThread { rule.activity.onBackPressedDispatcher.onBackPressed() }
+        rule.waitUntil(5_000) { !shown(FOLDER_SCREEN_TAG) }
 
-        // Back to small: one cell again.
-        rule.waitUntil(5_000) { rule.onAllNodesWithTag(FOLDER_CARD_TAG).fetchSemanticsNodes().isEmpty() }
+        // Back to small: one cell again, and a tap opens the small card as before.
         rule.onNodeWithTag(HOME_TILE_TAG_PREFIX + "f").performTouchInput { longClick() }
         rule.onNodeWithTag(FOLDER_SIZE_TAG_PREFIX + FolderStyle.SMALL.name).performClick()
         rule.waitUntil(5_000) { graph.layout.layout.value?.item("f")?.folderStyle == FolderStyle.SMALL }
         assertEquals(Span.ONE, graph.layout.layout.value!!.item("f")!!.span)
+        rule.waitUntil(5_000) { !shown(MENU_TAG) && !shown(LARGE_FOLDER_TAG_PREFIX + "f") }
+        rule.onNodeWithTag(HOME_TILE_TAG_PREFIX + "f").performClick()
+        rule.waitUntil(5_000) { shown(FOLDER_CARD_TAG) }
+        assertTrue(!shown(FOLDER_SCREEN_TAG))
+    }
+
+    @Test fun theOverflowSlot_showsTheRest_andATapOpensTheFolderFullScreen_withEveryApp() {
+        check(apps.size >= 5) { "needs five installed apps, so a Large · 4 folder overflows" }
+        storeFolder(apps.size, FolderStyle.LARGE_4)
+        rule.waitUntil(5_000) { shown(LARGE_FOLDER_TAG_PREFIX + "f") }
+        // Three apps of their own, and the last slot standing for the rest: those are not tiles on home.
+        for (i in 0 until 3) rule.onNodeWithTag(HOME_TILE_TAG_PREFIX + "m$i").assertIsDisplayed()
+        for (i in 3 until apps.size) assertTrue("m$i is only in the overflow slot", !shown(HOME_TILE_TAG_PREFIX + "m$i"))
+        rule.onNodeWithTag(FOLDER_OVERFLOW_TAG_PREFIX + "f").assertIsDisplayed()
+
+        // A tap on it opens the folder full screen (no app launches: home is still here), every app with its own tile.
+        rule.onNodeWithTag(FOLDER_OVERFLOW_TAG_PREFIX + "f").performClick()
+        rule.waitUntil(5_000) { shown(FOLDER_SCREEN_TAG) }
+        rule.onNodeWithTag(FOLDER_SCREEN_TAG).assertIsDisplayed()
+        assertTrue("not the pop-up card", !shown(FOLDER_CARD_TAG))
+        for (i in apps.indices) rule.waitUntil(5_000) { shown(HOME_TILE_TAG_PREFIX + "m$i") }
+
+        // The close button puts it back into its card.
+        rule.onNodeWithTag(FOLDER_SCREEN_CLOSE_TAG).performClick()
+        rule.waitUntil(5_000) { !shown(FOLDER_SCREEN_TAG) }
+
+        // A pull down from the top of its grid closes it too.
+        rule.onNodeWithTag(FOLDER_OVERFLOW_TAG_PREFIX + "f").performClick()
+        rule.waitUntil(5_000) { shown(FOLDER_SCREEN_TAG) }
+        rule.waitForIdle()
+        rule.onNodeWithTag(FOLDER_SCREEN_TAG).performTouchInput { swipeDown(startY = height * 0.3f, endY = height * 0.9f, durationMillis = 250) }
+        rule.waitUntil(5_000) { !shown(FOLDER_SCREEN_TAG) }
     }
 
     private companion object {

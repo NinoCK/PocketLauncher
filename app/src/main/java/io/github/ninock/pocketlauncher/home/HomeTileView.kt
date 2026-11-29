@@ -209,7 +209,8 @@ fun HomeTileView(
                 iconCap = iconSize,
                 interactive = true,
                 onLongPress = longPress,
-                onExpand = {
+                // The overflow slot opens the folder full screen, as a tap on the card around the apps does.
+                onOpen = {
                     if (controller != null) {
                         controller.onTileTap(tile, icon[0])
                     } else {

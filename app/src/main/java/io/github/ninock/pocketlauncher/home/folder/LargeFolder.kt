@@ -12,7 +12,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Stable
@@ -24,7 +23,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -55,20 +53,21 @@ import io.github.ninock.pocketlauncher.ui.theme.Motion
 /** Test tag of a large folder's card: this prefix plus the folder id. */
 const val LARGE_FOLDER_TAG_PREFIX = "large_folder:"
 
-/** Test tag of a large folder's expand button: this prefix plus the folder id. */
-const val FOLDER_EXPAND_TAG_PREFIX = "folder_expand:"
+/** Test tag of a large folder's overflow slot (the apps that didn't fit): this prefix plus the folder id. */
+const val FOLDER_OVERFLOW_TAG_PREFIX = "folder_overflow:"
 
 /**
  * A large folder's card (Large · 4 or Large · 9, the owner's reference): a rounded translucent plate holding a 2×2 or
- * 3×3 grid of the folder's apps at near their normal size, laid out by `:core`'s [largeFolderSlots]. The last slot is
- * always the expand button: a small 2×2 preview of the apps the grid can't show, or an expand glyph when it shows
- * them all. The folder's label is drawn under the card by the tile.
+ * 3×3 grid of the folder's apps at near their normal size, laid out by `:core`'s [largeFolderSlots]. When the folder
+ * holds no more apps than the grid, every slot is an app; when it holds more, the last slot shows the apps that didn't
+ * fit, as a mini grid of tiny icons on a plate of its own (the overflow slot), and opens the folder full screen. The
+ * folder's label is drawn under the card by the tile.
  *
  * With [interactive] (the tile on home), each app is a home tile of its own: a tap launches it straight away, and a
- * long press shows its menu and can drag it out, as inside an open folder; a tap on the expand button runs [onExpand],
- * which opens the folder card, and a long press there is the folder's own ([onLongPress], root pixels), as anywhere
- * else on the card. Without it (the drag picture), the same card is only drawn. Inner icons are at most [iconCap],
- * the icon size home uses, when given.
+ * long press shows its menu and can drag it out, as inside an open folder; a tap on the overflow slot runs [onOpen]
+ * (the full-screen folder), never an app, and a long press there is the folder's own ([onLongPress], root pixels), as
+ * anywhere else on the card. Without it (the drag picture), the same card is only drawn. Inner icons are at most
+ * [iconCap], the icon size home uses, when given.
  */
 @Composable
 fun LargeFolderCard(
@@ -77,26 +76,26 @@ fun LargeFolderCard(
     labelStyle: HomeLabelStyle = HomeLabelStyle.onSurface(MaterialTheme.colorScheme.onSurface),
     iconCap: Dp? = null,
     interactive: Boolean = false,
-    onExpand: () -> Unit = {},
+    onOpen: () -> Unit = {},
     onLongPress: ((Offset) -> Unit)? = null,
 ) {
     val style = folder.folderStyle
     val columns = style.columns
     val members = folder.folderMembers
     val slots = remember(style, members.size) { largeFolderSlots(style, members.size) }
-    val expandId = EXPAND_ID_PREFIX + folder.id
-    // The apps in their slots, and the expand button in the last one, as tiles of a small cell page.
+    val overflowId = OVERFLOW_ID_PREFIX + folder.id
+    // The apps in their slots, and the overflow slot in the last one when there is one, as tiles of a small cell page.
     val tiles = remember(folder, slots) {
         slots.mapIndexedNotNull { index, slot ->
             val cell = Cell(index % columns, index / columns)
             when (slot) {
                 is FolderSlot.App -> members.getOrNull(slot.index)?.copy(cell = cell, span = Span.ONE)
-                is FolderSlot.Expand -> HomeTile(id = expandId, kind = ItemKind.FOLDER, cell = cell, span = Span.ONE, label = folder.label)
+                is FolderSlot.Overflow -> HomeTile(id = overflowId, kind = ItemKind.FOLDER, cell = cell, span = Span.ONE, label = folder.label)
                 FolderSlot.Empty -> null
             }
         }
     }
-    val expand = slots.lastOrNull() as? FolderSlot.Expand
+    val overflow = slots.lastOrNull() as? FolderSlot.Overflow
     val drag = LocalHomeController.current?.drag?.takeIf { interactive }
     val effects = remember(drag) { drag?.let(::MemberEffects) }
     BoxWithConstraints(
@@ -112,7 +111,7 @@ fun LargeFolderCard(
         val icon = if (iconCap != null) min(fitted, iconCap) else fitted
         CellPage(tiles, Grid(columns, columns), Modifier.fillMaxSize().padding(padding), effects) { tile ->
             when {
-                tile.id == expandId -> ExpandButton(folder, expand, icon, interactive, onExpand, onLongPress)
+                tile.id == overflowId && overflow != null -> OverflowSlot(folder, overflow, icon, interactive, onOpen, onLongPress)
                 interactive -> HomeTileView(tile, icon, showLabel = false, labelStyle = labelStyle, onClick = { _, _ -> })
                 else -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { ItemIcon(tile, Modifier.size(icon)) }
             }
@@ -121,32 +120,28 @@ fun LargeFolderCard(
 }
 
 /**
- * The last slot: a 2×2 preview of the next apps on a plate (or the expand glyph when there are none), which opens the
- * folder. It names the folder and how many apps the grid doesn't show, for screen readers.
+ * The last slot of a folder holding more apps than its grid: the apps that didn't fit, as a 2×2 or 3×3 mini grid of
+ * tiny icons on a plate of a slightly different tone, so it reads as a group, with no glyph. It opens the folder full
+ * screen; it names the folder and how many apps it stands for, for screen readers.
  */
 @Composable
-private fun ExpandButton(
+private fun OverflowSlot(
     folder: HomeTile,
-    slot: FolderSlot.Expand?,
+    slot: FolderSlot.Overflow,
     icon: Dp,
     interactive: Boolean,
-    onExpand: () -> Unit,
+    onOpen: () -> Unit,
     onLongPress: ((Offset) -> Unit)?,
 ) {
     val name = folder.label.ifEmpty { stringResource(R.string.folder_unnamed) }
-    val remaining = slot?.remaining ?: 0
-    val description = if (remaining > 0) {
-        pluralStringResource(R.plurals.folder_expand_more, remaining, name, remaining)
-    } else {
-        stringResource(R.string.folder_expand, name)
-    }
+    val description = pluralStringResource(R.plurals.folder_expand_more, slot.remaining, name, slot.remaining)
     val openLabel = stringResource(R.string.a11y_open)
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
     val scale by animateFloatAsState(
         targetValue = if (pressed) PRESSED_SCALE else 1f,
         animationSpec = Motion.press(),
-        label = "expandPress",
+        label = "overflowPress",
     )
     Box(
         Modifier
@@ -154,13 +149,13 @@ private fun ExpandButton(
             .then(
                 if (interactive) {
                     Modifier
-                        .testTag(FOLDER_EXPAND_TAG_PREFIX + folder.id)
-                        .itemGestures(interaction, onTap = onExpand, onLongPress = onLongPress)
+                        .testTag(FOLDER_OVERFLOW_TAG_PREFIX + folder.id)
+                        .itemGestures(interaction, onTap = onOpen, onLongPress = onLongPress)
                         .semantics(mergeDescendants = true) {
                             contentDescription = description
                             role = Role.Button
                             onClick(label = openLabel) {
-                                onExpand()
+                                onOpen()
                                 true
                             }
                         }
@@ -170,7 +165,7 @@ private fun ExpandButton(
             ),
         contentAlignment = Alignment.Center,
     ) {
-        val preview = slot?.preview.orEmpty().mapNotNull { folder.folderMembers.getOrNull(it) }
+        val apps = slot.apps.mapNotNull { folder.folderMembers.getOrNull(it) }
         Box(
             Modifier
                 .size(icon)
@@ -179,33 +174,24 @@ private fun ExpandButton(
                     scaleY = scale
                 }
                 .clip(MaterialTheme.shapes.large)
-                .background(MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = EXPAND_PLATE_ALPHA)),
+                .background(MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = OVERFLOW_PLATE_ALPHA)),
             contentAlignment = Alignment.Center,
         ) {
-            if (preview.isEmpty()) {
-                Icon(
-                    painterResource(R.drawable.ic_resize),
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.size(icon * GLYPH_FRACTION),
-                )
-            } else {
-                MiniGrid(preview, Modifier.fillMaxSize().padding(icon * MINI_PADDING_FRACTION))
-            }
+            MiniGrid(apps, slot.columns, Modifier.fillMaxSize().padding(icon * MINI_PADDING_FRACTION))
         }
     }
 }
 
-/** Up to four icons, 2×2. */
+/** Tiny icons, [columns] across and as many rows, in reading order; the rest of the grid stays empty. */
 @Composable
-private fun MiniGrid(tiles: List<HomeTile>, modifier: Modifier) {
-    val gap = 2.dp
+private fun MiniGrid(tiles: List<HomeTile>, columns: Int, modifier: Modifier) {
+    val gap = if (columns > 2) 1.dp else 2.dp
     Column(modifier, verticalArrangement = Arrangement.spacedBy(gap)) {
-        for (row in 0 until 2) {
+        for (row in 0 until columns) {
             Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(gap)) {
-                for (column in 0 until 2) {
+                for (column in 0 until columns) {
                     Box(Modifier.weight(1f).fillMaxSize()) {
-                        tiles.getOrNull(row * 2 + column)?.let { ItemIcon(it, Modifier.fillMaxSize()) }
+                        tiles.getOrNull(row * columns + column)?.let { ItemIcon(it, Modifier.fillMaxSize()) }
                     }
                 }
             }
@@ -227,11 +213,10 @@ private class MemberEffects(private val drag: TileEffects) : TileEffects {
     override fun scaleOf(id: String): Float = 1f
 }
 
-private const val EXPAND_ID_PREFIX = "\u0000expand:"
+private const val OVERFLOW_ID_PREFIX = "\u0000overflow:"
 private const val PLATE_ALPHA = 0.7f
-private const val EXPAND_PLATE_ALPHA = 0.9f
+private const val OVERFLOW_PLATE_ALPHA = 0.9f
 private const val PADDING_FRACTION = 0.05f
 private const val ICON_FRACTION = 0.8f
-private const val GLYPH_FRACTION = 0.45f
-private const val MINI_PADDING_FRACTION = 0.14f
+private const val MINI_PADDING_FRACTION = 0.12f
 private const val PRESSED_SCALE = 0.88f

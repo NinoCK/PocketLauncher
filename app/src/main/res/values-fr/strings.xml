@@ -416,7 +416,6 @@
     <string name="folder_size_large_4">Grand · 4</string>
     <string name="folder_size_large_9">Grand · 9</string>
     <string name="folder_size_no_room">Il n’y a pas de place sur cette page pour un grand dossier</string>
-    <string name="folder_expand">Ouvrir le dossier %1$s</string>
     <plurals name="folder_expand_more">
         <item quantity="one">Ouvrir le dossier %1$s, %2$d autre appli</item>
         <item quantity="many">Ouvrir le dossier %1$s, %2$d autres applis</item>
@@ -436,4 +435,5 @@
     <!-- I2: the drawer's letter bar, the full-screen folder -->
     <string name="settings_drawer_letter_bar">Afficher la barre des lettres</string>
     <string name="settings_drawer_letter_bar_summary">Des lettres sur le bord droit pour parcourir vos applis</string>
+    <string name="folder_close">Fermer le dossier</string>
 </resources>

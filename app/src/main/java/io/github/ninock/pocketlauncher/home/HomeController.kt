@@ -25,6 +25,7 @@ import io.github.ninock.pocketlauncher.actions.ActionRunner
 import io.github.ninock.pocketlauncher.apps.AppShortcut
 import io.github.ninock.pocketlauncher.core.apps.AppEntry
 import io.github.ninock.pocketlauncher.core.apps.AppKey
+import io.github.ninock.pocketlauncher.core.home.opensFullScreen
 import io.github.ninock.pocketlauncher.core.layout.Container
 import io.github.ninock.pocketlauncher.core.layout.FolderStyle
 import io.github.ninock.pocketlauncher.core.layout.HomeGeometry
@@ -63,6 +64,7 @@ import io.github.ninock.pocketlauncher.widgets.WidgetProvider
 import io.github.ninock.pocketlauncher.widgets.WidgetTarget
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -147,7 +149,10 @@ class HomeController(
 
     // Taps.
 
-    /** A tap on a home, dock or folder tile: open it, unless edit mode is up (a tap on a page leaves edit mode). */
+    /**
+     * A tap on a home, dock or folder tile: open it, unless edit mode is up (a tap on a page leaves edit mode). A small
+     * folder opens as its pop-up card; a large one full screen, growing out of its card (`:core` opensFullScreen).
+     */
     fun onTileTap(tile: HomeTile, icon: LayoutCoordinates?) {
         if (state.editMode) {
             state.exitEditMode()
@@ -157,10 +162,13 @@ class HomeController(
         when (tile.kind) {
             ItemKind.APP -> tile.app?.let { launch(Action.LaunchApp(it, bounds?.roundToIntRect())) }
             ItemKind.SHORTCUT -> tile.shortcut?.let { launch(Action.LaunchShortcut(it.packageName, it.shortcutId, it.userSerial, bounds?.roundToIntRect())) }
-            ItemKind.FOLDER -> if (bounds != null) state.openFolder(OpenFolder(tile.id, bounds))
+            ItemKind.FOLDER -> if (bounds != null) state.openFolder(OpenFolder(tile.id, bounds, fullScreen = opensFullScreen(tile.folderStyle)))
             ItemKind.WIDGET -> Unit
         }
     }
+
+    /** The drawer's column count (Settings › Drawer), which the full-screen folder's grid uses too. */
+    val drawerColumns: StateFlow<Int> get() = vm.drawerColumns
 
     private fun launch(action: Action) {
         if (!runner.run(action)) vm.say(R.string.launch_failed)

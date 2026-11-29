@@ -20,6 +20,7 @@ import androidx.compose.ui.geometry.Rect
 import io.github.ninock.pocketlauncher.core.home.HomeEvent
 import io.github.ninock.pocketlauncher.core.home.Layer
 import io.github.ninock.pocketlauncher.core.home.LayerStack
+import io.github.ninock.pocketlauncher.core.home.folderPullCloses
 import io.github.ninock.pocketlauncher.core.onboarding.OnboardingStep
 import io.github.ninock.pocketlauncher.home.menu.MenuRequest
 import io.github.ninock.pocketlauncher.ui.theme.Motion
@@ -35,8 +36,11 @@ import kotlinx.coroutines.launch
 /** A request to show home page [index]; see [HomeState.pageRequests]. */
 data class PageRequest(val index: Int, val animate: Boolean)
 
-/** A folder open in place: [folderId], growing out of its icon at [iconBounds] (root pixels). */
-data class OpenFolder(val folderId: String, val iconBounds: Rect)
+/**
+ * A folder open in place: [folderId], growing out of its icon (or, for a large folder, its card) at [iconBounds] (root
+ * pixels); [fullScreen] for a large folder, which opens over the whole screen instead of as the small card.
+ */
+data class OpenFolder(val folderId: String, val iconBounds: Rect, val fullScreen: Boolean = false)
 
 /** What the widget picker adds to: home (the page in view), or a card of the left panel (Milestone F). */
 sealed interface PickerTarget {
@@ -62,6 +66,8 @@ class HomeState(
     private val settleSpec: AnimationSpec<Float> = spring(),
     private val editEnterSpec: AnimationSpec<Float> = settleSpec,
     private val editExitSpec: AnimationSpec<Float> = settleSpec,
+    private val folderOpenSpec: AnimationSpec<Float> = settleSpec,
+    private val folderCloseSpec: AnimationSpec<Float> = settleSpec,
 ) {
     var layers: LayerStack by mutableStateOf(LayerStack())
         private set
@@ -159,18 +165,44 @@ class HomeState(
         if (Layer.MENU in layers.layers) layers = layers.close(Layer.MENU)
     }
 
-    /** The folder open now, in place over home; null when none is. */
-    var folder: OpenFolder? by mutableStateOf(null)
-        private set
+    private val folderAnim = FolderProgress()
 
-    fun openFolder(open: OpenFolder) {
-        folder = open
-        layers = layers.push(Layer.FOLDER)
+    /**
+     * The folder open now (or opening), in place over home; null when none is, and from the moment one starts to
+     * close, so drops and taps treat it as gone at once. [Layer.FOLDER] itself stays in the stack until it has closed
+     * ([folderProgress] back at 0), like every layer.
+     */
+    val folder: OpenFolder? get() = folderAnim.open
+
+    /** The folder drawn now: the open one, or the one closing, until it has gone. */
+    val folderShown: OpenFolder? get() = folderAnim.shown
+
+    /**
+     * How far the folder is open: 0 = in its icon (or a large folder's card), 1 = open. Read it while drawing, never in
+     * composition.
+     */
+    val folderProgress: Float get() = folderAnim.progress
+
+    /** Opens [open], growing out of its icon or card (or turns a close around, from where it is). */
+    fun openFolder(open: OpenFolder) = folderAnim.open(open)
+
+    /** Closes the open folder back into its icon or card. */
+    fun closeFolder() = folderAnim.close(0f)
+
+    /**
+     * The full-screen folder follows a pull down from the top of its grid: [deltaFraction] of its progress, negative
+     * closing. A [gesture] (from [beginDrag]) that began before the last Back or HOME can no longer move it.
+     */
+    fun dragFolderBy(deltaFraction: Float, gesture: Int = generation) {
+        if (gesture == generation) folderAnim.dragBy(deltaFraction)
     }
 
-    fun closeFolder() {
-        folder = null
-        if (Layer.FOLDER in layers.layers) layers = layers.close(Layer.FOLDER)
+    /**
+     * Ends a pull: the folder closes when flung down or pulled far enough (`:core` folderPullCloses), else it springs
+     * back open. Velocity in progress per second, opening positive.
+     */
+    fun settleFolder(velocityFractionPerSec: Float, gesture: Int = generation) {
+        if (gesture == generation) folderAnim.settle(velocityFractionPerSec)
     }
 
     private val edit = EditProgress()
@@ -432,7 +464,7 @@ class HomeState(
             // first-run flow, if it shows, stays where it was.
             HomeEvent.RETURNED_TO_HOME -> {
                 menu = null
-                folder = null
+                folderAnim.snapClosed()
                 resize = null
                 layers = if (Layer.ONBOARDING in layers.layers) LayerStack(listOf(Layer.ONBOARDING)) else LayerStack()
                 edit.snapClosed()
@@ -577,6 +609,83 @@ class HomeState(
     }
 
     /**
+     * The open folder's progress, with the layer contract: [Layer.FOLDER] is pushed as a folder opens and removed once
+     * its close has run out (or a pull took it to 0). [open] turns null the moment a close starts, [shown] once it has
+     * gone. Every open, close, pull or settle cancels the running animation first, so the last request wins; it runs in
+     * the composition's scope, under the window's animator duration scale.
+     */
+    private inner class FolderProgress {
+        private val anim = Animatable(0f).apply { updateBounds(0f, 1f) }
+        private var known = 0f
+        private var folderJob: Job? = null
+
+        var open: OpenFolder? by mutableStateOf(null)
+            private set
+
+        var shown: OpenFolder? by mutableStateOf(null)
+            private set
+
+        val progress: Float get() = anim.value
+
+        fun open(folder: OpenFolder) {
+            open = folder
+            shown = folder
+            layers = layers.push(Layer.FOLDER)
+            animateTo(1f, 0f, folderOpenSpec)
+        }
+
+        fun close(velocity: Float) {
+            if (open == null) return
+            open = null
+            animateTo(0f, velocity, folderCloseSpec)
+        }
+
+        fun dragBy(delta: Float) {
+            if (open == null) return
+            val next = (known + delta).coerceIn(0f, 1f)
+            known = next
+            if (next == 0f) {
+                // Pulled all the way back into its card: closed.
+                snapClosed()
+                return
+            }
+            run { anim.snapTo(next) }
+        }
+
+        fun settle(velocity: Float) {
+            if (open == null) return
+            if (folderPullCloses(known, velocity)) close(velocity) else animateTo(1f, velocity, folderOpenSpec)
+        }
+
+        fun snapClosed() {
+            open = null
+            shown = null
+            known = 0f
+            run { anim.snapTo(0f) }
+            if (Layer.FOLDER in layers.layers) layers = layers.close(Layer.FOLDER)
+        }
+
+        private fun animateTo(target: Float, velocity: Float, spec: AnimationSpec<Float>) {
+            val from = known
+            known = target
+            run {
+                anim.snapTo(from)
+                anim.animateTo(target, spec, velocity) { known = value }
+                known = target
+                if (target == 0f) {
+                    shown = null
+                    if (Layer.FOLDER in layers.layers) layers = layers.close(Layer.FOLDER)
+                }
+            }
+        }
+
+        private fun run(block: suspend () -> Unit) {
+            folderJob?.cancel()
+            folderJob = scope.launch(start = CoroutineStart.UNDISPATCHED) { block() }
+        }
+    }
+
+    /**
      * Edit mode's one progress value, with the layer contract: [Layer.EDIT] is pushed as it leaves 0 and removed once
      * it is back at 0. It has no upper bound, so the entering spring is never cut short at 1. Every enter or leave
      * animates on from the current value and velocity, so a quick leave while it is still coming in turns around
@@ -641,6 +750,15 @@ class HomeState(
 fun rememberHomeState(): HomeState {
     val scope = rememberCoroutineScope()
     // The app's calm springs (ui.theme.Motion): the sheets and edit mode's enter on the spatial spring, edit mode's
-    // leave critically damped.
-    return remember(scope) { HomeState(scope, Motion.sheet(), editEnterSpec = Motion.editEnter(), editExitSpec = Motion.editLeave()) }
+    // leave critically damped, a folder opening on the spatial spring and closing on the fast one.
+    return remember(scope) {
+        HomeState(
+            scope,
+            Motion.sheet(),
+            editEnterSpec = Motion.editEnter(),
+            editExitSpec = Motion.editLeave(),
+            folderOpenSpec = Motion.folderOpen(),
+            folderCloseSpec = Motion.folderClose(),
+        )
+    }
 }

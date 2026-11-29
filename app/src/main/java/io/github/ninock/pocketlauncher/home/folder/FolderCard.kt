@@ -1,6 +1,6 @@
 package io.github.ninock.pocketlauncher.home.folder
 
-import androidx.compose.animation.core.Animatable
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -29,7 +29,9 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -46,11 +48,12 @@ import androidx.compose.ui.graphics.Outline
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.onPlaced
-import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -66,7 +69,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.min
 import androidx.compose.ui.util.lerp
 import io.github.ninock.pocketlauncher.R
-import io.github.ninock.pocketlauncher.core.drag.DropTarget
 import io.github.ninock.pocketlauncher.core.drag.folderColumns
 import io.github.ninock.pocketlauncher.core.drag.folderRows
 import io.github.ninock.pocketlauncher.core.layout.Cell
@@ -82,7 +84,6 @@ import io.github.ninock.pocketlauncher.home.HomeTileView
 import io.github.ninock.pocketlauncher.home.LocalLabelScale
 import io.github.ninock.pocketlauncher.home.labelHeight
 import io.github.ninock.pocketlauncher.home.OpenFolder
-import io.github.ninock.pocketlauncher.ui.theme.Motion
 import kotlin.math.roundToInt
 
 /** Test tag of the open folder card, and of its title. */
@@ -90,37 +91,34 @@ const val FOLDER_CARD_TAG = "folder_card"
 const val FOLDER_TITLE_TAG = "folder_title"
 
 /**
- * The open folder (spec §5.1), over home and in the same window: a card that grows out of the folder's icon (its
- * outline and size morph from the icon's rounded square into the card on the Expressive spatial spring) and shrinks
- * back into it on close. Inside: the title (tap to rename), and a grid of the folder's apps, which open on tap,
- * reorder by drag, and drag out to home. A tap outside, Back and HOME close it. A folder that dissolves (one app
- * left) closes by itself.
+ * The open folder (spec §5.1), over home and in the same window, drawn while [HomeState.folderShown] is set and moved by
+ * [HomeState.folderProgress]:
+ * - **a small folder** opens as a card that grows out of its icon (its outline and size morph from the icon's rounded
+ *   square into the card) and shrinks back into it on close. Inside: the title (tap to rename), and a grid of the
+ *   folder's apps, which open on tap, reorder by drag, and drag out to home. A tap outside, Back and HOME close it;
+ * - **a large folder** opens full screen, out of its card ([FolderScreen]).
+ *
+ * A folder that dissolves (one app left) closes by itself.
  */
 @Composable
 fun FolderLayer(controller: HomeController, model: HomeModel?, iconSize: Dp, showLabels: Boolean) {
     val state = controller.state
-    var shown by remember { mutableStateOf<OpenFolder?>(null) }
-    val progress = remember { Animatable(0f) }
-    val open = state.folder
-    val enter = Motion.folderOpen<Float>()
-    val exit = Motion.folderClose<Float>()
-    LaunchedEffect(open) {
-        if (open != null) {
-            shown = open
-            progress.animateTo(1f, enter)
-        } else if (shown != null) {
-            progress.animateTo(0f, exit)
-            shown = null
-        }
-    }
-    val current = shown ?: return
+    val current = state.folderShown ?: return
     val folder = model?.folders?.get(current.folderId)
     if (folder == null) {
         // Dissolved or removed while open.
         LaunchedEffect(current) { if (state.folder?.folderId == current.folderId) state.closeFolder() }
         return
     }
-    FolderCard(controller, current, folder, progress, closing = open == null, iconSize, showLabels)
+    val closing = state.folder != current
+    val progress = remember(state) { { state.folderProgress } }
+    key(current) {
+        if (current.fullScreen) {
+            FolderScreen(controller, current, folder, progress, closing)
+        } else {
+            FolderCard(controller, current, folder, progress, closing, iconSize, showLabels)
+        }
+    }
 }
 
 @Composable
@@ -128,7 +126,7 @@ private fun FolderCard(
     controller: HomeController,
     open: OpenFolder,
     folder: HomeFolder,
-    progress: Animatable<Float, *>,
+    progress: () -> Float,
     closing: Boolean,
     iconSize: Dp,
     showLabels: Boolean,
@@ -148,7 +146,7 @@ private fun FolderCard(
         Box(
             Modifier
                 .fillMaxSize()
-                .graphicsLayer { alpha = progress.value.coerceIn(0f, 1f) }
+                .graphicsLayer { alpha = progress().coerceIn(0f, 1f) }
                 .background(scheme.scrim.copy(alpha = SCRIM_ALPHA)),
         )
         // The card stays inside home's insets, and below the Remove and Uninstall pills, so a drag inside it never
@@ -191,9 +189,10 @@ private fun FolderCard(
                     .testTag(FOLDER_CARD_TAG)
                     .onGloballyPositioned { controller.drag.trackFolderCard(it) }
                     .graphicsLayer {
-                        shape = GrowShape(iconInCard, fromCornerPx, cornerPx, progress.value)
+                        val p = progress()
+                        shape = GrowShape(iconInCard, fromCornerPx, cornerPx, p)
                         clip = true
-                        shadowElevation = CardElevation.toPx() * progress.value.coerceIn(0f, 1f)
+                        shadowElevation = CardElevation.toPx() * p.coerceIn(0f, 1f)
                     }
                     .background(scheme.surfaceContainerHigh)
                     // Taps inside the card are the card's, never the scrim's.
@@ -203,23 +202,29 @@ private fun FolderCard(
                     Modifier
                         .fillMaxSize()
                         .padding(CardPadding)
-                        .graphicsLayer { alpha = ((progress.value - CONTENT_FADE_START) / (1f - CONTENT_FADE_START)).coerceIn(0f, 1f) },
+                        .graphicsLayer { alpha = contentAlpha(progress()) },
                 ) {
-                    FolderTitle(controller, folder, renaming, onRenaming = { renaming = it })
-                    FolderGrid(controller, folder, columns, rows, slotWidth, slotHeight, icon, showLabels, Modifier.heightIn(max = shownGrid))
+                    FolderTitle(controller, folder, renaming, onRenaming = { renaming = it }, modifier = Modifier.fillMaxWidth())
+                    FolderGrid(controller, folder, columns, rows, slotWidth, slotHeight, icon, showLabels, Modifier.fillMaxWidth().heightIn(max = shownGrid))
                 }
             }
         }
     }
 }
 
-/** The folder's name; a tap turns it into a text field, and Done (or a tap elsewhere in the card) saves it. */
+/** The folder's name; a tap turns it into a text field, and Done (or a tap elsewhere in the folder) saves it. */
 @Composable
-private fun FolderTitle(controller: HomeController, folder: HomeFolder, renaming: Boolean, onRenaming: (Boolean) -> Unit) {
+internal fun FolderTitle(
+    controller: HomeController,
+    folder: HomeFolder,
+    renaming: Boolean,
+    onRenaming: (Boolean) -> Unit,
+    modifier: Modifier = Modifier,
+) {
     val scheme = MaterialTheme.colorScheme
     val style = MaterialTheme.typography.titleLarge.copy(color = scheme.onSurface, textAlign = TextAlign.Center)
     val unnamed = stringResource(R.string.folder_unnamed)
-    Box(Modifier.fillMaxWidth().height(TitleHeight), contentAlignment = Alignment.Center) {
+    Box(modifier.height(TitleHeight), contentAlignment = Alignment.Center) {
         if (renaming) {
             val text = rememberTextFieldState(folder.title, TextRange(0, folder.title.length))
             val focus = remember { FocusRequester() }
@@ -265,11 +270,13 @@ private fun FolderTitle(controller: HomeController, folder: HomeFolder, renaming
 
 /**
  * The folder's apps in rank order, [columns] across, as home tiles: tap opens, long press shows the app's menu, and a
- * drag reorders them (the others move aside as it hovers) or, once it leaves the card, carries the app out to home.
- * Registered as the drag controller's folder target, scrolled position included.
+ * drag reorders them (the others move aside as it hovers) or, once it leaves the folder, carries the app out to home.
+ * Registered as the drag controller's folder grid ([DragController.registerFolderGrid]: measured as drawn, scrolled
+ * position included). [modifier] sizes the viewport; [nestedScroll], when given, sees the scroll first (the full-screen
+ * folder's pull to close), and [scroll] is the grid's own scroll state.
  */
 @Composable
-private fun FolderGrid(
+internal fun FolderGrid(
     controller: HomeController,
     folder: HomeFolder,
     columns: Int,
@@ -279,15 +286,25 @@ private fun FolderGrid(
     iconSize: Dp,
     showLabels: Boolean,
     modifier: Modifier,
+    scroll: ScrollState = rememberScrollState(),
+    nestedScroll: NestedScrollConnection? = null,
 ) {
-    val scroll = rememberScrollState()
     val viewport = remember { arrayOfNulls<LayoutCoordinates>(1) }
+    val content = remember { arrayOfNulls<LayoutCoordinates>(1) }
     val labelStyle = HomeLabelStyle.onSurface(MaterialTheme.colorScheme.onSurface)
     val tiles = remember(folder, columns) { folder.members.map { it.copy(cell = Cell(it.rank % columns, it.rank / columns)) } }
+    val register = {
+        val area = viewport[0]
+        val grid = content[0]
+        if (area != null && grid != null) controller.drag.registerFolderGrid(FOLDER_TARGET, folder.id, columns, rows, area, grid)
+    }
     Box(
         modifier
-            .fillMaxWidth()
-            .onPlaced { viewport[0] = it }
+            .onPlaced {
+                viewport[0] = it
+                register()
+            }
+            .then(if (nestedScroll != null) Modifier.nestedScroll(nestedScroll) else Modifier)
             .verticalScroll(scroll),
         contentAlignment = Alignment.TopCenter,
     ) {
@@ -297,36 +314,29 @@ private fun FolderGrid(
             effects = controller.drag,
             modifier = Modifier
                 .size(slotWidth * columns, slotHeight * rows)
-                .onGloballyPositioned { content ->
-                    val area = viewport[0]?.takeIf { it.isAttached } ?: return@onGloballyPositioned
-                    val origin = content.positionInRoot()
-                    controller.drag.register(
-                        FOLDER_TARGET,
-                        DropTarget.FolderGrid(
-                            folderId = folder.id,
-                            columns = columns,
-                            slotWidth = content.size.width / columns.toFloat(),
-                            slotHeight = content.size.height / rows.toFloat(),
-                            originX = origin.x,
-                            originY = origin.y,
-                        ),
-                        area,
-                    )
+                .onPlaced {
+                    content[0] = it
+                    register()
                 },
         ) { tile ->
             HomeTileView(tile, iconSize, showLabels, labelStyle, onClick = { _, _ -> })
         }
     }
+    // A new size (an app joined or left) re-registers the grid with its columns and rows.
+    SideEffect { register() }
     DisposableEffect(folder.id) {
-        onDispose { controller.drag.unregister(FOLDER_TARGET) }
+        onDispose { controller.drag.unregister(FOLDER_TARGET, viewport[0]) }
     }
 }
+
+/** How visible an open folder's content is at [progress]: it fades in over the last two thirds of the grow. */
+internal fun contentAlpha(progress: Float): Float = ((progress - CONTENT_FADE_START) / (1f - CONTENT_FADE_START)).coerceIn(0f, 1f)
 
 /**
  * The card's outline while it grows: a rounded rectangle from the folder icon's ([from], with [fromCorner]) to the
  * whole card's ([corner]).
  */
-private class GrowShape(private val from: Rect, private val fromCorner: Float, private val corner: Float, private val progress: Float) : Shape {
+internal class GrowShape(private val from: Rect, private val fromCorner: Float, private val corner: Float, private val progress: Float) : Shape {
     override fun createOutline(size: Size, layoutDirection: LayoutDirection, density: Density): Outline {
         val p = progress.coerceIn(0f, 1f)
         val rect = Rect(
@@ -342,14 +352,14 @@ private class GrowShape(private val from: Rect, private val fromCorner: Float, p
 }
 
 private const val FOLDER_TARGET = "folder"
-private const val SCRIM_ALPHA = 0.32f
+internal const val SCRIM_ALPHA = 0.32f
 private const val MAX_HEIGHT_FRACTION = 0.6f
 private const val CONTENT_FADE_START = 0.35f
 private const val ICON_CORNER_FRACTION = 0.28f
-private val SlotPadding = 12.dp
+internal val SlotPadding = 12.dp
 private val CardPadding = 16.dp
-private val CardMargin = 16.dp
-private val CardCorner = 28.dp
-private val PlateCorner = 16.dp
+internal val CardMargin = 16.dp
+internal val CardCorner = 28.dp
+internal val PlateCorner = 16.dp
 private val TitleHeight = 56.dp
 private val CardElevation = 8.dp
