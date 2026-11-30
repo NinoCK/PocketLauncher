@@ -346,6 +346,13 @@
     <string name="panel_card_widget">Widget</string>
     <string name="panel_add_card">Ajouter une carte</string>
     <string name="panel_card_removed">Carte retirée</string>
+    <string name="panel_edit_cards">Modifier</string>
+    <string name="panel_edit_done">OK</string>
+    <string name="panel_editing_title">Modification des cartes</string>
+    <string name="panel_editing_hint">Faites glisser une carte par sa poignée pour la déplacer. Faites glisser la barre sous un widget pour le redimensionner.</string>
+    <string name="a11y_panel_edit">Modifier les cartes</string>
+    <string name="a11y_card_drag">Faire glisser pour déplacer</string>
+    <string name="a11y_card_remove">Retirer la carte</string>
     <string name="panel_action_failed">Impossible de l’ouvrir</string>
     <string name="panel_cards_unavailable">Impossible d’afficher les cartes pour le moment</string>
     <string name="panel_media_access_text">Autorisez l’accès aux notifications pour voir et contrôler la lecture en cours. PocketLauncher ne lit aucune notification.</string>

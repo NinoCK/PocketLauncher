@@ -313,6 +313,25 @@ class HomeState(
         panelResize = null
     }
 
+    /**
+     * True while the panel's Cards tab is in its edit mode (a long press on a card, or its Edit button): every card
+     * shows its handles, Remove and options, and its content takes no touches. Back leaves it before closing the panel;
+     * the panel closing, the tab going and turning the lock on end it too.
+     */
+    var panelEditing: Boolean by mutableStateOf(false)
+        private set
+
+    /** The panel's edit mode comes in; never while home is locked. */
+    fun startPanelEdit(): Boolean {
+        if (allows(HomeAction.PANEL_REORDER)) panelEditing = true
+        return panelEditing
+    }
+
+    fun stopPanelEdit() {
+        panelEditing = false
+        panelResize = null
+    }
+
     private val panel = SheetProgress(Layer.PANEL)
 
     /**
@@ -502,6 +521,7 @@ class HomeState(
                 LayoutMode.WIDGET_RESIZE -> stopResize()
                 LayoutMode.WIDGET_PICKER -> closeWidgetPicker()
                 LayoutMode.PANEL_RESIZE -> stopPanelResize()
+                LayoutMode.PANEL_EDIT -> stopPanelEdit()
             }
         }
     }
@@ -512,6 +532,7 @@ class HomeState(
         if (resize != null) add(LayoutMode.WIDGET_RESIZE)
         if (Layer.WIDGET_PICKER in layers.layers) add(LayoutMode.WIDGET_PICKER)
         if (panelResize != null) add(LayoutMode.PANEL_RESIZE)
+        if (panelEditing) add(LayoutMode.PANEL_EDIT)
     }
 
     /** True while a drag is armed or under way (set by the drag controller), so the lock can end it. */
@@ -563,6 +584,7 @@ class HomeState(
                 edit.snapClosed()
                 snapClosed()
                 panel.snapClosed()
+                stopPanelEdit()
                 picker.snapClosed()
                 snapSearchClosed()
                 goToPage(defaultPage, animate = false)
@@ -573,7 +595,8 @@ class HomeState(
     private fun closeTop() {
         when (layers.top) {
             Layer.DRAWER -> closeDrawer()
-            Layer.PANEL -> closePanel()
+            // Back leaves the panel's edit mode first, and closes the panel the next time.
+            Layer.PANEL -> if (panelEditing) stopPanelEdit() else closePanel()
             Layer.MENU -> closeMenu()
             Layer.FOLDER -> closeFolder()
             Layer.WIDGET_PICKER -> closeWidgetPicker()

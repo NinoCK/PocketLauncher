@@ -365,6 +365,13 @@
     <string name="panel_card_widget">Widget</string>
     <string name="panel_add_card">Add card</string>
     <string name="panel_card_removed">Card removed</string>
+    <string name="panel_edit_cards">Edit</string>
+    <string name="panel_edit_done">Done</string>
+    <string name="panel_editing_title">Editing cards</string>
+    <string name="panel_editing_hint">Drag a card by its handle to move it. Drag the bar under a widget to resize it.</string>
+    <string name="a11y_panel_edit">Edit cards</string>
+    <string name="a11y_card_drag">Drag to move</string>
+    <string name="a11y_card_remove">Remove card</string>
     <string name="panel_action_failed">That couldn’t be opened</string>
     <string name="panel_cards_unavailable">The cards can’t be shown right now</string>
     <string name="panel_media_access_text">Allow notification access to see and control what’s playing. PocketLauncher reads no notifications.</string>

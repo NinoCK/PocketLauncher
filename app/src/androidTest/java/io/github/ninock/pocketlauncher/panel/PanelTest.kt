@@ -27,7 +27,6 @@ import io.github.ninock.pocketlauncher.core.panel.PanelTab
 import io.github.ninock.pocketlauncher.home.HOME_TILE_TAG_PREFIX
 import io.github.ninock.pocketlauncher.home.HomeActivity
 import io.github.ninock.pocketlauncher.home.OwnerHomeGuard
-import io.github.ninock.pocketlauncher.home.menu.MENU_ITEM_TAG_PREFIX
 import io.github.ninock.pocketlauncher.news.PocketNews
 import io.github.ninock.pocketlauncher.prefs.Prefs
 import io.github.ninock.pocketlauncher.prefs.Setting
@@ -160,7 +159,7 @@ class PanelTest {
         rule.waitUntil(5_000) { !displayed(PANEL_TAG) }
     }
 
-    @Test fun aLongPressOnACard_opensItsMenu_andBackClosesOnlyTheMenu() {
+    @Test fun aLongPressOnACard_entersEditMode_andBackLeavesItBeforeClosingThePanel() {
         swipeRight { width -> width * 0.3f }
         rule.waitUntil(5_000) { exists(PANEL_CARDS_TAG) }
         rule.waitUntil(5_000) { graph.layout.panel.value != null }
@@ -168,10 +167,10 @@ class PanelTest {
         assumeTrue("needs a built-in card in the panel", first != null)
         rule.waitUntil(5_000) { exists(PANEL_CARD_TAG_PREFIX + first!!.id) }
         rule.onNodeWithTag(PANEL_CARD_TAG_PREFIX + first!!.id).performTouchInput { longClick(Offset(width * 0.5f, 8f)) }
-        rule.waitUntil(5_000) { exists(PanelController.PANEL_CARD_MENU_TAG) }
-        rule.onNodeWithTag(MENU_ITEM_TAG_PREFIX + "remove").assertIsDisplayed()
+        rule.waitUntil(5_000) { exists(PANEL_EDIT_DONE_TAG) }
+        rule.onNodeWithTag(PANEL_CARD_REMOVE_TAG_PREFIX + first.id).assertIsDisplayed()
         back()
-        rule.waitUntil(5_000) { !exists(PanelController.PANEL_CARD_MENU_TAG) }
+        rule.waitUntil(5_000) { !exists(PANEL_EDIT_DONE_TAG) }
         assertTrue("the panel stays", displayed(PANEL_TAG))
         back()
         rule.waitUntil(5_000) { !displayed(PANEL_TAG) }

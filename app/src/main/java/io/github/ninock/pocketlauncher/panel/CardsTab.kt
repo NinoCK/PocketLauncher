@@ -1,6 +1,26 @@
 package io.github.ninock.pocketlauncher.panel
 
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animate
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.Edit
+import androidx.compose.material3.Button
+import androidx.compose.material3.FilledTonalIconButton
+import androidx.compose.material3.IconButtonDefaults
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.compositionLocalOf
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.scrollBy
@@ -82,13 +102,24 @@ const val PANEL_CARD_TAG_PREFIX = "panel_card:"
 
 const val PANEL_ADD_CARD_TAG = "panel_add_card"
 
+const val PANEL_EDIT_TAG = "panel_edit"
+
+const val PANEL_EDIT_DONE_TAG = "panel_edit_done"
+
+/** Test tag of a card's Remove in edit mode: this prefix plus the card's id. */
+const val PANEL_CARD_REMOVE_TAG_PREFIX = "panel_card_remove:"
+
 /** The list key of "Add card", after the cards (whose keys are their ids). */
 private const val ADD_KEY = "\u0000add-card"
 
 /**
  * The Cards tab (spec §5.4, §6.7): the panel's cards in their stored order (media, calendar and widget cards), then
- * "Add card". A long press on a card opens its menu (Remove, with Undo); moving on in the same gesture closes the menu
- * and drags the card through the list, the others making room, and the drop is written once. The cards are read (and
+ * "Edit" and "Add card". A long press on a card (or Edit) brings in the panel's edit mode: a header with Done, and on
+ * every card a drag handle, Remove (with Undo), a widget's options (Padding, Reconfigure) and its height bar, while
+ * the cards' own content takes no touches. Moving on in the long press's gesture, or dragging a card's handle, drags
+ * the card through the list, the others making room, and the drop is written once. Back, Done, the tab going, the
+ * panel closing and the lock end edit mode. While home is locked there is no edit mode, no Edit and no Add card: a
+ * long press shows a widget's Reconfigure, or the "locked" message. The cards are read (and
  * a new panel given its built-in cards) when the tab first shows. Each card's source connects only while [active].
  *
  * The drag is a simple in-list one, not B's drag controller: that one moves layout items between home's pages and
@@ -100,7 +131,14 @@ fun CardsTab(controller: PanelController, active: Boolean) {
     val stored by sources.cards.collectAsStateWithLifecycle()
     var unreadable by remember { mutableStateOf(false) }
     // A resize the card menu began ends when the tab goes (the panel closed, or the other tab shows).
-    DisposableEffect(controller) { onDispose { controller.stopResize() } }
+    DisposableEffect(controller) {
+        onDispose {
+            controller.stopResize()
+            controller.stopEdit()
+        }
+    }
+    // Edit mode ends when the panel closes or home's window stops.
+    LaunchedEffect(active) { if (!active) controller.stopEdit() }
     // Read (and a new panel seeded with its built-in cards) when the tab shows, and again once readable cards appear.
     LaunchedEffect(sources, stored == null) { unreadable = sources.loadCards() == null }
     val cards = stored
@@ -121,14 +159,23 @@ fun CardsTab(controller: PanelController, active: Boolean) {
     val shown = order.mapNotNull { byId[it] }
     val latestOrder by rememberUpdatedState(shown.map { it.id })
 
+    val canEdit = controller.state.allows(HomeAction.PANEL_REORDER)
+    val editing = canEdit && controller.editing
     val onLongPress: (PanelCard, LayoutCoordinates) -> Unit = { card, coordinates ->
         rootBounds(coordinates)?.let { anchor ->
             haptics.performHapticFeedback(HapticFeedbackType.LongPress)
-            // While home is locked (I4) there may be no menu (the "locked" message shows), and nothing is dragged.
-            val menu = controller.cardMenu(card, anchor) ?: return@let
-            controller.state.openMenu(menu)
-            if (controller.state.allows(HomeAction.PANEL_REORDER)) drag.arm(card.id, menu)
+            if (controller.state.allows(HomeAction.PANEL_REORDER)) {
+                // Edit mode comes in (or stays), and moving on in this gesture drags the card.
+                controller.startEdit()
+                drag.arm(card.id, null)
+            } else {
+                // While home is locked (I4) there is no edit mode: a widget's Reconfigure, or the "locked" message.
+                controller.cardMenu(card, anchor)?.let { controller.state.openMenu(it) }
+            }
         }
+    }
+    val onOptions: (PanelCard, LayoutCoordinates) -> Unit = { card, coordinates ->
+        rootBounds(coordinates)?.let { anchor -> controller.cardMenu(card, anchor)?.let { controller.state.openMenu(it) } }
     }
     val onDrop: () -> Unit = drop@{
         val id = drag.draggingId ?: return@drop
@@ -161,10 +208,19 @@ fun CardsTab(controller: PanelController, active: Boolean) {
     }
 
     val bottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+    Column(Modifier.fillMaxSize()) {
+    AnimatedVisibility(
+        visible = editing,
+        enter = fadeIn() + expandVertically(expandFrom = Alignment.Top),
+        exit = fadeOut() + shrinkVertically(shrinkTowards = Alignment.Top),
+    ) {
+        EditHeader(onDone = { controller.stopEdit() })
+    }
     LazyColumn(
         state = listState,
         modifier = Modifier
-            .fillMaxSize()
+            .fillMaxWidth()
+            .weight(1f)
             .testTag(PANEL_CARDS_TAG)
             .cardDragInput(
                 drag,
@@ -199,17 +255,37 @@ fun CardsTab(controller: PanelController, active: Boolean) {
                 },
             ) {
                 val moves = cardMoves(controller, card, index, shown.size)
-                when (card.kind) {
-                    PanelCardKind.MEDIA -> MediaCard(controller, card, active, onLongPress, moves)
-                    PanelCardKind.CALENDAR -> CalendarCard(controller, card, active, onLongPress, moves)
-                    PanelCardKind.WIDGET -> WidgetCard(controller, card, onLongPress, moves)
+                val edit = CardEdit(
+                    canEdit = canEdit,
+                    editing = editing,
+                    onGrip = { if (controller.editing) drag.arm(card.id, null) },
+                    onRemove = { controller.remove(card) },
+                    onOptions = if (card.kind == PanelCardKind.WIDGET) { coordinates -> onOptions(card, coordinates) } else null,
+                )
+                CompositionLocalProvider(LocalCardEdit provides edit) {
+                    when (card.kind) {
+                        PanelCardKind.MEDIA -> MediaCard(controller, card, active, onLongPress, moves)
+                        PanelCardKind.CALENDAR -> CalendarCard(controller, card, active, onLongPress, moves)
+                        PanelCardKind.WIDGET -> WidgetCard(controller, card, onLongPress, moves)
+                    }
                 }
             }
         }
-        // No Add card while home is locked (I4).
+        // No Edit and no Add card while home is locked (I4).
         if (controller.state.allows(HomeAction.PANEL_ADD)) item(key = ADD_KEY) {
             val coordinates = remember { arrayOfNulls<LayoutCoordinates>(1) }
-            Box(Modifier.fillMaxWidth().padding(vertical = 8.dp), contentAlignment = Alignment.Center) {
+            Row(
+                Modifier.fillMaxWidth().padding(vertical = 8.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                if (!editing && canEdit) {
+                    OutlinedButton(onClick = { controller.startEdit() }, modifier = Modifier.testTag(PANEL_EDIT_TAG)) {
+                        Icon(Icons.Rounded.Edit, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Spacer(Modifier.width(8.dp))
+                        Text(stringResource(R.string.panel_edit_cards))
+                    }
+                }
                 FilledTonalButton(
                     onClick = { controller.addCard(coordinates[0]?.let(::rootBounds)) },
                     modifier = Modifier.testTag(PANEL_ADD_CARD_TAG).onPlaced { coordinates[0] = it },
@@ -219,6 +295,36 @@ fun CardsTab(controller: PanelController, active: Boolean) {
                     Text(stringResource(R.string.panel_add_card))
                 }
             }
+        }
+    }
+    }
+}
+
+/** Edit mode's header, above the cards: what can be done, and Done. */
+@Composable
+private fun EditHeader(onDone: () -> Unit) {
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .padding(start = PanelSidePadding + 8.dp, end = PanelSidePadding, top = 4.dp, bottom = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(Modifier.weight(1f).padding(end = 12.dp)) {
+            Text(
+                stringResource(R.string.panel_editing_title),
+                style = MaterialTheme.typography.titleMedium,
+                color = MaterialTheme.colorScheme.onSurface,
+            )
+            Text(
+                stringResource(R.string.panel_editing_hint),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        Button(onClick = onDone, modifier = Modifier.testTag(PANEL_EDIT_DONE_TAG)) {
+            Icon(Icons.Rounded.Check, contentDescription = null, modifier = Modifier.size(18.dp))
+            Spacer(Modifier.width(8.dp))
+            Text(stringResource(R.string.panel_edit_done))
         }
     }
 }
@@ -256,7 +362,7 @@ internal class CardDrag {
     /** Where the finger is, along the list (px from its top), for the edge scroll. */
     var fingerY = 0f
 
-    fun arm(id: String, menu: MenuRequest) {
+    fun arm(id: String, menu: MenuRequest?) {
         armedId = id
         this.menu = menu
     }
@@ -367,9 +473,25 @@ private fun rootBounds(coordinates: LayoutCoordinates): Rect? =
     coordinates.takeIf { it.isAttached }?.let { it.findRootCoordinates().localBoundingBoxOf(it, clipBounds = false) }
 
 /**
+ * What edit mode gives a card, provided by the Cards tab around each one. [canEdit] is false while home is locked;
+ * while [editing], the card shows its handle ([onGrip] arms the list's drag), Remove and, for a widget, its options.
+ */
+internal class CardEdit(
+    val canEdit: Boolean,
+    val editing: Boolean,
+    val onGrip: () -> Unit,
+    val onRemove: () -> Unit,
+    val onOptions: ((LayoutCoordinates) -> Unit)?,
+)
+
+internal val LocalCardEdit = compositionLocalOf<CardEdit?> { null }
+
+/**
  * The frame every card sits in: a rounded surface. With [longPress], a long press anywhere on it (its buttons too)
- * opens the card's menu and arms a drag; a widget card passes false, since its widget's own view reports long presses.
- * [moves] are the accessible ways to reorder it; its menu is one more accessible action.
+ * brings in edit mode and arms a drag; a widget card passes false, since its widget's own view reports long presses.
+ * In edit mode the card is outlined and drawn a little smaller, its content takes no touches (a long press anywhere
+ * still drags it), and its handle, Remove and options sit over it; [footer] (a widget card's height bar) stays usable
+ * below. [moves] are the accessible ways to reorder it; edit mode (or, while locked, its menu) is one more.
  */
 @Composable
 internal fun PanelCardFrame(
@@ -378,10 +500,15 @@ internal fun PanelCardFrame(
     moves: List<CustomAccessibilityAction>,
     modifier: Modifier = Modifier,
     longPress: Boolean = true,
+    footer: (@Composable ColumnScope.() -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val coordinates = remember { arrayOfNulls<LayoutCoordinates>(1) }
-    val optionsLabel = stringResource(R.string.a11y_card_options)
+    val edit = LocalCardEdit.current
+    val editing = edit?.editing == true
+    val optionsLabel = stringResource(if (edit?.canEdit == true) R.string.a11y_panel_edit else R.string.a11y_card_options)
+    val scale by animateFloatAsState(if (editing) EDIT_SCALE else 1f, label = "cardEditScale")
+    val outline = if (editing) Modifier.border(2.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.6f), CardShape) else Modifier
     Surface(
         shape = CardShape,
         color = MaterialTheme.colorScheme.surfaceBright,
@@ -389,7 +516,12 @@ internal fun PanelCardFrame(
             .fillMaxWidth()
             .testTag(PANEL_CARD_TAG_PREFIX + card.id)
             .onPlaced { coordinates[0] = it }
-            .then(if (longPress) Modifier.cardLongPress { coordinates[0]?.let { onLongPress(card, it) } } else Modifier)
+            .graphicsLayer {
+                scaleX = scale
+                scaleY = scale
+            }
+            .then(outline)
+            .then(if (longPress || editing) Modifier.cardLongPress { coordinates[0]?.let { onLongPress(card, it) } } else Modifier)
             .semantics {
                 customActions = listOf(
                     CustomAccessibilityAction(optionsLabel) {
@@ -399,7 +531,76 @@ internal fun PanelCardFrame(
                 ) + moves
             },
     ) {
-        Column(content = content)
+        Column {
+            Box {
+                Column(content = content)
+                if (editing && edit != null) {
+                    // Over the content: it takes no touches in edit mode (the list still scrolls, a long press drags).
+                    Box(
+                        Modifier.matchParentSize().pointerInput(Unit) {
+                            awaitEachGesture {
+                                do {
+                                    val event = awaitPointerEvent()
+                                } while (event.changes.any { it.pressed })
+                            }
+                        },
+                    )
+                    EditChrome(card, edit) { coordinates[0] }
+                }
+            }
+            footer?.invoke(this)
+        }
+    }
+}
+
+/** A card's controls in edit mode: its drag handle at the top left, its options and Remove at the top right. */
+@Composable
+private fun EditChrome(card: PanelCard, edit: CardEdit, coordinates: () -> LayoutCoordinates?) {
+    val scheme = MaterialTheme.colorScheme
+    val dragLabel = stringResource(R.string.a11y_card_drag)
+    Box(Modifier.fillMaxWidth().padding(8.dp)) {
+        Surface(
+            shape = CircleShape,
+            color = scheme.secondaryContainer,
+            contentColor = scheme.onSecondaryContainer,
+            shadowElevation = 2.dp,
+            modifier = Modifier
+                .align(Alignment.TopStart)
+                .size(ChromeButtonSize)
+                .semantics { contentDescription = dragLabel }
+                // A touch on the handle arms the list's drag at once: no long press needed.
+                .pointerInput(card.id) {
+                    awaitEachGesture {
+                        awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+                        edit.onGrip()
+                    }
+                },
+        ) {
+            Box(contentAlignment = Alignment.Center) {
+                Icon(painterResource(R.drawable.ic_drag_indicator), contentDescription = null, modifier = Modifier.size(20.dp))
+            }
+        }
+        Row(Modifier.align(Alignment.TopEnd), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            val options = edit.onOptions
+            if (options != null) {
+                FilledTonalIconButton(
+                    onClick = { coordinates()?.let(options) },
+                    modifier = Modifier.size(ChromeButtonSize),
+                ) {
+                    Icon(painterResource(R.drawable.ic_tune), contentDescription = stringResource(R.string.a11y_card_options), modifier = Modifier.size(20.dp))
+                }
+            }
+            FilledTonalIconButton(
+                onClick = edit.onRemove,
+                modifier = Modifier.size(ChromeButtonSize).testTag(PANEL_CARD_REMOVE_TAG_PREFIX + card.id),
+                colors = IconButtonDefaults.filledTonalIconButtonColors(
+                    containerColor = scheme.errorContainer,
+                    contentColor = scheme.onErrorContainer,
+                ),
+            ) {
+                Icon(Icons.Rounded.Close, contentDescription = stringResource(R.string.a11y_card_remove), modifier = Modifier.size(20.dp))
+            }
+        }
     }
 }
 
@@ -449,3 +650,5 @@ private val DragSlop = 12.dp
 private val AutoScrollEdge = 64.dp
 private val AutoScrollSpeed = 14.dp
 private const val HELD_SCALE = 1.03f
+private const val EDIT_SCALE = 0.97f
+private val ChromeButtonSize = 36.dp

@@ -56,7 +56,7 @@ class HomeLockTest {
 
     @Test fun lockingCloses_everyModeOpenOnlyToChangeTheLayout() {
         val all = LayoutMode.entries.toSet()
-        assertEquals("edit mode, a drag, the resize frame, the picker, a card's resize", all, lockCloses(all, locked = true))
+        assertEquals("edit mode, a drag, the resize frame, the picker, a card's resize, the panel's edit mode", all, lockCloses(all, locked = true))
         LayoutMode.entries.forEach { mode ->
             assertEquals("$mode alone", setOf(mode), lockCloses(setOf(mode), locked = true))
             assertTrue("$mode changes the layout", mode.action.changesLayout)
