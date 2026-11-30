@@ -123,6 +123,9 @@ enum class LayoutMode(val action: HomeAction) {
 
     /** A panel widget card's Resize (its height handle standing out). */
     PANEL_RESIZE(HomeAction.PANEL_RESIZE),
+
+    /** The panel's edit mode (a long press on a card): cards reordered, resized, removed and added. */
+    PANEL_EDIT(HomeAction.PANEL_REORDER),
 }
 
 /** Which of the [open] modes must close now that the lock is [locked]: each one the one rule no longer allows. */

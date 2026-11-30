@@ -103,6 +103,16 @@ class PanelController(
 
     fun stopResize() = state.stopPanelResize()
 
+    /** True while the Cards tab is in its edit mode ([HomeState.panelEditing]). */
+    val editing: Boolean get() = state.panelEditing
+
+    /** A long press on a card, or Edit: the panel's edit mode comes in; while home is locked, the "locked" message. */
+    fun startEdit() {
+        if (allowed(HomeAction.PANEL_REORDER)) state.startPanelEdit()
+    }
+
+    fun stopEdit() = state.stopPanelEdit()
+
     /**
      * The heights widget card [info]'s widget may have, in dp, with its Padding counted (`:core`'s [panelCardHeights]);
      * null when its provider can't be resized vertically.

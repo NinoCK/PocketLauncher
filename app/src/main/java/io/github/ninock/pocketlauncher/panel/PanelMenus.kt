@@ -59,7 +59,8 @@ fun MenuScope.CardMenu(controller: PanelController, card: PanelCard) {
     val rows = widgetMenuRows(
         WidgetMenuFacts(
             bound = provider != null,
-            resizable = provider != null && controller.heights(provider, card.padding) != null,
+            // In edit mode every widget card shows its height bar, so the menu needs no Resize.
+            resizable = provider != null && !controller.editing && controller.heights(provider, card.padding) != null,
             reconfigurable = provider != null && host.canReconfigure(provider),
             locked = controller.state.locked,
         ),

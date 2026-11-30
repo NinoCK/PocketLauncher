@@ -76,9 +76,9 @@ private sealed interface CardInfo {
  * fills the card edge to edge. The view is laid out at that size, so that is the size its provider hears.
  *
  * The handle follows the finger, and the new height is written once, on release; meanwhile the widget keeps its laid
- * out size (shown clipped, or with room below), so its provider hears one new size, not one per frame. The card menu's
- * Resize outlines the card and makes the handle stand out until a resize is let go. There is no handle while home is
- * locked, nor for a widget that can't be resized vertically. A long press on the widget (its view reports it) opens
+ * out size (shown clipped, or with room below), so its provider hears one new size, not one per frame. The handle
+ * shows only in the panel's edit mode (or after the card menu's Resize); there is none while home is locked, nor for
+ * a widget that can't be resized vertically. A long press on the widget (its view reports it) opens
  * the card's menu and arms the list's drag. A widget whose id isn't bound any more shows a placeholder, still
  * long-pressed for Remove.
  */
@@ -123,7 +123,11 @@ private fun HostedCard(
     val stored = card.heightDp ?: defaultHeight
     val heights = remember(info, card.padding) { controller.heights(info, card.padding) }
     val canResize = controller.state.allows(HomeAction.PANEL_RESIZE)
-    val emphasised = heights != null && canResize && controller.resizing == card.id
+    val editing = canResize && controller.editing
+    val resizingThis = canResize && controller.resizing == card.id
+    // The height bar shows in edit mode (or the menu's Resize), never while home is locked.
+    val showHandle = heights != null && (editing || resizingThis)
+    val emphasised = showHandle
     // While the handle is dragged: the height it shows, in dp; null otherwise.
     var live by remember(card.id) { mutableStateOf<Float?>(null) }
     val frame = remember { arrayOfNulls<LayoutCoordinates>(1) }
@@ -137,8 +141,20 @@ private fun HostedCard(
             override fun onTap(view: LauncherWidgetHostView) = Unit
         }
     }
-    val outline = if (emphasised) Modifier.border(2.dp, MaterialTheme.colorScheme.primary, CardShape) else Modifier
-    PanelCardFrame(card, onLongPress, moves, modifier = Modifier.onPlaced { frame[0] = it }.then(outline), longPress = false) {
+    // Edit mode outlines every card itself.
+    val outline = if (resizingThis && !editing) Modifier.border(2.dp, MaterialTheme.colorScheme.primary, CardShape) else Modifier
+    PanelCardFrame(
+        card,
+        onLongPress,
+        moves,
+        modifier = Modifier.onPlaced { frame[0] = it }.then(outline),
+        longPress = false,
+        footer = if (showHandle && heights != null) {
+            { HeightHandle(controller, card, stored, heights, emphasised, live, onLive = { live = it }) }
+        } else {
+            null
+        },
+    ) {
         BoxWithConstraints(Modifier.fillMaxWidth().height((live ?: stored.toFloat()).dp).clipToBounds()) {
             // The widget area's width as laid out, for the size a new widget card's bind carries (I fix wave).
             val widthPx = constraints.maxWidth
@@ -161,7 +177,6 @@ private fun HostedCard(
                 },
             )
         }
-        if (canResize && heights != null) HeightHandle(controller, card, stored, heights, emphasised, live, onLive = { live = it })
     }
 }
 

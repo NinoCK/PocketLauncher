@@ -345,6 +345,13 @@
     <string name="panel_card_widget">Γραφικό στοιχείο</string>
     <string name="panel_add_card">Προσθήκη κάρτας</string>
     <string name="panel_card_removed">Η κάρτα αφαιρέθηκε</string>
+    <string name="panel_edit_cards">Επεξεργασία</string>
+    <string name="panel_edit_done">Τέλος</string>
+    <string name="panel_editing_title">Επεξεργασία καρτών</string>
+    <string name="panel_editing_hint">Σύρετε μια κάρτα από τη λαβή της για να τη μετακινήσετε. Σύρετε τη γραμμή κάτω από ένα widget για να αλλάξετε το μέγεθός του.</string>
+    <string name="a11y_panel_edit">Επεξεργασία καρτών</string>
+    <string name="a11y_card_drag">Σύρετε για μετακίνηση</string>
+    <string name="a11y_card_remove">Αφαίρεση κάρτας</string>
     <string name="panel_action_failed">Δεν ήταν δυνατό το άνοιγμα</string>
     <string name="panel_cards_unavailable">Δεν είναι δυνατή η εμφάνιση των καρτών αυτήν τη στιγμή</string>
     <string name="panel_media_access_text">Επιτρέψτε την πρόσβαση στις ειδοποιήσεις για να βλέπετε και να ελέγχετε ό,τι παίζει. Το PocketLauncher δεν διαβάζει καμία ειδοποίηση.</string>
