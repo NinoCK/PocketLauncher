@@ -22,6 +22,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -75,6 +76,9 @@ import kotlinx.coroutines.launch
 const val PANEL_NEWS_TAG = "panel_news"
 const val NEWS_TOPICS_TAG = "news_topics"
 
+/** Test tag of the button that opens the topic picker. */
+const val NEWS_CHOOSE_TOPICS_TAG = "news_choose_topics"
+
 /** Test tag of a headline's row: this prefix plus its id. */
 const val NEWS_HEADLINE_TAG_PREFIX = "headline:"
 
@@ -86,7 +90,7 @@ const val NEWS_MESSAGE_TAG = "news_message"
  * headlines with their thumbnail, title, source and how long ago. With PocketNews 1.4.0 (contract version 2) the chips
  * are exactly PocketNews's own tabs, in its order and with its labels (All included), and each holds what that tab
  * shows in PocketNews, its top story first; with 1.3.0 (version 1) they are the launcher's All, then PocketNews's
- * switched-on topics. Pull to refresh asks PocketNews to refresh, with the Expressive loading indicator; a tap opens
+ * switched-on topics. With 1.5.0 (version 3) a button beside them chooses PocketNews's topics. Pull to refresh asks PocketNews to refresh, with the Expressive loading indicator; a tap opens
  * the story in PocketNews's reader; a long press offers Save for later and Share. When PocketNews is missing, too old,
  * or hasn't let the launcher in (installed after it), the tab says what to do instead. The source connects only while
  * [active].
@@ -125,7 +129,10 @@ private fun Feed(controller: PanelController, news: NewsSource, state: NewsState
     val refresh = rememberPullToRefreshState()
     // Only while shown: the panel stays composed, parked, and an indicator animating there would keep home drawing.
     val refreshing = active && (pulling || state.refreshing)
-    Topics(state.topics, state.topic, ownAllChip(state.contract), state.uiLocale, news::selectTopic)
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Topics(state.topics, state.topic, ownAllChip(state.contract), state.uiLocale, news::selectTopic, Modifier.weight(1f))
+        if (state.choices.isNotEmpty()) ChooseTopics(controller)
+    }
     PullToRefreshBox(
         isRefreshing = refreshing,
         onRefresh = {
@@ -168,9 +175,9 @@ private fun Feed(controller: PanelController, news: NewsSource, state: NewsState
  * them in that language and they are laid out as such when it differs from the launcher's.
  */
 @Composable
-private fun Topics(topics: List<Topic>, selected: String?, ownAll: Boolean, uiLocale: String?, onSelect: (String?) -> Unit) {
+private fun Topics(topics: List<Topic>, selected: String?, ownAll: Boolean, uiLocale: String?, onSelect: (String?) -> Unit, modifier: Modifier) {
     LazyRow(
-        Modifier.fillMaxWidth().testTag(NEWS_TOPICS_TAG),
+        modifier.testTag(NEWS_TOPICS_TAG),
         contentPadding = PaddingValues(horizontal = 16.dp, vertical = 4.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
@@ -186,6 +193,25 @@ private fun Topics(topics: List<Topic>, selected: String?, ownAll: Boolean, uiLo
                 label = { Text(remember(topic.label, uiLocale) { inLanguage(topic.label, uiLocale) }) },
             )
         }
+    }
+}
+
+/** Opens the topic picker, as the sliders tab at the end of PocketNews's own tabs does. */
+@Composable
+private fun ChooseTopics(controller: PanelController) {
+    val coordinates = remember { arrayOfNulls<LayoutCoordinates>(1) }
+    IconButton(
+        onClick = {
+            coordinates[0]?.takeIf { it.isAttached }?.let { at ->
+                controller.state.openMenu(controller.topicsMenu(at.findRootCoordinates().localBoundingBoxOf(at, clipBounds = false)))
+            }
+        },
+        modifier = Modifier
+            .padding(end = 8.dp)
+            .onPlaced { coordinates[0] = it }
+            .testTag(NEWS_CHOOSE_TOPICS_TAG),
+    ) {
+        Icon(painterResource(R.drawable.ic_tune), contentDescription = stringResource(R.string.news_choose_topics), modifier = Modifier.size(20.dp))
     }
 }
 

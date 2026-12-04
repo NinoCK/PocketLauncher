@@ -237,6 +237,14 @@ class PanelController(
         }
     }
 
+    /** Switches a PocketNews topic on or off, for both apps; says so when PocketNews couldn't. */
+    fun setTopic(id: String, enabled: Boolean) {
+        scope.launch { if (!sources.news.setTopic(id, enabled)) vm.say(R.string.news_topics_failed) }
+    }
+
+    /** The topic picker at [anchor]: every topic PocketNews has, each with its switch. */
+    fun topicsMenu(anchor: Rect): MenuRequest = MenuRequest(anchor, tag = PANEL_TOPICS_MENU_TAG) { TopicsMenu(this@PanelController) }
+
     /** A headline's long-press menu at [anchor]: Save for later, and Share. */
     fun headlineMenu(headline: Headline, anchor: Rect): MenuRequest =
         MenuRequest(anchor, tag = PANEL_HEADLINE_MENU_TAG) { HeadlineMenu(this@PanelController, headline) }
@@ -244,6 +252,7 @@ class PanelController(
     companion object {
         const val PANEL_CARD_MENU_TAG = "panel_card_menu"
         const val PANEL_ADD_MENU_TAG = "panel_add_menu"
+        const val PANEL_TOPICS_MENU_TAG = "panel_topics_menu"
         const val PANEL_HEADLINE_MENU_TAG = "panel_headline_menu"
     }
 }

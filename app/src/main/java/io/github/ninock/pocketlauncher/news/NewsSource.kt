@@ -12,9 +12,12 @@ import androidx.compose.runtime.Immutable
 import io.github.ninock.pocketlauncher.core.news.FeedContract
 import io.github.ninock.pocketlauncher.core.news.Headline
 import io.github.ninock.pocketlauncher.core.news.Topic
+import io.github.ninock.pocketlauncher.core.news.TopicChoice
+import io.github.ninock.pocketlauncher.core.news.canChooseTopics
 import io.github.ninock.pocketlauncher.core.news.needsRefresh
 import io.github.ninock.pocketlauncher.core.news.shownTopic
 import io.github.ninock.pocketlauncher.core.news.spokenContract
+import io.github.ninock.pocketlauncher.core.news.withTopic
 import io.github.ninock.pocketlauncher.core.panel.FeedSeen
 import io.github.ninock.pocketlauncher.core.panel.FeedStatus
 import io.github.ninock.pocketlauncher.core.panel.mergePresence
@@ -39,7 +42,8 @@ import kotlinx.coroutines.withContext
  * [contract] is the contract version spoken with it (`:core`'s `spokenContract`): in version 2 [topics] are
  * PocketNews's whole tab row, its All tab first, and [topic] is one of their ids once loaded; in version 1 they are its
  * topics after the launcher's own All, which [topic] null stands for. [uiLocale] is the language of PocketNews's labels
- * (version 2; null when unknown). [statusFromInfo] is true when [status] is what the provider's own `info` (or a read)
+ * (version 2; null when unknown). [choices] are all the topics PocketNews has, with whether each is on (version 3;
+ * empty before it, when the launcher can't choose them). [statusFromInfo] is true when [status] is what the provider's own `info` (or a read)
  * said. [connection] counts the tab's connections, so what the tab asks for while shown (thumbnails, its clock) starts
  * afresh after each one.
  */
@@ -56,6 +60,7 @@ data class NewsState(
     val connection: Int = 0,
     val contract: Int = FeedContract.VERSION,
     val uiLocale: String? = null,
+    val choices: List<TopicChoice> = emptyList(),
 )
 
 /** What a pull to refresh got from PocketNews. */
@@ -181,6 +186,18 @@ class NewsSource(context: Context, private val scope: CoroutineScope) {
         return withContext(Dispatchers.IO) { PocketNews.save(app, pkg, headline.id) }
     }
 
+    /**
+     * Switches the topic [id] on or off in PocketNews itself, so both apps show the same topics; true when it is done.
+     * The tabs follow with the next load.
+     */
+    suspend fun setTopic(id: String, enabled: Boolean): Boolean {
+        val pkg = _state.value.packageName ?: return false
+        if (!withContext(io) { PocketNews.setTopic(app, pkg, id, enabled) }) return false
+        _state.update { it.copy(choices = withTopic(it.choices, id, enabled)) }
+        notices.trySend(Unit)
+        return true
+    }
+
     // The keep-alive client is acquired and closed inside the session's try/finally, off the main thread; lint can't
     // follow it there.
     @SuppressLint("Recycle")
@@ -199,6 +216,7 @@ class NewsSource(context: Context, private val scope: CoroutineScope) {
                 contract = contract,
                 uiLocale = if (found.status == FeedStatus.READY) found.uiLocale else it.uiLocale,
                 topics = if (same) it.topics else emptyList(),
+                choices = if (same) it.choices else emptyList(),
                 topic = if (same) it.topic else null,
                 headlines = if (same) it.headlines else null,
             )
@@ -270,11 +288,17 @@ class NewsSource(context: Context, private val scope: CoroutineScope) {
                     val version = info?.getInt(FeedContract.KEY_CONTRACT_VERSION, 0) ?: 0
                     val contract = if (version >= FeedContract.VERSION) spokenContract(version) else _state.value.contract
                     val topics = client.query(PocketNews.topicsUri(pkg, contract), null, null, null, null)?.use(::readTopics).orEmpty()
+                    val choices = if (canChooseTopics(contract)) {
+                        client.query(PocketNews.uri(pkg, FeedContract.PATH_TOPIC_CHOICES), null, null, null, null)?.use(::readTopicChoices).orEmpty()
+                    } else {
+                        emptyList()
+                    }
                     // A topic switched off in PocketNews meanwhile: back to All (version 2: PocketNews's first tab).
                     val shown = shownTopic(topics, topic, contract)
                     val headlines = client.query(PocketNews.headlinesUri(pkg, shown, contract), null, null, null, null)?.use { readHeadlines(it) }.orEmpty()
                     Loaded(
                         topics,
+                        choices,
                         shown,
                         headlines,
                         refreshing = info?.getBoolean(FeedContract.KEY_REFRESHING, false) ?: false,
@@ -301,6 +325,7 @@ class NewsSource(context: Context, private val scope: CoroutineScope) {
                     if (it.topic != topic) {
                         it.copy(
                             topics = result.topics,
+                            choices = result.choices,
                             contract = result.contract,
                             uiLocale = result.uiLocale,
                             refreshing = result.refreshing,
@@ -311,6 +336,7 @@ class NewsSource(context: Context, private val scope: CoroutineScope) {
                             status = FeedStatus.READY,
                             statusFromInfo = true,
                             topics = result.topics,
+                            choices = result.choices,
                             topic = result.topic,
                             headlines = result.headlines,
                             refreshing = result.refreshing,
@@ -347,6 +373,7 @@ class NewsSource(context: Context, private val scope: CoroutineScope) {
 
     private class Loaded(
         val topics: List<Topic>,
+        val choices: List<TopicChoice>,
         val topic: String?,
         val headlines: List<Headline>,
         val refreshing: Boolean,

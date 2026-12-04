@@ -1,4 +1,4 @@
-# PocketNews feed contract, versions 1 and 2: what PocketLauncher relies on
+# PocketNews feed contract, versions 1 to 3: what PocketLauncher relies on
 
 PocketLauncher's News tab (the left panel, spec §5.4) draws PocketNews's headlines itself, from data PocketNews
 shares (spec §6.9). This is the launcher's copy of that contract: only what the launcher uses and assumes. PocketNews's
@@ -6,6 +6,8 @@ own doc (`docs/contracts/pocketnews-feed.md` in the PocketNews repo; version 2 o
 1.4.0) is the full description and the source of truth; where the two differ, PocketNews's implementation wins and
 this file is fixed.
 
+- **Version 3** (PocketNews 1.5.0) adds choosing the topics: the button beside the tabs lists every topic PocketNews has
+  and switches it on or off in PocketNews itself, so both apps always show the same ones. The rest is as in version 2.
 - **Version 2** (PocketNews 1.4.0) lets the tab mirror PocketNews's Headlines screen: its own tabs, in its order, with
   its labels in its own language (its *All* tab included), and in each tab what that tab shows in PocketNews (the
   languages followed, the language filter it remembers, its top story first). The launcher adds no *All* of its own.
@@ -34,7 +36,7 @@ defaults PocketNews pinned (below).
 | Packages, in the order looked for | `com.pocketnews.app` (release), then `com.pocketnews.app.debug` |
 | Authority | the package name + `.feed` |
 | Permission | `com.pocketnews.permission.READ_FEED` (release), `com.pocketnews.debug.permission.READ_FEED` (debug); `protectionLevel="normal"` |
-| Contract version needed | `1` (from `info`); spoken: the lower of `info`'s and `2` |
+| Contract version needed | `1` (from `info`); spoken: the lower of `info`'s and `3` |
 
 - **Manifest.** Both packages are in `<queries>` (`<package>`), and both permissions are `<uses-permission>`. The
   launcher has no `QUERY_ALL_PACKAGES`. Its `INTERNET` (batch I) is for the search bar's Open-Meteo weather only; the
@@ -47,8 +49,8 @@ defaults PocketNews pinned (below).
 - **The version, when the News tab connects:** `call("info")`. Its `contract_version` (Int) below 1, a missing key or
   a `null` bundle (a provider without `info`) means *too old*. Version 1 is the first with a provider, so in practice
   *too old* is the installed-but-no-provider case above.
-- **The version spoken** (core `spokenContract`): the lower of `contract_version` and 2, read again by every load (the
-  tab may stay open across a PocketNews update). 2 or more: version 2, below; 1: version 1, as before.
+- **The version spoken** (core `spokenContract`): the lower of `contract_version` and 3, read again by every load (the
+  tab may stay open across a PocketNews update). 2 or more: version 2, below (3 adds the topic picker); 1: version 1, as before.
 - **The states the launcher shows** (`core` `feedStatus`):
 
   | Provider? | Package installed? | Permission? | `info` | State | The tab and settings say |
@@ -119,6 +121,11 @@ Read columns, by name (a missing column reads as absent):
 Order is PocketNews's (version 2: the top story, then newest first; version 1: newest first). Rows without an id, a
 title or an http(s) link are skipped, and an id is shown once.
 
+### `content://<authority>/topic_choices` (version 3)
+
+Every topic, in PocketNews's order: `id`, `label` and `position` as above (no All row), and `enabled` (INTEGER, 1 when it
+is switched on). Read with every load; it fills the topic picker.
+
 ### `content://<authority>/thumbnails/<id>`
 
 Opened with `ContentProviderClient.openFile(uri, "r")`. A cached thumbnail comes back as a file; otherwise as a pipe
@@ -146,6 +153,8 @@ PocketNews fills when the image is ready (up to 30 s). The launcher:
   couldn't be asked. While `refreshing` is true the pull indicator shows, until a change notice says the refresh ended
   (or, at most, 45 s).
 - **`save`**, with the article id in `arg` → `saved` (Boolean). *Save for later* in a headline's long-press menu.
+- **`set_topic`** (version 3), with the topic id in `arg` and the Boolean extra `enabled` → `changed` (Boolean). A switch
+  in the topic picker.
 
 ### Change notices
 

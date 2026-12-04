@@ -43,16 +43,33 @@ class FeedTest {
 
     /** Version 2's names (PocketNews 1.4.0's doc, feed-v2 branch). */
     @Test fun contractTwoNames_matchPocketNewsDoc() {
-        assertEquals(2, FeedContract.LATEST)
         assertEquals("contract", FeedContract.PARAM_CONTRACT)
         assertEquals("ui_locale", FeedContract.KEY_UI_LOCALE)
         assertEquals("featured", FeedContract.HEADLINE_FEATURED)
     }
 
+    /** Version 3's names (PocketNews 1.5.0's doc): choosing topics. */
+    @Test fun contractThreeNames_matchPocketNewsDoc() {
+        assertEquals(3, FeedContract.LATEST)
+        assertEquals("topic_choices", FeedContract.PATH_TOPIC_CHOICES)
+        assertEquals("enabled", FeedContract.TOPIC_ENABLED)
+        assertEquals(listOf("set_topic", "enabled", "changed"), listOf(FeedContract.METHOD_SET_TOPIC, FeedContract.KEY_ENABLED, FeedContract.KEY_CHANGED))
+    }
+
+    @Test fun topicsAreChosen_fromVersionThree() {
+        assertFalse(canChooseTopics(2))
+        assertTrue(canChooseTopics(3))
+        val choices = listOf(TopicChoice(Topic("TOP", "Top stories", 0), true), TopicChoice(Topic("TECH", "Technology", 1), false))
+        assertEquals(listOf(true, true), withTopic(choices, "TECH", true).map { it.enabled })
+        assertEquals(listOf(false, false), withTopic(choices, "TOP", false).map { it.enabled })
+        assertEquals("not one of them", choices, withTopic(choices, "SPORTS", true))
+    }
+
     @Test fun theLauncherSpeaks_theLowerOfPocketNewsVersionAndItsOwn() {
         assertEquals("PocketNews 1.3.0", 1, spokenContract(1))
         assertEquals("PocketNews 1.4.0", 2, spokenContract(2))
-        assertEquals("a newer PocketNews", 2, spokenContract(7))
+        assertEquals("PocketNews 1.5.0", 3, spokenContract(3))
+        assertEquals("a newer PocketNews", 3, spokenContract(7))
         assertEquals("too old anyway", 1, spokenContract(0))
         assertTrue(ownAllChip(1))
         assertFalse("version 2 has its own All row", ownAllChip(2))
