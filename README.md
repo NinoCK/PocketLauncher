@@ -146,10 +146,12 @@ The panel's News tab shows PocketNews's headlines, drawn by the launcher in its 
   turned on in it; with 1.3.0: All plus those topics), and a list of headlines with thumbnails, sources and times, each
   tab holding what it holds in PocketNews (its languages, its language filter, its top story first). It follows
   PocketNews's settings as soon as they change;
+- a button beside the tabs chooses the topics (with PocketNews 1.5.0). It is PocketNews's own setting, so choose in either
+  app and both follow;
 - pull to refresh, and a refresh request when the headlines are more than 15 minutes old;
 - a tap opens the article in PocketNews's reader; a long press offers *Save for later* and *Share*.
 
-PocketNews shares its headlines through a read-only content provider, from version 1.3.0. Thumbnails come through it
+PocketNews shares its headlines through a content provider, from version 1.3.0. Thumbnails come through it
 too, so the launcher shows images without any network access. The launcher's side of that contract (names, states,
 columns, calls and the open-article intent) is in [`docs/contracts/pocketnews-feed.md`](docs/contracts/pocketnews-feed.md).
 

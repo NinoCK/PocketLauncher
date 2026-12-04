@@ -1,7 +1,7 @@
 package io.github.ninock.pocketlauncher.core.news
 
 /**
- * The launcher's constants for PocketNews's feed contract, versions 1 and 2 (spec §6.9;
+ * The launcher's constants for PocketNews's feed contract, versions 1 to 3 (spec §6.9;
  * `docs/contracts/pocketnews-feed.md`). Each app keeps its own copy of these names; there is no shared library. They
  * follow PocketNews's implementation (version 2: PocketNews 1.4.0, its `feed-v2` branch), including its per-build
  * permission names.
@@ -13,9 +13,10 @@ object FeedContract {
     /**
      * The newest version this launcher speaks. Version 2 mirrors PocketNews's Headlines screen: its own tabs (All
      * included) with its labels, and each tab's stories as it shows them. With a version 1 PocketNews the launcher
-     * speaks version 1 (its own All chip, then the topics).
+     * speaks version 1 (its own All chip, then the topics). Version 3 (PocketNews 1.5.0) also lets the launcher choose
+     * PocketNews's topics.
      */
-    const val LATEST = 2
+    const val LATEST = 3
 
     const val RELEASE_PACKAGE = "com.pocketnews.app"
     const val DEBUG_PACKAGE = "com.pocketnews.app.debug"
@@ -36,6 +37,9 @@ object FeedContract {
     const val PATH_HEADLINES = "headlines"
     const val PATH_THUMBNAILS = "thumbnails"
 
+    /** Version 3: every topic PocketNews has, switched on or not. */
+    const val PATH_TOPIC_CHOICES = "topic_choices"
+
     /** Headlines' query parameters: a topic id (left out for All), and how many rows (1–500; 100 when left out). */
     const val PARAM_TOPIC = "topic"
     const val PARAM_LIMIT = "limit"
@@ -46,6 +50,11 @@ object FeedContract {
     const val METHOD_INFO = "info"
     const val METHOD_REFRESH = "refresh"
     const val METHOD_SAVE = "save"
+
+    /** Version 3: switches the topic in `arg` on or off ([KEY_ENABLED]); answers [KEY_CHANGED]. */
+    const val METHOD_SET_TOPIC = "set_topic"
+    const val KEY_ENABLED = "enabled"
+    const val KEY_CHANGED = "changed"
 
     const val KEY_CONTRACT_VERSION = "contract_version"
     const val KEY_LAST_REFRESHED_AT = "last_refreshed_at"
@@ -58,6 +67,9 @@ object FeedContract {
     const val TOPIC_ID = "id"
     const val TOPIC_LABEL = "label"
     const val TOPIC_POSITION = "position"
+
+    /** Version 3, topic choices only: 1 when the topic is switched on. */
+    const val TOPIC_ENABLED = "enabled"
 
     const val HEADLINE_ID = "id"
     const val HEADLINE_TITLE = "title"
@@ -87,6 +99,13 @@ object FeedContract {
  * tab), its [label] as PocketNews shows it, in PocketNews's language, and its [position].
  */
 data class Topic(val id: String, val label: String, val position: Int)
+
+/** A topic PocketNews can show (version 3), and whether it is switched on there: what the topic picker lists. */
+data class TopicChoice(val topic: Topic, val enabled: Boolean)
+
+/** [choices] with the topic [id] switched on or off. */
+fun withTopic(choices: List<TopicChoice>, id: String, enabled: Boolean): List<TopicChoice> =
+    choices.map { if (it.topic.id == id) it.copy(enabled = enabled) else it }
 
 /**
  * A headline from PocketNews's feed: [publishedAt] in epoch ms (null when the feed gave no date), [hasImage] when a
@@ -134,20 +153,23 @@ fun headlineOf(
 
 /**
  * The contract version the launcher speaks with a PocketNews whose `info` says [providerVersion]: the lower of that
- * and [FeedContract.LATEST]. Version 1 (PocketNews 1.3.0) keeps today's tab; 2 and later mirror PocketNews's screen.
+ * and [FeedContract.LATEST]. Version 1 (PocketNews 1.3.0) keeps today's tab; 2 and later mirror PocketNews's screen, and 3 can choose its topics.
  */
 fun spokenContract(providerVersion: Int): Int = providerVersion.coerceIn(FeedContract.VERSION, FeedContract.LATEST)
 
 /** Whether the News tab adds its own *All* chip before PocketNews's topics: only in version 1, which has no All row. */
 fun ownAllChip(contract: Int): Boolean = contract < 2
 
-/** The topics URI's query parameters in [contract]: `contract=2` asks for PocketNews's whole tab row. */
+/** Whether the launcher can choose PocketNews's topics: from version 3 on. */
+fun canChooseTopics(contract: Int): Boolean = contract >= 3
+
+/** The topics URI's query parameters in [contract]: `contract` asks for PocketNews's whole tab row. */
 fun topicsQuery(contract: Int): List<Pair<String, String>> =
     if (contract >= 2) listOf(FeedContract.PARAM_CONTRACT to contract.toString()) else emptyList()
 
 /**
  * The headlines URI's query parameters for the tab [topic] in [contract]: version 2 asks for the tab as PocketNews
- * shows it (`contract=2`); [topic] null (version 1's own All) leaves `topic` out; always the News tab's limit.
+ * shows it (`contract`); [topic] null (version 1's own All) leaves `topic` out; always the News tab's limit.
  */
 fun headlinesQuery(topic: String?, contract: Int): List<Pair<String, String>> =
     topicsQuery(contract) +

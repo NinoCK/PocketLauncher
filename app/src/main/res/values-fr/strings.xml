@@ -384,6 +384,8 @@
 
     <!-- The panel's News tab (spec 5.4, 6.9) -->
     <string name="news_topic_all">Tout</string>
+    <string name="news_choose_topics">Choisir les thèmes</string>
+    <string name="news_topics_failed">PocketNews n’a pas pu modifier ses thèmes</string>
     <string name="news_open">Ouvrir</string>
     <string name="news_save">Enregistrer pour plus tard</string>
     <string name="news_share">Partager</string>

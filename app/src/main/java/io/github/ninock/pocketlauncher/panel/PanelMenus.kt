@@ -1,9 +1,12 @@
 package io.github.ninock.pocketlauncher.panel
 
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.DateRange
 import androidx.compose.material.icons.rounded.Share
+import androidx.compose.material3.Switch
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -13,6 +16,10 @@ import androidx.compose.ui.graphics.vector.rememberVectorPainter
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.semantics.toggleableState
+import androidx.compose.ui.state.ToggleableState
 import io.github.ninock.pocketlauncher.R
 import io.github.ninock.pocketlauncher.core.news.Headline
 import io.github.ninock.pocketlauncher.core.home.HomeAction
@@ -121,6 +128,35 @@ fun MenuScope.AddCardMenu(controller: PanelController, missing: List<PanelCardKi
             },
             modifier = Modifier.testTag(MENU_ITEM_TAG_PREFIX + "add_widget"),
         )
+    }
+}
+
+/**
+ * The News tab's topic picker: every topic PocketNews has, in its order, with a switch. It is PocketNews's own setting,
+ * so the choice holds in both apps. The menu stays open, and each switch moves once PocketNews has changed it.
+ */
+@Composable
+fun MenuScope.TopicsMenu(controller: PanelController) {
+    val news by controller.sources.news.state.collectAsState()
+    val onLabel = stringResource(R.string.settings_state_on)
+    val offLabel = stringResource(R.string.settings_state_off)
+    // Nine rows: taller than the window in landscape.
+    MenuGroup(Modifier.verticalScroll(rememberScrollState())) {
+        for (choice in news.choices) {
+            val on = choice.enabled
+            MenuItem(
+                choice.topic.label,
+                icon = null,
+                onClick = { controller.setTopic(choice.topic.id, !on) },
+                modifier = Modifier
+                    .testTag(MENU_ITEM_TAG_PREFIX + "topic_" + choice.topic.id)
+                    .semantics {
+                        toggleableState = ToggleableState(on)
+                        stateDescription = if (on) onLabel else offLabel
+                    },
+                trailing = { Switch(checked = on, onCheckedChange = null) },
+            )
+        }
     }
 }
 

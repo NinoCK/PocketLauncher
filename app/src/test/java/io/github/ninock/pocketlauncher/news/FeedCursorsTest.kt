@@ -53,6 +53,15 @@ class FeedCursorsTest {
 
     private val headlineColumns = listOf("id", "title", "source_name", "language", "published_at", "link", "has_image")
 
+    @Test fun topicChoices_areReadInPocketNewsOrder_withTheirState() {
+        val c = cursor(
+            listOf("id", "label", "position", "enabled"),
+            listOf(listOf("WORLD", "World", 1L, 0L), listOf("TOP", "Top stories", 0L, 1L), listOf(null, "No id", 2L, 1L)),
+        )
+        val choices = readTopicChoices(c)
+        assertEquals(listOf("TOP" to true, "WORLD" to false), choices.map { it.topic.id to it.enabled })
+    }
+
     @Test fun headlines_areReadByColumnName_withTheirTypes() {
         val c = cursor(
             headlineColumns,

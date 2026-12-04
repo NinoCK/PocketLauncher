@@ -4,6 +4,7 @@ import android.database.Cursor
 import io.github.ninock.pocketlauncher.core.news.FeedContract
 import io.github.ninock.pocketlauncher.core.news.Headline
 import io.github.ninock.pocketlauncher.core.news.Topic
+import io.github.ninock.pocketlauncher.core.news.TopicChoice
 import io.github.ninock.pocketlauncher.core.news.headlineOf
 import io.github.ninock.pocketlauncher.core.news.topicOf
 
@@ -52,6 +53,20 @@ fun readTopics(cursor: Cursor): List<Topic> {
         topicOf(cursor.text(id), cursor.text(label), cursor.number(position))?.let(out::add)
     }
     return out.distinctBy { it.id }.sortedBy { it.position }
+}
+
+/** The topic choices in [cursor] (version 3), in PocketNews's order. */
+fun readTopicChoices(cursor: Cursor): List<TopicChoice> {
+    val id = cursor.getColumnIndex(FeedContract.TOPIC_ID)
+    val label = cursor.getColumnIndex(FeedContract.TOPIC_LABEL)
+    val position = cursor.getColumnIndex(FeedContract.TOPIC_POSITION)
+    val enabled = cursor.getColumnIndex(FeedContract.TOPIC_ENABLED)
+    val out = ArrayList<TopicChoice>()
+    while (cursor.moveToNext()) {
+        val topic = topicOf(cursor.text(id), cursor.text(label), cursor.number(position)) ?: continue
+        out += TopicChoice(topic, cursor.number(enabled) == 1L)
+    }
+    return out.distinctBy { it.topic.id }.sortedBy { it.topic.position }
 }
 
 private fun Cursor.text(column: Int): String? = if (column < 0 || isNull(column)) null else getString(column)

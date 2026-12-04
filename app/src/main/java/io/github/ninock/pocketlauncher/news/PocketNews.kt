@@ -5,6 +5,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
+import android.os.Bundle
 import android.os.RemoteException
 import android.util.Log
 import androidx.annotation.WorkerThread
@@ -150,6 +151,16 @@ object PocketNews {
         withClient(context, packageName) { it.call(FeedContract.METHOD_SAVE, articleId, null) }?.getBoolean(FeedContract.KEY_SAVED, false) == true
     } catch (e: Exception) {
         Log.w(TAG, "PocketNews couldn't save $articleId", e)
+        false
+    }
+
+    /** Switches PocketNews's topic [id] on or off (version 3); true when it is now as asked. */
+    @WorkerThread
+    fun setTopic(context: Context, packageName: String, id: String, enabled: Boolean): Boolean = try {
+        val extras = Bundle().apply { putBoolean(FeedContract.KEY_ENABLED, enabled) }
+        withClient(context, packageName) { it.call(FeedContract.METHOD_SET_TOPIC, id, extras) }?.getBoolean(FeedContract.KEY_CHANGED) == true
+    } catch (e: Exception) {
+        Log.w(TAG, "PocketNews couldn't switch the topic $id", e)
         false
     }
 
