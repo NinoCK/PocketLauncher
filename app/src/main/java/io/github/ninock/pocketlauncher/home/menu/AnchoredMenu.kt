@@ -32,6 +32,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Matrix
 import androidx.compose.ui.graphics.Outline
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.Shape
@@ -55,6 +56,7 @@ import androidx.graphics.shapes.TransformResult
 import androidx.graphics.shapes.rectangle
 import io.github.ninock.pocketlauncher.home.HomeState
 import io.github.ninock.pocketlauncher.ui.theme.Motion
+import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
 
@@ -151,7 +153,8 @@ private fun AnchoredMenu(request: MenuRequest, onDismiss: () -> Unit) {
 /**
  * The shapes of the menu's entrance: a soft cookie (as tall and wide as the menu's shorter side, centred) morphing
  * into the menu's outline, a plain rectangle, so the groups' own rounded corners show once it has opened. One morph per
- * menu size, kept.
+ * menu size, kept. It is made with the menu's longer side as 1 and its path scaled up: past about 1000 px, floats are too
+ * coarse for the shapes library, which refuses the cookie as not contiguous (a tall menu crashed).
  */
 private class RevealShapes {
     private var size = Size.Unspecified
@@ -160,7 +163,8 @@ private class RevealShapes {
     fun at(progress: Float): Shape = object : Shape {
         override fun createOutline(size: Size, layoutDirection: LayoutDirection, density: Density): Outline {
             if (size.width <= 0f || size.height <= 0f) return Outline.Rectangle(Rect(0f, 0f, 0f, 0f))
-            return Outline.Generic(morphFor(size).toPath(progress, Path()))
+            val scale = max(size.width, size.height)
+            return Outline.Generic(morphFor(size / scale).toPath(progress, Path()).apply { transform(Matrix().apply { scale(scale, scale) }) })
         }
     }
 

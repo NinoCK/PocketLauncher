@@ -404,6 +404,7 @@
     <!-- The panel's News tab (spec 5.4, 6.9) -->
     <string name="news_topic_all">All</string>
     <string name="news_choose_topics">Choose topics</string>
+    <string name="news_topics_sync">Sync with PocketNews</string>
     <string name="news_topics_failed">PocketNews couldn’t change its topics</string>
     <string name="news_open">Open</string>
     <string name="news_save">Save for later</string>

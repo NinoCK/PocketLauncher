@@ -2,6 +2,8 @@ package io.github.ninock.pocketlauncher.panel
 
 import android.appwidget.AppWidgetProviderInfo
 import androidx.compose.runtime.Stable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.geometry.Rect
 import io.github.ninock.pocketlauncher.R
 import io.github.ninock.pocketlauncher.actions.Action
@@ -27,6 +29,7 @@ import io.github.ninock.pocketlauncher.home.HomeState
 import io.github.ninock.pocketlauncher.home.HomeViewModel
 import io.github.ninock.pocketlauncher.home.PickerTarget
 import io.github.ninock.pocketlauncher.home.menu.MenuRequest
+import io.github.ninock.pocketlauncher.news.NewsSource
 import io.github.ninock.pocketlauncher.news.RefreshAsked
 import io.github.ninock.pocketlauncher.widgets.WidgetController
 import kotlinx.coroutines.CoroutineScope
@@ -237,13 +240,24 @@ class PanelController(
         }
     }
 
-    /** Switches a PocketNews topic on or off, for both apps; says so when PocketNews couldn't. */
-    fun setTopic(id: String, enabled: Boolean) {
-        scope.launch { if (!sources.news.setTopic(id, enabled)) vm.say(R.string.news_topics_failed) }
+    /** Switches a topic on or off; says so when PocketNews, which keeps them, couldn't. */
+    fun setTopic(id: String, enabled: Boolean) = changeTopics { setTopic(id, enabled) }
+
+    fun setTopicOrder(ids: List<String>) = changeTopics { setTopicOrder(ids) }
+
+    /** The same topics in both apps, or the panel's own. */
+    fun setTopicsSynced(synced: Boolean) = changeTopics { setTopicsSynced(synced) }
+
+    private fun changeTopics(change: suspend NewsSource.() -> Boolean) {
+        scope.launch { if (!sources.news.change()) vm.say(R.string.news_topics_failed) }
     }
 
-    /** The topic picker at [anchor]: every topic PocketNews has, each with its switch. */
-    fun topicsMenu(anchor: Rect): MenuRequest = MenuRequest(anchor, tag = PANEL_TOPICS_MENU_TAG) { TopicsMenu(this@PanelController) }
+    /** The topic picker at [anchor]: every topic, with its switch and its drag handle, and whether they are synced. */
+    fun topicsMenu(anchor: Rect): MenuRequest =
+        MenuRequest(anchor, tag = PANEL_TOPICS_MENU_TAG, width = TopicsMenuWidth) {
+            val news by sources.news.state.collectAsState()
+            TopicsMenu(news, ::setTopicsSynced, ::setTopic, ::setTopicOrder)
+        }
 
     /** A headline's long-press menu at [anchor]: Save for later, and Share. */
     fun headlineMenu(headline: Headline, anchor: Rect): MenuRequest =

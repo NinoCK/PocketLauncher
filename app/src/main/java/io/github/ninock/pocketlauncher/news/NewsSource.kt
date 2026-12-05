@@ -14,6 +14,7 @@ import io.github.ninock.pocketlauncher.core.news.Headline
 import io.github.ninock.pocketlauncher.core.news.Topic
 import io.github.ninock.pocketlauncher.core.news.TopicChoice
 import io.github.ninock.pocketlauncher.core.news.canChooseTopics
+import io.github.ninock.pocketlauncher.core.news.inOrder
 import io.github.ninock.pocketlauncher.core.news.needsRefresh
 import io.github.ninock.pocketlauncher.core.news.shownTopic
 import io.github.ninock.pocketlauncher.core.news.spokenContract
@@ -42,8 +43,8 @@ import kotlinx.coroutines.withContext
  * [contract] is the contract version spoken with it (`:core`'s `spokenContract`): in version 2 [topics] are
  * PocketNews's whole tab row, its All tab first, and [topic] is one of their ids once loaded; in version 1 they are its
  * topics after the launcher's own All, which [topic] null stands for. [uiLocale] is the language of PocketNews's labels
- * (version 2; null when unknown). [choices] are all the topics PocketNews has, with whether each is on (version 3;
- * empty before it, when the launcher can't choose them). [statusFromInfo] is true when [status] is what the provider's own `info` (or a read)
+ * (version 2; null when unknown). [choices] are all the topics PocketNews has, with whether each is on (version 4;
+ * empty before it, when the launcher can't choose them), and [synced] whether they are PocketNews's own or the panel's. [statusFromInfo] is true when [status] is what the provider's own `info` (or a read)
  * said. [connection] counts the tab's connections, so what the tab asks for while shown (thumbnails, its clock) starts
  * afresh after each one.
  */
@@ -61,6 +62,7 @@ data class NewsState(
     val contract: Int = FeedContract.VERSION,
     val uiLocale: String? = null,
     val choices: List<TopicChoice> = emptyList(),
+    val synced: Boolean = true,
 )
 
 /** What a pull to refresh got from PocketNews. */
@@ -186,16 +188,28 @@ class NewsSource(context: Context, private val scope: CoroutineScope) {
         return withContext(Dispatchers.IO) { PocketNews.save(app, pkg, headline.id) }
     }
 
-    /**
-     * Switches the topic [id] on or off in PocketNews itself, so both apps show the same topics; true when it is done.
-     * The tabs follow with the next load.
-     */
-    suspend fun setTopic(id: String, enabled: Boolean): Boolean {
+    /** Switches the topic [id] on or off; true when it is done. */
+    suspend fun setTopic(id: String, enabled: Boolean): Boolean =
+        change({ PocketNews.setTopic(app, it, id, enabled) }) { it.copy(choices = withTopic(it.choices, id, enabled)) }
+
+    /** Puts the topics in the order [ids]; true when it is done. */
+    suspend fun setTopicOrder(ids: List<String>): Boolean {
+        // Shown at once, where the row was let go; a load puts the old order back if PocketNews refuses.
+        _state.update { it.copy(choices = inOrder(it.choices, ids)) }
+        return change({ PocketNews.setTopicOrder(app, it, ids) }) { it }
+    }
+
+    /** Whether the tab shows PocketNews's own topics, or has its own choice and order; true when it is done. */
+    suspend fun setTopicsSynced(synced: Boolean): Boolean =
+        change({ PocketNews.setTopicsSynced(app, it, synced) }) { it.copy(synced = synced) }
+
+    /** Changes the topics where they are kept, in PocketNews. The tabs follow with the next load. */
+    private suspend fun change(call: (String) -> Boolean, done: (NewsState) -> NewsState): Boolean {
         val pkg = _state.value.packageName ?: return false
-        if (!withContext(io) { PocketNews.setTopic(app, pkg, id, enabled) }) return false
-        _state.update { it.copy(choices = withTopic(it.choices, id, enabled)) }
+        val changed = withContext(io) { call(pkg) }
+        if (changed) _state.update(done)
         notices.trySend(Unit)
-        return true
+        return changed
     }
 
     // The keep-alive client is acquired and closed inside the session's try/finally, off the main thread; lint can't
@@ -299,6 +313,7 @@ class NewsSource(context: Context, private val scope: CoroutineScope) {
                     Loaded(
                         topics,
                         choices,
+                        info?.getBoolean(FeedContract.KEY_TOPICS_SYNCED, true) ?: true,
                         shown,
                         headlines,
                         refreshing = info?.getBoolean(FeedContract.KEY_REFRESHING, false) ?: false,
@@ -326,6 +341,7 @@ class NewsSource(context: Context, private val scope: CoroutineScope) {
                         it.copy(
                             topics = result.topics,
                             choices = result.choices,
+                            synced = result.synced,
                             contract = result.contract,
                             uiLocale = result.uiLocale,
                             refreshing = result.refreshing,
@@ -337,6 +353,7 @@ class NewsSource(context: Context, private val scope: CoroutineScope) {
                             statusFromInfo = true,
                             topics = result.topics,
                             choices = result.choices,
+                            synced = result.synced,
                             topic = result.topic,
                             headlines = result.headlines,
                             refreshing = result.refreshing,
@@ -374,6 +391,7 @@ class NewsSource(context: Context, private val scope: CoroutineScope) {
     private class Loaded(
         val topics: List<Topic>,
         val choices: List<TopicChoice>,
+        val synced: Boolean,
         val topic: String?,
         val headlines: List<Headline>,
         val refreshing: Boolean,

@@ -146,8 +146,8 @@ The panel's News tab shows PocketNews's headlines, drawn by the launcher in its 
   turned on in it; with 1.3.0: All plus those topics), and a list of headlines with thumbnails, sources and times, each
   tab holding what it holds in PocketNews (its languages, its language filter, its top story first). It follows
   PocketNews's settings as soon as they change;
-- a button beside the tabs chooses the topics (with PocketNews 1.5.0). It is PocketNews's own setting, so choose in either
-  app and both follow;
+- a button beside the tabs chooses the topics and their order (with PocketNews 1.6.0). *Sync with PocketNews* keeps both
+  apps the same, whichever you change; turned off, the panel has its own topics and order;
 - pull to refresh, and a refresh request when the headlines are more than 15 minutes old;
 - a tap opens the article in PocketNews's reader; a long press offers *Save for later* and *Share*.
 

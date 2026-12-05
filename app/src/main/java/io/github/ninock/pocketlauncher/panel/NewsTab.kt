@@ -90,7 +90,7 @@ const val NEWS_MESSAGE_TAG = "news_message"
  * headlines with their thumbnail, title, source and how long ago. With PocketNews 1.4.0 (contract version 2) the chips
  * are exactly PocketNews's own tabs, in its order and with its labels (All included), and each holds what that tab
  * shows in PocketNews, its top story first; with 1.3.0 (version 1) they are the launcher's All, then PocketNews's
- * switched-on topics. With 1.5.0 (version 3) a button beside them chooses PocketNews's topics. Pull to refresh asks PocketNews to refresh, with the Expressive loading indicator; a tap opens
+ * switched-on topics. With 1.6.0 (version 4) a button beside them chooses the topics and their order. Pull to refresh asks PocketNews to refresh, with the Expressive loading indicator; a tap opens
  * the story in PocketNews's reader; a long press offers Save for later and Share. When PocketNews is missing, too old,
  * or hasn't let the launcher in (installed after it), the tab says what to do instead. The source connects only while
  * [active].

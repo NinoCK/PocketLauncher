@@ -1,16 +1,25 @@
 package io.github.ninock.pocketlauncher.panel
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.DateRange
 import androidx.compose.material.icons.rounded.Share
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Switch
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.rememberVectorPainter
 import androidx.compose.ui.platform.testTag
@@ -20,6 +29,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.semantics.toggleableState
 import androidx.compose.ui.state.ToggleableState
+import androidx.compose.ui.unit.dp
 import io.github.ninock.pocketlauncher.R
 import io.github.ninock.pocketlauncher.core.news.Headline
 import io.github.ninock.pocketlauncher.core.home.HomeAction
@@ -32,6 +42,7 @@ import io.github.ninock.pocketlauncher.home.menu.MenuGroup
 import io.github.ninock.pocketlauncher.home.menu.MenuItem
 import io.github.ninock.pocketlauncher.home.menu.MenuScope
 import io.github.ninock.pocketlauncher.home.widget.WidgetMenuRows
+import io.github.ninock.pocketlauncher.news.NewsState
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -131,33 +142,76 @@ fun MenuScope.AddCardMenu(controller: PanelController, missing: List<PanelCardKi
     }
 }
 
+/** Wide enough for the longest topic's name beside its handle and switch. */
+internal val TopicsMenuWidth = 320.dp
+
 /**
- * The News tab's topic picker: every topic PocketNews has, in its order, with a switch. It is PocketNews's own setting,
- * so the choice holds in both apps. The menu stays open, and each switch moves once PocketNews has changed it.
+ * The News tab's topic picker: whether it shows PocketNews's own topics, then every topic with a switch and a handle to
+ * drag it by. PocketNews keeps them, so while synced a change holds in both apps. The menu stays open, and each switch
+ * moves once PocketNews has changed it.
  */
 @Composable
-fun MenuScope.TopicsMenu(controller: PanelController) {
-    val news by controller.sources.news.state.collectAsState()
-    val onLabel = stringResource(R.string.settings_state_on)
-    val offLabel = stringResource(R.string.settings_state_off)
-    // Nine rows: taller than the window in landscape.
-    MenuGroup(Modifier.verticalScroll(rememberScrollState())) {
-        for (choice in news.choices) {
-            val on = choice.enabled
-            MenuItem(
-                choice.topic.label,
-                icon = null,
-                onClick = { controller.setTopic(choice.topic.id, !on) },
-                modifier = Modifier
-                    .testTag(MENU_ITEM_TAG_PREFIX + "topic_" + choice.topic.id)
-                    .semantics {
-                        toggleableState = ToggleableState(on)
-                        stateDescription = if (on) onLabel else offLabel
-                    },
-                trailing = { Switch(checked = on, onCheckedChange = null) },
+fun TopicsMenu(news: NewsState, onSynced: (Boolean) -> Unit, onTopic: (String, Boolean) -> Unit, onOrder: (List<String>) -> Unit) {
+    // Taller than the window in landscape.
+    Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        MenuGroup {
+            SwitchRow(
+                stringResource(R.string.news_topics_sync),
+                news.synced,
+                "topics_sync",
+                leading = { Icon(painterResource(R.drawable.ic_newspaper), contentDescription = null) },
+                onChange = onSynced,
             )
         }
+        MenuGroup {
+            ReorderColumn(
+                ids = remember(news.choices) { news.choices.map { it.topic.id } },
+                moveUp = stringResource(R.string.a11y_card_move_up),
+                moveDown = stringResource(R.string.a11y_card_move_down),
+                onReorder = onOrder,
+            ) { id, reorder ->
+                val choice = news.choices.firstOrNull { it.topic.id == id } ?: return@ReorderColumn
+                SwitchRow(
+                    choice.topic.label,
+                    choice.enabled,
+                    "topic_$id",
+                    modifier = if (reorder.lifted) reorder.row.background(MaterialTheme.colorScheme.surfaceContainerHighest) else reorder.row,
+                    leading = {
+                        // A full-size target around the row's 24 dp icon.
+                        Box(reorder.handle.requiredSize(48.dp), contentAlignment = Alignment.Center) {
+                            Icon(painterResource(R.drawable.ic_drag_indicator), contentDescription = null)
+                        }
+                    },
+                    onChange = { onTopic(id, it) },
+                )
+            }
+        }
     }
+}
+
+@Composable
+private fun SwitchRow(
+    label: String,
+    on: Boolean,
+    tag: String,
+    modifier: Modifier = Modifier,
+    leading: @Composable () -> Unit,
+    onChange: (Boolean) -> Unit,
+) {
+    val state = stringResource(if (on) R.string.settings_state_on else R.string.settings_state_off)
+    MenuItem(
+        label,
+        icon = null,
+        onClick = { onChange(!on) },
+        modifier = modifier
+            .testTag(MENU_ITEM_TAG_PREFIX + tag)
+            .semantics {
+                toggleableState = ToggleableState(on)
+                stateDescription = state
+            },
+        leading = leading,
+        trailing = { Switch(checked = on, onCheckedChange = null) },
+    )
 }
 
 /** A headline's long-press menu (spec §5.4): Save for later (in PocketNews), and Share its link. */

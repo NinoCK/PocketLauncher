@@ -1,7 +1,7 @@
 package io.github.ninock.pocketlauncher.core.news
 
 /**
- * The launcher's constants for PocketNews's feed contract, versions 1 to 3 (spec §6.9;
+ * The launcher's constants for PocketNews's feed contract, versions 1 to 4 (spec §6.9;
  * `docs/contracts/pocketnews-feed.md`). Each app keeps its own copy of these names; there is no shared library. They
  * follow PocketNews's implementation (version 2: PocketNews 1.4.0, its `feed-v2` branch), including its per-build
  * permission names.
@@ -13,10 +13,10 @@ object FeedContract {
     /**
      * The newest version this launcher speaks. Version 2 mirrors PocketNews's Headlines screen: its own tabs (All
      * included) with its labels, and each tab's stories as it shows them. With a version 1 PocketNews the launcher
-     * speaks version 1 (its own All chip, then the topics). Version 3 (PocketNews 1.5.0) also lets the launcher choose
-     * PocketNews's topics.
+     * speaks version 1 (its own All chip, then the topics). Version 4 (PocketNews 1.6.0) also lets the launcher choose
+     * and order the topics, PocketNews's own or the panel's.
      */
-    const val LATEST = 3
+    const val LATEST = 4
 
     const val RELEASE_PACKAGE = "com.pocketnews.app"
     const val DEBUG_PACKAGE = "com.pocketnews.app.debug"
@@ -55,6 +55,16 @@ object FeedContract {
     const val METHOD_SET_TOPIC = "set_topic"
     const val KEY_ENABLED = "enabled"
     const val KEY_CHANGED = "changed"
+
+    /** Version 4: puts the topics in the order of the ids in `arg`, comma-separated; answers [KEY_CHANGED]. */
+    const val METHOD_SET_TOPIC_ORDER = "set_topic_order"
+
+    /**
+     * Version 4: whether the panel shows PocketNews's own topics ([KEY_ENABLED] true) or has its own choice and order,
+     * kept by PocketNews; answers [KEY_CHANGED]. `info` says which it is now ([KEY_TOPICS_SYNCED]).
+     */
+    const val METHOD_SET_TOPICS_SYNCED = "set_topics_synced"
+    const val KEY_TOPICS_SYNCED = "topics_synced"
 
     const val KEY_CONTRACT_VERSION = "contract_version"
     const val KEY_LAST_REFRESHED_AT = "last_refreshed_at"
@@ -107,6 +117,10 @@ data class TopicChoice(val topic: Topic, val enabled: Boolean)
 fun withTopic(choices: List<TopicChoice>, id: String, enabled: Boolean): List<TopicChoice> =
     choices.map { if (it.topic.id == id) it.copy(enabled = enabled) else it }
 
+/** [choices] in the order of [ids]; any left out come last. */
+fun inOrder(choices: List<TopicChoice>, ids: List<String>): List<TopicChoice> =
+    choices.sortedBy { choice -> ids.indexOf(choice.topic.id).let { if (it < 0) Int.MAX_VALUE else it } }
+
 /**
  * A headline from PocketNews's feed: [publishedAt] in epoch ms (null when the feed gave no date), [hasImage] when a
  * thumbnail can be asked for, and [featured] for the tab's top story (version 2; the first row).
@@ -153,15 +167,15 @@ fun headlineOf(
 
 /**
  * The contract version the launcher speaks with a PocketNews whose `info` says [providerVersion]: the lower of that
- * and [FeedContract.LATEST]. Version 1 (PocketNews 1.3.0) keeps today's tab; 2 and later mirror PocketNews's screen, and 3 can choose its topics.
+ * and [FeedContract.LATEST]. Version 1 (PocketNews 1.3.0) keeps today's tab; 2 and later mirror PocketNews's screen, and 4 can choose its topics.
  */
 fun spokenContract(providerVersion: Int): Int = providerVersion.coerceIn(FeedContract.VERSION, FeedContract.LATEST)
 
 /** Whether the News tab adds its own *All* chip before PocketNews's topics: only in version 1, which has no All row. */
 fun ownAllChip(contract: Int): Boolean = contract < 2
 
-/** Whether the launcher can choose PocketNews's topics: from version 3 on. */
-fun canChooseTopics(contract: Int): Boolean = contract >= 3
+/** Whether the launcher can choose and order PocketNews's topics: from version 4 on. */
+fun canChooseTopics(contract: Int): Boolean = contract >= 4
 
 /** The topics URI's query parameters in [contract]: `contract` asks for PocketNews's whole tab row. */
 fun topicsQuery(contract: Int): List<Pair<String, String>> =
