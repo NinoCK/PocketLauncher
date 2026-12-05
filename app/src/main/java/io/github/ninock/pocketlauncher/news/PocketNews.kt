@@ -154,13 +154,26 @@ object PocketNews {
         false
     }
 
-    /** Switches PocketNews's topic [id] on or off (version 3); true when it is now as asked. */
+    /** Switches the topic [id] on or off; true when it is now as asked. */
     @WorkerThread
-    fun setTopic(context: Context, packageName: String, id: String, enabled: Boolean): Boolean = try {
-        val extras = Bundle().apply { putBoolean(FeedContract.KEY_ENABLED, enabled) }
-        withClient(context, packageName) { it.call(FeedContract.METHOD_SET_TOPIC, id, extras) }?.getBoolean(FeedContract.KEY_CHANGED) == true
+    fun setTopic(context: Context, packageName: String, id: String, enabled: Boolean): Boolean =
+        change(context, packageName, FeedContract.METHOD_SET_TOPIC, id, enabled)
+
+    /** Puts the topics in the order [ids]; true when they are. */
+    @WorkerThread
+    fun setTopicOrder(context: Context, packageName: String, ids: List<String>): Boolean =
+        change(context, packageName, FeedContract.METHOD_SET_TOPIC_ORDER, ids.joinToString(","), null)
+
+    /** Whether the panel shows PocketNews's own topics, or has its own; true when it is now as asked. */
+    @WorkerThread
+    fun setTopicsSynced(context: Context, packageName: String, synced: Boolean): Boolean =
+        change(context, packageName, FeedContract.METHOD_SET_TOPICS_SYNCED, null, synced)
+
+    private fun change(context: Context, packageName: String, method: String, arg: String?, enabled: Boolean?): Boolean = try {
+        val extras = enabled?.let { on -> Bundle().apply { putBoolean(FeedContract.KEY_ENABLED, on) } }
+        withClient(context, packageName) { it.call(method, arg, extras) }?.getBoolean(FeedContract.KEY_CHANGED) == true
     } catch (e: Exception) {
-        Log.w(TAG, "PocketNews couldn't switch the topic $id", e)
+        Log.w(TAG, "PocketNews's $method failed", e)
         false
     }
 

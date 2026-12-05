@@ -50,26 +50,37 @@ class FeedTest {
 
     /** Version 3's names (PocketNews 1.5.0's doc): choosing topics. */
     @Test fun contractThreeNames_matchPocketNewsDoc() {
-        assertEquals(3, FeedContract.LATEST)
         assertEquals("topic_choices", FeedContract.PATH_TOPIC_CHOICES)
         assertEquals("enabled", FeedContract.TOPIC_ENABLED)
         assertEquals(listOf("set_topic", "enabled", "changed"), listOf(FeedContract.METHOD_SET_TOPIC, FeedContract.KEY_ENABLED, FeedContract.KEY_CHANGED))
     }
 
-    @Test fun topicsAreChosen_fromVersionThree() {
-        assertFalse(canChooseTopics(2))
-        assertTrue(canChooseTopics(3))
+    /** Version 4's names (PocketNews 1.6.0's doc): ordering and syncing topics. */
+    @Test fun contractFourNames_matchPocketNewsDoc() {
+        assertEquals(4, FeedContract.LATEST)
+        assertEquals(
+            listOf("set_topic_order", "set_topics_synced", "topics_synced"),
+            listOf(FeedContract.METHOD_SET_TOPIC_ORDER, FeedContract.METHOD_SET_TOPICS_SYNCED, FeedContract.KEY_TOPICS_SYNCED),
+        )
+    }
+
+    @Test fun topicsAreChosen_fromVersionFour() {
+        assertFalse(canChooseTopics(3))
+        assertTrue(canChooseTopics(4))
         val choices = listOf(TopicChoice(Topic("TOP", "Top stories", 0), true), TopicChoice(Topic("TECH", "Technology", 1), false))
         assertEquals(listOf(true, true), withTopic(choices, "TECH", true).map { it.enabled })
         assertEquals(listOf(false, false), withTopic(choices, "TOP", false).map { it.enabled })
         assertEquals("not one of them", choices, withTopic(choices, "SPORTS", true))
+        assertEquals(listOf("TECH", "TOP"), inOrder(choices, listOf("TECH", "TOP")).map { it.topic.id })
+        assertEquals("left out: last", listOf("TECH", "TOP"), inOrder(choices, listOf("TECH")).map { it.topic.id })
     }
 
     @Test fun theLauncherSpeaks_theLowerOfPocketNewsVersionAndItsOwn() {
         assertEquals("PocketNews 1.3.0", 1, spokenContract(1))
         assertEquals("PocketNews 1.4.0", 2, spokenContract(2))
         assertEquals("PocketNews 1.5.0", 3, spokenContract(3))
-        assertEquals("a newer PocketNews", 3, spokenContract(7))
+        assertEquals("PocketNews 1.6.0", 4, spokenContract(4))
+        assertEquals("a newer PocketNews", 4, spokenContract(7))
         assertEquals("too old anyway", 1, spokenContract(0))
         assertTrue(ownAllChip(1))
         assertFalse("version 2 has its own All row", ownAllChip(2))

@@ -384,6 +384,7 @@
     <!-- The panel's News tab (spec 5.4, 6.9) -->
     <string name="news_topic_all">Όλα</string>
     <string name="news_choose_topics">Επιλογή θεμάτων</string>
+    <string name="news_topics_sync">Συγχρονισμός με το PocketNews</string>
     <string name="news_topics_failed">Το PocketNews δεν μπόρεσε να αλλάξει τα θέματά του</string>
     <string name="news_open">Άνοιγμα</string>
     <string name="news_save">Αποθήκευση για αργότερα</string>
