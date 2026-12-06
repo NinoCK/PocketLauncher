@@ -91,6 +91,9 @@ const val DRAWER_SEARCH_TAG = "drawer_search"
 
 private const val SCRIM_ALPHA = 0.32f
 
+/** The room above and below the search field when it sits at the bottom of the drawer. */
+private val BottomBarPadding = 12.dp
+
 /**
  * The app drawer, pulled up over home by [HomeState.drawerProgress]. It stays composed while closed, parked
  * below the screen and invisible, so opening never waits on composition.
@@ -223,14 +226,14 @@ fun DrawerLayer(state: HomeState, vm: HomeViewModel) {
                 val current = results.forTyping(field.text.toString(), tab ?: DrawerTab.ALL, lastShown[0])
                 lastShown[0] = current
                 // The search field, and the settings button at the end: the top row, or the bottom one (Settings ›
-                // Drawer).
+                // Drawer), which has the same room above and below it, so it sits in the middle of its band.
                 val searchRow: @Composable () -> Unit = {
                     Row(
                         Modifier.fillMaxWidth().padding(
                             start = 16.dp,
                             end = 4.dp,
-                            top = if (fromBottom) 4.dp else 8.dp,
-                            bottom = if (fromBottom) 8.dp else 4.dp,
+                            top = if (fromBottom) BottomBarPadding else 8.dp,
+                            bottom = if (fromBottom) BottomBarPadding else 4.dp,
                         ),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {

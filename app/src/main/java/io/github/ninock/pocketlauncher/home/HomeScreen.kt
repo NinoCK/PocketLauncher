@@ -296,7 +296,6 @@ fun HomeScreen(
                     model,
                     iconSize = (look ?: HomeLook()).iconSizeDp.dp,
                     showLabels = (look ?: HomeLook()).showLabels,
-                    wallpaperDarkText = wallpaperDarkText,
                 )
                 WidgetPickerLayer(controller)
                 // Above the drawer (spec §5.3: it opens over it); opening it closes a menu or folder first.

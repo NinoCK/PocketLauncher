@@ -33,8 +33,8 @@ system's per-app language settings.
   or drag them out. A folder left with one app turns back into that app. From its menu a folder can also be made
   *Large · 4* or *Large · 9* (2×2 cells): its apps open straight from it, and when it holds more than its grid, the
   last slot shows the rest as tiny icons and opens the whole folder full screen: its apps fly out to three columns
-  low on the screen, within the thumb's reach, over the wallpaper blurred (home fades out); a tap on empty space
-  closes it.
+  low on the screen, within the thumb's reach, over the wallpaper (home fades out); a tap on empty space closes it.
+  Behind it the wallpaper is blurred, left as it is, or under a colour of your opacity (Settings › Home › Folders).
 - **Edit mode:** long press empty space. Pages shrink, with buttons for Widgets, Wallpaper and Settings (the whole
   app's settings), and a slot that adds a page. Empty pages are removed automatically.
 - **Widgets:** a picker grouped by app, with search and a Work label for work-profile widgets. A placed widget can be

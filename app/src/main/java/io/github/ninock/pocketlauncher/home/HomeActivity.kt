@@ -22,6 +22,9 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.statusBars
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -31,14 +34,13 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.statusBars
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.core.content.ContextCompat
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.core.view.WindowCompat
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.createSavedStateHandle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.viewmodel.initializer
@@ -54,16 +56,17 @@ import io.github.ninock.pocketlauncher.core.home.Layer
 import io.github.ninock.pocketlauncher.core.home.classifyHomeIntent
 import io.github.ninock.pocketlauncher.core.home.drawerCoversStatusBar
 import io.github.ninock.pocketlauncher.home.folder.FolderWallpaperBlur
-import io.github.ninock.pocketlauncher.home.folder.LocalWallpaperBlur
+import io.github.ninock.pocketlauncher.home.folder.LocalFolderBackdrop
 import io.github.ninock.pocketlauncher.home.folder.WallpaperBlur
+import io.github.ninock.pocketlauncher.home.folder.folderBackdrop
 import io.github.ninock.pocketlauncher.searchbar.SearchBarSources
 import io.github.ninock.pocketlauncher.searchbar.VoiceSearchHost
 import io.github.ninock.pocketlauncher.ui.theme.PocketLauncherTheme
 import io.github.ninock.pocketlauncher.ui.theme.rememberUserTheme
 import io.github.ninock.pocketlauncher.widgets.WidgetScreens
+import kotlin.math.roundToInt
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
-import kotlin.math.roundToInt
 
 class HomeActivity : ComponentActivity(), WidgetScreens, VoiceSearchHost {
     private var roleHeld by mutableStateOf(false)
@@ -176,24 +179,31 @@ class HomeActivity : ComponentActivity(), WidgetScreens, VoiceSearchHost {
                         drawerCoversStatusBar(state.drawerProgress, windowHeightPx, statusBarPx) || state.panelProgress > 0.5f
                     }
                 }
-                // J1: a large folder open full screen has no surface: over the blurred wallpaper the bar's icons follow
-                // the wallpaper, as its labels do; over the darker dim used when the wallpaper can't be blurred, light.
+                // K3: what a large folder open full screen shows under it (Settings › Home), on this device and over
+                // this wallpaper. It has no surface: past half open the bar's icons follow its text, which is the
+                // wallpaper's own hint over the wallpaper blurred or left as it is.
                 val blurs = wallpaperBlur?.available == true
-                val folderDims by remember(state, blurs) {
-                    derivedStateOf { !blurs && state.folderShown?.fullScreen == true && state.folderProgress > 0.5f }
+                val folderChoice by viewModel.folderBackground.collectAsStateWithLifecycle()
+                val scheme = MaterialTheme.colorScheme
+                val backdrop = remember(folderChoice, blurs, wallpaperDarkText, scheme) {
+                    folderBackdrop(folderChoice, blurs, wallpaperDarkText, scheme)
                 }
-                LaunchedEffect(surfaceCovers, folderDims, darkTheme) {
+                val folderOver by remember(state) {
+                    derivedStateOf { state.folderShown?.fullScreen == true && state.folderProgress > 0.5f }
+                }
+                LaunchedEffect(surfaceCovers, folderOver, backdrop, darkTheme) {
                     surfaceDarkIcons = when {
                         surfaceCovers -> !darkTheme
-                        folderDims -> false
+                        folderOver && !backdrop.followsWallpaper -> backdrop.darkText
                         else -> null
                     }
                     updateStatusBarIcons()
                 }
                 // J1: the wallpaper blurs behind the window while a large folder is open full screen, and stops as it
                 // starts to close; the system fades it in and out.
-                LaunchedEffect(state, blurs) {
-                    snapshotFlow { state.folder?.fullScreen == true }.collect { wallpaperBlur?.blurBehind(it && blurs) }
+                val blursWallpaper = backdrop.blursWallpaper
+                LaunchedEffect(state, blursWallpaper) {
+                    snapshotFlow { state.folder?.fullScreen == true }.collect { wallpaperBlur?.blurBehind(it && blursWallpaper) }
                 }
                 // The window's one action runner, made here so hardware keys typed on home reach search through it.
                 val view = LocalView.current
@@ -206,7 +216,7 @@ class HomeActivity : ComponentActivity(), WidgetScreens, VoiceSearchHost {
                         if (homeRunner === runner) homeRunner = null
                     }
                 }
-                CompositionLocalProvider(LocalWallpaperBlur provides blurs) {
+                CompositionLocalProvider(LocalFolderBackdrop provides backdrop) {
                     HomeScreen(
                         state = state,
                         viewModel = viewModel,

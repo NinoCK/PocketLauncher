@@ -222,6 +222,21 @@ object Prefs {
     /** Where the drawer's search field sits; at the bottom its results line up from the bottom too (one hand). */
     val DrawerSearchPosition = enumSetting("drawer_search_position", io.github.ninock.pocketlauncher.core.drawer.DrawerSearchPosition.TOP)
 
+    // K3: the full-screen folder's background
+
+    /** What a large folder open full screen shows under it: the wallpaper blurred (the default), as it is, or a colour. */
+    val FolderBackground = enumSetting("folder_background", io.github.ninock.pocketlauncher.core.home.FolderBackground.BLUR)
+
+    /** The colour of the Colour background. */
+    val FolderTint = enumSetting("folder_tint", io.github.ninock.pocketlauncher.core.home.FolderTint.BLACK)
+
+    /** How opaque the Colour background is, in percent. */
+    val FolderTintOpacity = IntSetting(
+        "folder_tint_opacity",
+        io.github.ninock.pocketlauncher.core.home.FOLDER_TINT_OPACITY_DEFAULT,
+        io.github.ninock.pocketlauncher.core.home.FOLDER_TINT_OPACITY_RANGE,
+    )
+
     // I4: lock the home screen
 
     /**

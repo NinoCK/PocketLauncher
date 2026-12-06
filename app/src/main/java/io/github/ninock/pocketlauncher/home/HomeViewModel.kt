@@ -18,6 +18,7 @@ import io.github.ninock.pocketlauncher.core.apps.AppKey
 import io.github.ninock.pocketlauncher.core.apps.drawerApps
 import io.github.ninock.pocketlauncher.core.drawer.DrawerModel
 import io.github.ninock.pocketlauncher.core.drawer.DrawerSearchPosition
+import io.github.ninock.pocketlauncher.core.home.FolderBackgroundChoice
 import io.github.ninock.pocketlauncher.core.drawer.DrawerTab
 import io.github.ninock.pocketlauncher.core.drawer.drawerModel
 import io.github.ninock.pocketlauncher.core.gestures.DoubleTapAction
@@ -416,6 +417,14 @@ class HomeViewModel(private val graph: AppGraph, savedState: SavedStateHandle) :
     /** Whether the drawer shows its letter bar along the right edge (Settings › Drawer). */
     val drawerLetterBar: StateFlow<Boolean> = graph.settings.flow(Prefs.DrawerLetterBar)
         .stateIn(viewModelScope, SharingStarted.Eagerly, Prefs.DrawerLetterBar.default)
+
+    /** What a large folder open full screen shows under it (Settings › Home). */
+    val folderBackground: StateFlow<FolderBackgroundChoice> = combine(
+        graph.settings.flow(Prefs.FolderBackground),
+        graph.settings.flow(Prefs.FolderTint),
+        graph.settings.flow(Prefs.FolderTintOpacity),
+    ) { background, tint, opacity -> FolderBackgroundChoice(background, tint, opacity) }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, FolderBackgroundChoice())
 
     /** Where the drawer's search field sits, top or bottom (Settings › Drawer). */
     val drawerSearchPosition: StateFlow<DrawerSearchPosition> = graph.settings.flow(Prefs.DrawerSearchPosition)
