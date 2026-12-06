@@ -41,11 +41,7 @@ fun drawerModel(
     workPaused: Boolean,
     labelOrder: Comparator<in String>,
 ): DrawerModel {
-    val order = Comparator<AppEntry> { a, b -> labelOrder.compare(a.label, b.label) }
-        .thenBy { it.key.packageName }
-        .thenBy { it.key.activityName }
-        .thenBy { it.key.userSerial }
-    val sorted = apps.sortedWith(order)
+    val sorted = apps.sortedWith(appOrder(labelOrder))
     val all = sorted.filter { it.profile == ProfileKind.PERSONAL }
     val work = if (hasWorkProfile) sorted.filter { it.profile == ProfileKind.WORK } else null
     return DrawerModel(
@@ -56,6 +52,16 @@ fun drawerModel(
         workPaused = workPaused,
     )
 }
+
+/**
+ * The drawer's A to Z order of apps: by label with [labelOrder], then by package, activity and profile, so apps with
+ * the same name always come in the same order. A custom tab (L11) mixes personal and work apps in it.
+ */
+fun appOrder(labelOrder: Comparator<in String>): Comparator<AppEntry> =
+    Comparator<AppEntry> { a, b -> labelOrder.compare(a.label, b.label) }
+        .thenBy { it.key.packageName }
+        .thenBy { it.key.activityName }
+        .thenBy { it.key.userSerial }
 
 fun resolveTab(requested: DrawerTab, model: DrawerModel): DrawerTab =
     if (requested == DrawerTab.WORK && model.work == null) DrawerTab.ALL else requested
@@ -72,10 +78,16 @@ fun shownSections(count: Int, room: Int): List<Int> {
     return List(room) { j -> Math.round(j * (count - 1).toDouble() / (room - 1)).toInt() }.distinct()
 }
 
-private fun sections(apps: List<AppEntry>): List<Section> {
+private fun sections(apps: List<AppEntry>): List<Section> = sectionsOf(apps.map { it.label })
+
+/**
+ * The sections of a list in A to Z order whose items show [labels]: each [sectionLetter] once, at the index of its
+ * first item. Drawer folders (L11) take their place among the apps by name, so they count by their name too.
+ */
+fun sectionsOf(labels: List<String>): List<Section> {
     val out = ArrayList<Section>()
-    apps.forEachIndexed { i, app ->
-        val letter = sectionLetter(app.label)
+    labels.forEachIndexed { i, label ->
+        val letter = sectionLetter(label)
         if (out.none { it.letter == letter }) out += Section(letter, i)
     }
     return out
