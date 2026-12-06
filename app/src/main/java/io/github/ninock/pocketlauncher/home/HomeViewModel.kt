@@ -1,5 +1,6 @@
 package io.github.ninock.pocketlauncher.home
 
+import android.app.ActivityOptions
 import android.content.ComponentName
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -27,6 +28,7 @@ import io.github.ninock.pocketlauncher.core.gestures.SystemRoute
 import io.github.ninock.pocketlauncher.core.gestures.lockRoute
 import io.github.ninock.pocketlauncher.core.gestures.notificationsRoute
 import io.github.ninock.pocketlauncher.core.layout.resolveGeometry
+import io.github.ninock.pocketlauncher.core.notifications.NotificationDots
 import io.github.ninock.pocketlauncher.core.onboarding.OnboardingStep
 import io.github.ninock.pocketlauncher.core.search.AppIndex
 import io.github.ninock.pocketlauncher.core.search.EnterAction
@@ -509,6 +511,17 @@ class HomeViewModel(private val graph: AppGraph, savedState: SavedStateHandle) :
      */
     val homeLocked: StateFlow<Boolean?> = graph.settings.flow(Prefs.LockHome)
         .stateIn(viewModelScope, SharingStarted.Eagerly, null)
+
+    // L1: notification dots.
+
+    /** The icons' dots and the apps' notifications for their menus; [NotificationDots.OFF] while dots are off. */
+    val notificationDots: StateFlow<NotificationDots> get() = graph.notifications.dots
+
+    /** Opens notification [key] with [options]; [fallback] runs (on the notifications' thread) when it can't be. */
+    fun openNotification(key: String, options: ActivityOptions, fallback: () -> Unit) = graph.notifications.open(key, options, fallback)
+
+    /** Dismisses notification [key]. */
+    fun dismissNotification(key: String) = graph.notifications.dismiss(key)
 
     private companion object {
         const val STOP_TIMEOUT_MS = 5_000L

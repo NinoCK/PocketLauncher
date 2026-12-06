@@ -69,6 +69,8 @@ import io.github.ninock.pocketlauncher.icons.rememberAppIcon
 import io.github.ninock.pocketlauncher.icons.rememberWorkBadge
 import io.github.ninock.pocketlauncher.core.apps.ProfileKind
 import io.github.ninock.pocketlauncher.home.workBadge
+import io.github.ninock.pocketlauncher.notifications.notificationDot
+import io.github.ninock.pocketlauncher.notifications.rememberNotificationDot
 
 const val DRAWER_GRID_TAG = "drawer_grid"
 const val APP_TILE_TAG_PREFIX = "app:"
@@ -230,6 +232,7 @@ private fun AppTile(
     // A work app outside the Work tab (in the All tab's recents) carries the work badge.
     val workBadge = if (badge && entry.profile == ProfileKind.WORK) rememberWorkBadge(entry.key.userSerial) else null
     val grey = greyed || entry.suspended || entry.archived
+    val dot = rememberNotificationDot(listOf(entry.key))
     val coordinates = remember { arrayOfNulls<LayoutCoordinates>(1) }
     val iconCoordinates = remember { arrayOfNulls<LayoutCoordinates>(1) }
     val controller = LocalHomeController.current
@@ -271,7 +274,7 @@ private fun AppTile(
             .padding(vertical = 8.dp, horizontal = 2.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        val iconModifier = Modifier.size(DrawerIconSize).onPlaced { iconCoordinates[0] = it }.alpha(if (grey) 0.5f else 1f)
+        val iconModifier = Modifier.size(DrawerIconSize).onPlaced { iconCoordinates[0] = it }.notificationDot(dot).alpha(if (grey) 0.5f else 1f)
         if (icon != null) {
             Image(
                 bitmap = icon,

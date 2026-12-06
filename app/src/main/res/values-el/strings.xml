@@ -611,4 +611,9 @@
     <string name="settings_dots_explain_title">Κουκκίδες ειδοποιήσεων</string>
     <string name="settings_dots_explain_text">Οι κουκκίδες χρειάζονται πρόσβαση στις ειδοποιήσεις, η οποία είναι απενεργοποιημένη. Με αυτήν, το PocketLauncher βλέπει ποιες εφαρμογές έχουν ειδοποιήσεις, καθώς και τον τίτλο και το κείμενό τους, για να τις δείχνει στο μενού κάθε εφαρμογής. Τις κρατά μόνο στη μνήμη, δεν τις αποθηκεύει ούτε τις στέλνει ποτέ, και δεν κρατά καμία όσο οι κουκκίδες είναι ανενεργές.\n\nΣτις ρυθμίσεις πρόσβασης στις ειδοποιήσεις, ενεργοποιήστε το PocketLauncher.</string>
     <string name="settings_dots_explain_confirm">Άνοιγμα ρυθμίσεων</string>
+    <string name="a11y_notification_dot">έχει ειδοποιήσεις</string>
+    <plurals name="a11y_notification_count">
+        <item quantity="one">%d ειδοποίηση</item>
+        <item quantity="other">%d ειδοποιήσεις</item>
+    </plurals>
 </resources>

@@ -616,4 +616,10 @@
     <string name="settings_dots_explain_title">Pastilles de notification</string>
     <string name="settings_dots_explain_text">Les pastilles nécessitent l’accès aux notifications, qui est désactivé. Avec cet accès, PocketLauncher voit quelles applis ont des notifications, ainsi que leur titre et leur texte, pour les afficher dans le menu de chaque appli. Il les garde uniquement en mémoire, ne les enregistre ni ne les envoie jamais, et n’en garde aucune tant que les pastilles sont désactivées.\n\nDans les paramètres d’accès aux notifications, activez PocketLauncher.</string>
     <string name="settings_dots_explain_confirm">Ouvrir les paramètres</string>
+    <string name="a11y_notification_dot">a des notifications</string>
+    <plurals name="a11y_notification_count">
+        <item quantity="one">%d notification</item>
+        <item quantity="many">%d notifications</item>
+        <item quantity="other">%d notifications</item>
+    </plurals>
 </resources>

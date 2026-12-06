@@ -68,6 +68,8 @@ import io.github.ninock.pocketlauncher.home.search.SearchLayer
 import io.github.ninock.pocketlauncher.home.searchbar.SearchBarItemsRow
 import io.github.ninock.pocketlauncher.home.widget.WidgetPickerLayer
 import io.github.ninock.pocketlauncher.home.widget.WidgetResizeLayer
+import io.github.ninock.pocketlauncher.notifications.LocalNotificationDots
+import io.github.ninock.pocketlauncher.notifications.rememberNotificationDotSource
 import io.github.ninock.pocketlauncher.onboarding.OnboardingLayer
 import io.github.ninock.pocketlauncher.panel.PANEL_HOME_SHIFT
 import io.github.ninock.pocketlauncher.panel.PanelController
@@ -161,6 +163,8 @@ fun HomeScreen(
     val leftEdgePx = with(density) { LEFT_EDGE_DP.dp.toPx() }
     val exclusionPx = with(density) { LEFT_EDGE_EXCLUSION_DP.dp.toPx() }
     val doubleTap by viewModel.doubleTap.collectAsStateWithLifecycle()
+    // L1: every icon in this window reads its notification dot from here; only an icon whose dot changes recomposes.
+    val notificationDots = rememberNotificationDotSource(viewModel.notificationDots.collectAsStateWithLifecycle())
     val serviceHint by viewModel.serviceHint.collectAsStateWithLifecycle()
     // I1: where the search bar sits and what it shows; the hints follow it to the top or the bottom.
     val bar by viewModel.searchBar.look.collectAsStateWithLifecycle()
@@ -176,6 +180,7 @@ fun HomeScreen(
         LocalActionRunner provides actions,
         LocalHomeController provides controller,
         LocalLabelScale provides (look ?: HomeLook()).labelScale,
+        LocalNotificationDots provides notificationDots,
     ) {
         Box(
             Modifier

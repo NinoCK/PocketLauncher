@@ -631,4 +631,9 @@
     <string name="settings_dots_explain_title">Notification dots</string>
     <string name="settings_dots_explain_text">Dots need notification access, which is off. With it, PocketLauncher sees which apps have notifications, and their titles and texts, to list them in each app’s menu. It keeps them in memory only, never stores or sends them, and keeps none while dots are off.\n\nIn the notification access settings, turn PocketLauncher on.</string>
     <string name="settings_dots_explain_confirm">Open settings</string>
+    <string name="a11y_notification_dot">has notifications</string>
+    <plurals name="a11y_notification_count">
+        <item quantity="one">%d notification</item>
+        <item quantity="other">%d notifications</item>
+    </plurals>
 </resources>
