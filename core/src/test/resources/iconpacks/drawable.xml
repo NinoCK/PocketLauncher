@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <version>1</version>
+    <category title="Browsers" />
+    <item drawable="chrome" />
+    <item drawable="chrome_alt" />
+    <item drawable="firefox" />
+    <category title="Google" />
+    <item drawable="google_chrome_beta" />
+    <item drawable="chrome" />
+    <item drawable="phone" />
+    <item drawable="contacts" />
+    <item drawable="bad name" />
+    <item />
+</resources>
