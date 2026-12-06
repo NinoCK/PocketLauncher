@@ -51,6 +51,7 @@ import io.github.ninock.pocketlauncher.actions.Action
 import io.github.ninock.pocketlauncher.actions.ActionRunner
 import io.github.ninock.pocketlauncher.actions.HomeActionRunner
 import io.github.ninock.pocketlauncher.core.gestures.typedSearchText
+import io.github.ninock.pocketlauncher.core.home.FolderBackground
 import io.github.ninock.pocketlauncher.core.home.HomeEvent
 import io.github.ninock.pocketlauncher.core.home.Layer
 import io.github.ninock.pocketlauncher.core.home.classifyHomeIntent
@@ -200,10 +201,11 @@ class HomeActivity : ComponentActivity(), WidgetScreens, VoiceSearchHost {
                     updateStatusBarIcons()
                 }
                 // J1: the wallpaper blurs behind the window while a large folder is open full screen, and stops as it
-                // starts to close; the system fades it in and out.
-                val blursWallpaper = backdrop.blursWallpaper
-                LaunchedEffect(state, blursWallpaper) {
-                    snapshotFlow { state.folder?.fullScreen == true }.collect { wallpaperBlur?.blurBehind(it && blursWallpaper) }
+                // starts to close; the system fades it in and out. Asked for whenever Blur is chosen, whatever the
+                // system said last about its blur, which can come late after the screen comes on (WallpaperBlur).
+                val wantsBlur = folderChoice.background == FolderBackground.BLUR
+                LaunchedEffect(state, wantsBlur) {
+                    snapshotFlow { state.folder?.fullScreen == true }.collect { wallpaperBlur?.blurBehind(it && wantsBlur) }
                 }
                 // The window's one action runner, made here so hardware keys typed on home reach search through it.
                 val view = LocalView.current
@@ -282,6 +284,8 @@ class HomeActivity : ComponentActivity(), WidgetScreens, VoiceSearchHost {
         viewModel.refreshOnResume()
         // The theme's colours (a new wallpaper) or the display may have changed while away; icons follow.
         (application as PocketLauncherApp).graph.icons.refreshStyle()
+        // The system's blur may have changed while away, unheard (a stopped home can miss it on HyperOS).
+        wallpaperBlur?.refresh()
     }
 
     override fun onStart() {
@@ -374,6 +378,8 @@ class HomeActivity : ComponentActivity(), WidgetScreens, VoiceSearchHost {
     override fun onWindowFocusChanged(hasFocus: Boolean) {
         super.onWindowFocusChanged(hasFocus)
         focusGainedAt = if (hasFocus) SystemClock.uptimeMillis() else null
+        // Back from the shade or the lock screen with a folder open: its blur is asked again.
+        if (hasFocus) wallpaperBlur?.refresh()
         // The overlay covered home: keys no longer come here.
         if (!hasFocus) typedIntoOverlayAt = 0L
     }
