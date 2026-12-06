@@ -109,6 +109,10 @@
         <intent>
             <action android:name="android.speech.action.RECOGNIZE_SPEECH" />
         </intent>
+        <!-- L13: the apps offering Pocket cards (docs/contracts/pocket-cards.md), found with queryIntentContentProviders. -->
+        <intent>
+            <action android:name="io.github.ninock.pocket.action.POCKET_CARDS" />
+        </intent>
     </queries>
 
     <application

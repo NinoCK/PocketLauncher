@@ -8,6 +8,7 @@ import io.github.ninock.pocketlauncher.core.panel.PanelTab
 import io.github.ninock.pocketlauncher.core.panel.seedPanelCards
 import io.github.ninock.pocketlauncher.data.PanelEditResult
 import io.github.ninock.pocketlauncher.news.NewsSource
+import io.github.ninock.pocketlauncher.pocketcards.PocketCardsSource
 import io.github.ninock.pocketlauncher.prefs.Prefs
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.SharingStarted
@@ -21,8 +22,9 @@ import java.util.UUID
 
 /**
  * What the left panel shows and where it comes from (spec §5.4, §6.7), owned by home's view model: the mode and last
- * tab settings, the panel's cards (stored with the layout, through the one writer), and the three sources, each dormant
- * until a shown card or tab connects it: [media], [calendar] and [news]. [scope] is the view model's (main thread).
+ * tab settings, the panel's cards (stored with the layout, through the one writer), and the sources, each dormant
+ * until a shown card or tab connects it: [media], [calendar], [news] and [pocket]. [scope] is the view model's (main
+ * thread).
  */
 class PanelSources(private val graph: AppGraph, private val scope: CoroutineScope) {
     /** Settings › Panel: Cards only, News only, or Both. */
@@ -43,6 +45,9 @@ class PanelSources(private val graph: AppGraph, private val scope: CoroutineScop
     val calendar = CalendarSource(graph.app, scope)
 
     val news = NewsSource(graph.app, scope)
+
+    /** L13: the cards other Pocket apps offer, asked for only while one shows (or "Add card" lists them). */
+    val pocket = PocketCardsSource(graph.app, scope, graph.catalog.packageChanges)
 
     private val seeding = Mutex()
 

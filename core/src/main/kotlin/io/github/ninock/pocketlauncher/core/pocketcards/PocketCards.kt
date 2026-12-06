@@ -200,3 +200,16 @@ private fun <I : Any, P : Any, T : Any> entriesOf(value: Any?, types: ReplyTypes
 
 /** A text value, trimmed; null when it is absent, not text, or blank. */
 private fun textOf(value: Any?): String? = (value as? CharSequence)?.toString()?.trim()?.takeIf { it.isNotEmpty() }
+
+/**
+ * The size, in pixels, an icon of [width] × [height] is drawn at for the panel: its own, scaled down to keep its long
+ * side within [PocketCardsContract.MAX_IMAGE_PX] (the contract's thumbnail limit, so a larger bitmap never costs more
+ * memory than that), and a [fallback] square for a drawable without a size of its own.
+ */
+fun imageSize(width: Int, height: Int, fallback: Int): Pair<Int, Int> {
+    val max = PocketCardsContract.MAX_IMAGE_PX
+    if (width <= 0 || height <= 0) return fallback.coerceIn(1, max).let { it to it }
+    val longest = maxOf(width, height)
+    if (longest <= max) return width to height
+    return (width.toLong() * max / longest).toInt().coerceAtLeast(1) to (height.toLong() * max / longest).toInt().coerceAtLeast(1)
+}

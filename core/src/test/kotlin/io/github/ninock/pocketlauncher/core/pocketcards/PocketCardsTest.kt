@@ -242,4 +242,13 @@ class PocketCardsTest {
         assertEquals(setOf("text", "secondary", "icon", "image", "intent"), line.read)
         assertEquals(setOf("label", "icon", "intent"), action.read)
     }
+
+    @Test fun icons_areDrawnAtTheirSize_atMost256OnTheirLongSide() {
+        assertEquals(66 to 66, imageSize(66, 66, fallback = 132))
+        assertEquals(256 to 128, imageSize(256, 128, fallback = 132))
+        assertEquals("scaled down, its shape kept", 256 to 144, imageSize(1920, 1080, fallback = 132))
+        assertEquals(1 to 256, imageSize(2, 1000, fallback = 132))
+        assertEquals("no size of its own", 132 to 132, imageSize(-1, -1, fallback = 132))
+        assertEquals(256 to 256, imageSize(0, 40, fallback = 400))
+    }
 }
