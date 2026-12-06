@@ -7,6 +7,8 @@ enum class PanelCardKind { MEDIA, CALENDAR, WIDGET }
  * A card in the left panel: a [kind], and for a widget card its [widgetId] and [widgetProvider] (a flattened
  * `ComponentName`). [heightDp] is the height the user gave it (null: its own), and [position] its index in the panel.
  * [padding] is a widget card's Padding: its widget inset inside the card (true, the default) or edge to edge.
+ * [extras] holds what a card kind needs beyond these fields (schema 4), as a string map whose keys the kind owns, named
+ * `kind.key`; a missing or unreadable value reads as the kind's default, and unknown keys are kept as they are.
  */
 data class PanelCard(
     val id: String,
@@ -16,6 +18,7 @@ data class PanelCard(
     val heightDp: Int? = null,
     val position: Int = 0,
     val padding: Boolean = true,
+    val extras: Map<String, String> = emptyMap(),
 )
 
 /** The cards the panel always knows how to draw itself (no widget behind them), in the order a new panel shows them. */

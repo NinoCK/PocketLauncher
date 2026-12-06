@@ -90,6 +90,9 @@ data class ItemTarget(
  *   Always SMALL for everything else.
  * @property widgetPadding for a widget: drawn inset inside its cells (true, the default) or edge to edge (false; its
  *   menu's Padding). Always true for everything else.
+ * @property extras small per-item values that only some features use (schema 4), as a string map. Each feature owns
+ *   its keys, named `feature.key`, and reads a missing or unreadable value as its default. Every transform carries
+ *   extras over unchanged, and a key this version doesn't know is kept as it is.
  */
 data class LayoutItem(
     val id: String,
@@ -103,6 +106,7 @@ data class LayoutItem(
     val label: String? = null,
     val folderStyle: FolderStyle = FolderStyle.SMALL,
     val widgetPadding: Boolean = true,
+    val extras: Map<String, String> = emptyMap(),
 ) {
     /** Apps and shortcuts can go into folders; folders and widgets can't. */
     val isIcon: Boolean get() = kind == ItemKind.APP || kind == ItemKind.SHORTCUT

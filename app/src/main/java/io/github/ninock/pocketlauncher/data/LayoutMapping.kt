@@ -56,6 +56,7 @@ fun LayoutItem.toEntity(): ItemEntity {
         label = label,
         folderStyle = folderStyle.takeIf { kind == ItemKind.FOLDER && it.isLarge }?.name,
         widgetPadding = storedPadding(kind == ItemKind.WIDGET, widgetPadding),
+        extras = extras.takeIf { it.isNotEmpty() },
     )
 }
 
@@ -91,6 +92,7 @@ fun ItemEntity.toModel(): LayoutItem = try {
         label = label,
         folderStyle = folderStyleOf(folderStyle),
         widgetPadding = widgetPadding != false,
+        extras = extras.orEmpty(),
     )
 } catch (e: IllegalArgumentException) {
     throw LayoutDecodeException("Can't decode item $id: ${e.message}", e)
@@ -118,6 +120,7 @@ fun PanelCard.toEntity() = PanelCardEntity(
     height = heightDp,
     position = position,
     widgetPadding = storedPadding(kind == PanelCardKind.WIDGET, padding),
+    extras = extras.takeIf { it.isNotEmpty() },
 )
 
 /**
@@ -132,4 +135,5 @@ fun PanelCardEntity.toModel(): PanelCard = PanelCard(
     heightDp = height,
     position = position,
     padding = widgetPadding != false,
+    extras = extras.orEmpty(),
 )

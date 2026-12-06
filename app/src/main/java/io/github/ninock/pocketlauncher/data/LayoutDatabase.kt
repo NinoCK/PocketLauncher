@@ -6,6 +6,7 @@ import androidx.room.Database
 import androidx.room.Query
 import androidx.room.Room
 import androidx.room.RoomDatabase
+import androidx.room.TypeConverters
 import androidx.room.Upsert
 import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
@@ -60,9 +61,11 @@ interface PanelCardDao {
  * migration ([MIGRATIONS]):
  * - 1: pages, items and panel cards;
  * - 2: `items.folder_style`, a large folder's style (null for everything else);
- * - 3: `items.widget_padding` and `panel_cards.widget_padding`, a widget's Padding (false when off, null when on).
+ * - 3: `items.widget_padding` and `panel_cards.widget_padding`, a widget's Padding (false when off, null when on);
+ * - 4: `items.extras` and `panel_cards.extras`, small per-item and per-card values as JSON text (null for none).
  */
-@Database(entities = [PageEntity::class, ItemEntity::class, PanelCardEntity::class], version = 3, exportSchema = true)
+@Database(entities = [PageEntity::class, ItemEntity::class, PanelCardEntity::class], version = 4, exportSchema = true)
+@TypeConverters(ExtrasConverters::class)
 abstract class LayoutDatabase : RoomDatabase() {
     abstract fun layoutDao(): LayoutDao
 
@@ -89,8 +92,19 @@ abstract class LayoutDatabase : RoomDatabase() {
             }
         }
 
+        /**
+         * Version 4 adds extras, the small per-item and per-card values some features keep: one nullable column in each
+         * table, so every existing row reads as having none.
+         */
+        val MIGRATION_3_4 = object : Migration(3, 4) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE `items` ADD COLUMN `extras` TEXT")
+                db.execSQL("ALTER TABLE `panel_cards` ADD COLUMN `extras` TEXT")
+            }
+        }
+
         /** Every migration, oldest first. */
-        val MIGRATIONS: Array<Migration> = arrayOf(MIGRATION_1_2, MIGRATION_2_3)
+        val MIGRATIONS: Array<Migration> = arrayOf(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4)
 
         /**
          * Opens [name]. There is deliberately no destructive fallback: a database from a newer version, or a corrupt
