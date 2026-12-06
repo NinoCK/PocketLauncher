@@ -1,8 +1,8 @@
 package io.github.ninock.pocketlauncher.core.search
 
 /**
- * What the built-in search shows for [query]: the matching [apps], best first, and the [calculation] when the query is
- * arithmetic. A blank query has neither. [scope] is what was searched besides the text (the drawer's tab, say), null
+ * What the built-in search shows for [query]: the matching [apps], best first, the [shortcuts] of apps that match
+ * (listed under the apps), and the [calculation] when the query is arithmetic. A blank query has none of them. [scope] is what was searched besides the text (the drawer's tab, say), null
  * when there is only one place to search.
  */
 data class SearchResults<T>(
@@ -10,6 +10,7 @@ data class SearchResults<T>(
     val apps: List<Match<T>>,
     val calculation: Calculation?,
     val scope: Any? = null,
+    val shortcuts: List<Match<ShortcutLabel>> = emptyList(),
 ) {
     /** The query as typed, trimmed: what "Search the web" searches for. Empty for a blank query. */
     val webQuery: String get() = query.trim()
@@ -37,10 +38,20 @@ data class SearchResults<T>(
     }
 }
 
-/** The search results for [query] over [index] (searched as [scope]), at most [limit] apps. */
-fun <T> searchApps(query: String, index: AppIndex<T>, limit: Int = Int.MAX_VALUE, scope: Any? = null): SearchResults<T> {
+/**
+ * The search results for [query] over [index] (searched as [scope]), at most [limit] apps, and with [shortcuts] given
+ * (L10), the app shortcuts that match ([matchShortcuts]).
+ */
+fun <T> searchApps(
+    query: String,
+    index: AppIndex<T>,
+    limit: Int = Int.MAX_VALUE,
+    scope: Any? = null,
+    shortcuts: ShortcutIndex? = null,
+): SearchResults<T> {
     if (query.isBlank()) return SearchResults(query, emptyList(), null, scope)
-    return SearchResults(query, index.search(query, limit), calculate(query), scope)
+    val apps = index.search(query, limit)
+    return SearchResults(query, apps, calculate(query), scope, matchShortcuts(query, shortcuts, apps))
 }
 
 /** What Enter in the search field does. */
