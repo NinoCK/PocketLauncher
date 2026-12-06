@@ -1,7 +1,7 @@
 package io.github.ninock.pocketlauncher.core.panel
 
 /** What a left-panel card shows (Milestone F). */
-enum class PanelCardKind { MEDIA, CALENDAR, WIDGET }
+enum class PanelCardKind { MEDIA, CALENDAR, WIDGET, PEOPLE, SHORTCUTS }
 
 /**
  * A card in the left panel: a [kind], and for a widget card its [widgetId] and [widgetProvider] (a flattened
@@ -77,6 +77,18 @@ fun seedPanelCards(cards: List<PanelCard>, newId: () -> String): List<PanelCard>
 /** [cards] with a built-in card of [kind] added at the end ("Add card"); null when it is there already, or a widget. */
 fun addBuiltInCard(cards: List<PanelCard>, kind: PanelCardKind, newId: () -> String): List<PanelCard>? {
     if (kind == PanelCardKind.WIDGET || cards.any { it.kind == kind }) return null
+    return addPanelCard(cards, PanelCard(newId(), kind))
+}
+
+/**
+ * The card kinds the user fills with their own picks (L14): people and app shortcuts. Unlike the built-in cards, a
+ * panel may hold several of each, and a new panel starts with none.
+ */
+val CONTENT_CARDS: List<PanelCardKind> = listOf(PanelCardKind.PEOPLE, PanelCardKind.SHORTCUTS)
+
+/** [cards] with a new, empty card of [kind] added at the end; null when [kind] isn't one of [CONTENT_CARDS]. */
+fun addContentCard(cards: List<PanelCard>, kind: PanelCardKind, newId: () -> String): List<PanelCard>? {
+    if (kind !in CONTENT_CARDS) return null
     return addPanelCard(cards, PanelCard(newId(), kind))
 }
 
