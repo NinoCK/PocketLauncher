@@ -90,7 +90,9 @@ fun MenuScope.AppMenu(
     val state = controller.state
     shortcuts?.takeIf { it.isNotEmpty() }?.let { list ->
         MenuGroup(Modifier.testTag(MENU_SHORTCUTS_TAG)) {
-            list.forEach { shortcut -> ShortcutRow(controller, shortcut, icon, pinnable = state.allows(HomeAction.PIN_SHORTCUT)) }
+            list.forEach { shortcut ->
+                ShortcutRow(controller, shortcut, icon, pinnable = state.allows(HomeAction.PIN_SHORTCUT), panelable = state.allows(HomeAction.PANEL_ADD))
+            }
         }
     }
     MenuGroup {
@@ -227,9 +229,12 @@ fun MenuScope.FolderMenu(controller: HomeController, tile: HomeTile) {
     if (tile.container is Container.Page) FolderSizeGroup(tile.folderStyle) { controller.setFolderStyle(tile.id, it) }
 }
 
-/** A shortcut of an app's menu: tap to open it; its pin button (when [pinnable]: not while home is locked) places it. */
+/**
+ * A shortcut of an app's menu: tap to open it; its pin button (when [pinnable]: not while home is locked) places it on
+ * home, and its panel button (when [panelable]) adds it to the left panel's shortcuts card (L14).
+ */
 @Composable
-private fun MenuScope.ShortcutRow(controller: HomeController, shortcut: AppShortcut, icon: LayoutCoordinates?, pinnable: Boolean) {
+private fun MenuScope.ShortcutRow(controller: HomeController, shortcut: AppShortcut, icon: LayoutCoordinates?, pinnable: Boolean, panelable: Boolean) {
     MenuItem(
         label = shortcut.label,
         icon = null,
@@ -242,22 +247,41 @@ private fun MenuScope.ShortcutRow(controller: HomeController, shortcut: AppShort
             dismiss()
             controller.launchShortcut(shortcut, icon)
         },
-        trailing = if (!pinnable) {
+        trailing = if (!pinnable && !panelable) {
             null
         } else {
             {
-                IconButton(
-                    onClick = {
-                        dismiss()
-                        controller.pinToHome(shortcut)
-                    },
-                    enabled = shortcut.enabled,
-                ) {
-                    Icon(
-                        painterResource(R.drawable.ic_push_pin),
-                        contentDescription = stringResource(R.string.menu_pin_shortcut, shortcut.label),
-                        tint = MaterialTheme.colorScheme.primary,
-                    )
+                Row {
+                    if (panelable) {
+                        IconButton(
+                            onClick = {
+                                dismiss()
+                                controller.addToPanel(shortcut)
+                            },
+                            enabled = shortcut.enabled,
+                        ) {
+                            Icon(
+                                painterResource(R.drawable.ic_dashboard),
+                                contentDescription = stringResource(R.string.menu_add_shortcut_to_panel, shortcut.label),
+                                tint = MaterialTheme.colorScheme.primary,
+                            )
+                        }
+                    }
+                    if (pinnable) {
+                        IconButton(
+                            onClick = {
+                                dismiss()
+                                controller.pinToHome(shortcut)
+                            },
+                            enabled = shortcut.enabled,
+                        ) {
+                            Icon(
+                                painterResource(R.drawable.ic_push_pin),
+                                contentDescription = stringResource(R.string.menu_pin_shortcut, shortcut.label),
+                                tint = MaterialTheme.colorScheme.primary,
+                            )
+                        }
+                    }
                 }
             }
         },

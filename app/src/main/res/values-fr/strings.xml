@@ -634,4 +634,29 @@
     <string name="settings_add_new_apps">Ajouter les nouvelles applis à l’accueil</string>
     <string name="settings_add_new_apps_summary">Une appli que vous installez reçoit une icône sur la page par défaut, ou sur la suivante si elle a de la place. Pas quand l’écran d’accueil est verrouillé, et jamais pour les applis masquées</string>
     <string name="a11y_new_app">Nouvelle</string>
+    <!-- L14: the people and shortcuts cards in the left panel -->
+    <string name="panel_card_people">Contacts</string>
+    <string name="panel_card_shortcuts">Raccourcis</string>
+    <string name="people_empty">Ajoutez les personnes que vous joignez le plus, choisies dans vos contacts. PocketLauncher ne voit que celles que vous choisissez.</string>
+    <string name="people_add">Ajouter une personne</string>
+    <string name="people_open_menu">Actions pour %1$s</string>
+    <string name="people_remove">Retirer %1$s</string>
+    <string name="people_call">Appeler</string>
+    <string name="people_message">Message</string>
+    <string name="people_contact">Contact</string>
+    <string name="people_full">Une carte contient jusqu’à 8 personnes</string>
+    <string name="people_duplicate">Cette personne est déjà sur cette carte</string>
+    <string name="people_unreadable">Impossible de lire ce contact</string>
+    <string name="people_picker_missing">Aucune application pour choisir un contact</string>
+    <string name="people_contact_failed">Impossible d’ouvrir ce contact</string>
+    <string name="panel_shortcuts_empty">Ajoutez les applications et les raccourcis d’applications que vous voulez à portée de main.</string>
+    <string name="panel_shortcuts_add">Ajouter</string>
+    <string name="panel_shortcuts_remove">Retirer %1$s</string>
+    <string name="panel_shortcuts_pick_app">Choisir une application</string>
+    <string name="panel_shortcuts_hidden_app">Application masquée</string>
+    <string name="panel_shortcuts_the_app">%1$s (l’application)</string>
+    <string name="panel_shortcuts_full">Une carte contient jusqu’à 12 raccourcis</string>
+    <string name="panel_shortcuts_duplicate">Déjà sur la carte de raccourcis</string>
+    <string name="panel_shortcut_added">Ajouté au panneau</string>
+    <string name="menu_add_shortcut_to_panel">Ajouter %1$s au panneau</string>
 </resources>

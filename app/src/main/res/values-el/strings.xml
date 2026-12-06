@@ -629,4 +629,29 @@
     <string name="settings_add_new_apps">Προσθήκη νέων εφαρμογών στην αρχική</string>
     <string name="settings_add_new_apps_summary">Μια εφαρμογή που εγκαθιστάτε παίρνει εικονίδιο στην προεπιλεγμένη σελίδα ή στην επόμενη με χώρο. Όχι όσο η αρχική οθόνη είναι κλειδωμένη, και ποτέ για κρυφές εφαρμογές</string>
     <string name="a11y_new_app">Νέα</string>
+    <!-- L14: the people and shortcuts cards in the left panel -->
+    <string name="panel_card_people">Άτομα</string>
+    <string name="panel_card_shortcuts">Συντομεύσεις</string>
+    <string name="people_empty">Προσθέστε τα άτομα που καλείτε πιο συχνά, επιλέγοντάς τα από τις επαφές σας. Το PocketLauncher βλέπει μόνο όσα επιλέξετε.</string>
+    <string name="people_add">Προσθήκη ατόμου</string>
+    <string name="people_open_menu">Ενέργειες για «%1$s»</string>
+    <string name="people_remove">Αφαίρεση «%1$s»</string>
+    <string name="people_call">Κλήση</string>
+    <string name="people_message">Μήνυμα</string>
+    <string name="people_contact">Επαφή</string>
+    <string name="people_full">Μια κάρτα χωράει έως 8 άτομα</string>
+    <string name="people_duplicate">Το άτομο υπάρχει ήδη σε αυτή την κάρτα</string>
+    <string name="people_unreadable">Δεν ήταν δυνατή η ανάγνωση της επαφής</string>
+    <string name="people_picker_missing">Δεν υπάρχει εφαρμογή για την επιλογή επαφής</string>
+    <string name="people_contact_failed">Δεν ήταν δυνατό το άνοιγμα της επαφής</string>
+    <string name="panel_shortcuts_empty">Προσθέστε τις εφαρμογές και τις συντομεύσεις εφαρμογών που θέλετε πρόχειρες.</string>
+    <string name="panel_shortcuts_add">Προσθήκη</string>
+    <string name="panel_shortcuts_remove">Αφαίρεση «%1$s»</string>
+    <string name="panel_shortcuts_pick_app">Επιλέξτε εφαρμογή</string>
+    <string name="panel_shortcuts_hidden_app">Κρυφή εφαρμογή</string>
+    <string name="panel_shortcuts_the_app">%1$s (η εφαρμογή)</string>
+    <string name="panel_shortcuts_full">Μια κάρτα χωράει έως 12 συντομεύσεις</string>
+    <string name="panel_shortcuts_duplicate">Υπάρχει ήδη στην κάρτα συντομεύσεων</string>
+    <string name="panel_shortcut_added">Προστέθηκε στο πάνελ</string>
+    <string name="menu_add_shortcut_to_panel">Προσθήκη «%1$s» στο πάνελ</string>
 </resources>

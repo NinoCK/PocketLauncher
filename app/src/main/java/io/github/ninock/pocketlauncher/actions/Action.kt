@@ -101,6 +101,17 @@ sealed interface Action {
     /** Opens what the media card shows: its session's own activity, else its app. */
     data object OpenMediaSession : Action
 
+    // L14: the people card
+
+    /** Opens the dialer with [number] filled in (`ACTION_DIAL`: the user presses call, so no `CALL_PHONE`). */
+    data class DialNumber(val number: String) : Action
+
+    /** Opens the messaging app with a new message to [number] (`ACTION_SENDTO` on `smsto:`). */
+    data class MessageNumber(val number: String) : Action
+
+    /** Opens the contact [lookupUri] (a `ContactsContract` lookup URI the picker gave) in the contacts app. */
+    data class OpenContact(val lookupUri: String) : Action
+
     // I1: the search bar's items
 
     /** The system's speech recogniser; what it hears is searched like typed text ([OpenSearch]). */

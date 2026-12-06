@@ -6,7 +6,9 @@ import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
 import android.graphics.Rect
+import android.net.Uri
 import android.os.Bundle
+import android.provider.ContactsContract
 import android.util.Log
 import android.view.View
 import androidx.compose.ui.unit.IntRect
@@ -86,10 +88,20 @@ class HomeActionRunner(
         }
         // The recogniser's answer comes back to the activity, which searches it through this runner.
         Action.VoiceSearch -> (context as? VoiceSearchHost)?.startVoiceSearch() ?: false
+        is Action.DialNumber -> start(Intent(Intent.ACTION_DIAL, Uri.fromParts("tel", action.number, null)))
+        is Action.MessageNumber -> start(Intent(Intent.ACTION_SENDTO, Uri.fromParts("smsto", action.number, null)))
+        is Action.OpenContact -> openContact(action.lookupUri)
         Action.ToggleFlashlight -> {
             vm.searchBar.torch.toggle { vm.say(R.string.search_bar_flashlight_failed) }
             true
         }
+    }
+
+    /** The contacts app at [lookupUri]; only a contacts-provider URI is opened, whatever the card has stored. */
+    private fun openContact(lookupUri: String): Boolean {
+        val uri = Uri.parse(lookupUri)
+        if (uri.scheme != "content" || uri.authority != ContactsContract.AUTHORITY) return false
+        return start(Intent(Intent.ACTION_VIEW, uri))
     }
 
     /** The system's share sheet for [action]'s text (a chooser, so the user picks the app every time). */
