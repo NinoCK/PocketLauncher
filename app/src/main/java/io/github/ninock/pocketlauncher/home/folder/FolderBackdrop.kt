@@ -1,6 +1,7 @@
 package io.github.ninock.pocketlauncher.home.folder
 
 import android.os.Build
+import android.util.Log
 import android.view.Window
 import android.view.WindowManager
 import androidx.annotation.RequiresApi
@@ -30,7 +31,7 @@ import java.util.function.Consumer
  */
 @Immutable
 internal data class FolderBackdrop(
-    /** Whether the window blurs the wallpaper behind it while the folder is open. */
+    /** Whether the wallpaper shows blurred under it (Blur, where the system blurs across windows now): picks the dim. */
     val blursWallpaper: Boolean,
     /** Drawn over the wallpaper, fully open (its alpha included): a dim, a colour, or nothing. */
     val scrim: Color,
@@ -108,23 +109,45 @@ fun HomeState.homeAlphaUnderFolder(): Float {
 
 /**
  * The home window's blur of what is behind it, the wallpaper (Android 12+, `FLAG_BLUR_BEHIND`), for the full-screen
- * folder. The system draws it under the window and fades it in and out itself; it is switched once as the folder
- * opens and once as it starts to close (each a window update), never per frame. [available] follows the system's
- * cross-window blur (off in battery saver, on some devices always), which the activity watches between [attach] and
- * [detach]; while it is off the blur isn't asked for and the folder dims the wallpaper more instead. Below Android 12
- * it is never available and does nothing.
+ * folder. The system draws it under the window and fades it in and out itself; it is switched as the folder opens and
+ * as it starts to close (each a window update), never per frame.
+ *
+ * [available] follows the system's cross-window blur (off in battery saver, on some devices always), which the
+ * activity watches between [attach] and [detach], and reads again whenever home comes back ([refresh]): the system's
+ * word on it can come seconds late after the screen comes on (HyperOS), so it only picks the folder's dim, never
+ * whether the blur is asked for. The blur is asked for whenever the folder wants it; where the system can't blur, it
+ * draws nothing for it.
+ *
+ * The system can also miss the first ask after the screen comes on (the window still settling from the unlock), so
+ * the blur is asked again a moment later, and as home regains focus or the system's blur comes back while the folder
+ * is open ([REASK_AFTER_MS]): each time with the radius a pixel off the last, so the system really applies it again.
+ * Below Android 12 it is never available and does nothing.
  */
 class WallpaperBlur(private val window: Window, private val radiusPx: Int) {
-    private val listener = Consumer<Boolean> { available = it }
-    private var on = false
+    private val listener = Consumer<Boolean> { enabled ->
+        Log.d(TAG, "cross-window blur enabled=$enabled")
+        val cameBack = enabled && !available
+        available = enabled
+        if (cameBack) reask()
+    }
+    private val reaskers = REASK_AFTER_MS.map { delay -> delay to Runnable { reask() } }
+
+    /** Whether the folder wants the blur now. */
+    private var wanted = false
+
+    /** The radius last set on the window: [radiusPx] or a pixel less (a re-ask), or 0 (off). */
+    private var applied = 0
 
     /** Whether the system blurs across windows now. Snapshot state. */
     var available: Boolean by mutableStateOf(false)
         private set
 
-    /** Starts following the system's cross-window blur; the system tells the current state at once. */
+    /** Starts following the system's cross-window blur, from its state now. */
     fun attach() {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) windows().addCrossWindowBlurEnabledListener(window.context.mainExecutor, listener)
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return
+        val windows = windows()
+        available = windows.isCrossWindowBlurEnabled
+        windows.addCrossWindowBlurEnabledListener(window.context.mainExecutor, listener)
     }
 
     /** Stops following it, and takes the blur off. */
@@ -134,14 +157,47 @@ class WallpaperBlur(private val window: Window, private val radiusPx: Int) {
         blurBehind(false)
     }
 
+    /**
+     * Home is back in front (resumed, or focused again): reads the system's blur afresh, and asks for the blur again
+     * if the folder is open.
+     */
+    fun refresh() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return
+        available = windows().isCrossWindowBlurEnabled
+        reask()
+    }
+
     /** Blurs the wallpaper behind the window, or stops; nothing happens when it is already so. */
     fun blurBehind(blur: Boolean) {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S || blur == on) return
-        on = blur
-        setBlurBehind(window, if (blur) radiusPx else 0)
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S || blur == wanted) return
+        Log.d(TAG, "blur behind=$blur available=$available")
+        wanted = blur
+        val decor = window.decorView
+        reaskers.forEach { (_, reasker) -> decor.removeCallbacks(reasker) }
+        apply(if (blur) radiusPx else 0)
+        if (blur) reaskers.forEach { (delay, reasker) -> decor.postDelayed(reasker, delay) }
+    }
+
+    /** Sets the blur on the window again while the folder wants it, a pixel off the last radius. */
+    private fun reask() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S || !wanted) return
+        apply(if (applied == radiusPx) radiusPx - 1 else radiusPx)
+    }
+
+    @RequiresApi(Build.VERSION_CODES.S)
+    private fun apply(radius: Int) {
+        applied = radius
+        setBlurBehind(window, radius)
     }
 
     private fun windows(): WindowManager = window.context.getSystemService(WindowManager::class.java)
+
+    private companion object {
+        const val TAG = "WallpaperBlur"
+
+        /** When the blur is asked again after the folder starts to open, in ms. */
+        val REASK_AFTER_MS = listOf(150L, 600L, 1500L)
+    }
 }
 
 @RequiresApi(Build.VERSION_CODES.S)
