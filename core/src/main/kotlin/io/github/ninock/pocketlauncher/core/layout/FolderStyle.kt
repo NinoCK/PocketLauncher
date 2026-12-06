@@ -58,7 +58,7 @@ fun resizeFolder(layout: Layout, folderId: String, style: FolderStyle, grid: Gri
     val pageId = when (val container = folder.container) {
         is Container.Page -> container.pageId
         Container.Dock -> return if (style.isLarge) null else replaced(layout, restyled)
-        is Container.Folder -> return null
+        is Container.Folder, is Container.Stack -> return null
     }
     if (span.w > grid.columns || span.h > grid.rows) return null
     // Not growing: it keeps its top-left cell.

@@ -20,6 +20,7 @@ class HomeLockTest {
                 HomeAction.UNINSTALL,
                 HomeAction.WIDGET_RECONFIGURE,
                 HomeAction.PIN_REQUEST,
+                HomeAction.STACK_SWIPE,
             ),
             allowed,
         )

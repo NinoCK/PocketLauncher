@@ -19,11 +19,11 @@ fun fit(layout: Layout, geometry: HomeGeometry): FittedLayout = fit(layout, geom
 /**
  * Computes where every item goes on [grid] and [dock] without changing [layout]:
  * - an item whose stored cell still fits (inside the grid, not overlapping an earlier item) stays there;
- * - one that pokes out or collides takes the free cell nearest its stored cell; a widget too big for the grid shrinks
- *   to fit when its declared minimum span allows;
+ * - one that pokes out or collides takes the free cell nearest its stored cell; a widget or stack too big for the grid
+ *   shrinks to fit when its declared minimum span allows, and a stack's widgets take its span;
  * - whatever finds no room (icons that run out of cells, widgets that can't shrink, dock items beyond the slot count
- *   when the dock is full, items whose page or folder is missing) flows onto new pages added at the end, in reading
- *   order. A widget that can't shrink gets a new page and is drawn clamped to the grid there.
+ *   when the dock is full, items whose page, folder or stack is missing) flows onto new pages added at the end, in
+ *   reading order. A widget that can't shrink gets a new page and is drawn clamped to the grid there.
  *
  * Nothing is ever dropped. New pages get ids derived from [layout], so fitting the same layout twice gives equal
  * results and the pager keys stay stable.
@@ -59,7 +59,7 @@ fun fit(layout: Layout, grid: Grid, dock: DockSpec): FittedLayout {
     val dockLater = ArrayList<LayoutItem>()
     for (item in layout.dockItems()) {
         val slot = item.cell.x
-        if (item.kind != ItemKind.WIDGET && slot in 0 until dock.slots && !taken[slot] && item.cell.y == 0 && item.span == Span.ONE) {
+        if (!item.showsWidget && slot in 0 until dock.slots && !taken[slot] && item.cell.y == 0 && item.span == Span.ONE) {
             taken[slot] = true
             fitted[item.id] = item
         } else {
@@ -67,7 +67,7 @@ fun fit(layout: Layout, grid: Grid, dock: DockSpec): FittedLayout {
         }
     }
     for (item in dockLater) {
-        val slot = if (item.kind == ItemKind.WIDGET) null else nearestFreeSlot(taken, item.cell.x)
+        val slot = if (item.showsWidget) null else nearestFreeSlot(taken, item.cell.x)
         if (slot == null) {
             overflow += item
         } else {
@@ -78,10 +78,12 @@ fun fit(layout: Layout, grid: Grid, dock: DockSpec): FittedLayout {
 
     val pageIds = layout.pages.mapTo(HashSet()) { it.id }
     val folderIds = layout.items.filter { it.kind == ItemKind.FOLDER && it.container !is Container.Folder }.mapTo(HashSet()) { it.id }
+    val stackIds = layout.items.filter { it.kind == ItemKind.STACK && it.container !is Container.Stack }.mapTo(HashSet()) { it.id }
     overflow += layout.items.filter {
         when (val c = it.container) {
             is Container.Page -> c.pageId !in pageIds
             is Container.Folder -> c.folderId !in folderIds
+            is Container.Stack -> c.stackId !in stackIds
             Container.Dock -> false
         }
     }.sortedWith(READING_ORDER)
@@ -99,6 +101,13 @@ fun fit(layout: Layout, grid: Grid, dock: DockSpec): FittedLayout {
         }
         occupancy!!.mark(item.id, cell, span)
         fitted[item.id] = item.copy(container = Container.Page(newPages.last().id), cell = cell, span = span, rank = 0)
+    }
+
+    // A stack's widgets take the span it was fitted to.
+    for (item in layout.items) {
+        val stackId = (item.container as? Container.Stack)?.stackId ?: continue
+        val span = fitted[stackId]?.span ?: continue
+        if (item.id !in fitted && item.span != span) fitted[item.id] = item.copy(span = span)
     }
 
     val items = layout.items.map { fitted[it.id] ?: it }

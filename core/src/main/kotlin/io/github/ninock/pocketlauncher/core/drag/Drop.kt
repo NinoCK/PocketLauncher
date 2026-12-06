@@ -11,6 +11,8 @@ import io.github.ninock.pocketlauncher.core.layout.LayoutItem
 import io.github.ninock.pocketlauncher.core.layout.Span
 import io.github.ninock.pocketlauncher.core.layout.addPage
 import io.github.ninock.pocketlauncher.core.layout.addToFolder
+import io.github.ninock.pocketlauncher.core.layout.addToStack
+import io.github.ninock.pocketlauncher.core.layout.canStack
 import io.github.ninock.pocketlauncher.core.layout.createFolder
 import io.github.ninock.pocketlauncher.core.layout.dockPlace
 import io.github.ninock.pocketlauncher.core.layout.moveTo
@@ -29,6 +31,12 @@ const val MERGE_RADIUS = 0.35f
  */
 const val LARGE_FOLDER_JOIN_RADIUS = 0.4f
 
+/**
+ * How close to a widget's or a stack's centre, as a fraction of its width and height, a widget held over it for a
+ * moment joins it in a stack instead of pushing it aside: its middle, away from the edges (L7).
+ */
+const val STACK_RADIUS = 0.3f
+
 /** What dropping the dragged item right now would do (spec §5.1). */
 sealed interface Drop {
     /** Make a folder of the icon [targetId] and the dragged one, where the icon stands. */
@@ -36,6 +44,9 @@ sealed interface Drop {
 
     /** Add the dragged icon to folder [folderId]. */
     data class Join(val folderId: String) : Drop
+
+    /** Add the dragged widget to the stack [targetId], or make a stack of it and the widget [targetId], where it stands. */
+    data class Stack(val targetId: String) : Drop
 
     /** Move to [cell] of page [pageId]; whatever is in the way is pushed aside. */
     data class OnPage(val pageId: String, val cell: Cell) : Drop
@@ -66,12 +77,21 @@ sealed interface Drop {
  *   ([Drop.Join]); only apps and shortcuts merge, and only into 1×1 icons and folders; a large folder (2×2) is
  *   joined anywhere within [LARGE_FOLDER_JOIN_RADIUS] of its centre, and one of its own apps dropped back there keeps
  *   its place ([Drop.InFolder] at its own rank, which changes nothing);
+ * - a widget held over the middle of a widget or a stack it can join ([held], timed by the caller from
+ *   [stackCandidate]): add it to the stack, or make one ([Drop.Stack]);
  * - elsewhere on a page: move there, pushing ([Drop.OnPage]), when the page has room for it;
  * - in the dock: merge or join likewise, else take the slot ([Drop.InDock]) when the dock has room;
  * - in an open folder: the slot under the point ([Drop.InFolder]);
  * - the Remove and Uninstall targets; and [Drop.Nowhere] when nothing fits.
  */
-fun resolveDrop(layout: Layout, dragged: LayoutItem, area: TargetArea?, centre: Point, mergeRadius: Float = MERGE_RADIUS): Drop {
+fun resolveDrop(
+    layout: Layout,
+    dragged: LayoutItem,
+    area: TargetArea?,
+    centre: Point,
+    mergeRadius: Float = MERGE_RADIUS,
+    held: String? = null,
+): Drop {
     area ?: return Drop.Nowhere
     val bounds = area.bounds
     return when (val target = area.target) {
@@ -92,6 +112,7 @@ fun resolveDrop(layout: Layout, dragged: LayoutItem, area: TargetArea?, centre: 
         }
         is DropTarget.Page -> {
             if (layout.page(target.pageId) == null) return Drop.Nowhere
+            if (held != null && stackCandidate(layout, dragged, area, centre) == held) return Drop.Stack(held)
             val under = cellAt(bounds, target.grid, centre)
             if (dragged.span == Span.ONE) {
                 val occupant = layout.itemsOnPage(target.pageId).firstOrNull { it.id != dragged.id && it.cell == under && it.span == Span.ONE }
@@ -113,6 +134,20 @@ fun resolveDrop(layout: Layout, dragged: LayoutItem, area: TargetArea?, centre: 
     }
 }
 
+/**
+ * The widget or stack under [centre] on a page that the widget [dragged] could join in a stack ([canStack]), when
+ * [centre] is within [STACK_RADIUS] of its middle; null anywhere else. Where items overlap, the one drawn on top. The
+ * caller times how long it stays the same, and passes it to [resolveDrop] as `held` once the hold is long enough.
+ */
+fun stackCandidate(layout: Layout, dragged: LayoutItem, area: TargetArea?, centre: Point): String? {
+    val target = area?.target as? DropTarget.Page ?: return null
+    if (dragged.kind != ItemKind.WIDGET) return null
+    val under = cellAt(area.bounds, target.grid, centre)
+    val item = layout.itemsOnPage(target.pageId).filter { it.id != dragged.id && it.showsWidget && it.covers(under) }.maxByOrNull { it.z }
+    if (item == null || !canStack(item, dragged)) return null
+    return item.id.takeIf { nearCentre(area.bounds, target.grid, item.cell, centre, STACK_RADIUS, item.span) }
+}
+
 private fun LayoutItem.covers(c: Cell): Boolean = c.x in cell.x until cell.x + span.w && c.y in cell.y until cell.y + span.h
 
 /** Merge into [occupant] when both are icons, join it when it is a folder and the dragged item an icon; else null. */
@@ -127,7 +162,7 @@ private fun mergeWith(dragged: LayoutItem, occupant: LayoutItem?): Drop? = when 
  * The layout after dropping [dragged] as [drop] decides, written once, on drop: the transform the drag controller
  * passes to the layout store. Empty pages are removed afterwards, except those in [keepPages] (pages added in edit
  * mode) and never the last one. Null when the drop changes nothing or can't be done any more (the layout moved on);
- * the item then goes back where it came from. [newId] names a new folder or page.
+ * the item then goes back where it came from. [newId] names a new folder, stack or page.
  *
  * [isNew] says [dragged] is a new item (an app from the drawer). A placed item that is no longer in [layout] (its app
  * was uninstalled while it was being dragged, say) is not written back: the drop is refused.
@@ -145,6 +180,7 @@ fun applyDrop(
     val next = when (drop) {
         is Drop.Merge -> createFolder(layout, drop.targetId, dragged, newId())
         is Drop.Join -> addToFolder(layout, drop.folderId, dragged)
+        is Drop.Stack -> addToStack(layout, drop.targetId, dragged, newId())
         is Drop.OnPage -> moveTo(layout, dragged, drop.pageId, drop.cell, geometry.grid)
         is Drop.OnNewPage -> {
             val pageId = newId()
@@ -160,8 +196,8 @@ fun applyDrop(
 
 /**
  * What a drag preview shows while hovering: the items that would move aside and where to ([cells], by item id, for
- * page and dock items; [ranks] for the members of a folder), and the icon or folder that would take the dragged item
- * ([highlight]). Worked out from the very transform the drop writes, so the preview and the outcome agree. The
+ * page and dock items; [ranks] for the members of a folder), and the icon, folder, widget or stack that would take the
+ * dragged item ([highlight]). Worked out from the very transform the drop writes, so the preview and the outcome agree. The
  * dragged item itself is left out.
  */
 data class DropPreview(val cells: Map<String, Cell>, val ranks: Map<String, Int>, val highlight: String?) {
@@ -174,6 +210,7 @@ fun previewDrop(layout: Layout, dragged: LayoutItem, drop: Drop, geometry: HomeG
     val highlight = when (drop) {
         is Drop.Merge -> drop.targetId
         is Drop.Join -> drop.folderId
+        is Drop.Stack -> drop.targetId
         else -> null
     }
     if (highlight != null) return DropPreview(emptyMap(), emptyMap(), highlight)

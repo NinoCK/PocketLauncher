@@ -2,11 +2,11 @@ package io.github.ninock.pocketlauncher.core.layout
 
 /**
  * Puts [item] (new, or already in the layout) into dock slot [slot]. When the slot is taken, the items between it and
- * the nearest empty slot shift one step toward that empty slot (ties shift right). Null for widgets and large folders
- * (2×2 items, like widgets, don't go in the dock), a slot outside [dock], or a full dock.
+ * the nearest empty slot shift one step toward that empty slot (ties shift right). Null for widgets, stacks and large
+ * folders (2×2 items, like widgets, don't go in the dock), a slot outside [dock], or a full dock.
  */
 fun dockPlace(layout: Layout, item: LayoutItem, slot: Int, dock: DockSpec): Layout? {
-    if (item.kind == ItemKind.WIDGET || item.folderStyle.isLarge || slot !in 0 until dock.slots) return null
+    if (item.showsWidget || item.folderStyle.isLarge || slot !in 0 until dock.slots) return null
     val base = detach(layout, item.id)
     val bySlot = arrayOfNulls<String>(dock.slots)
     for (docked in base.dockItems()) {

@@ -1,5 +1,7 @@
 package io.github.ninock.pocketlauncher.core.widgets
 
+import io.github.ninock.pocketlauncher.core.widgets.WidgetMenuEntry.ADD_TO_STACK
+import io.github.ninock.pocketlauncher.core.widgets.WidgetMenuEntry.EDIT_STACK
 import io.github.ninock.pocketlauncher.core.widgets.WidgetMenuEntry.PADDING
 import io.github.ninock.pocketlauncher.core.widgets.WidgetMenuEntry.RECONFIGURE
 import io.github.ninock.pocketlauncher.core.widgets.WidgetMenuEntry.REMOVE
@@ -41,6 +43,25 @@ class WidgetMenuTest {
         assertEquals(listOf(RECONFIGURE), entries(WidgetMenuFacts(bound = true, resizable = true, reconfigurable = true, overlapping = true, locked = true)))
         assertEquals("nothing to show: home says it is locked instead", emptyList<WidgetMenuEntry>(), entries(WidgetMenuFacts(bound = true, resizable = true, reconfigurable = false, locked = true)))
         assertEquals(emptyList<WidgetMenuEntry>(), entries(WidgetMenuFacts(bound = false, resizable = false, reconfigurable = false, locked = true)))
+    }
+
+    @Test fun aWidgetOnAPage_canBeStacked_aStackAlsoEdited() {
+        assertEquals(
+            listOf(RESIZE, PADDING, RECONFIGURE, ADD_TO_STACK, REMOVE),
+            entries(WidgetMenuFacts(bound = true, resizable = true, reconfigurable = true, stackable = true)),
+        )
+        assertEquals(
+            listOf(RESIZE, PADDING, ADD_TO_STACK, EDIT_STACK, TO_FRONT, TO_BACK, REMOVE),
+            entries(WidgetMenuFacts(bound = true, resizable = true, reconfigurable = false, overlapping = true, stackable = true, stack = true)),
+        )
+        assertEquals("a placeholder joins nothing", listOf(REMOVE), entries(WidgetMenuFacts(bound = false, resizable = false, reconfigurable = false, stackable = true)))
+    }
+
+    @Test fun locked_aStackKeepsOnlyReconfigure() {
+        assertEquals(
+            listOf(RECONFIGURE),
+            entries(WidgetMenuFacts(bound = true, resizable = true, reconfigurable = true, stackable = true, stack = true, locked = true)),
+        )
     }
 
     @Test fun reconfigurable_withAConfigureActivity_declaredOrBeforeAndroid12() {

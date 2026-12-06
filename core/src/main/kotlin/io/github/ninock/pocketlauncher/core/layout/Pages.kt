@@ -20,13 +20,12 @@ fun removeEmptyPages(layout: Layout, keep: Set<String> = emptySet()): Layout {
     return layout.copy(pages = pages.renumbered())
 }
 
-/** Removes page [pageId] with everything on it, folder members included. The last page is never removed. */
+/** Removes page [pageId] with everything on it, folder and stack members included. The last page is never removed. */
 fun removePage(layout: Layout, pageId: String): Layout {
     if (layout.page(pageId) == null || layout.pages.size <= 1) return layout
     val onPage = layout.itemsOnPage(pageId)
-    val folders = onPage.filter { it.kind == ItemKind.FOLDER }.mapTo(HashSet()) { it.id }
     val gone = onPage.mapTo(HashSet()) { it.id }
-    val items = layout.items.filter { it.id !in gone && (it.container as? Container.Folder)?.folderId !in folders }
+    val items = layout.items.filter { it.id !in gone && it.container.ownerId !in gone }
     return Layout(layout.pages.filter { it.id != pageId }.renumbered(), items)
 }
 

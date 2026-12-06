@@ -13,7 +13,10 @@ import kotlin.random.Random
 class InvariantsTest {
     private fun randomGrid(rnd: Random) = Grid(rnd.nextInt(3, 9), rnd.nextInt(3, 11))
 
-    /** A layout that is valid on [grid]: random apps, widgets (some with a minimum span), folders and dock items. */
+    /**
+     * A layout that is valid on [grid]: random apps, widgets (some with a minimum span), folders, widget stacks and dock
+     * items.
+     */
     private fun randomLayout(rnd: Random, grid: Grid, dock: DockSpec, tag: String): Layout {
         val pageCount = rnd.nextInt(1, 4)
         var l = Layout(pages(*Array(pageCount) { "$tag-p$it" }), emptyList())
@@ -34,6 +37,11 @@ class InvariantsTest {
             if (rnd.nextInt(10) == 0) {
                 val target = l.items.filter { it.isIcon && it.container is Container.Page }.randomOrNull(rnd)
                 if (target != null) l = createFolder(l, target.id, app("$tag-m$i"), "$tag-f$i") ?: l
+            }
+            // Now and then, a new 1×1 widget joins a placed widget to make (or grow) a stack.
+            if (rnd.nextInt(12) == 0) {
+                val target = l.items.filter { it.showsWidget && it.container is Container.Page }.randomOrNull(rnd)
+                if (target != null) l = addToStack(l, target.id, widget("$tag-k$i", w = 1, h = 1), "$tag-s$i") ?: l
             }
         }
         repeat(rnd.nextInt(0, dock.slots + 1)) { i -> l = dockPlace(l, docked("$tag-d$i", 0), rnd.nextInt(dock.slots), dock) ?: l }
@@ -97,6 +105,11 @@ class InvariantsTest {
             // Folder members are untouched, and no folder lost a member.
             for (folder in stored.items.filter { it.kind == ItemKind.FOLDER }) {
                 assertEquals(stored.folderMembers(folder.id), shown.folderMembers(folder.id))
+            }
+            // No stack lost a widget, and its widgets take the span it was fitted to.
+            for (stack in stored.items.filter { it.kind == ItemKind.STACK }) {
+                assertEquals(stored.stackMembers(stack.id).map { it.id }, shown.stackMembers(stack.id).map { it.id })
+                assertTrue("seed $seed", shown.stackMembers(stack.id).all { it.span == shown.item(stack.id)!!.span })
             }
 
             // Back to the original grid, before any edit: exactly the stored layout.
