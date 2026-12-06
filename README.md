@@ -53,6 +53,8 @@ system's per-app language settings.
   lists them, each with Unhide.
 - Its search field always filters the drawer in place, with the built-in search's matching, whatever search is used
   elsewhere; Enter opens the top match. With PocketSearch installed and chosen, a last row passes the text on to it.
+- It also finds **app shortcuts** ("New message", "Scan QR code"…), up to four, in rows under the matching apps; see
+  [Search](#search).
 - Optionally (Settings › Drawer), the keyboard comes up as soon as the drawer has opened.
 - The search field can sit at the bottom instead (Settings › Drawer › Search bar position), above the keyboard: its
   results then line up from the bottom too, the best match right over the field, within one thumb's reach.
@@ -66,6 +68,12 @@ system's per-app language settings.
   prefix, word start, substring and initials, then allows one typo, and ignores case and accents (Greek included).
   Enter opens the top result. It also has a small calculator, and a "Search the web" row when an app on the phone
   handles web searches.
+- It finds **app shortcuts** too, the manifest and dynamic shortcuts of the apps it shows (not hidden apps, not a paused
+  work profile), by their short and long labels with the same matching as apps. Up to four sit in rows under the
+  matching apps, each with its icon, its label and its app's name; a tap starts it, a long press offers Add to home.
+  Apps always rank above shortcuts, and Enter still opens the top app. The drawer's search field shows them under its
+  matching apps too, whatever search is used elsewhere. They are read the first time search or the drawer opens and
+  kept until an app's shortcuts change. Settings › Search › App shortcuts in search turns them off.
 
 ### Search bar
 - Settings › Search bar puts it **under the dock** (the default) or **at the top**, under the status bar; the grid is
