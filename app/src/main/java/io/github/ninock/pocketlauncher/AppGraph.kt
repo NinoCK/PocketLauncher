@@ -24,6 +24,7 @@ import io.github.ninock.pocketlauncher.home.HomeEditor
 import io.github.ninock.pocketlauncher.home.PageSidePadding
 import io.github.ninock.pocketlauncher.icons.IconCache
 import io.github.ninock.pocketlauncher.icons.IconSettings
+import io.github.ninock.pocketlauncher.notifications.NotificationStore
 import io.github.ninock.pocketlauncher.onboarding.OnboardingStepStore
 import io.github.ninock.pocketlauncher.prefs.Prefs
 import io.github.ninock.pocketlauncher.prefs.SettingsMigrations
@@ -163,6 +164,15 @@ class AppGraph(val app: Application) {
      */
     val weather: WeatherRepository by lazy {
         WeatherRepository(settings, { File(app.filesDir, "weather") }, OpenMeteoHttp(), DeviceLocation(app))
+    }
+
+    /**
+     * L1: the notifications behind the icons' dots and the apps' menus, in memory only, fed by the notification
+     * listener while dots are on. A notification's profile maps to the serial the launcher shows it under, so a work
+     * app's notifications dot the work app; private space's are never kept.
+     */
+    val notifications: NotificationStore by lazy {
+        NotificationStore(app, settings.flow(Prefs.NotificationDots), { user -> catalog.shownSerialOf(user) }, scope)
     }
 
     private val seeding = AtomicBoolean(false)

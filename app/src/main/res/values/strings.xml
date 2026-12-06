@@ -274,7 +274,7 @@
     <string name="settings_pocketnews_checking">Checking…</string>
     <string name="settings_group_panel_cards">Cards</string>
     <string name="settings_notification_access">Notification access</string>
-    <string name="settings_notification_access_summary">Lets the media card show and control what’s playing. PocketLauncher reads no notifications.</string>
+    <string name="settings_notification_access_summary">Lets the media card show and control what’s playing, and notification dots mark the apps that have notifications. Notifications are read only while dots are on, kept in memory only, and never stored or sent.</string>
     <string name="settings_calendar_access">Calendar access</string>
     <string name="settings_calendar_access_summary">Lets the calendar card show your next events</string>
 
@@ -373,7 +373,7 @@
     <string name="oss_jspecify" translatable="false">JSpecify</string>
     <!-- The left panel (spec 5.4) -->
     <string name="a11y_panel">Panel</string>
-    <string name="notification_listener_label">PocketLauncher media card</string>
+    <string name="notification_listener_label">PocketLauncher notification dots and media card</string>
     <string name="panel_tab_cards">Cards</string>
     <string name="panel_tab_news">News</string>
     <string name="panel_card_media">Media</string>
@@ -390,7 +390,7 @@
     <string name="a11y_card_remove">Remove card</string>
     <string name="panel_action_failed">That couldn’t be opened</string>
     <string name="panel_cards_unavailable">The cards can’t be shown right now</string>
-    <string name="panel_media_access_text">Allow notification access to see and control what’s playing. PocketLauncher reads no notifications.</string>
+    <string name="panel_media_access_text">Allow notification access to see and control what’s playing. PocketLauncher reads notifications only for notification dots, while they are on, and never stores or sends them.</string>
     <string name="panel_media_access_button">Allow access</string>
     <string name="panel_media_idle">Nothing playing</string>
     <string name="panel_media_open">Open the player</string>
@@ -617,4 +617,18 @@
 
     <!-- K1: a large folder's last slot is always its mini grid; with no apps left over, it only opens the folder. -->
     <string name="folder_expand">Open folder %1$s</string>
+
+    <!-- L1: notification dots -->
+    <string name="settings_notification_dots">Notification dots</string>
+    <string name="settings_notification_dots_summary">Mark the icons of apps that have notifications</string>
+    <string name="settings_notification_dots_off">Off</string>
+    <string name="settings_notification_dots_off_summary">No dots, and PocketLauncher keeps no notifications</string>
+    <string name="settings_notification_dots_dot">Dot</string>
+    <string name="settings_notification_dots_dot_summary">A small dot on the icon. Long press the app to see its notifications</string>
+    <string name="settings_notification_dots_count">Dot with count</string>
+    <string name="settings_notification_dots_count_summary">How many notifications there are, in the dot</string>
+    <string name="settings_notification_dots_needs_access">Won’t show yet: it needs notification access, which is off</string>
+    <string name="settings_dots_explain_title">Notification dots</string>
+    <string name="settings_dots_explain_text">Dots need notification access, which is off. With it, PocketLauncher sees which apps have notifications, and their titles and texts, to list them in each app’s menu. It keeps them in memory only, never stores or sends them, and keeps none while dots are off.\n\nIn the notification access settings, turn PocketLauncher on.</string>
+    <string name="settings_dots_explain_confirm">Open settings</string>
 </resources>

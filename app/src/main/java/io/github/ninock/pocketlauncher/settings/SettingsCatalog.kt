@@ -19,6 +19,7 @@ import io.github.ninock.pocketlauncher.core.gestures.SwipeDownAction
 import io.github.ninock.pocketlauncher.core.icons.ThemedIconMode
 import io.github.ninock.pocketlauncher.core.layout.GridLimits
 import io.github.ninock.pocketlauncher.core.news.FeedContract
+import io.github.ninock.pocketlauncher.core.notifications.DotMode
 import io.github.ninock.pocketlauncher.core.panel.FeedStatus
 import io.github.ninock.pocketlauncher.core.panel.ModeBlock
 import io.github.ninock.pocketlauncher.core.panel.PanelMode
@@ -68,6 +69,18 @@ object SettingsCatalog {
     private val explainService = SettingsTarget.Explain(
         Confirmation(R.string.settings_service_explain_title, R.string.settings_service_explain_text, R.string.settings_service_explain_confirm),
         accessibilitySettings,
+    )
+
+    /**
+     * L1: whether the launcher has notification access, which notification dots need (null until the first check);
+     * watched by the dots' row only, so other screens never ask.
+     */
+    private val notificationAccess = ResumedCheck<Boolean?>(null) { graph -> PocketNotificationListener.accessGranted(graph.app) }
+
+    /** L1: what notification dots need, shown when they are turned on without access; going on opens its settings. */
+    private val explainNotificationAccess = SettingsTarget.Explain(
+        Confirmation(R.string.settings_dots_explain_title, R.string.settings_dots_explain_text, R.string.settings_dots_explain_confirm),
+        SettingsTarget.External { _, _ -> PocketNotificationListener.settingsIntent() },
     )
 
     private val home = SectionSpec(
@@ -397,8 +410,9 @@ object SettingsCatalog {
     )
 
     /**
-     * The icons' shape and themed icons (spec §5.6), then the theme. The home preview above them follows a new shape or
-     * themed-icons choice as soon as it is picked: the icon cache renders every icon again in it.
+     * The icons' shape and themed icons (spec §5.6) and their notification dots (L1), then the theme. The home preview
+     * above them follows a new shape or themed-icons choice as soon as it is picked: the icon cache renders every icon
+     * again in it.
      */
     private val iconsAndLook = SectionSpec(
         section = SettingsSection.ICONS_AND_LOOK,
@@ -439,6 +453,35 @@ object SettingsCatalog {
                         },
                         // Monochrome icon layers exist from Android 13.
                         available = { Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU },
+                    ),
+                    // L1: dots need notification access; turned on without it, the way to give it follows, and until
+                    // it is given the options say so.
+                    ChoiceRow(
+                        id = "notification_dots",
+                        title = R.string.settings_notification_dots,
+                        summary = R.string.settings_notification_dots_summary,
+                        setting = Prefs.NotificationDots,
+                        options = {
+                            val needsAccess = notificationAccess.watch() == false
+                            listOf(
+                                ChoiceOption(
+                                    DotMode.OFF,
+                                    stringResource(R.string.settings_notification_dots_off),
+                                    stringResource(R.string.settings_notification_dots_off_summary),
+                                ),
+                                ChoiceOption(
+                                    DotMode.DOT,
+                                    stringResource(R.string.settings_notification_dots_dot),
+                                    stringResource(if (needsAccess) R.string.settings_notification_dots_needs_access else R.string.settings_notification_dots_dot_summary),
+                                ),
+                                ChoiceOption(
+                                    DotMode.COUNT,
+                                    stringResource(R.string.settings_notification_dots_count),
+                                    stringResource(if (needsAccess) R.string.settings_notification_dots_needs_access else R.string.settings_notification_dots_count_summary),
+                                ),
+                            )
+                        },
+                        onChosen = { choice -> if (choice != DotMode.OFF && notificationAccess.value == false) explainNotificationAccess else null },
                     ),
                 ),
             ),

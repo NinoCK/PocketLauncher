@@ -265,6 +265,14 @@ object Prefs {
 
     /** °C or °F; by default the region's (°F in the US). */
     val WeatherUnits = enumSetting("weather_units", io.github.ninock.pocketlauncher.core.weather.TemperatureChoice.BY_REGION)
+
+    // L1: notification dots
+
+    /**
+     * Settings › Icons & look › Notification dots: Off (the default), Dot, or Dot with count on the icons of apps with
+     * notifications. While it is off, the launcher keeps no notifications at all, not even in memory.
+     */
+    val NotificationDots = enumSetting("notification_dots", io.github.ninock.pocketlauncher.core.notifications.DotMode.OFF)
 }
 
 class SettingsStore(private val dataStore: DataStore<Preferences>) {
