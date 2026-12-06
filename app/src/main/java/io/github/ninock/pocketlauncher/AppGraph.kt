@@ -5,8 +5,13 @@ import android.content.Intent
 import android.util.Log
 import androidx.datastore.preferences.preferencesDataStore
 import io.github.ninock.pocketlauncher.apps.AppCatalog
+import io.github.ninock.pocketlauncher.apps.NewApps
 import io.github.ninock.pocketlauncher.apps.PackageRemoval
 import io.github.ninock.pocketlauncher.apps.Shortcuts
+import io.github.ninock.pocketlauncher.core.apps.addNewApps
+import io.github.ninock.pocketlauncher.core.apps.appsToAddToHome
+import io.github.ninock.pocketlauncher.core.home.HomeAction
+import io.github.ninock.pocketlauncher.core.home.homeAllows
 import io.github.ninock.pocketlauncher.core.layout.PackageUser
 import io.github.ninock.pocketlauncher.core.layout.Span
 import io.github.ninock.pocketlauncher.core.layout.unlistedPackages
@@ -47,12 +52,14 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
+import java.util.UUID
 import java.util.concurrent.atomic.AtomicBoolean
 
 private val Application.settingsDataStore by preferencesDataStore("settings", produceMigrations = { SettingsMigrations.all })
@@ -69,6 +76,7 @@ class AppGraph(val app: Application) {
                 catalog.packageRemovals.collect { removal -> removeUninstalled(removal.packageName, removal.userSerial) }
             }
             scope.launch { reconcileUninstalled(catalog) }
+            scope.launch { watchNewApps(catalog) }
         }
     }
     private val iconsHolder = lazy {
@@ -104,6 +112,9 @@ class AppGraph(val app: Application) {
      */
     val homeArea = MutableStateFlow<GridArea?>(null)
     val launchLog: LaunchLog by lazy { LaunchLog(app.usageDataStore) }
+
+    /** L9: the packages seen, and the new apps not opened yet (the drawer's "new" mark). */
+    val newApps: NewApps by lazy { NewApps(app.usageDataStore, catalog) }
     val systemUsage: SystemUsage by lazy { SystemUsage(app) }
     val recents: RecentsRepository by lazy {
         RecentsRepository(catalog, launchLog, systemUsage, settings, scope) {
@@ -190,8 +201,36 @@ class AppGraph(val app: Application) {
         }
     }
 
+    /**
+     * L9: once the catalog has loaded, forgets the packages that were uninstalled while the launcher was not running
+     * (confirmed, as [reconcileUninstalled] does: a disabled or paused app is not gone), then follows the catalog: each
+     * listing is compared with what was seen, and the apps installed since are put on home when Settings › Home › Add
+     * new apps to home is on and home isn't locked. The comparison is stored either way, so an app installed while
+     * the setting was off is never added later; nor is one whose icon the user removed. Hidden apps, and apps already
+     * on home, are left out; nothing is added while home is empty (the first-run layout is still to come).
+     */
+    private suspend fun watchNewApps(catalog: AppCatalog) {
+        val first = catalog.state.first { it.loaded }.apps
+        val listed = first.mapTo(HashSet()) { PackageUser(it.key.packageName, it.key.userSerial) }
+        val gone = newApps.unlisted(listed).map { PackageRemoval(it.packageName, it.userSerial) }
+        if (gone.isNotEmpty()) {
+            withContext(Dispatchers.IO) { catalog.confirmUninstalled(gone) }.forEach { newApps.forget(PackageUser(it.packageName, it.userSerial)) }
+        }
+        catalog.state.filter { it.loaded }.collect { state ->
+            val scan = newApps.compare(state.apps) ?: return@collect
+            if (scan.arrivals.isEmpty() || !settings.flow(Prefs.AddNewAppsToHome).first()) return@collect
+            if (!homeAllows(HomeAction.ADD_TO_HOME, locked = settings.flow(Prefs.LockHome).first())) return@collect
+            val hidden = settings.flow(Prefs.HiddenApps).first()
+            val page = settings.flow(Prefs.DefaultPage).first()
+            editor.edit { layout, geometry ->
+                addNewApps(layout, appsToAddToHome(scan.arrivals, hidden, layout), page, geometry.grid) { UUID.randomUUID().toString() }
+            }
+        }
+    }
+
     /** Removes an uninstalled package's items (a system edit), and frees the ids of its widgets that went with them. */
     private suspend fun removeUninstalled(packageName: String, userSerial: Long) {
+        newApps.forget(PackageUser(packageName, userSerial))
         val result = layout.removeUninstalled(packageName, userSerial)
         if (result is EditResult.Saved) editor.releaseWidgets(result.before, result.layout)
     }

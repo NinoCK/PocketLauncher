@@ -146,6 +146,13 @@ object SettingsCatalog {
                         summary = R.string.settings_lock_home_summary,
                         setting = Prefs.LockHome,
                     ),
+                    // L9: a new app's icon goes on the default page, or the next with room.
+                    SwitchRow(
+                        id = "add_new_apps",
+                        title = R.string.settings_add_new_apps,
+                        summary = R.string.settings_add_new_apps_summary,
+                        setting = Prefs.AddNewAppsToHome,
+                    ),
                 ),
             ),
             // K3: what a large folder open full screen shows under it, and the colour's colour and opacity.

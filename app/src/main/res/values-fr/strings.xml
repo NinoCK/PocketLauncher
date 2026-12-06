@@ -602,4 +602,9 @@
 
     <!-- K1: a large folder's last slot is always its mini grid; with no apps left over, it only opens the folder. -->
     <string name="folder_expand">Ouvrir le dossier %1$s</string>
+
+    <!-- L9: new apps added to home, and the drawer's "new" mark -->
+    <string name="settings_add_new_apps">Ajouter les nouvelles applis à l’accueil</string>
+    <string name="settings_add_new_apps_summary">Une appli que vous installez reçoit une icône sur la page par défaut, ou sur la suivante si elle a de la place. Pas quand l’écran d’accueil est verrouillé, et jamais pour les applis masquées</string>
+    <string name="a11y_new_app">Nouvelle</string>
 </resources>

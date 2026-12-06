@@ -597,4 +597,9 @@
 
     <!-- K1: a large folder's last slot is always its mini grid; with no apps left over, it only opens the folder. -->
     <string name="folder_expand">Άνοιγμα φακέλου %1$s</string>
+
+    <!-- L9: new apps added to home, and the drawer's "new" mark -->
+    <string name="settings_add_new_apps">Προσθήκη νέων εφαρμογών στην αρχική</string>
+    <string name="settings_add_new_apps_summary">Μια εφαρμογή που εγκαθιστάτε παίρνει εικονίδιο στην προεπιλεγμένη σελίδα ή στην επόμενη με χώρο. Όχι όσο η αρχική οθόνη είναι κλειδωμένη, και ποτέ για κρυφές εφαρμογές</string>
+    <string name="a11y_new_app">Νέα</string>
 </resources>

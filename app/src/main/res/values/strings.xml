@@ -617,4 +617,9 @@
 
     <!-- K1: a large folder's last slot is always its mini grid; with no apps left over, it only opens the folder. -->
     <string name="folder_expand">Open folder %1$s</string>
+
+    <!-- L9: new apps added to home, and the drawer's "new" mark -->
+    <string name="settings_add_new_apps">Add new apps to home</string>
+    <string name="settings_add_new_apps_summary">An app you install gets an icon on the default page, or the next page with room. Not while home is locked, and never for hidden apps</string>
+    <string name="a11y_new_app">New</string>
 </resources>

@@ -26,6 +26,7 @@ import io.github.ninock.pocketlauncher.core.gestures.SwipeDownAction
 import io.github.ninock.pocketlauncher.core.gestures.SystemRoute
 import io.github.ninock.pocketlauncher.core.gestures.lockRoute
 import io.github.ninock.pocketlauncher.core.gestures.notificationsRoute
+import io.github.ninock.pocketlauncher.core.layout.PackageUser
 import io.github.ninock.pocketlauncher.core.layout.resolveGeometry
 import io.github.ninock.pocketlauncher.core.onboarding.OnboardingStep
 import io.github.ninock.pocketlauncher.core.search.AppIndex
@@ -140,6 +141,13 @@ class HomeViewModel(private val graph: AppGraph, savedState: SavedStateHandle) :
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), null)
 
     val recents: StateFlow<List<AppKey>> get() = graph.recents.recents
+
+    /** Asked for again each time the drawer opens, so a "new" mark that has run out goes (they end with time, not an event). */
+    private val markCheck = MutableStateFlow(0)
+
+    /** L9: the packages the drawer marks "new" (installed in the last few days, not opened since). */
+    val newApps: StateFlow<Set<PackageUser>> = graph.newApps.marked(markCheck)
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), emptySet())
 
     val drawerColumns: StateFlow<Int> = graph.settings.flow(Prefs.DrawerColumns)
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), Prefs.DrawerColumns.default)
@@ -295,12 +303,18 @@ class HomeViewModel(private val graph: AppGraph, savedState: SavedStateHandle) :
     /** Starts the app; the launch is logged only when the system accepted it. */
     fun launch(key: AppKey, sourceBounds: Rect?, options: Bundle?): Boolean {
         val started = graph.catalog.launch(key, sourceBounds, options)
-        if (started) viewModelScope.launch { graph.launchLog.record(key, System.currentTimeMillis()) }
+        if (started) {
+            viewModelScope.launch { graph.launchLog.record(key, System.currentTimeMillis()) }
+            viewModelScope.launch { graph.newApps.opened(PackageUser(key.packageName, key.userSerial)) }
+        }
         return started
     }
 
-    fun launchShortcut(packageName: String, shortcutId: String, userSerial: Long, sourceBounds: Rect?, options: Bundle?): Boolean =
-        graph.catalog.launchShortcut(packageName, shortcutId, userSerial, sourceBounds, options)
+    fun launchShortcut(packageName: String, shortcutId: String, userSerial: Long, sourceBounds: Rect?, options: Bundle?): Boolean {
+        val started = graph.catalog.launchShortcut(packageName, shortcutId, userSerial, sourceBounds, options)
+        if (started) viewModelScope.launch { graph.newApps.opened(PackageUser(packageName, userSerial)) }
+        return started
+    }
 
     fun setWorkPaused(paused: Boolean): WorkToggleResult = graph.catalog.setWorkPaused(paused)
 
@@ -309,6 +323,7 @@ class HomeViewModel(private val graph: AppGraph, savedState: SavedStateHandle) :
     fun uninstallIntent(key: AppKey): Intent? = graph.catalog.uninstallIntent(key)
 
     fun onDrawerOpened() {
+        markCheck.value++
         graph.recents.refreshSystem()
         refreshUsageAccess()
     }

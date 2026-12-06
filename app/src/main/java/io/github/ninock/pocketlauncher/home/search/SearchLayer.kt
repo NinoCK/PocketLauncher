@@ -55,7 +55,9 @@ import io.github.ninock.pocketlauncher.core.apps.AppEntry
 import io.github.ninock.pocketlauncher.core.search.SearchResults
 import io.github.ninock.pocketlauncher.core.apps.AppKey
 import io.github.ninock.pocketlauncher.core.apps.ProfileKind
+import io.github.ninock.pocketlauncher.core.layout.PackageUser
 import io.github.ninock.pocketlauncher.core.search.EnterAction
+import io.github.ninock.pocketlauncher.drawer.NewAppDot
 import io.github.ninock.pocketlauncher.home.AppIcon
 import io.github.ninock.pocketlauncher.home.HomeState
 import io.github.ninock.pocketlauncher.home.HomeViewModel
@@ -85,6 +87,7 @@ private fun SearchSurface(state: HomeState, vm: HomeViewModel) {
     val results by vm.layerResults.collectAsStateWithLifecycle()
     val web by vm.webSearchAvailable.collectAsStateWithLifecycle()
     val drawer by vm.drawer.collectAsState()
+    val newApps by vm.newApps.collectAsState()
     val recentKeys by vm.recents.collectAsState()
     val focus = remember { FocusRequester() }
     // Where each row sits, so a launch scales up from it, Enter's too.
@@ -158,7 +161,14 @@ private fun SearchSurface(state: HomeState, vm: HomeViewModel) {
                     if (recents.isNotEmpty()) {
                         item(key = "recent_title") { SectionTitle(stringResource(R.string.search_recent)) }
                         items(recents, key = { "recent:" + it.key.flatten() }) { app ->
-                            AppRow(app, emptyList(), top = false, onClick = { launch(app.key) }, onPlaced = { rows[app.key] = it })
+                            AppRow(
+                                app,
+                                emptyList(),
+                                top = false,
+                                isNew = PackageUser(app.key.packageName, app.key.userSerial) in newApps,
+                                onClick = { launch(app.key) },
+                                onPlaced = { rows[app.key] = it },
+                            )
                         }
                     }
                 } else if (current != null) {
@@ -172,6 +182,7 @@ private fun SearchSurface(state: HomeState, vm: HomeViewModel) {
                             match.item,
                             match.ranges,
                             top = match === current.apps.first(),
+                            isNew = PackageUser(match.item.key.packageName, match.item.key.userSerial) in newApps,
                             onClick = { launch(match.item.key) },
                             onPlaced = { rows[match.item.key] = it },
                         )
@@ -208,9 +219,10 @@ private fun SectionTitle(text: String) {
 /**
  * One app: its icon, its label with the matched [ranges] highlighted, and "Work" for a work app. The [top] hit, which
  * Enter launches, sits on a tinted plate.
+ * A [isNew] app has the drawer's "new" dot before its label.
  */
 @Composable
-private fun AppRow(app: AppEntry, ranges: List<IntRange>, top: Boolean, onClick: () -> Unit, onPlaced: (LayoutCoordinates) -> Unit) {
+private fun AppRow(app: AppEntry, ranges: List<IntRange>, top: Boolean, isNew: Boolean, onClick: () -> Unit, onPlaced: (LayoutCoordinates) -> Unit) {
     val grey = app.suspended || app.archived
     ListItem(
         onClick = onClick,
@@ -228,7 +240,14 @@ private fun AppRow(app: AppEntry, ranges: List<IntRange>, top: Boolean, onClick:
             containerColor = if (top) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surfaceContainer,
         ),
     ) {
-        Text(highlighted(app.label, ranges), maxLines = 1, overflow = TextOverflow.Ellipsis)
+        if (isNew) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                NewAppDot(Modifier.padding(end = 8.dp))
+                Text(highlighted(app.label, ranges), maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
+            }
+        } else {
+            Text(highlighted(app.label, ranges), maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
     }
 }
 

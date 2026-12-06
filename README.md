@@ -22,6 +22,10 @@ system's per-app language settings.
 - Changing the grid never loses a layout. The layout is fitted to the new grid and shown, and going back to the old
   grid before any edit restores it exactly. Nothing is ever hidden or dropped: what doesn't fit moves to new pages.
 - A default page, which the Home button returns to.
+- Optionally (Settings › Home › Add new apps to home, off by default), a newly installed app gets its icon on home by
+  itself: on the default page if it has a free cell, else the next page with one, else a new page at the end. An
+  update, a re-enabled or restored app, hidden apps and a locked home never get one, and neither does an app that
+  was already on home. Work-profile installs count.
 - A first-run layout: phone, messages, browser and camera in the dock, and a few common apps on the first page.
 
 ### Editing
@@ -47,6 +51,8 @@ system's per-app language settings.
   Drag an app out of it onto home. The letter bar can be hidden (Settings › Drawer).
 - With the optional **usage access**, the recent apps include those opened from notifications, PocketSearch or other
   apps, not only from home.
+- A small dot in the theme's colour before the name of an app installed in the last three days and not opened
+  since (in the grid, the recents and the search results); it goes the first time the app is opened from the launcher.
 - **All | Work** tabs when there is a work profile. A paused work profile shows greyed, with a button to resume it.
   Work apps outside the Work tab carry the system's work badge.
 - **Hidden apps** are left out of the drawer, its letters, the Work tab, recents and the built-in search. Settings

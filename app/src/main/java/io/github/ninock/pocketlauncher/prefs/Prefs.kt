@@ -265,6 +265,14 @@ object Prefs {
 
     /** °C or °F; by default the region's (°F in the US). */
     val WeatherUnits = enumSetting("weather_units", io.github.ninock.pocketlauncher.core.weather.TemperatureChoice.BY_REGION)
+
+    // L9: new apps
+
+    /**
+     * Settings › Home › Add new apps to home (off by default): an app installed while this is on gets an icon on home,
+     * on the default page or the next with room. Never while home is locked, never for hidden apps.
+     */
+    val AddNewAppsToHome = BoolSetting("add_new_apps_to_home", false)
 }
 
 class SettingsStore(private val dataStore: DataStore<Preferences>) {
