@@ -108,6 +108,14 @@ sealed interface Action {
 
     /** Turns the flashlight on, or off. */
     data object ToggleFlashlight : Action
+
+    // L1: notification dots
+
+    /**
+     * Opens notification [key] from its app's menu, as the shade would, growing from [bounds] (root pixels) when given;
+     * when it can't be (it has no intent of its own, or is gone), its app [app] opens instead.
+     */
+    data class OpenNotification(val key: String, val app: AppKey, val bounds: IntRect? = null) : Action
 }
 
 /** The sections of the settings screen (spec §5.7), for [Action.OpenSettings]. */

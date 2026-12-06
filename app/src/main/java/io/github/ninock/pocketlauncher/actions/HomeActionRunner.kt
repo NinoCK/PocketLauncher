@@ -90,6 +90,15 @@ class HomeActionRunner(
             vm.searchBar.torch.toggle { vm.say(R.string.search_bar_flashlight_failed) }
             true
         }
+        is Action.OpenNotification -> {
+            // L1: the notification's own intent, sent on the notifications' thread; when that can't be, its app,
+            // started on the main thread.
+            val (sourceBounds, options) = launchAnimation(action.bounds)
+            vm.openNotification(action.key, notificationAnimation(action.bounds)) {
+                view.post { if (!vm.launch(action.app, sourceBounds, options)) vm.say(R.string.launch_failed) }
+            }
+            true
+        }
     }
 
     /** The system's share sheet for [action]'s text (a chooser, so the user picks the app every time). */
@@ -159,6 +168,10 @@ class HomeActionRunner(
         val options = ActivityOptions.makeScaleUpAnimation(view, bounds.left, bounds.top, bounds.width, bounds.height).toBundle()
         return screen to options
     }
+
+    /** L1: a notification's launch animation, growing from [bounds] (root pixels) when they are known. */
+    private fun notificationAnimation(bounds: IntRect?): ActivityOptions =
+        bounds?.let { ActivityOptions.makeScaleUpAnimation(view, it.left, it.top, it.width, it.height) } ?: ActivityOptions.makeBasic()
 
     /** Settings is its own activity in its own task (spec §5.7), started fresh at [section]. */
     private fun openSettings(section: SettingsSection?): Boolean = try {
