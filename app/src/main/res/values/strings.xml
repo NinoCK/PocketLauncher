@@ -617,4 +617,30 @@
 
     <!-- K1: a large folder's last slot is always its mini grid; with no apps left over, it only opens the folder. -->
     <string name="folder_expand">Open folder %1$s</string>
+
+    <!-- L14: the people and shortcuts cards in the left panel -->
+    <string name="panel_card_people">People</string>
+    <string name="panel_card_shortcuts">Shortcuts</string>
+    <string name="people_empty">Add the people you reach most, picked from your contacts. PocketLauncher sees only the ones you pick.</string>
+    <string name="people_add">Add person</string>
+    <string name="people_open_menu">Actions for %1$s</string>
+    <string name="people_remove">Remove %1$s</string>
+    <string name="people_call">Call</string>
+    <string name="people_message">Message</string>
+    <string name="people_contact">Contact</string>
+    <string name="people_full">A card holds up to 8 people</string>
+    <string name="people_duplicate">That person is already on this card</string>
+    <string name="people_unreadable">Couldn’t read that contact</string>
+    <string name="people_picker_missing">There is no app to pick a contact with</string>
+    <string name="people_contact_failed">Couldn’t open that contact</string>
+    <string name="panel_shortcuts_empty">Add the apps and app shortcuts you want close at hand.</string>
+    <string name="panel_shortcuts_add">Add</string>
+    <string name="panel_shortcuts_remove">Remove %1$s</string>
+    <string name="panel_shortcuts_pick_app">Pick an app</string>
+    <string name="panel_shortcuts_hidden_app">Hidden app</string>
+    <string name="panel_shortcuts_the_app">%1$s (the app)</string>
+    <string name="panel_shortcuts_full">A card holds up to 12 shortcuts</string>
+    <string name="panel_shortcuts_duplicate">That is already on the shortcuts card</string>
+    <string name="panel_shortcut_added">Added to the panel</string>
+    <string name="menu_add_shortcut_to_panel">Add %1$s to the panel</string>
 </resources>

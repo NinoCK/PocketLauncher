@@ -86,6 +86,14 @@ system's per-app language settings.
 - Swipe right on the first page, or from the left edge of any page. Back, Home or a swipe left closes it.
 - **Cards:** a media card (what's playing, with its controls), a calendar card (the next 7 days, up to 5 events) and any
   widget as a card, with an adjustable height. Reorder cards by long-press drag; removing one offers Undo.
+- **People card:** up to 8 people as avatars with first names (their photo, or an initial on a coloured circle). Tap
+  one to call, message or open the contact. You add people with Android's own contact picker, so the launcher never
+  gets to read your contacts: it keeps just the name, number and small photo of the people you pick, on the phone.
+  In the panel's edit mode, the card shows its people with a handle to reorder them, Remove, and *Add person*.
+- **Shortcuts card:** a grid of up to 12 apps and app shortcuts you pick (*Add* lists the apps, then an app's shortcuts),
+  with the same icons as home. Apps you uninstall drop out; hidden apps are listed (marked) so you can still pick one on
+  purpose. An app shortcut's row in its long-press menu also has *Add to panel*.
+- *Add card* offers People, Shortcuts, Widget and any built-in card you removed.
 - **News:** [PocketNews](#pocketnews)'s headlines.
 - Settings › Panel chooses *Cards only*, *News only* or *Cards and news* (two tabs).
 - The panel's sources connect only while it is showing.
@@ -173,7 +181,9 @@ is the search bar's weather**, which is off until you turn it on:
   shown on the bar;
 - with the weather off, nothing is sent at all.
 
-It doesn't ask for `QUERY_ALL_PACKAGES`, contacts, phone or precise-location permissions, and Android's backup is
+It doesn't ask for `QUERY_ALL_PACKAGES`, contacts, phone or precise-location permissions (the people card uses Android's
+contact picker, which hands over only the contact you pick, and the dialer and messaging apps do the calling and
+texting), and Android's backup is
 turned off for it, so its data stays on the phone.
 
 | Permission or service | What it's for |
