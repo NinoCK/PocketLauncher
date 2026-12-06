@@ -8,6 +8,8 @@ import androidx.compose.ui.geometry.Rect
 import io.github.ninock.pocketlauncher.R
 import io.github.ninock.pocketlauncher.actions.Action
 import io.github.ninock.pocketlauncher.actions.ActionRunner
+import io.github.ninock.pocketlauncher.core.apps.AppKey
+import io.github.ninock.pocketlauncher.core.apps.ProfileKind
 import io.github.ninock.pocketlauncher.core.home.HomeAction
 import io.github.ninock.pocketlauncher.core.news.Headline
 import io.github.ninock.pocketlauncher.core.panel.PanelCard
@@ -19,6 +21,8 @@ import io.github.ninock.pocketlauncher.core.panel.removePanelCard
 import io.github.ninock.pocketlauncher.core.panel.setPanelCardHeight
 import io.github.ninock.pocketlauncher.core.panel.setPanelCardPadding
 import io.github.ninock.pocketlauncher.core.panel.undoPanelRemoval
+import io.github.ninock.pocketlauncher.core.pocketcards.PocketCardRef
+import io.github.ninock.pocketlauncher.core.pocketcards.addPocketCard
 import io.github.ninock.pocketlauncher.core.widgets.WIDGET_CELL_PADDING_DP
 import io.github.ninock.pocketlauncher.core.widgets.WidgetMenuFacts
 import io.github.ninock.pocketlauncher.core.widgets.panelCardHeights
@@ -156,12 +160,15 @@ class PanelController(
 
     /**
      * "Add card": the widget picker, adding a widget card at the end (spec §5.4). When a built-in card (media,
-     * calendar) was removed, a small menu at [anchor] offers it back beside "Widget".
+     * calendar) was removed, or another Pocket app offers cards (L13), a small menu at [anchor] offers them beside
+     * "Widget".
      */
     fun addCard(anchor: Rect?) {
         if (!allowed(HomeAction.PANEL_ADD)) return
         val missing = missingBuiltIns(sources.cards.value.orEmpty())
-        if (missing.isEmpty() || anchor == null) {
+        // L13: the menu also lists the cards other Pocket apps offer.
+        val pocket = !sources.pocket.state.value.providers.isNullOrEmpty()
+        if ((missing.isEmpty() && !pocket) || anchor == null) {
             addWidgetCard()
             return
         }
@@ -179,6 +186,21 @@ class PanelController(
             if (result is PanelEditResult.Refused) vm.say(R.string.home_save_failed)
         }
     }
+
+    // L13: Pocket cards.
+
+    /** Adds a card showing the Pocket card [ref] at the end, unless the panel shows it already. */
+    fun addPocketCard(ref: PocketCardRef) {
+        if (!allowed(HomeAction.PANEL_ADD)) return
+        scope.launch {
+            val result = vm.editor.editPanel { addPocketCard(it, ref) { UUID.randomUUID().toString() } }
+            if (result is PanelEditResult.Refused) vm.say(R.string.home_save_failed)
+        }
+    }
+
+    /** An activity of [packageName] in the launcher's own profile, for a Pocket card's app icon and Open; null without one. */
+    fun appKeyOf(packageName: String): AppKey? =
+        vm.catalog.state.value.apps.firstOrNull { it.key.packageName == packageName && it.profile == ProfileKind.PERSONAL }?.key
 
     /**
      * [card]'s menu at [anchor] (its bounds, root pixels): for a widget card the same rows as a home widget's (Resize,

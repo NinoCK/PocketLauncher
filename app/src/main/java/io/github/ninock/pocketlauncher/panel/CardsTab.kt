@@ -113,7 +113,7 @@ const val PANEL_CARD_REMOVE_TAG_PREFIX = "panel_card_remove:"
 private const val ADD_KEY = "\u0000add-card"
 
 /**
- * The Cards tab (spec §5.4, §6.7): the panel's cards in their stored order (media, calendar and widget cards), then
+ * The Cards tab (spec §5.4, §6.7): the panel's cards in their stored order (media, calendar, widget, Pocket), then
  * "Edit" and "Add card". A long press on a card (or Edit) brings in the panel's edit mode: a header with Done, and on
  * every card a drag handle, Remove (with Undo), a widget's options (Padding, Reconfigure) and its height bar, while
  * the cards' own content takes no touches. Moving on in the long press's gesture, or dragging a card's handle, drags
@@ -139,6 +139,8 @@ fun CardsTab(controller: PanelController, active: Boolean) {
     }
     // Edit mode ends when the panel closes or home's window stops.
     LaunchedEffect(active) { if (!active) controller.stopEdit() }
+    // L13: which apps offer Pocket cards, looked for while the tab shows (for the cards, and for "Add card").
+    ConnectWhileShown(active, sources.pocket, sources.pocket::connect, sources.pocket::disconnect)
     // Read (and a new panel seeded with its built-in cards) when the tab shows, and again once readable cards appear.
     LaunchedEffect(sources, stored == null) { unreadable = sources.loadCards() == null }
     val cards = stored
@@ -267,6 +269,7 @@ fun CardsTab(controller: PanelController, active: Boolean) {
                         PanelCardKind.MEDIA -> MediaCard(controller, card, active, onLongPress, moves)
                         PanelCardKind.CALENDAR -> CalendarCard(controller, card, active, onLongPress, moves)
                         PanelCardKind.WIDGET -> WidgetCard(controller, card, onLongPress, moves)
+                        PanelCardKind.POCKET -> PocketCard(controller, card, active, onLongPress, moves)
                     }
                 }
             }

@@ -104,7 +104,7 @@ fun MenuScope.CardMenu(controller: PanelController, card: PanelCard) {
     )
 }
 
-/** "Add card" when a built-in card was removed: those back, or a widget. */
+/** "Add card" when a built-in card was removed: those back, or a widget; below them, the cards Pocket apps offer (L13). */
 @Composable
 fun MenuScope.AddCardMenu(controller: PanelController, missing: List<PanelCardKind>) {
     MenuGroup {
@@ -140,6 +140,7 @@ fun MenuScope.AddCardMenu(controller: PanelController, missing: List<PanelCardKi
             modifier = Modifier.testTag(MENU_ITEM_TAG_PREFIX + "add_widget"),
         )
     }
+    PocketCardChoices(controller)
 }
 
 /** Wide enough for the longest topic's name beside its handle and switch. */

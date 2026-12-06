@@ -617,4 +617,19 @@
 
     <!-- K1: a large folder's last slot is always its mini grid; with no apps left over, it only opens the folder. -->
     <string name="folder_expand">Open folder %1$s</string>
+
+    <!-- L13: Pocket cards -->
+    <string name="pocket_card_name">Pocket card</string>
+    <string name="pocket_card_loading">Loading the card</string>
+    <string name="pocket_card_off">Cards are turned off in %1$s. You can turn them on again in its settings.</string>
+    <string name="pocket_card_open_app">Open %1$s</string>
+    <string name="pocket_card_gone">No longer available</string>
+    <string name="pocket_card_gone_text">%1$s no longer offers this card.</string>
+    <string name="pocket_card_app_gone">The app that offered this card isn’t installed any more.</string>
+    <string name="pocket_card_unreadable">This card couldn’t be loaded. It is tried again the next time the panel opens.</string>
+    <string name="pocket_card_open_in">Open in %1$s</string>
+    <string name="pocket_cards_menu_loading">Loading cards…</string>
+    <string name="pocket_cards_menu_off">Cards are turned off in this app</string>
+    <string name="pocket_cards_menu_unreadable">Couldn’t load the cards</string>
+    <string name="pocket_cards_menu_added">Added</string>
 </resources>

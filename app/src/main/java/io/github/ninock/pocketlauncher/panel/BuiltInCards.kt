@@ -301,5 +301,5 @@ internal fun CardHeading(icon: Painter, title: String) {
     }
 }
 
-private val CardPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 20.dp, vertical = 16.dp)
+internal val CardPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 20.dp, vertical = 16.dp)
 private val ArtSize = 56.dp
