@@ -269,6 +269,7 @@ fun CardsTab(controller: PanelController, active: Boolean) {
                         PanelCardKind.WIDGET -> WidgetCard(controller, card, onLongPress, moves)
                         PanelCardKind.PEOPLE -> PeopleCard(controller, card, onLongPress, moves)
                         PanelCardKind.SHORTCUTS -> ShortcutsCard(controller, card, onLongPress, moves)
+                        PanelCardKind.SCREEN_TIME -> ScreenTimeCard(controller, card, active, onLongPress, moves)
                     }
                 }
             }

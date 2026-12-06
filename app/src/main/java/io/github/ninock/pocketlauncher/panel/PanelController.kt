@@ -18,7 +18,7 @@ import io.github.ninock.pocketlauncher.core.panel.PanelShortcut
 import io.github.ninock.pocketlauncher.core.panel.Person
 import io.github.ninock.pocketlauncher.core.panel.addBuiltInCard
 import io.github.ninock.pocketlauncher.core.panel.addContentCard
-import io.github.ninock.pocketlauncher.core.panel.missingBuiltIns
+import io.github.ninock.pocketlauncher.core.panel.missingCards
 import io.github.ninock.pocketlauncher.core.panel.movePanelCard
 import io.github.ninock.pocketlauncher.core.panel.removePanelCard
 import io.github.ninock.pocketlauncher.core.panel.setPanelCardHeight
@@ -168,7 +168,8 @@ class PanelController(
 
     /**
      * "Add card": a small menu at [anchor] with Widget (the widget picker, adding a widget card at the end, spec §5.4),
-     * the people and shortcuts cards (L14), and any built-in card (media, calendar) that was removed.
+     * the people and shortcuts cards (L14), the optional screen-time card while the panel doesn't hold it (L16), and
+     * any built-in card (media, calendar) that was removed.
      */
     fun addCard(anchor: Rect?) {
         if (!allowed(HomeAction.PANEL_ADD)) return
@@ -176,7 +177,7 @@ class PanelController(
             addWidgetCard()
             return
         }
-        val missing = missingBuiltIns(sources.cards.value.orEmpty())
+        val missing = missingCards(sources.cards.value.orEmpty())
         state.openMenu(MenuRequest(anchor, tag = PANEL_ADD_MENU_TAG) { AddCardMenu(this@PanelController, missing) })
     }
 

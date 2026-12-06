@@ -59,10 +59,10 @@ enum class CardAdd {
 
 /**
  * What the left panel shows and where it comes from (spec §5.4, §6.7), owned by home's view model: the mode and last
- * tab settings, the panel's cards (stored with the layout, through the one writer), and the three sources, each dormant
- * until a shown card or tab connects it: [media], [calendar] and [news]. It also makes the changes to the people and
- * shortcuts cards (L14), so the panel's own editing and home's "Add to panel" share them. [scope] is the view model's
- * (main thread).
+ * tab settings, the panel's cards (stored with the layout, through the one writer), and the sources, each dormant until
+ * a shown card or tab connects it: [media], [calendar], [news] and [screenTime]. It also makes the changes to the
+ * people and shortcuts cards (L14), so the panel's own editing and home's "Add to panel" share them. [scope] is the
+ * view model's (main thread).
  */
 class PanelSources(private val graph: AppGraph, private val scope: CoroutineScope) {
     /** Settings › Panel: Cards only, News only, or Both. */
@@ -86,6 +86,9 @@ class PanelSources(private val graph: AppGraph, private val scope: CoroutineScop
 
     /** The people cards' saved photos. */
     val people = PeopleStore(graph.app)
+
+    /** L16: the screen-time card's source. */
+    val screenTime = ScreenTimeSource(graph, scope)
 
     private val seeding = Mutex()
 

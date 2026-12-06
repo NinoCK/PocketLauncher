@@ -28,7 +28,7 @@ data class WidgetRef(val widgetId: Int, val provider: String, val userSerial: Lo
 /**
  * One thing drawn on a home page, in the dock or inside a folder: an app, shortcut, folder or widget, at its fitted
  * [cell] and [span] ([cell] is unused inside a folder, where [rank] orders the members). [greyed] marks apps that are
- * suspended, archived, disabled, missing, or in a paused work profile; they stay put. [container] is where it lives.
+ * suspended, archived, disabled, missing, paused by Focus, or in a paused work profile; they stay put. [container] is where it lives.
  * [z] orders overlapping items on a page (higher draws on top).
  */
 @Immutable
@@ -94,14 +94,21 @@ const val FOLDER_PREVIEW = 4
 /**
  * Builds the [HomeModel] for [fitted] using [catalog] for labels and greying. Pure; runs on a background dispatcher.
  * Labels come from the item's own override, then the app's label override from the drawer ([labels], flattened
- * AppKey → label), then the app's label, then (for an app the catalog doesn't list) its package.
+ * AppKey → label), then the app's label, then (for an app the catalog doesn't list) its package. [focusPaused] holds the
+ * flattened keys of the apps Focus pauses now (L16), which draw greyed too, as do their shortcuts.
  */
-fun buildHomeModel(fitted: FittedLayout, catalog: CatalogState, labels: Map<String, String> = emptyMap()): HomeModel {
+fun buildHomeModel(
+    fitted: FittedLayout,
+    catalog: CatalogState,
+    labels: Map<String, String> = emptyMap(),
+    focusPaused: Set<String> = emptySet(),
+): HomeModel {
     val layout = fitted.layout
     val apps = catalog.apps.associateBy { it.key }
     val packages = catalog.apps.groupBy { it.key.packageName to it.key.userSerial }
     val pausedSerial = catalog.work?.takeIf { it.paused }?.userSerial
     val workSerial = catalog.work?.userSerial
+    val focusPausedKeys = focusPaused.mapNotNull(AppKey::parse)
 
     fun tile(item: LayoutItem): HomeTile {
         val target = item.target
@@ -116,7 +123,7 @@ fun buildHomeModel(fitted: FittedLayout, catalog: CatalogState, labels: Map<Stri
                     span = item.span,
                     label = item.label ?: key?.let { labels[it.flatten()] } ?: entry?.label ?: target.packageName.orEmpty(),
                     app = key,
-                    greyed = entry == null || entry.suspended || entry.archived ||
+                    greyed = entry == null || entry.suspended || entry.archived || (key != null && key.flatten() in focusPaused) ||
                         (entry.profile == ProfileKind.WORK && entry.key.userSerial == pausedSerial),
                     container = item.container,
                     rank = item.rank,
@@ -135,7 +142,8 @@ fun buildHomeModel(fitted: FittedLayout, catalog: CatalogState, labels: Map<Stri
                     span = item.span,
                     label = item.label.orEmpty(),
                     shortcut = ref,
-                    greyed = ref == null || ownerApps.isEmpty() || ownerApps.all { it.suspended || it.archived } || serial == pausedSerial,
+                    greyed = ref == null || ownerApps.isEmpty() || ownerApps.all { it.suspended || it.archived } || serial == pausedSerial ||
+                        focusPausedKeys.any { it.packageName == owner && it.userSerial == serial },
                     container = item.container,
                     rank = item.rank,
                     work = workSerial != null && serial == workSerial,

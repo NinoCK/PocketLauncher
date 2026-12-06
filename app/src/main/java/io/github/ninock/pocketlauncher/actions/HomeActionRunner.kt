@@ -13,6 +13,7 @@ import android.util.Log
 import android.view.View
 import androidx.compose.ui.unit.IntRect
 import io.github.ninock.pocketlauncher.R
+import io.github.ninock.pocketlauncher.core.apps.AppKey
 import io.github.ninock.pocketlauncher.home.HomeState
 import io.github.ninock.pocketlauncher.home.HomeViewModel
 import io.github.ninock.pocketlauncher.news.PocketNews
@@ -47,11 +48,15 @@ class HomeActionRunner(
         Action.LockScreen -> vm.lockScreen()
         is Action.SearchWeb -> searchWeb(action.query)
         Action.OpenAccessibilitySettings -> start(SystemActions.accessibilitySettingsIntent())
-        is Action.LaunchApp -> {
+        is Action.LaunchApp -> if (askedAboutFocus(action.key, action)) {
+            true
+        } else {
             val (sourceBounds, options) = launchAnimation(action.bounds)
             vm.launch(action.key, sourceBounds, options)
         }
-        is Action.LaunchShortcut -> {
+        is Action.LaunchShortcut -> if (vm.focus.pausedAppOf(action.packageName, action.userSerial)?.let { askedAboutFocus(it, action) } == true) {
+            true
+        } else {
             val (sourceBounds, options) = launchAnimation(action.bounds)
             vm.launchShortcut(action.packageName, action.shortcutId, action.userSerial, sourceBounds, options)
         }
@@ -95,6 +100,8 @@ class HomeActionRunner(
             vm.searchBar.torch.toggle { vm.say(R.string.search_bar_flashlight_failed) }
             true
         }
+        Action.OpenUsageAccess -> start(vm.usageAccessIntent())
+        Action.OpenScreenTime -> digitalWellbeingIntent()?.let(::start) == true || start(vm.usageAccessIntent())
     }
 
     /** The contacts app at [lookupUri]; only a contacts-provider URI is opened, whatever the card has stored. */
@@ -103,6 +110,20 @@ class HomeActionRunner(
         if (uri.scheme != "content" || uri.authority != ContactsContract.AUTHORITY) return false
         return start(Intent(Intent.ACTION_VIEW, uri))
     }
+
+    /**
+     * L16: when [key]'s app is paused by Focus, asks about it (the dialog offers [then] for 5 minutes) instead of
+     * opening it; true when it did, so the open doesn't go ahead.
+     */
+    private fun askedAboutFocus(key: AppKey, then: Action): Boolean {
+        if (!vm.focus.isPaused(key)) return false
+        vm.focus.ask(key, vm.appLabel(key) ?: vm.originalLabel(key) ?: key.packageName, then)
+        return true
+    }
+
+    /** Digital Wellbeing's own launch intent, or null when the phone doesn't have it (or it can't be seen). */
+    private fun digitalWellbeingIntent(): Intent? =
+        context.packageManager.getLaunchIntentForPackage(DIGITAL_WELLBEING)?.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
 
     /** The system's share sheet for [action]'s text (a chooser, so the user picks the app every time). */
     private fun share(action: Action.Share): Boolean {
@@ -192,5 +213,8 @@ class HomeActionRunner(
 
     private companion object {
         const val TAG = "HomeActionRunner"
+
+        /** Google's Digital Wellbeing, which shows the day's screen time. */
+        const val DIGITAL_WELLBEING = "com.google.android.apps.wellbeing"
     }
 }

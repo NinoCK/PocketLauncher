@@ -66,6 +66,25 @@ class HomeModelTest {
         assertTrue(m.tileOf("w").greyed)
     }
 
+    @Test fun greyed_forAppsFocusPauses_andTheirShortcuts() {
+        val shortcut = LayoutItem(
+            "sc",
+            ItemKind.SHORTCUT,
+            Container.Page("p1"),
+            Cell(2, 0),
+            target = ItemTarget.shortcut("com.mail", "compose", 0),
+        )
+        val items = arrayOf(app("a", mail, 0), app("b", maps, 1), shortcut)
+        val fitted = fit(Layout(listOf(Page("p1", 0)), items.toList()), Grid(5, 5), DockSpec(5))
+        val plain = buildHomeModel(fitted, catalog)
+        assertFalse(plain.tileOf("a").greyed)
+        assertFalse(plain.tileOf("sc").greyed)
+        val paused = buildHomeModel(fitted, catalog, focusPaused = setOf(mail.flatten()))
+        assertTrue(paused.tileOf("a").greyed)
+        assertFalse(paused.tileOf("b").greyed)
+        assertTrue("its shortcut pauses with it", paused.tileOf("sc").greyed)
+    }
+
     @Test fun folderPreview_takesTheFirstMembersInRankOrder() {
         val folder = LayoutItem("f", ItemKind.FOLDER, Container.Page("p1"), Cell(4, 4), label = "Work")
         val members = (0 until 6).map { i ->

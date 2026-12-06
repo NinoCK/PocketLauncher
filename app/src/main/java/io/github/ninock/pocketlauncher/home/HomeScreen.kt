@@ -46,6 +46,7 @@ import io.github.ninock.pocketlauncher.actions.Action
 import io.github.ninock.pocketlauncher.actions.ActionRunner
 import io.github.ninock.pocketlauncher.actions.HomeActionRunner
 import io.github.ninock.pocketlauncher.actions.LocalActionRunner
+import io.github.ninock.pocketlauncher.actions.SettingsSection
 import io.github.ninock.pocketlauncher.core.gestures.DoubleTapAction
 import io.github.ninock.pocketlauncher.core.gestures.HomeSwipe
 import io.github.ninock.pocketlauncher.core.gestures.LEFT_EDGE_DP
@@ -58,6 +59,8 @@ import io.github.ninock.pocketlauncher.core.gestures.widgetMayKeepSwipe
 import io.github.ninock.pocketlauncher.core.home.Layer
 import io.github.ninock.pocketlauncher.core.searchbar.SearchBarPosition
 import io.github.ninock.pocketlauncher.drawer.DrawerLayer
+import io.github.ninock.pocketlauncher.focus.FocusChip
+import io.github.ninock.pocketlauncher.focus.FocusPausedDialog
 import io.github.ninock.pocketlauncher.home.drag.DragController
 import io.github.ninock.pocketlauncher.home.drag.DragOverlay
 import io.github.ninock.pocketlauncher.home.drag.dragInput
@@ -65,6 +68,7 @@ import io.github.ninock.pocketlauncher.home.folder.FolderLayer
 import io.github.ninock.pocketlauncher.home.folder.homeAlphaUnderFolder
 import io.github.ninock.pocketlauncher.home.menu.MenuLayer
 import io.github.ninock.pocketlauncher.home.search.SearchLayer
+import io.github.ninock.pocketlauncher.home.searchbar.RunWhileStarted
 import io.github.ninock.pocketlauncher.home.searchbar.SearchBarItemsRow
 import io.github.ninock.pocketlauncher.home.widget.WidgetPickerLayer
 import io.github.ninock.pocketlauncher.home.widget.WidgetResizeLayer
@@ -162,6 +166,10 @@ fun HomeScreen(
     val exclusionPx = with(density) { LEFT_EDGE_EXCLUSION_DP.dp.toPx() }
     val doubleTap by viewModel.doubleTap.collectAsStateWithLifecycle()
     val serviceHint by viewModel.serviceHint.collectAsStateWithLifecycle()
+    // L16: Focus is read again whenever home is shown and every minute while it is (never in the background).
+    val focus = viewModel.focus
+    val focusStatus by focus.status.collectAsStateWithLifecycle()
+    RunWhileStarted(focus) { focus.tickWhileShown() }
     // I1: where the search bar sits and what it shows; the hints follow it to the top or the bottom.
     val bar by viewModel.searchBar.look.collectAsStateWithLifecycle()
     val barAtTop = bar?.position == SearchBarPosition.TOP && (look ?: HomeLook()).searchPillVisible
@@ -280,7 +288,17 @@ fun HomeScreen(
                     onLaunchFailed = { viewModel.say(R.string.launch_failed) },
                     doubleTapLocks = doubleTap == DoubleTapAction.LOCK_SCREEN,
                     barPosition = bar?.position ?: SearchBarPosition.BOTTOM,
-                    barItems = if (barItems.isEmpty()) null else { anchor -> SearchBarItemsRow(barItems, anchor, state, viewModel, actions) },
+                    barItems = if (barItems.isEmpty() && !focusStatus.active) {
+                        null
+                    } else { anchor ->
+                        // The Focus indicator comes first; in edit mode, like the items, it is empty space.
+                        if (focusStatus.active) {
+                            FocusChip(focusStatus.untilMillis) {
+                                if (state.editMode) state.exitEditMode() else actions.run(Action.OpenSettings(SettingsSection.FOCUS))
+                            }
+                        }
+                        if (barItems.isNotEmpty()) SearchBarItemsRow(barItems, anchor, state, viewModel, actions)
+                    },
                     modifier = Modifier.graphicsLayer {
                         val panelIn = state.panelProgress
                         alpha = (1f - state.drawerProgress) * (1f - panelIn) * state.homeAlphaUnderFolder()
@@ -301,6 +319,7 @@ fun HomeScreen(
                 // Above the drawer (spec §5.3: it opens over it); opening it closes a menu or folder first.
                 SearchLayer(state, viewModel)
                 MenuLayer(state)
+                FocusPausedDialog(focus) { prompt -> if (!actions.run(prompt.then)) viewModel.say(R.string.launch_failed) }
                 // Above the menu: after a long press the widget's handles show with its menu and can be dragged at
                 // once.
                 WidgetResizeLayer(controller, model)

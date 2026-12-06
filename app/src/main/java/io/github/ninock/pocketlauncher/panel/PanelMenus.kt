@@ -105,7 +105,10 @@ fun MenuScope.CardMenu(controller: PanelController, card: PanelCard) {
     )
 }
 
-/** "Add card": a built-in card that was removed comes back here, and the people and shortcuts cards (L14) and a widget are always offered. */
+/**
+ * "Add card": the people and shortcuts cards (L14) and a widget are always offered; a built-in card that was removed,
+ * and the screen-time card while the panel doesn't hold it (L16), come back here.
+ */
 @Composable
 fun MenuScope.AddCardMenu(controller: PanelController, missing: List<PanelCardKind>) {
     MenuGroup {
@@ -129,6 +132,17 @@ fun MenuScope.AddCardMenu(controller: PanelController, missing: List<PanelCardKi
                     controller.addBuiltIn(PanelCardKind.CALENDAR)
                 },
                 modifier = Modifier.testTag(MENU_ITEM_TAG_PREFIX + "add_calendar"),
+            )
+        }
+        if (PanelCardKind.SCREEN_TIME in missing) {
+            MenuItem(
+                stringResource(R.string.panel_card_screen_time),
+                painterResource(R.drawable.ic_hourglass),
+                onClick = {
+                    dismiss()
+                    controller.addBuiltIn(PanelCardKind.SCREEN_TIME)
+                },
+                modifier = Modifier.testTag(MENU_ITEM_TAG_PREFIX + "add_screen_time"),
             )
         }
         MenuItem(

@@ -59,6 +59,15 @@ class PanelCardsTest {
         assertNull("widgets come from the picker", addBuiltInCard(panel, PanelCardKind.WIDGET, ids("new")))
     }
 
+    @Test fun addCard_alsoOffersTheOptionalCards_butAPanelIsNotSeededWithThem() {
+        assertEquals(listOf(PanelCardKind.SCREEN_TIME), missingCards(panel))
+        assertEquals(listOf(PanelCardKind.MEDIA, PanelCardKind.CALENDAR, PanelCardKind.SCREEN_TIME), missingCards(emptyList()))
+        assertEquals(listOf(PanelCardKind.MEDIA, PanelCardKind.CALENDAR), seedPanelCards(emptyList(), ids("s")).map { it.kind })
+        val added = addBuiltInCard(panel, PanelCardKind.SCREEN_TIME, ids("new"))!!
+        assertEquals(PanelCardKind.SCREEN_TIME, added.last().kind)
+        assertEquals(emptyList<PanelCardKind>(), missingCards(added))
+    }
+
     @Test fun height_isClampedAndOnlyForWidgetCards() {
         assertEquals(300, setPanelCardHeight(panel, "w1", 300)!!.single { it.id == "w1" }.heightDp)
         assertEquals(PANEL_CARD_MIN_HEIGHT_DP, setPanelCardHeight(panel, "w1", 4)!!.single { it.id == "w1" }.heightDp)
