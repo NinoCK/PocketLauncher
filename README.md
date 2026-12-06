@@ -57,6 +57,10 @@ system's per-app language settings.
 - The search field can sit at the bottom instead (Settings › Drawer › Search bar position), above the keyboard: its
   results then line up from the bottom too, the best match right over the field, within one thumb's reach.
 - A drawer column setting (3–7).
+- Its background (Settings › Drawer › Background): the theme's surface, the wallpaper blurred behind the apps, the
+  wallpaper dimmed, or the wallpaper as it is. Over the wallpaper the names, the search field and the status bar's
+  icons switch to light or dark text, whichever is legible; where the phone can't blur across windows, Blur is a
+  heavier dim.
 
 ### Search
 - Every way into search on home (the search bar, a swipe down when set to search, and typing on a hardware keyboard)
@@ -106,8 +110,14 @@ launcher's own accessibility service. It is explained when one of those gestures
 ### Look
 - Material 3 Expressive throughout: calm spring motion with no bounce, shape morphing (a folder grows out of its icon,
   menus unfold from a Material shape).
-- Wallpaper colours on Android 12 and later (a fixed brand scheme before that), and a light, dark or follow-system
-  theme.
+- A light, dark or follow-system theme, in the colours of your wallpaper (Android 12 and later) or of one of eight
+  seed colours (Settings › Icons & look › Colours): a full light and dark Material 3 scheme is made from the seed,
+  and before Android 12 the seed colours are the only choice (blue-violet by default).
+- A font for all the launcher's text, icon names included (Settings › Icons & look › Font): the phone's own, or one
+  of its sans-serif, serif, monospace and condensed families. Nothing is bundled or downloaded.
+- Page transitions (Settings › Home › Page transition): Slide, Fade, Depth, Cube or Stack, drawn from how far the
+  finger has dragged the pages, so a drag stays under the finger. With the system's animations off it is always
+  Slide, and edit mode and dragging an item across pages keep Slide too.
 - Icon shapes: Device (the phone's own mask), Circle, Squircle, Rounded square, Cookie, Scallop, Clover and Sunny.
   Adaptive icons are reshaped from their layers; older icons sit on a plate.
 - Themed icons on Android 13 and later: off, for the apps that provide a monochrome icon (the others keep their own),
