@@ -131,7 +131,7 @@ class CalendarSource(context: Context, private val scope: CoroutineScope) {
             if (debounceMs > 0) delay(debounceMs)
             val now = System.currentTimeMillis()
             val zone = ZoneId.systemDefault()
-            val result = withContext(Dispatchers.IO) { query(now, zone) }
+            val result = withContext(Dispatchers.IO) { query(app, now, zone) }
             _state.value = result
             when (result) {
                 is CalendarState.Events -> scheduleNext(nextCalendarRefresh(result.events, now, zone) - now)
@@ -147,48 +147,6 @@ class CalendarSource(context: Context, private val scope: CoroutineScope) {
             // A little after the moment itself, so the event that just ended is over by then.
             delay(inMs.coerceIn(0L, MAX_WAIT_MS) + 1_000L)
             reload(debounceMs = 0)
-        }
-    }
-
-    @WorkerThread
-    private fun query(now: Long, zone: ZoneId): CalendarState {
-        val window = calendarQueryWindow(now, zone)
-        val uri = CalendarContract.Instances.CONTENT_URI.buildUpon().also {
-            ContentUris.appendId(it, window.first)
-            ContentUris.appendId(it, window.last)
-        }.build()
-        return try {
-            val instances = ArrayList<CalendarInstance>()
-            app.contentResolver.query(uri, PROJECTION, "${CalendarContract.Instances.VISIBLE} = 1", null, "${CalendarContract.Instances.BEGIN} ASC")?.use { c ->
-                val id = c.getColumnIndexOrThrow(CalendarContract.Instances.EVENT_ID)
-                val title = c.getColumnIndexOrThrow(CalendarContract.Instances.TITLE)
-                val begin = c.getColumnIndexOrThrow(CalendarContract.Instances.BEGIN)
-                val end = c.getColumnIndexOrThrow(CalendarContract.Instances.END)
-                val allDay = c.getColumnIndexOrThrow(CalendarContract.Instances.ALL_DAY)
-                val color = c.getColumnIndexOrThrow(CalendarContract.Instances.DISPLAY_COLOR)
-                val location = c.getColumnIndexOrThrow(CalendarContract.Instances.EVENT_LOCATION)
-                val status = c.getColumnIndexOrThrow(CalendarContract.Instances.SELF_ATTENDEE_STATUS)
-                while (c.moveToNext() && instances.size < MAX_ROWS) {
-                    instances += CalendarInstance(
-                        eventId = c.getLong(id),
-                        title = if (c.isNull(title)) null else c.getString(title),
-                        begin = c.getLong(begin),
-                        end = c.getLong(end),
-                        allDay = c.getInt(allDay) != 0,
-                        color = if (c.isNull(color)) null else c.getInt(color),
-                        location = if (c.isNull(location)) null else c.getString(location),
-                        declined = !c.isNull(status) && c.getInt(status) == CalendarContract.Attendees.ATTENDEE_STATUS_DECLINED,
-                    )
-                }
-            }
-            CalendarState.Events(upcomingEvents(instances, now, zone), now, zone)
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: SecurityException) {
-            CalendarState.NoPermission
-        } catch (e: Exception) {
-            Log.w(TAG, "Calendar unreadable", e)
-            CalendarState.Unreadable
         }
     }
 
@@ -211,6 +169,52 @@ class CalendarSource(context: Context, private val scope: CoroutineScope) {
             CalendarContract.Instances.EVENT_LOCATION,
             CalendarContract.Instances.SELF_ATTENDEE_STATUS,
         )
+
+        /**
+         * The events of the calendar card at [now] in [zone], read from the calendar provider with one query: what the
+         * card shows, and what the At a glance widget picks its event from. Call it off the main thread.
+         */
+        @WorkerThread
+        fun query(context: Context, now: Long, zone: ZoneId): CalendarState {
+            val window = calendarQueryWindow(now, zone)
+            val uri = CalendarContract.Instances.CONTENT_URI.buildUpon().also {
+                ContentUris.appendId(it, window.first)
+                ContentUris.appendId(it, window.last)
+            }.build()
+            return try {
+                val instances = ArrayList<CalendarInstance>()
+                context.contentResolver.query(uri, PROJECTION, "${CalendarContract.Instances.VISIBLE} = 1", null, "${CalendarContract.Instances.BEGIN} ASC")?.use { c ->
+                    val id = c.getColumnIndexOrThrow(CalendarContract.Instances.EVENT_ID)
+                    val title = c.getColumnIndexOrThrow(CalendarContract.Instances.TITLE)
+                    val begin = c.getColumnIndexOrThrow(CalendarContract.Instances.BEGIN)
+                    val end = c.getColumnIndexOrThrow(CalendarContract.Instances.END)
+                    val allDay = c.getColumnIndexOrThrow(CalendarContract.Instances.ALL_DAY)
+                    val color = c.getColumnIndexOrThrow(CalendarContract.Instances.DISPLAY_COLOR)
+                    val location = c.getColumnIndexOrThrow(CalendarContract.Instances.EVENT_LOCATION)
+                    val status = c.getColumnIndexOrThrow(CalendarContract.Instances.SELF_ATTENDEE_STATUS)
+                    while (c.moveToNext() && instances.size < MAX_ROWS) {
+                        instances += CalendarInstance(
+                            eventId = c.getLong(id),
+                            title = if (c.isNull(title)) null else c.getString(title),
+                            begin = c.getLong(begin),
+                            end = c.getLong(end),
+                            allDay = c.getInt(allDay) != 0,
+                            color = if (c.isNull(color)) null else c.getInt(color),
+                            location = if (c.isNull(location)) null else c.getString(location),
+                            declined = !c.isNull(status) && c.getInt(status) == CalendarContract.Attendees.ATTENDEE_STATUS_DECLINED,
+                        )
+                    }
+                }
+                CalendarState.Events(upcomingEvents(instances, now, zone), now, zone)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: SecurityException) {
+                CalendarState.NoPermission
+            } catch (e: Exception) {
+                Log.w(TAG, "Calendar unreadable", e)
+                CalendarState.Unreadable
+            }
+        }
 
         /** Opens [event] in the calendar app, at the instance shown (the times as the provider stores them). */
         fun eventIntent(event: UpcomingEvent): Intent =

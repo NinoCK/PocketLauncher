@@ -34,6 +34,7 @@ import io.github.ninock.pocketlauncher.ui.theme.ThemeSettings
 import io.github.ninock.pocketlauncher.usage.LaunchLog
 import io.github.ninock.pocketlauncher.usage.RecentsRepository
 import io.github.ninock.pocketlauncher.usage.SystemUsage
+import io.github.ninock.pocketlauncher.glance.GlanceRenderer
 import io.github.ninock.pocketlauncher.weather.DeviceLocation
 import io.github.ninock.pocketlauncher.weather.OpenMeteoHttp
 import io.github.ninock.pocketlauncher.weather.WeatherRepository
@@ -90,6 +91,7 @@ class AppGraph(val app: Application) {
      */
     fun onConfigurationChanged() {
         if (iconsHolder.isInitialized()) icons.refreshStyle()
+        glance.refreshAsync()
     }
 
     /** The theme settings, shared by every window and followed live; null until they have loaded. */
@@ -164,6 +166,9 @@ class AppGraph(val app: Application) {
     val weather: WeatherRepository by lazy {
         WeatherRepository(settings, { File(app.filesDir, "weather") }, OpenMeteoHttp(), DeviceLocation(app))
     }
+
+    /** L8: the At a glance widget's drawing and what keeps it current; idle while no such widget is placed. */
+    val glance: GlanceRenderer by lazy { GlanceRenderer(this) }
 
     private val seeding = AtomicBoolean(false)
 

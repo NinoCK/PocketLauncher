@@ -133,6 +133,16 @@ class WeatherRepository(
         }
     }
 
+    /**
+     * The kept forecast for the place set now, read from disk if it hasn't been yet, with no request made; null when
+     * there is none. For the At a glance widget, which never fetches.
+     */
+    suspend fun cached(): CachedWeather? {
+        readCache()
+        val config = config.first()
+        return cache?.takeIf { it.isFor(config) }
+    }
+
     /** Tries again now (the pop-up's Try again), unless a request is already out. */
     suspend fun retry() {
         if (lock.isLocked) return

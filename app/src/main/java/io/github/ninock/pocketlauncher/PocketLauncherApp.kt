@@ -12,6 +12,8 @@ class PocketLauncherApp : Application() {
     override fun onCreate() {
         super.onCreate()
         graph = AppGraph(this)
+        // L8: draws At a glance again, and starts watching for its changes, if one is placed.
+        graph.glance.refreshAsync()
         registerComponentCallbacks(object : ComponentCallbacks {
             override fun onConfigurationChanged(newConfig: Configuration) = graph.onConfigurationChanged()
 

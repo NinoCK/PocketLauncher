@@ -597,4 +597,18 @@
 
     <!-- K1: a large folder's last slot is always its mini grid; with no apps left over, it only opens the folder. -->
     <string name="folder_expand">Άνοιγμα φακέλου %1$s</string>
+
+    <!-- L8: the At a glance widget. -->
+    <string name="glance_label">Με μια ματιά</string>
+    <string name="glance_description">Η σημερινή ημερομηνία, η επόμενη εκδήλωση και το επόμενο ξυπνητήρι σας, και ο καιρός.</string>
+    <string name="glance_row">%1$s · %2$s</string>
+    <string name="glance_when_now">Τώρα</string>
+    <string name="glance_when_all_day">Ολοήμερη</string>
+    <string name="glance_when_tomorrow">Αύριο</string>
+    <string name="glance_when_tomorrow_at">Αύριο %1$s</string>
+    <string name="glance_cd_event">Επόμενη εκδήλωση</string>
+    <string name="glance_cd_alarm">Επόμενο ξυπνητήρι</string>
+    <string name="glance_preview_date">Τρίτη 8 Δεκεμβρίου</string>
+    <string name="glance_preview_event">10:30 · Σύσκεψη ομάδας</string>
+    <string name="glance_preview_alarm">Αύριο 07:00</string>
 </resources>
