@@ -86,9 +86,27 @@ system's per-app language settings.
 - Swipe right on the first page, or from the left edge of any page. Back, Home or a swipe left closes it.
 - **Cards:** a media card (what's playing, with its controls), a calendar card (the next 7 days, up to 5 events) and any
   widget as a card, with an adjustable height. Reorder cards by long-press drag; removing one offers Undo.
+- **Screen time** (added from *Add card*): today's total screen time and the five apps with the most, each with a calm
+  bar, from the system's usage events. It needs the optional usage access; without it the card says so and its button
+  opens that setting. A tap opens Digital Wellbeing when the phone has it, else the usage access setting. It is read only
+  while the card shows, once a minute, and nothing is kept.
 - **News:** [PocketNews](#pocketnews)'s headlines.
 - Settings › Panel chooses *Cards only*, *News only* or *Cards and news* (two tabs).
 - The panel's sources connect only while it is showing.
+
+### Focus
+- Settings › Focus. **Schedules** have a name, days of the week and a start and an end time; an end before the start
+  runs into the next morning (a Friday 22:00–07:00 ends on Saturday morning). Times are wall-clock times, so a schedule
+  keeps its hours across a daylight-saving change. **Focus now** starts Focus for 30 minutes, 1 hour, 2 hours, or until
+  you turn it off. Focus is on while any schedule is active or Focus now runs.
+- **Paused apps** are chosen from a list of every app, with search. While Focus is on, their icons are greyed on home, in
+  the dock, in folders and in the drawer (as a suspended app is), and opening one (from anywhere in the launcher,
+  including its shortcuts) asks first: "Mail is paused until 18:00", with *Open for 5 minutes* (for that app) and *Not
+  now*.
+- A small ring on the search bar, with the time Focus ends, shows that it is on; a tap opens Settings › Focus.
+- Nothing runs in the background. Focus is worked out when home comes back and once a minute while it is showing, so a
+  schedule takes effect within a minute of the screen showing it. It pauses the launcher's own ways in only: an app
+  opened from a notification, another launcher or the recents screen isn't stopped.
 
 ### Gestures and buttons
 | Input | What it does |
@@ -116,7 +134,7 @@ launcher's own accessibility service. It is explained when one of those gestures
 ### Settings
 - Its own screen, opened by a long press on the search bar, from the drawer, from edit mode, from the search bar's
   gear, or from the system's "app settings" link.
-- Sections: Home, Dock, Drawer, Search, Search bar, Panel, Icons & look, Gestures, Hidden apps and About, with a search
+- Sections: Home, Dock, Drawer, Search, Search bar, Panel, Icons & look, Gestures, Focus, Hidden apps and About, with a search
   across all of them.
 - A live preview of home while you drag the grid, icon-size and label-size sliders, and in the icon-shape picker.
 - Reset home layout, which saves a snapshot first.
@@ -178,7 +196,7 @@ turned off for it, so its data stays on the phone.
 
 | Permission or service | What it's for |
 |---|---|
-| `PACKAGE_USAGE_STATS` (usage access) | Optional, granted in the system settings: recent apps include launches from anywhere |
+| `PACKAGE_USAGE_STATS` (usage access) | Optional, granted in the system settings: recent apps include launches from anywhere, and the screen-time card can show today's screen time |
 | `REQUEST_DELETE_PACKAGES` | Uninstall, through the system's own confirmation |
 | `EXPAND_STATUS_BAR` | Swipe down to open the notification shade |
 | `READ_CALENDAR` | The calendar card, asked for from the card |
@@ -271,7 +289,8 @@ separate app from a release build anyway).
 ## Project layout
 
 - `core/`: pure Kotlin, JVM only. The layout model and its transforms, grid fitting, drag-and-drop rules, the app
-  matcher and calculator, drawer and panel ordering, and the PocketNews contract's names.
+  matcher and calculator, drawer and panel ordering, Focus's schedule matching and allowances, the screen-time
+  arithmetic, and the PocketNews contract's names.
 - `app/`: the Android app. Activities, the Compose UI, Room (the layout) and DataStore (settings), icons, widgets, and
   the PocketSearch and PocketNews seams.
 - `docs/`: the design spec, the PocketNews contract and the decision log.
