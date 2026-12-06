@@ -1,7 +1,7 @@
 package io.github.ninock.pocketlauncher.core.panel
 
-/** What a left-panel card shows (Milestone F). */
-enum class PanelCardKind { MEDIA, CALENDAR, WIDGET }
+/** What a left-panel card shows (Milestone F). POCKET (L13): a card another Pocket app offers, drawn by the launcher. */
+enum class PanelCardKind { MEDIA, CALENDAR, WIDGET, POCKET }
 
 /**
  * A card in the left panel: a [kind], and for a widget card its [widgetId] and [widgetProvider] (a flattened
