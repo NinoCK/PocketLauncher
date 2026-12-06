@@ -597,4 +597,9 @@
 
     <!-- K1: a large folder's last slot is always its mini grid; with no apps left over, it only opens the folder. -->
     <string name="folder_expand">Άνοιγμα φακέλου %1$s</string>
+
+    <!-- L10: app shortcuts in search -->
+    <string name="settings_shortcuts_in_search">Συντομεύσεις εφαρμογών στην αναζήτηση</string>
+    <string name="settings_shortcuts_in_search_summary">Βρίσκει και τις συντομεύσεις των εφαρμογών, όπως «Νέο μήνυμα» ή «Σάρωση κωδικού QR», στην ενσωματωμένη αναζήτηση και στο πεδίο αναζήτησης του συρταριού</string>
+    <string name="search_shortcut_work_app">%1$s · Εργασία</string>
 </resources>

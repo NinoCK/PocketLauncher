@@ -28,6 +28,7 @@ import io.github.ninock.pocketlauncher.apps.AppShortcut
 import io.github.ninock.pocketlauncher.core.apps.AppEntry
 import io.github.ninock.pocketlauncher.core.apps.AppKey
 import io.github.ninock.pocketlauncher.core.home.opensFullScreen
+import io.github.ninock.pocketlauncher.core.search.ShortcutEntry
 import io.github.ninock.pocketlauncher.core.home.HomeAction
 import io.github.ninock.pocketlauncher.core.layout.Container
 import io.github.ninock.pocketlauncher.core.layout.FolderStyle
@@ -64,6 +65,7 @@ import io.github.ninock.pocketlauncher.home.menu.MenuRequest
 import io.github.ninock.pocketlauncher.home.menu.AppMenu
 import io.github.ninock.pocketlauncher.home.menu.FolderMenu
 import io.github.ninock.pocketlauncher.home.menu.FolderMenuMaxWidth
+import io.github.ninock.pocketlauncher.home.menu.SearchShortcutMenu
 import io.github.ninock.pocketlauncher.home.menu.ShortcutMenu
 import io.github.ninock.pocketlauncher.home.widget.WidgetMenu
 import io.github.ninock.pocketlauncher.widgets.WidgetController
@@ -272,16 +274,28 @@ class HomeController(
     fun uninstallApp(key: AppKey) = uninstall(key)
 
     /** Places [shortcut] on the page in view (its first free cell, else a later or new page); pinned by merging. */
-    fun pinToHome(shortcut: AppShortcut) {
+    fun pinToHome(shortcut: AppShortcut) = pinToHome(shortcut.packageName, shortcut.id, shortcut.userSerial, shortcut.label)
+
+    private fun pinToHome(packageName: String, shortcutId: String, userSerial: Long, label: String) {
         if (!allowed(HomeAction.PIN_SHORTCUT)) return
         val item = LayoutItem(
             id = UUID.randomUUID().toString(),
             kind = ItemKind.SHORTCUT,
             container = Container.Page(""),
-            target = ItemTarget.shortcut(shortcut.packageName, shortcut.id, shortcut.userSerial),
-            label = shortcut.label,
+            target = ItemTarget.shortcut(packageName, shortcutId, userSerial),
+            label = label,
         )
         placeNew(item, R.string.home_added_to_page)
+    }
+
+    /**
+     * A long press on a shortcut found by search (L10): its menu, Add to home, anchored to its row's [icon]; while home
+     * is locked it says so instead, as a placed shortcut's long press does.
+     */
+    fun showSearchShortcutMenu(entry: ShortcutEntry, label: String, icon: LayoutCoordinates) {
+        if (state.locked) return showLocked()
+        val anchor = rootBoundsOrNull(icon) ?: return
+        state.openMenu(MenuRequest(anchor) { SearchShortcutMenu { pinToHome(entry.packageName, entry.id, entry.userSerial, label) } })
     }
 
     /** Adds [key]'s app to the page in view (the drawer menu's Add to home, and its accessibility action). */

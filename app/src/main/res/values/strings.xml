@@ -617,4 +617,9 @@
 
     <!-- K1: a large folder's last slot is always its mini grid; with no apps left over, it only opens the folder. -->
     <string name="folder_expand">Open folder %1$s</string>
+
+    <!-- L10: app shortcuts in search -->
+    <string name="settings_shortcuts_in_search">App shortcuts in search</string>
+    <string name="settings_shortcuts_in_search_summary">Also find apps’ shortcuts, like “New message” or “Scan QR code”, in the built-in search and the drawer’s search field</string>
+    <string name="search_shortcut_work_app">%1$s · Work</string>
 </resources>

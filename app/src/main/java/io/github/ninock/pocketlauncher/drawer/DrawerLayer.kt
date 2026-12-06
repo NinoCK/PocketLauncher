@@ -28,6 +28,7 @@ import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.key
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -76,6 +77,7 @@ import io.github.ninock.pocketlauncher.home.HomeState
 import io.github.ninock.pocketlauncher.home.HomeViewModel
 import io.github.ninock.pocketlauncher.home.search.CalculationRow
 import io.github.ninock.pocketlauncher.home.search.SearchField
+import io.github.ninock.pocketlauncher.home.search.ShortcutRow
 import io.github.ninock.pocketlauncher.home.search.PocketSearchRow
 import io.github.ninock.pocketlauncher.home.search.imeShowing
 import io.github.ninock.pocketlauncher.home.search.raiseKeyboard
@@ -181,6 +183,8 @@ fun DrawerLayer(state: HomeState, vm: HomeViewModel) {
         }
     }
     LaunchedEffect(field, vm) { snapshotFlow { field.text.toString() }.collect { vm.drawerQuery.value = it } }
+    // The shortcuts are indexed the first time the drawer opens.
+    LaunchedEffect(visible) { if (visible) vm.searchShortcutsWanted() }
     // Settled open, with the setting on: the field takes focus and the keyboard comes up. Never while it is dragged;
     // and as soon as it starts to close (a close, a drag, an app dragged to home), the keyboard goes.
     LaunchedEffect(state, focus, keys) {
@@ -286,6 +290,7 @@ fun DrawerLayer(state: HomeState, vm: HomeViewModel) {
                             searching && current == null -> Unit
                             searching -> FilteredTab(
                                 results = current ?: results,
+                                appLabels = remember(m) { (m.all + m.work.orEmpty()).associate { it.key to it.label } },
                                 columns = columns,
                                 gridState = resultsGrid,
                                 vm = vm,
@@ -353,6 +358,7 @@ private fun AllTab(
 @Composable
 private fun FilteredTab(
     results: SearchResults<io.github.ninock.pocketlauncher.core.apps.AppEntry>,
+    appLabels: Map<AppKey, String>,
     columns: Int,
     gridState: LazyGridState,
     vm: HomeViewModel,
@@ -373,10 +379,36 @@ private fun FilteredTab(
     val headers = GridHeaders(
         card = when {
             calculation != null -> { { CalculationRow(results.query, calculation, onCopied, Modifier.padding(horizontal = 8.dp).clip(MaterialTheme.shapes.large)) } }
-            apps.isEmpty() -> { { NoMatches(results.webQuery) } }
+            apps.isEmpty() && results.shortcuts.isEmpty() -> { { NoMatches(results.webQuery) } }
             else -> null
         },
     )
+    val webRow: (@Composable () -> Unit)? = when {
+        handOff -> {
+            { PocketSearchRow(results.webQuery, onClick = { onHandOff(results.webQuery) }, modifier = Modifier.padding(horizontal = 8.dp).clip(MaterialTheme.shapes.large)) }
+        }
+        webAvailable -> {
+            { WebSearchRow(results.webQuery, onClick = { onSearchWeb(results.webQuery) }, modifier = Modifier.padding(horizontal = 8.dp).clip(MaterialTheme.shapes.large)) }
+        }
+        else -> null
+    }
+    // The shortcuts that match (L10) and then "Search the web", under the apps; lined up from the bottom, the same order
+    // read upward: the best shortcut next to the apps, the web row last.
+    val footer: (@Composable () -> Unit)? = if (webRow == null && results.shortcuts.isEmpty()) {
+        null
+    } else {
+        {
+            Column {
+                if (fromBottom) webRow?.invoke()
+                (if (fromBottom) results.shortcuts.asReversed() else results.shortcuts).forEach { hit ->
+                    key(hit.item.entry.run { "$packageName/$id#$userSerial" }) {
+                        ShortcutRow(hit, appLabels[hit.item.entry.app].orEmpty(), onLaunchFailed, Modifier.padding(horizontal = 8.dp))
+                    }
+                }
+                if (!fromBottom) webRow?.invoke()
+            }
+        }
+    }
     AppGrid(
         apps = apps,
         columns = columns,
@@ -387,15 +419,7 @@ private fun FilteredTab(
         nestedScroll = closeDrag,
         modifier = Modifier.fillMaxSize(),
         headers = headers,
-        footer = when {
-            handOff -> {
-                { PocketSearchRow(results.webQuery, onClick = { onHandOff(results.webQuery) }, modifier = Modifier.padding(horizontal = 8.dp).clip(MaterialTheme.shapes.large)) }
-            }
-            webAvailable -> {
-                { WebSearchRow(results.webQuery, onClick = { onSearchWeb(results.webQuery) }, modifier = Modifier.padding(horizontal = 8.dp).clip(MaterialTheme.shapes.large)) }
-            }
-            else -> null
-        },
+        footer = footer,
         // The filtered list has no letters to jump to; it keeps the same width as the tab it filters.
         letterBar = letterBar,
         fromBottom = fromBottom,

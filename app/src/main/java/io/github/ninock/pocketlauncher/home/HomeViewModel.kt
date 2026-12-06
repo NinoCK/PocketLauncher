@@ -12,6 +12,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import io.github.ninock.pocketlauncher.AppGraph
 import io.github.ninock.pocketlauncher.R
+import io.github.ninock.pocketlauncher.apps.ShortcutSearchIndex
 import io.github.ninock.pocketlauncher.apps.WorkToggleResult
 import io.github.ninock.pocketlauncher.core.apps.AppEntry
 import io.github.ninock.pocketlauncher.core.apps.AppKey
@@ -41,6 +42,7 @@ import io.github.ninock.pocketlauncher.search.PocketSearch
 import io.github.ninock.pocketlauncher.searchbar.SearchBarSources
 import io.github.ninock.pocketlauncher.widgets.WidgetController
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.channels.BufferOverflow
@@ -55,6 +57,9 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.mapLatest
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
@@ -391,12 +396,47 @@ class HomeViewModel(private val graph: AppGraph, savedState: SavedStateHandle) :
         .flowOn(Dispatchers.Default)
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), null)
 
+    /** Whether search finds app shortcuts too (Settings › Search). */
+    val shortcutsInSearch: StateFlow<Boolean> = graph.settings.flow(Prefs.ShortcutsInSearch)
+        .stateIn(viewModelScope, SharingStarted.Eagerly, Prefs.ShortcutsInSearch.default)
+
+    private val shortcutsWanted = MutableStateFlow(false)
+
+    /**
+     * The built-in search or the drawer is about to be searched: the shortcuts get indexed, which they are not before
+     * (L10), so a launcher whose search is never used never reads them.
+     */
+    fun searchShortcutsWanted() {
+        shortcutsWanted.value = true
+    }
+
+    /**
+     * The shortcuts of the apps the drawer shows (not hidden apps, not a paused work profile), indexed for search; null
+     * until search is first wanted and while the setting is off. Read off the main thread, and again after the system
+     * says an app's shortcuts or the app changed, or the drawer's apps did; the index is kept in between.
+     */
+    val shortcutIndex: StateFlow<ShortcutSearchIndex?> = combine(shortcutsWanted, shortcutsInSearch) { wanted, on -> wanted && on }
+        .distinctUntilChanged()
+        .flatMapLatest { active ->
+            if (!active) {
+                flowOf(null)
+            } else {
+                combine(drawer.filterNotNull(), graph.searchShortcuts.changes) { model, _ -> model }.mapLatest { model ->
+                    withContext(Dispatchers.IO) {
+                        val apps = model.all + if (model.workPaused) emptyList() else model.work.orEmpty()
+                        ShortcutSearchIndex(graph.searchShortcuts.entries(apps))
+                    }
+                }
+            }
+        }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, null)
+
     /** The search layer's query, fed from its field. */
     val layerQuery = MutableStateFlow("")
 
-    /** What the search layer shows: personal and work apps, best first, and a calculation. */
-    val layerResults: StateFlow<SearchResults<AppEntry>> = combine(searchIndex, layerQuery) { index, query ->
-        if (index == null) SearchResults.empty() else searchApps(query, index.all, LAYER_RESULTS)
+    /** What the search layer shows: personal and work apps, best first, their shortcuts, and a calculation. */
+    val layerResults: StateFlow<SearchResults<AppEntry>> = combine(searchIndex, shortcutIndex, layerQuery) { index, shortcuts, query ->
+        if (index == null) SearchResults.empty() else searchApps(query, index.all, LAYER_RESULTS, shortcuts = shortcuts?.all)
     }.flowOn(Dispatchers.Default).stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), SearchResults.empty())
 
     /** The drawer field's query (built-in search filters the drawer in place). */
@@ -405,9 +445,9 @@ class HomeViewModel(private val graph: AppGraph, savedState: SavedStateHandle) :
     /** The drawer tab the field filters. */
     val drawerTab = MutableStateFlow(DrawerTab.ALL)
 
-    /** The drawer's apps that match [drawerQuery], in its tab, best first; empty for a blank query. */
-    val drawerResults: StateFlow<SearchResults<AppEntry>> = combine(searchIndex, drawerQuery, drawerTab) { index, query, tab ->
-        if (index == null) SearchResults.empty() else searchApps(query, index.forTab(tab), scope = tab)
+    /** The drawer's apps that match [drawerQuery], in its tab, best first, and their shortcuts; empty for a blank query. */
+    val drawerResults: StateFlow<SearchResults<AppEntry>> = combine(searchIndex, shortcutIndex, drawerQuery, drawerTab) { index, shortcuts, query, tab ->
+        if (index == null) SearchResults.empty() else searchApps(query, index.forTab(tab), scope = tab, shortcuts = shortcuts?.forTab(tab))
     }.flowOn(Dispatchers.Default).stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), SearchResults.empty())
 
     /** Whether the keyboard comes up on the drawer's field once the drawer has settled open (Settings › Drawer). */

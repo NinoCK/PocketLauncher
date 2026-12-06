@@ -265,6 +265,11 @@ object Prefs {
 
     /** °C or °F; by default the region's (°F in the US). */
     val WeatherUnits = enumSetting("weather_units", io.github.ninock.pocketlauncher.core.weather.TemperatureChoice.BY_REGION)
+
+    // L10: app shortcuts in search
+
+    /** Settings › Search › App shortcuts in search (on by default): the built-in search and the drawer's field also find app shortcuts. */
+    val ShortcutsInSearch = BoolSetting("shortcuts_in_search", true)
 }
 
 class SettingsStore(private val dataStore: DataStore<Preferences>) {
