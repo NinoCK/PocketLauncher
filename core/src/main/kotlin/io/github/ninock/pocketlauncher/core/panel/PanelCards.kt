@@ -1,7 +1,7 @@
 package io.github.ninock.pocketlauncher.core.panel
 
 /** What a left-panel card shows (Milestone F). */
-enum class PanelCardKind { MEDIA, CALENDAR, WIDGET }
+enum class PanelCardKind { MEDIA, CALENDAR, WIDGET, SCREEN_TIME }
 
 /**
  * A card in the left panel: a [kind], and for a widget card its [widgetId] and [widgetProvider] (a flattened
@@ -23,6 +23,12 @@ data class PanelCard(
 
 /** The cards the panel always knows how to draw itself (no widget behind them), in the order a new panel shows them. */
 val BUILT_IN_CARDS: List<PanelCardKind> = listOf(PanelCardKind.MEDIA, PanelCardKind.CALENDAR)
+
+/**
+ * The built-in cards "Add card" offers besides [BUILT_IN_CARDS] but a new panel does not start with (L16: screen time,
+ * which needs usage access to show anything).
+ */
+val OPTIONAL_CARDS: List<PanelCardKind> = listOf(PanelCardKind.SCREEN_TIME)
 
 /** The shortest a widget card can be made with its handle, in dp. */
 const val PANEL_CARD_MIN_HEIGHT_DP = 72
@@ -64,6 +70,10 @@ fun movePanelCard(cards: List<PanelCard>, id: String, to: Int): List<PanelCard>?
 
 /** The built-in cards (media, calendar) the panel doesn't hold now, in their usual order: what "Add card" can add. */
 fun missingBuiltIns(cards: List<PanelCard>): List<PanelCardKind> = BUILT_IN_CARDS.filter { kind -> cards.none { it.kind == kind } }
+
+/** The built-in cards "Add card" can add now: [missingBuiltIns], then the [OPTIONAL_CARDS] the panel doesn't hold. */
+fun missingCards(cards: List<PanelCard>): List<PanelCardKind> =
+    (BUILT_IN_CARDS + OPTIONAL_CARDS).filter { kind -> cards.none { it.kind == kind } }
 
 /**
  * A new panel's cards (spec §5.4): the built-in cards it is missing go first, in their usual order, before whatever
