@@ -46,7 +46,7 @@ enum class HomeAction(val changesLayout: Boolean) {
     /** Edit: rename an item on home, or an app's drawer label. */
     RENAME(true),
 
-    /** Add to home, from the drawer's menu. */
+    /** Add to home, from the drawer's menu, and a newly installed app's icon added by itself (Settings › Home). */
     ADD_TO_HOME(true),
 
     /** Pin a shortcut to home from an app's menu. */

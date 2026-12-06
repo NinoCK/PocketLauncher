@@ -630,4 +630,8 @@
     <string name="settings_shortcuts_in_search">Raccourcis d’applis dans la recherche</string>
     <string name="settings_shortcuts_in_search_summary">Trouve aussi les raccourcis des applis, comme « Nouveau message » ou « Scanner un code QR », dans la recherche intégrée et le champ de recherche du tiroir</string>
     <string name="search_shortcut_work_app">%1$s · Professionnel</string>
+    <!-- L9: new apps added to home, and the drawer's "new" mark -->
+    <string name="settings_add_new_apps">Ajouter les nouvelles applis à l’accueil</string>
+    <string name="settings_add_new_apps_summary">Une appli que vous installez reçoit une icône sur la page par défaut, ou sur la suivante si elle a de la place. Pas quand l’écran d’accueil est verrouillé, et jamais pour les applis masquées</string>
+    <string name="a11y_new_app">Nouvelle</string>
 </resources>

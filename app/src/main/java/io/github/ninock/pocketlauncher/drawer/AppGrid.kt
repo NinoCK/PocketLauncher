@@ -27,6 +27,8 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -58,6 +60,7 @@ import io.github.ninock.pocketlauncher.actions.LocalActionRunner
 import io.github.ninock.pocketlauncher.core.apps.AppEntry
 import io.github.ninock.pocketlauncher.core.apps.AppKey
 import io.github.ninock.pocketlauncher.core.drawer.Section
+import io.github.ninock.pocketlauncher.core.layout.PackageUser
 import io.github.ninock.pocketlauncher.home.AppIcon
 import io.github.ninock.pocketlauncher.home.FadingLabel
 import io.github.ninock.pocketlauncher.home.LabelGap
@@ -112,6 +115,7 @@ fun AppGrid(
 ) {
     val launch = rememberTileLauncher(onLaunchFailed)
     val context = LocalContext.current
+    val newApps by vm.newApps.collectAsState()
     Box(modifier) {
     LazyVerticalGrid(
         columns = GridCells.Fixed(columns),
@@ -138,6 +142,7 @@ fun AppGrid(
                             tagPrefix = RECENT_TILE_TAG_PREFIX,
                             onLaunch = launch,
                             badge = workBadges,
+                            isNew = PackageUser(entry.key.packageName, entry.key.userSerial) in newApps,
                             modifier = Modifier.weight(1f),
                         )
                     }
@@ -165,7 +170,14 @@ fun AppGrid(
             item(key = "card", span = { GridItemSpan(maxLineSpan) }) { card() }
         }
         items(apps, key = { it.key.flatten() }) { entry ->
-            AppTile(entry = entry, greyed = greyAll, tagPrefix = APP_TILE_TAG_PREFIX, onLaunch = launch, badge = workBadges)
+            AppTile(
+                entry = entry,
+                greyed = greyAll,
+                tagPrefix = APP_TILE_TAG_PREFIX,
+                onLaunch = launch,
+                badge = workBadges,
+                isNew = PackageUser(entry.key.packageName, entry.key.userSerial) in newApps,
+            )
         }
         footer?.let { f ->
             item(key = "footer", span = { GridItemSpan(maxLineSpan) }) { f() }
@@ -224,6 +236,7 @@ private fun AppTile(
     tagPrefix: String,
     onLaunch: (AppKey, LayoutCoordinates) -> Unit,
     badge: Boolean,
+    isNew: Boolean,
     modifier: Modifier = Modifier,
 ) {
     val icon = rememberAppIcon(entry.key)
@@ -283,12 +296,16 @@ private fun AppTile(
             Box(iconModifier.clip(CircleShape).background(MaterialTheme.colorScheme.surfaceVariant))
         }
         // One line that fades where it overflows, at home's label size (spec §5.6).
-        FadingLabel(
-            text = entry.label,
-            style = appLabelStyle().copy(color = MaterialTheme.colorScheme.onSurface),
-            greyed = grey,
-            modifier = Modifier.padding(top = LabelGap),
-        )
+        val labelStyle = appLabelStyle().copy(color = MaterialTheme.colorScheme.onSurface)
+        if (isNew) {
+            // A new app's dot comes before its label, not on its icon (L9).
+            Row(Modifier.padding(top = LabelGap), verticalAlignment = Alignment.CenterVertically) {
+                NewAppDot(Modifier.padding(end = 4.dp))
+                FadingLabel(text = entry.label, style = labelStyle, greyed = grey, modifier = Modifier.weight(1f, fill = false))
+            }
+        } else {
+            FadingLabel(text = entry.label, style = labelStyle, greyed = grey, modifier = Modifier.padding(top = LabelGap))
+        }
     }
 }
 

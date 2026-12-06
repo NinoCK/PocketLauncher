@@ -646,4 +646,8 @@
     <string name="settings_shortcuts_in_search">App shortcuts in search</string>
     <string name="settings_shortcuts_in_search_summary">Also find apps’ shortcuts, like “New message” or “Scan QR code”, in the built-in search and the drawer’s search field</string>
     <string name="search_shortcut_work_app">%1$s · Work</string>
+    <!-- L9: new apps added to home, and the drawer's "new" mark -->
+    <string name="settings_add_new_apps">Add new apps to home</string>
+    <string name="settings_add_new_apps_summary">An app you install gets an icon on the default page, or the next page with room. Not while home is locked, and never for hidden apps</string>
+    <string name="a11y_new_app">New</string>
 </resources>

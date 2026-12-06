@@ -155,6 +155,18 @@ class AppCatalog(context: Context, private val scope: CoroutineScope) {
     @AnyThread
     fun activityInfo(key: AppKey): LauncherActivityInfo? = infos.get()[key]
 
+    /**
+     * When [key]'s package was first installed, or null when the system can't say. Only the launcher's own profile's
+     * time is trusted: `LauncherActivityInfo.getFirstInstallTime` asks the launcher's own user's package manager, so
+     * for the work profile it finds nothing, or the personal copy's time. Reads the cached scan.
+     */
+    @AnyThread
+    fun firstInstallMillis(key: AppKey): Long? {
+        val info = infos.get()[key] ?: return null
+        if (info.user != Process.myUserHandle()) return null
+        return info.firstInstallTime.takeIf { it > 0 }
+    }
+
     @AnyThread
     fun requestRescan() {
         rescanRequests.trySend(Unit)

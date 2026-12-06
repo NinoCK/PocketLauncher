@@ -274,6 +274,13 @@ object Prefs {
 
     /** Settings › Search › App shortcuts in search (on by default): the built-in search and the drawer's field also find app shortcuts. */
     val ShortcutsInSearch = BoolSetting("shortcuts_in_search", true)
+    // L9: new apps
+
+    /**
+     * Settings › Home › Add new apps to home (off by default): an app installed while this is on gets an icon on home,
+     * on the default page or the next with room. Never while home is locked, never for hidden apps.
+     */
+    val AddNewAppsToHome = BoolSetting("add_new_apps_to_home", false)
 }
 
 class SettingsStore(private val dataStore: DataStore<Preferences>) {
