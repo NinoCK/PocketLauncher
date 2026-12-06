@@ -115,7 +115,7 @@ private val BottomBarPadding = 12.dp
 fun DrawerLayer(state: HomeState, vm: HomeViewModel) {
     val model by vm.drawer.collectAsState()
     val columns by vm.drawerColumns.collectAsState()
-    val recentKeys by vm.recents.collectAsState()
+    val recentKeys by vm.topRow.collectAsState()
     val showHint by vm.showUsageHint.collectAsState()
     val visible by remember(state) { derivedStateOf { state.drawerProgress > 0f } }
     val runner = LocalActionRunner.current

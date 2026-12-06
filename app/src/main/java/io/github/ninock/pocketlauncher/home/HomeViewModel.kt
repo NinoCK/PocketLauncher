@@ -18,6 +18,7 @@ import io.github.ninock.pocketlauncher.core.apps.AppKey
 import io.github.ninock.pocketlauncher.core.apps.drawerApps
 import io.github.ninock.pocketlauncher.core.drawer.DrawerModel
 import io.github.ninock.pocketlauncher.core.drawer.DrawerSearchPosition
+import io.github.ninock.pocketlauncher.core.drawer.TopRowMode
 import io.github.ninock.pocketlauncher.core.home.FolderBackgroundChoice
 import io.github.ninock.pocketlauncher.core.drawer.DrawerTab
 import io.github.ninock.pocketlauncher.core.drawer.drawerModel
@@ -141,6 +142,16 @@ class HomeViewModel(private val graph: AppGraph, savedState: SavedStateHandle) :
 
     val recents: StateFlow<List<AppKey>> get() = graph.recents.recents
 
+    /** The drawer's top row: the recent apps, the suggested ones or none, by Settings › Drawer › Top row. */
+    val topRow: StateFlow<List<AppKey>> get() = graph.recents.topRow
+
+    /** The apps the built-in search lists before anything is typed: the suggested ones when they are chosen, else the recent ones. */
+    val searchRow: StateFlow<List<AppKey>> get() = graph.recents.searchRow
+
+    /** Settings › Drawer › Top row. */
+    val topRowMode: StateFlow<TopRowMode> = graph.settings.flow(Prefs.DrawerTopRow)
+        .stateIn(viewModelScope, SharingStarted.Eagerly, Prefs.DrawerTopRow.default)
+
     val drawerColumns: StateFlow<Int> = graph.settings.flow(Prefs.DrawerColumns)
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), Prefs.DrawerColumns.default)
 
@@ -213,8 +224,12 @@ class HomeViewModel(private val graph: AppGraph, savedState: SavedStateHandle) :
     val usageAccess: StateFlow<Boolean?> = _usageAccess.asStateFlow()
 
     /** True while usage access is missing and the user has not dismissed or followed the hint (never before a check). */
-    val showUsageHint: StateFlow<Boolean> = combine(_usageAccess, graph.settings.flow(Prefs.UsageHintShown)) { access, shown ->
-        access == false && !shown
+    val showUsageHint: StateFlow<Boolean> = combine(
+        _usageAccess,
+        graph.settings.flow(Prefs.UsageHintShown),
+        graph.settings.flow(Prefs.DrawerTopRow),
+    ) { access, shown, topRow ->
+        access == false && !shown && topRow != TopRowMode.OFF
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), false)
 
     /**

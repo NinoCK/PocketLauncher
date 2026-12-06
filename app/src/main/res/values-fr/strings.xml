@@ -231,7 +231,7 @@
     <string name="settings_drawer_columns_summary">Applis sur chaque ligne du tiroir</string>
     <string name="settings_group_recents">Applis récentes</string>
     <string name="settings_usage_access">Afficher les applis ouvertes depuis n’importe où</string>
-    <string name="settings_usage_access_summary">Avec l’accès aux données d’utilisation, les applis récentes incluent celles ouvertes depuis la recherche, les notifications ou d’autres applis</string>
+    <string name="settings_usage_access_summary">Avec l’accès aux données d’utilisation, la rangée du haut compte aussi les applis ouvertes depuis la recherche, les notifications ou d’autres applis</string>
 
     <string name="settings_section_search">Recherche</string>
     <string name="settings_section_search_summary">PocketSearch ou recherche intégrée</string>
@@ -602,4 +602,15 @@
 
     <!-- K1: a large folder's last slot is always its mini grid; with no apps left over, it only opens the folder. -->
     <string name="folder_expand">Ouvrir le dossier %1$s</string>
+
+    <!-- L12: suggested apps in the drawer's top row -->
+    <string name="settings_drawer_top_row">Rangée du haut</string>
+    <string name="settings_drawer_top_row_summary">La rangée d’applis au-dessus de la liste du tiroir</string>
+    <string name="settings_drawer_top_row_recent">Récentes</string>
+    <string name="settings_drawer_top_row_recent_summary">Les applis utilisées en dernier</string>
+    <string name="settings_drawer_top_row_suggested">Suggérées</string>
+    <string name="settings_drawer_top_row_suggested_summary">Les applis que vous ouvrez d’habitude à cette heure, calculées sur votre téléphone</string>
+    <string name="settings_drawer_top_row_off">Désactivée</string>
+    <string name="settings_drawer_top_row_off_summary">Aucune rangée d’applis</string>
+    <string name="search_suggested">Suggérées</string>
 </resources>

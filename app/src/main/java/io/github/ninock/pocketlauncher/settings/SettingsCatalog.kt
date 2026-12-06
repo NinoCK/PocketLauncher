@@ -13,6 +13,7 @@ import io.github.ninock.pocketlauncher.BuildConfig
 import io.github.ninock.pocketlauncher.R
 import io.github.ninock.pocketlauncher.actions.SettingsSection
 import io.github.ninock.pocketlauncher.core.drawer.DrawerSearchPosition
+import io.github.ninock.pocketlauncher.core.drawer.TopRowMode
 import io.github.ninock.pocketlauncher.core.gestures.DoubleTapAction
 import io.github.ninock.pocketlauncher.core.home.FolderBackground
 import io.github.ninock.pocketlauncher.core.gestures.SwipeDownAction
@@ -252,6 +253,31 @@ object SettingsCatalog {
                         title = R.string.settings_drawer_letter_bar,
                         summary = R.string.settings_drawer_letter_bar_summary,
                         setting = Prefs.DrawerLetterBar,
+                    ),
+                    ChoiceRow(
+                        id = "drawer_top_row",
+                        title = R.string.settings_drawer_top_row,
+                        summary = R.string.settings_drawer_top_row_summary,
+                        setting = Prefs.DrawerTopRow,
+                        options = {
+                            listOf(
+                                ChoiceOption(
+                                    TopRowMode.RECENT,
+                                    stringResource(R.string.settings_drawer_top_row_recent),
+                                    stringResource(R.string.settings_drawer_top_row_recent_summary),
+                                ),
+                                ChoiceOption(
+                                    TopRowMode.SUGGESTED,
+                                    stringResource(R.string.settings_drawer_top_row_suggested),
+                                    stringResource(R.string.settings_drawer_top_row_suggested_summary),
+                                ),
+                                ChoiceOption(
+                                    TopRowMode.OFF,
+                                    stringResource(R.string.settings_drawer_top_row_off),
+                                    stringResource(R.string.settings_drawer_top_row_off_summary),
+                                ),
+                            )
+                        },
                     ),
                     ChoiceRow(
                         id = "drawer_search_position",

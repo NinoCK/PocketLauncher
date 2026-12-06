@@ -47,6 +47,11 @@ system's per-app language settings.
   Drag an app out of it onto home. The letter bar can be hidden (Settings › Drawer).
 - With the optional **usage access**, the recent apps include those opened from notifications, PocketSearch or other
   apps, not only from home.
+- **Top row** (Settings › Drawer): Recent (the default), Suggested or Off. Suggested ranks apps by when you tend to
+  open them: recent launches count more, and those near this time of day and on the same kind of day (weekday or
+  weekend) count most, so the row changes through the day. The app you just came from is left out, and the built-in
+  search lists the same apps before you type. It is worked out on the phone from the launcher's own launch log
+  (the last 50 launches) and, with usage access, the system's events of the last week; nothing is stored beyond those.
 - **All | Work** tabs when there is a work profile. A paused work profile shows greyed, with a button to resume it.
   Work apps outside the Work tab carry the system's work badge.
 - **Hidden apps** are left out of the drawer, its letters, the Work tab, recents and the built-in search. Settings

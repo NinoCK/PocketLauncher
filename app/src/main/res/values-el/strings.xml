@@ -230,7 +230,7 @@
     <string name="settings_drawer_columns_summary">Εφαρμογές σε κάθε σειρά του συρταριού</string>
     <string name="settings_group_recents">Πρόσφατες εφαρμογές</string>
     <string name="settings_usage_access">Εμφάνιση εφαρμογών που ανοίγετε από οπουδήποτε</string>
-    <string name="settings_usage_access_summary">Με την πρόσβαση χρήσης, οι πρόσφατες εφαρμογές περιλαμβάνουν και όσες ανοίγετε από την αναζήτηση, τις ειδοποιήσεις ή άλλες εφαρμογές</string>
+    <string name="settings_usage_access_summary">Με την πρόσβαση χρήσης, η επάνω σειρά μετράει και όσες εφαρμογές ανοίγετε από την αναζήτηση, τις ειδοποιήσεις ή άλλες εφαρμογές</string>
 
     <string name="settings_section_search">Αναζήτηση</string>
     <string name="settings_section_search_summary">PocketSearch ή ενσωματωμένη αναζήτηση</string>
@@ -597,4 +597,15 @@
 
     <!-- K1: a large folder's last slot is always its mini grid; with no apps left over, it only opens the folder. -->
     <string name="folder_expand">Άνοιγμα φακέλου %1$s</string>
+
+    <!-- L12: suggested apps in the drawer's top row -->
+    <string name="settings_drawer_top_row">Επάνω σειρά</string>
+    <string name="settings_drawer_top_row_summary">Η σειρά εφαρμογών πάνω από τη λίστα του συρταριού</string>
+    <string name="settings_drawer_top_row_recent">Πρόσφατες</string>
+    <string name="settings_drawer_top_row_recent_summary">Οι εφαρμογές που χρησιμοποιήσατε τελευταίες</string>
+    <string name="settings_drawer_top_row_suggested">Προτεινόμενες</string>
+    <string name="settings_drawer_top_row_suggested_summary">Οι εφαρμογές που ανοίγετε συνήθως αυτή την ώρα, υπολογισμένες στο τηλέφωνό σας</string>
+    <string name="settings_drawer_top_row_off">Ανενεργή</string>
+    <string name="settings_drawer_top_row_off_summary">Χωρίς σειρά εφαρμογών</string>
+    <string name="search_suggested">Προτεινόμενες</string>
 </resources>

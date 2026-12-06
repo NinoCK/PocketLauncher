@@ -265,6 +265,11 @@ object Prefs {
 
     /** °C or °F; by default the region's (°F in the US). */
     val WeatherUnits = enumSetting("weather_units", io.github.ninock.pocketlauncher.core.weather.TemperatureChoice.BY_REGION)
+
+    // L12: the drawer's top row
+
+    /** What the drawer's top row shows: the recent apps (the default), the apps suggested for now, or nothing. */
+    val DrawerTopRow = enumSetting("drawer_top_row", io.github.ninock.pocketlauncher.core.drawer.TopRowMode.RECENT)
 }
 
 class SettingsStore(private val dataStore: DataStore<Preferences>) {
