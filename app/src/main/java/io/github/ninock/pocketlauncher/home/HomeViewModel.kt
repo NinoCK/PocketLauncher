@@ -374,6 +374,7 @@ class HomeViewModel(private val graph: AppGraph, savedState: SavedStateHandle) :
     fun refreshOnResume() {
         panel.refreshOnResume()
         searchBar.refreshOnResume()
+        graph.glance.refreshAsync()
         // Usage access may have been given in the system screen the first-run flow or the drawer's hint opened.
         refreshUsageAccess()
         viewModelScope.launch(Dispatchers.IO) {

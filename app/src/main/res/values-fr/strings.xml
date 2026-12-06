@@ -613,4 +613,17 @@
     <string name="settings_drawer_top_row_off">Désactivée</string>
     <string name="settings_drawer_top_row_off_summary">Aucune rangée d’applis</string>
     <string name="search_suggested">Suggérées</string>
+    <!-- L8: the At a glance widget. -->
+    <string name="glance_label">En un coup d’œil</string>
+    <string name="glance_description">La date du jour, votre prochain événement et votre prochaine alarme, et la météo.</string>
+    <string name="glance_row">%1$s · %2$s</string>
+    <string name="glance_when_now">En cours</string>
+    <string name="glance_when_all_day">Toute la journée</string>
+    <string name="glance_when_tomorrow">Demain</string>
+    <string name="glance_when_tomorrow_at">Demain %1$s</string>
+    <string name="glance_cd_event">Prochain événement</string>
+    <string name="glance_cd_alarm">Prochaine alarme</string>
+    <string name="glance_preview_date">mardi 8 décembre</string>
+    <string name="glance_preview_event">10:30 · Point d’équipe</string>
+    <string name="glance_preview_alarm">Demain 07:00</string>
 </resources>

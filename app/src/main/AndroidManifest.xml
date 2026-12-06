@@ -194,6 +194,31 @@
         </receiver>
 
         <!--
+            L8: the At a glance widget (spec 6.6, listed in the widget picker like any other). Besides the widget
+            system's own calls it takes the broadcasts that manifest receivers still get on Android 8+ (the implicit
+            broadcast exceptions): time set, time zone, language and next alarm changed. Its own refresh alarm is an
+            explicit intent. The date changing is covered by that alarm (ACTION_DATE_CHANGED isn't an exception), and
+            calendar changes are watched only while the launcher's process runs.
+        -->
+        <receiver
+            android:name=".glance.AtAGlanceProvider"
+            android:exported="true"
+            android:label="@string/glance_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.TIME_SET" />
+                <action android:name="android.intent.action.TIMEZONE_CHANGED" />
+                <action android:name="android.intent.action.LOCALE_CHANGED" />
+                <action android:name="android.app.action.NEXT_ALARM_CLOCK_CHANGED" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/at_a_glance_info" />
+        </receiver>
+
+        <!--
             Lock with a double tap, and the notifications when the status bar can't be expanded directly (spec 5.5,
             6.10). The user turns it on in the accessibility settings; it asks for no events and no window content.
         -->

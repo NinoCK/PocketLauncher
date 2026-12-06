@@ -628,4 +628,18 @@
     <string name="settings_drawer_top_row_off">Off</string>
     <string name="settings_drawer_top_row_off_summary">No row of apps</string>
     <string name="search_suggested">Suggested</string>
+    <!-- L8: the At a glance widget. -->
+    <string name="glance_label">At a glance</string>
+    <string name="glance_description">Today’s date, your next event and alarm, and the weather.</string>
+    <string name="glance_row">%1$s · %2$s</string>
+    <string name="glance_when_now">Now</string>
+    <string name="glance_when_all_day">All day</string>
+    <string name="glance_when_tomorrow">Tomorrow</string>
+    <string name="glance_when_tomorrow_at">Tomorrow %1$s</string>
+    <string name="glance_cd_event">Next event</string>
+    <string name="glance_cd_alarm">Next alarm</string>
+    <string name="glance_preview_date">Tuesday, 8 December</string>
+    <string name="glance_preview_temperature" translatable="false">18°</string>
+    <string name="glance_preview_event">10:30 · Team sync</string>
+    <string name="glance_preview_alarm">Tomorrow 07:00</string>
 </resources>
