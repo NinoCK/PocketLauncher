@@ -90,8 +90,9 @@ const val FOLDER_SCREEN_GRID_TAG = "folder_screen_grid"
  * name in large light type and under it its apps three across, low on the screen where the thumb reaches them. An
  * in-tree layer over the whole window, never the pop-up card; moved by [progress].
  *
- * - **Under it** ([FolderBackdrop]): the wallpaper alone; home fades out as the folder opens. Where the system allows
- *   it, the wallpaper is blurred behind the window (HomeActivity), under a soft dim; elsewhere it is dimmed more.
+ * - **Under it** ([FolderBackdrop]): the wallpaper alone; home fades out as the folder opens. By default the wallpaper
+ *   is blurred behind the window (HomeActivity) under a soft dim, where the system allows it, and dimmed more
+ *   elsewhere; Settings › Home can leave it as it is or lay a colour over it.
  * - **Where things go** (`:core` folderScreenLayout): the grid from 40 % of the height, the name above it, aligned with
  *   the first column's icons. More rows than fit keep the grid's bottom low and grow it upward; more than that stop the
  *   name under the status bar, and the grid scrolls.
@@ -107,7 +108,7 @@ const val FOLDER_SCREEN_GRID_TAG = "folder_screen_grid"
  * - **The name**: a tap renames it (unless home is locked: then it does nothing, and still doesn't close the folder).
  *
  * [style] is the folder's on home, for where its apps fly from (none: they grow in place); [iconSize] is home's icon
- * size; [wallpaperDarkText] is the wallpaper's hint, which the name and labels follow where the wallpaper shows through.
+ * size. The name and labels are dark or light as the backdrop ([LocalFolderBackdrop]) says.
  */
 @Composable
 internal fun FolderScreen(
@@ -118,12 +119,11 @@ internal fun FolderScreen(
     progress: () -> Float,
     closing: Boolean,
     iconSize: Dp,
-    wallpaperDarkText: Boolean,
 ) {
     val state = controller.state
     val density = LocalDensity.current
-    val backdrop = folderBackdrop(LocalWallpaperBlur.current)
-    val labels = HomeLabelStyle.forWallpaper(darkText = backdrop.followsWallpaper && wallpaperDarkText)
+    val backdrop = LocalFolderBackdrop.current
+    val labels = HomeLabelStyle.forWallpaper(darkText = backdrop.darkText)
     val labelScale = LocalLabelScale.current
     var renaming by remember(open) { mutableStateOf(false) }
     val name = folder.title.ifEmpty { stringResource(R.string.folder_unnamed) }
@@ -159,8 +159,8 @@ internal fun FolderScreen(
                     },
                 )
             }
-            // The dim as far as the folder is open, over the wallpaper; home under it has faded out.
-            .drawBehind { drawRect(Color.Black, alpha = backdrop.dim * progress().coerceIn(0f, 1f)) }
+            // The dim or colour as far as the folder is open, over the wallpaper; home under it has faded out.
+            .drawBehind { if (backdrop.scrim.alpha > 0f) drawRect(backdrop.scrim, alpha = progress().coerceIn(0f, 1f)) }
             .then(
                 if (closing) {
                     Modifier

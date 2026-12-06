@@ -4,43 +4,90 @@ import android.os.Build
 import android.view.Window
 import android.view.WindowManager
 import androidx.annotation.RequiresApi
+import androidx.compose.material3.ColorScheme
+import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.unit.dp
+import io.github.ninock.pocketlauncher.core.home.FOLDER_TINT_OPACITY_RANGE
+import io.github.ninock.pocketlauncher.core.home.FolderBackground
+import io.github.ninock.pocketlauncher.core.home.FolderBackgroundChoice
+import io.github.ninock.pocketlauncher.core.home.FolderTint
+import io.github.ninock.pocketlauncher.core.home.folderTextDark
 import io.github.ninock.pocketlauncher.home.HomeState
 import java.util.function.Consumer
 
 /**
- * What lies under the full-screen folder: the wallpaper alone, heavily blurred and a little dimmed, no surface or card
- * (the owner's reference). Home itself (its pages, dock, bar and widgets) fades out as the folder opens
- * ([homeAlphaUnderFolder]): the owner's call over J1's blurred home, whose per-frame blur of the whole workspace lagged
- * and looked broken. The wallpaper is behind the window, so only the window's blur behind can reach it
- * ([WallpaperBlur]), and only where the system allows cross-window blur; elsewhere it is dimmed more instead.
+ * What lies under the full-screen folder, as Settings › Home › Full-screen folder background chooses
+ * ([FolderBackgroundChoice]): the wallpaper alone, blurred and a little dimmed (the default), as it is, or under a
+ * colour. Home itself (its pages, dock, bar and widgets) always fades out as the folder opens ([homeAlphaUnderFolder]).
+ * The wallpaper is behind the window, so only the window's blur behind can reach it ([WallpaperBlur]), and only where
+ * the system allows cross-window blur; elsewhere Blur dims it more instead.
  */
-internal enum class FolderBackdrop(
-    /** How dark the dim over it is, fully open (black at this alpha). */
-    val dim: Float,
-    /** Whether the wallpaper's own text hint holds through it (else the folder's text is light). */
+@Immutable
+internal data class FolderBackdrop(
+    /** Whether the window blurs the wallpaper behind it while the folder is open. */
+    val blursWallpaper: Boolean,
+    /** Drawn over the wallpaper, fully open (its alpha included): a dim, a colour, or nothing. */
+    val scrim: Color,
+    /** Whether the folder's name and labels (and the status bar's icons) are dark. */
+    val darkText: Boolean,
+    /** Whether that is the wallpaper's own hint, so the status bar's icons follow the wallpaper as on home. */
     val followsWallpaper: Boolean,
-) {
-    /** Android 12+ with cross-window blur: the wallpaper blurred, under a soft dim. */
-    BLURRED(0.2f, followsWallpaper = true),
+)
 
-    /** Without it (below Android 12, battery saver, or a device that turns it off): the wallpaper dimmed. */
-    DIMMED(0.45f, followsWallpaper = false),
-}
-
-/** The backdrop this device gives: [wallpaperBlurs] is [LocalWallpaperBlur]'s. */
-internal fun folderBackdrop(wallpaperBlurs: Boolean): FolderBackdrop =
-    if (wallpaperBlurs) FolderBackdrop.BLURRED else FolderBackdrop.DIMMED
+/** Blur's dim over the blurred wallpaper, and over the wallpaper left sharp where it can't be blurred. */
+private const val BLURRED_DIM = 0.2f
+private const val UNBLURRED_DIM = 0.45f
 
 /**
- * True while the home window can blur the wallpaper behind it ([WallpaperBlur.available]); false below Android 12.
- * Provided by HomeActivity, which owns the window.
+ * The backdrop [choice] gives on this device: [wallpaperBlurs] is whether the window can blur the wallpaper now
+ * ([WallpaperBlur.available]), [wallpaperDarkText] the wallpaper's text hint, [scheme] the theme's colours (for the
+ * Theme and Accent colours).
  */
-val LocalWallpaperBlur = compositionLocalOf { false }
+internal fun folderBackdrop(
+    choice: FolderBackgroundChoice,
+    wallpaperBlurs: Boolean,
+    wallpaperDarkText: Boolean,
+    scheme: ColorScheme,
+): FolderBackdrop = when (choice.background) {
+    FolderBackground.BLUR -> if (wallpaperBlurs) {
+        FolderBackdrop(true, Color.Black.copy(alpha = BLURRED_DIM), wallpaperDarkText, followsWallpaper = true)
+    } else {
+        FolderBackdrop(false, Color.Black.copy(alpha = UNBLURRED_DIM), darkText = false, followsWallpaper = false)
+    }
+    FolderBackground.NONE -> FolderBackdrop(false, Color.Transparent, wallpaperDarkText, followsWallpaper = true)
+    FolderBackground.COLOR -> {
+        val color = folderTintColor(choice.tint, scheme)
+        val opacity = choice.opacityPercent.coerceIn(FOLDER_TINT_OPACITY_RANGE) / 100f
+        FolderBackdrop(
+            blursWallpaper = false,
+            scrim = color.copy(alpha = opacity),
+            darkText = folderTextDark(wallpaperDarkText, color.luminance(), opacity),
+            followsWallpaper = false,
+        )
+    }
+}
+
+/** The colour [tint] stands for in [scheme]. */
+internal fun folderTintColor(tint: FolderTint, scheme: ColorScheme): Color = when (tint) {
+    FolderTint.BLACK -> Color.Black
+    FolderTint.WHITE -> Color.White
+    FolderTint.THEME -> scheme.surface
+    FolderTint.ACCENT -> scheme.primaryContainer
+}
+
+/**
+ * The full-screen folder's backdrop, worked out by HomeActivity (which owns the window and its blur) from the setting,
+ * the system's cross-window blur and the wallpaper. Outside it (a test), the wallpaper dimmed, with light text.
+ */
+internal val LocalFolderBackdrop = compositionLocalOf {
+    FolderBackdrop(false, Color.Black.copy(alpha = UNBLURRED_DIM), darkText = false, followsWallpaper = false)
+}
 
 /** How heavily the wallpaper is blurred under it (the window's blur behind). */
 val FolderWallpaperBlur = 48.dp

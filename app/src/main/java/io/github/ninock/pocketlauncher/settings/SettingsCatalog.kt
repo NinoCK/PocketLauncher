@@ -14,6 +14,7 @@ import io.github.ninock.pocketlauncher.R
 import io.github.ninock.pocketlauncher.actions.SettingsSection
 import io.github.ninock.pocketlauncher.core.drawer.DrawerSearchPosition
 import io.github.ninock.pocketlauncher.core.gestures.DoubleTapAction
+import io.github.ninock.pocketlauncher.core.home.FolderBackground
 import io.github.ninock.pocketlauncher.core.gestures.SwipeDownAction
 import io.github.ninock.pocketlauncher.core.icons.ThemedIconMode
 import io.github.ninock.pocketlauncher.core.layout.GridLimits
@@ -144,6 +145,44 @@ object SettingsCatalog {
                         title = R.string.settings_lock_home,
                         summary = R.string.settings_lock_home_summary,
                         setting = Prefs.LockHome,
+                    ),
+                ),
+            ),
+            // K3: what a large folder open full screen shows under it, and the colour's colour and opacity.
+            RowGroup(
+                R.string.settings_group_folders,
+                listOf(
+                    ChoiceRow(
+                        id = "folder_background",
+                        title = R.string.settings_folder_background,
+                        summary = R.string.settings_folder_background_summary,
+                        setting = Prefs.FolderBackground,
+                        options = {
+                            listOf(
+                                ChoiceOption(
+                                    FolderBackground.BLUR,
+                                    stringResource(R.string.settings_folder_background_blur),
+                                    stringResource(R.string.settings_folder_background_blur_summary),
+                                ),
+                                ChoiceOption(
+                                    FolderBackground.NONE,
+                                    stringResource(R.string.settings_folder_background_none),
+                                    stringResource(R.string.settings_folder_background_none_summary),
+                                ),
+                                ChoiceOption(
+                                    FolderBackground.COLOR,
+                                    stringResource(R.string.settings_folder_background_color),
+                                    stringResource(R.string.settings_folder_background_color_summary),
+                                ),
+                            )
+                        },
+                    ),
+                    CustomRow(
+                        id = "folder_tint",
+                        title = R.string.settings_folder_tint,
+                        summary = R.string.settings_folder_tint_summary,
+                        cells = { folderTintCells() },
+                        edits = listOf(Prefs.FolderTint, Prefs.FolderTintOpacity),
                     ),
                 ),
             ),

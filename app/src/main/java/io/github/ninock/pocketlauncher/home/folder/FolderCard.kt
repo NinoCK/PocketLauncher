@@ -102,13 +102,13 @@ const val FOLDER_TITLE_TAG = "folder_title"
  * - **a small folder** opens as a card that grows out of its icon (its outline and size morph from the icon's rounded
  *   square into the card) and shrinks back into it on close. Inside: the title (tap to rename), and a grid of the
  *   folder's apps, which open on tap, reorder by drag, and drag out to home. A tap outside, Back and HOME close it;
- * - **a large folder** opens full screen over the wallpaper blurred (home fades out), its apps flying out of its card
- *   ([FolderScreen]); its labels follow the wallpaper ([wallpaperDarkText]) where it shows through, blurred.
+ * - **a large folder** opens full screen over the wallpaper (blurred, as it is, or under a colour: Settings › Home),
+ *   home fading out, its apps flying out of its card ([FolderScreen]).
  *
  * A folder that dissolves (one app left) closes by itself.
  */
 @Composable
-fun FolderLayer(controller: HomeController, model: HomeModel?, iconSize: Dp, showLabels: Boolean, wallpaperDarkText: Boolean = false) {
+fun FolderLayer(controller: HomeController, model: HomeModel?, iconSize: Dp, showLabels: Boolean) {
     val state = controller.state
     val current = state.folderShown ?: return
     val folder = model?.folders?.get(current.folderId)
@@ -123,7 +123,7 @@ fun FolderLayer(controller: HomeController, model: HomeModel?, iconSize: Dp, sho
         if (current.fullScreen) {
             // Its style on home: where its apps fly from.
             val style = remember(model, current.folderId) { model.tile(current.folderId)?.folderStyle }
-            FolderScreen(controller, current, folder, style, progress, closing, iconSize, wallpaperDarkText)
+            FolderScreen(controller, current, folder, style, progress, closing, iconSize)
         } else {
             FolderCard(controller, current, folder, progress, closing, iconSize, showLabels)
         }
