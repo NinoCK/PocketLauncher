@@ -161,6 +161,7 @@ fun HomeScreen(
     val leftEdgePx = with(density) { LEFT_EDGE_DP.dp.toPx() }
     val exclusionPx = with(density) { LEFT_EDGE_EXCLUSION_DP.dp.toPx() }
     val doubleTap by viewModel.doubleTap.collectAsStateWithLifecycle()
+    val pageTransition by viewModel.pageTransition.collectAsStateWithLifecycle()
     val serviceHint by viewModel.serviceHint.collectAsStateWithLifecycle()
     // I1: where the search bar sits and what it shows; the hints follow it to the top or the bottom.
     val bar by viewModel.searchBar.look.collectAsStateWithLifecycle()
@@ -281,6 +282,7 @@ fun HomeScreen(
                     doubleTapLocks = doubleTap == DoubleTapAction.LOCK_SCREEN,
                     barPosition = bar?.position ?: SearchBarPosition.BOTTOM,
                     barItems = if (barItems.isEmpty()) null else { anchor -> SearchBarItemsRow(barItems, anchor, state, viewModel, actions) },
+                    pageTransition = pageTransition,
                     modifier = Modifier.graphicsLayer {
                         val panelIn = state.panelProgress
                         alpha = (1f - state.drawerProgress) * (1f - panelIn) * state.homeAlphaUnderFolder()

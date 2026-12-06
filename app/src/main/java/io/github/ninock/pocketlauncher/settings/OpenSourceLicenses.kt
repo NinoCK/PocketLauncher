@@ -52,6 +52,9 @@ val OpenSourceLibraries: List<OpenSourceLibrary> = listOf(
     // Symbols, Rounded style, filled.
     OpenSourceLibrary(R.string.oss_material_symbols_artwork, listOf("com.google.material-design-icons:material-symbols"), License.APACHE_2_0),
     OpenSourceLibrary(R.string.oss_androidx_graphics_shapes, listOf("androidx.graphics:*"), License.APACHE_2_0),
+    // L17: Google's Material Color Utilities (Apache-2.0) in MaterialKolor's Kotlin port, which also puts its own
+    // additions under MIT; its annotations come with it. Tonal palettes for the colours chosen from a seed.
+    OpenSourceLibrary(R.string.oss_material_color_utilities, listOf("com.materialkolor:*", "dev.drewhamilton.poko:*"), License.APACHE_2_0),
     OpenSourceLibrary(
         R.string.oss_androidx_other,
         listOf(

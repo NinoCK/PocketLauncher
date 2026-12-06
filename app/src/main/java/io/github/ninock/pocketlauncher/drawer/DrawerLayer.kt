@@ -69,6 +69,7 @@ import io.github.ninock.pocketlauncher.core.drawer.DrawerModel
 import io.github.ninock.pocketlauncher.core.drawer.DrawerSearchPosition
 import io.github.ninock.pocketlauncher.core.drawer.DrawerTab
 import io.github.ninock.pocketlauncher.core.drawer.resolveTab
+import io.github.ninock.pocketlauncher.core.look.DrawerBackdropSpec
 import io.github.ninock.pocketlauncher.core.search.EnterAction
 import io.github.ninock.pocketlauncher.core.search.SearchResults
 import io.github.ninock.pocketlauncher.core.apps.AppEntry
@@ -95,6 +96,16 @@ private const val SCRIM_ALPHA = 0.32f
 private val BottomBarPadding = 12.dp
 
 /**
+ * The app drawer ([DrawerContent]) in the colours that suit what it has behind it (Settings › Drawer › Background,
+ * [LocalDrawerBackdrop]).
+ */
+@Composable
+fun DrawerLayer(state: HomeState, vm: HomeViewModel) {
+    val backdrop = LocalDrawerBackdrop.current
+    DrawerBackdropTheme(backdrop) { DrawerContent(state, vm, backdrop) }
+}
+
+/**
  * The app drawer, pulled up over home by [HomeState.drawerProgress]. It stays composed while closed, parked
  * below the screen and invisible, so opening never waits on composition.
  *
@@ -112,7 +123,7 @@ private val BottomBarPadding = 12.dp
  * ([HomeState.drawerSettledOpen]); the keyboard goes as soon as the drawer starts to close.
  */
 @Composable
-fun DrawerLayer(state: HomeState, vm: HomeViewModel) {
+private fun DrawerContent(state: HomeState, vm: HomeViewModel, backdrop: DrawerBackdropSpec) {
     val model by vm.drawer.collectAsState()
     val columns by vm.drawerColumns.collectAsState()
     val recentKeys by vm.recents.collectAsState()
@@ -201,11 +212,15 @@ fun DrawerLayer(state: HomeState, vm: HomeViewModel) {
         Box(
             Modifier
                 .fillMaxSize()
-                .graphicsLayer { alpha = SCRIM_ALPHA * state.drawerProgress }
-                .background(MaterialTheme.colorScheme.scrim),
+                .graphicsLayer { alpha = (if (backdrop.themed) SCRIM_ALPHA else 1f) * state.drawerProgress }
+                // Over the wallpaper the backdrop's own wash (a dim, or a light veil under dark text), fading in as the
+                // drawer rises, takes the scrim's place.
+                .background(if (backdrop.themed) MaterialTheme.colorScheme.scrim else Color(backdrop.washArgb)),
         )
         Surface(
-            color = MaterialTheme.colorScheme.surfaceContainer,
+            // No surface of its own over the wallpaper: the apps sit straight on the backdrop.
+            color = if (backdrop.themed) MaterialTheme.colorScheme.surfaceContainer else Color.Transparent,
+            contentColor = MaterialTheme.colorScheme.onSurface,
             shape = MaterialTheme.shapes.extraLarge.copy(bottomStart = ZeroCornerSize, bottomEnd = ZeroCornerSize),
             modifier = Modifier
                 .fillMaxSize()

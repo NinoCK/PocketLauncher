@@ -25,6 +25,7 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import io.github.ninock.pocketlauncher.actions.ActionRunner
+import io.github.ninock.pocketlauncher.core.look.AccentColor
 import io.github.ninock.pocketlauncher.home.PillSidePadding
 import io.github.ninock.pocketlauncher.ui.theme.PocketLauncherTheme
 import org.junit.Assert.assertEquals
@@ -51,7 +52,7 @@ class EditModeBarTest {
         var labelSize = TextUnit.Unspecified
         rule.setContent {
             InLanguage(language) {
-                PocketLauncherTheme(darkTheme = false, dynamicColor = false) {
+                PocketLauncherTheme(darkTheme = false, accent = AccentColor.INDIGO) {
                     labelSize = MaterialTheme.typography.labelMedium.fontSize
                     Box(Modifier.width(PHONE_WIDTH)) {
                         // The workspace's own side padding around the bar.

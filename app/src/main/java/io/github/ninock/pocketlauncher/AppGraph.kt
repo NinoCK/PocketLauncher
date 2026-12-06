@@ -94,7 +94,7 @@ class AppGraph(val app: Application) {
 
     /** The theme settings, shared by every window and followed live; null until they have loaded. */
     val theme: StateFlow<ThemeSettings?> by lazy {
-        combine(settings.flow(Prefs.ThemeMode), settings.flow(Prefs.DynamicColor), ::ThemeSettings)
+        combine(settings.flow(Prefs.ThemeMode), settings.flow(Prefs.AccentColor), settings.flow(Prefs.AppFont), ::ThemeSettings)
             .stateIn(scope, SharingStarted.Eagerly, null)
     }
 

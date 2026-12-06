@@ -18,6 +18,9 @@ import io.github.ninock.pocketlauncher.core.home.FolderBackground
 import io.github.ninock.pocketlauncher.core.gestures.SwipeDownAction
 import io.github.ninock.pocketlauncher.core.icons.ThemedIconMode
 import io.github.ninock.pocketlauncher.core.layout.GridLimits
+import io.github.ninock.pocketlauncher.core.look.AppFont
+import io.github.ninock.pocketlauncher.core.look.DrawerBackground
+import io.github.ninock.pocketlauncher.core.look.PageTransition
 import io.github.ninock.pocketlauncher.core.news.FeedContract
 import io.github.ninock.pocketlauncher.core.panel.FeedStatus
 import io.github.ninock.pocketlauncher.core.panel.ModeBlock
@@ -138,6 +141,42 @@ object SettingsCatalog {
                         options = { pageOptions() },
                         // Home clamps the default page to the pages that exist; show the page it really uses.
                         shownAs = { page, options -> page.coerceIn(0, (options.size - 1).coerceAtLeast(0)) },
+                    ),
+                    // L17: how pages move as they are swiped.
+                    ChoiceRow(
+                        id = "page_transition",
+                        title = R.string.settings_page_transition,
+                        summary = R.string.settings_page_transition_summary,
+                        setting = Prefs.PageTransition,
+                        options = {
+                            listOf(
+                                ChoiceOption(
+                                    PageTransition.SLIDE,
+                                    stringResource(R.string.settings_page_transition_slide),
+                                    stringResource(R.string.settings_page_transition_slide_summary),
+                                ),
+                                ChoiceOption(
+                                    PageTransition.FADE,
+                                    stringResource(R.string.settings_page_transition_fade),
+                                    stringResource(R.string.settings_page_transition_fade_summary),
+                                ),
+                                ChoiceOption(
+                                    PageTransition.DEPTH,
+                                    stringResource(R.string.settings_page_transition_depth),
+                                    stringResource(R.string.settings_page_transition_depth_summary),
+                                ),
+                                ChoiceOption(
+                                    PageTransition.CUBE,
+                                    stringResource(R.string.settings_page_transition_cube),
+                                    stringResource(R.string.settings_page_transition_cube_summary),
+                                ),
+                                ChoiceOption(
+                                    PageTransition.STACK,
+                                    stringResource(R.string.settings_page_transition_stack),
+                                    stringResource(R.string.settings_page_transition_stack_summary),
+                                ),
+                            )
+                        },
                     ),
                     // I4: nothing changes the layout by accident while it is on.
                     SwitchRow(
@@ -269,6 +308,37 @@ object SettingsCatalog {
                                     DrawerSearchPosition.BOTTOM,
                                     stringResource(R.string.settings_drawer_search_bottom),
                                     stringResource(R.string.settings_drawer_search_bottom_summary),
+                                ),
+                            )
+                        },
+                    ),
+                    // L17: what lies behind the drawer's apps.
+                    ChoiceRow(
+                        id = "drawer_background",
+                        title = R.string.settings_drawer_background,
+                        summary = R.string.settings_drawer_background_summary,
+                        setting = Prefs.DrawerBackground,
+                        options = {
+                            listOf(
+                                ChoiceOption(
+                                    DrawerBackground.THEME,
+                                    stringResource(R.string.settings_drawer_background_theme),
+                                    stringResource(R.string.settings_drawer_background_theme_summary),
+                                ),
+                                ChoiceOption(
+                                    DrawerBackground.BLUR,
+                                    stringResource(R.string.settings_drawer_background_blur),
+                                    stringResource(R.string.settings_drawer_background_blur_summary),
+                                ),
+                                ChoiceOption(
+                                    DrawerBackground.DIM,
+                                    stringResource(R.string.settings_drawer_background_dim),
+                                    stringResource(R.string.settings_drawer_background_dim_summary),
+                                ),
+                                ChoiceOption(
+                                    DrawerBackground.TRANSPARENT,
+                                    stringResource(R.string.settings_drawer_background_transparent),
+                                    stringResource(R.string.settings_drawer_background_transparent_summary),
                                 ),
                             )
                         },
@@ -458,12 +528,28 @@ object SettingsCatalog {
                             )
                         },
                     ),
-                    SwitchRow(
-                        id = "dynamic_color",
-                        title = R.string.settings_dynamic_color,
-                        summary = R.string.settings_dynamic_color_summary,
-                        setting = Prefs.DynamicColor,
-                        available = { Build.VERSION.SDK_INT >= Build.VERSION_CODES.S },
+                    // L17: the wallpaper's colours (Android 12+) or a seed colour's scheme; and the typeface.
+                    CustomRow(
+                        id = "accent_color",
+                        title = R.string.settings_accent_color,
+                        summary = R.string.settings_accent_color_summary,
+                        cells = { listOf(CustomCell("picker") { shapes, highlighted -> AccentColorPicker(shapes, highlighted) }) },
+                        edits = listOf(Prefs.AccentColor),
+                    ),
+                    ChoiceRow(
+                        id = "app_font",
+                        title = R.string.settings_font,
+                        summary = R.string.settings_font_summary,
+                        setting = Prefs.AppFont,
+                        options = {
+                            listOf(
+                                ChoiceOption(AppFont.SYSTEM, stringResource(R.string.settings_font_system)),
+                                ChoiceOption(AppFont.SANS_SERIF, stringResource(R.string.settings_font_sans_serif)),
+                                ChoiceOption(AppFont.SERIF, stringResource(R.string.settings_font_serif)),
+                                ChoiceOption(AppFont.MONOSPACE, stringResource(R.string.settings_font_monospace)),
+                                ChoiceOption(AppFont.CONDENSED, stringResource(R.string.settings_font_condensed)),
+                            )
+                        },
                     ),
                 ),
             ),

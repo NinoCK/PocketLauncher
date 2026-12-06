@@ -36,7 +36,7 @@ internal class IconStyleResolver(context: Context) {
         val metrics = resources.displayMetrics
         val systemDark = resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK == Configuration.UI_MODE_NIGHT_YES
         val dark = settings.theme.mode.isDark(systemDark)
-        val scheme = colorSchemeFor(app, dark, settings.theme.dynamicColor)
+        val scheme = colorSchemeFor(app, dark, settings.theme.accent)
         return IconStyle(
             shape = settings.shape,
             // Monochrome layers exist from Android 13; generated themed icons follow them there, and only there.

@@ -68,6 +68,8 @@ import io.github.ninock.pocketlauncher.core.home.pageOrigin
 import io.github.ninock.pocketlauncher.core.home.pagesRaise
 import io.github.ninock.pocketlauncher.core.layout.Grid
 import io.github.ninock.pocketlauncher.core.layout.ItemKind
+import io.github.ninock.pocketlauncher.core.look.PageTransition
+import io.github.ninock.pocketlauncher.core.look.effectiveTransition
 import io.github.ninock.pocketlauncher.core.searchbar.SearchBarPosition
 import io.github.ninock.pocketlauncher.core.searchbar.barSlots
 import io.github.ninock.pocketlauncher.core.searchbar.dragClearance
@@ -147,6 +149,10 @@ private const val NEW_PAGE_KEY = "\u0000new-page"
  * The search pill sits at [barPosition] (batch I): below the dock, or under the status bar above the pages, in a slot
  * of the same height either way, so the grid is the same wherever it is. Edit mode's bar takes its place. [barItems]
  * are the bar's buttons and chips, drawn at its end.
+ *
+ * Pages move as [pageTransition] says (L17), drawn from the pager's offset ([pageEffect]), except where the system's
+ * animations are off, and while pages are being edited (edit mode's shrunken pages) or an item is being dragged across
+ * them: there drop targets and the pages' drawn bounds must stay where the pager puts them, so they slide.
  */
 @Composable
 fun HomeWorkspace(
@@ -160,6 +166,7 @@ fun HomeWorkspace(
     doubleTapLocks: Boolean = false,
     barPosition: SearchBarPosition = SearchBarPosition.BOTTOM,
     barItems: (@Composable RowScope.(bar: () -> Rect) -> Unit)? = null,
+    pageTransition: PageTransition = PageTransition.SLIDE,
 ) {
     val runner = LocalActionRunner.current
     val controller = LocalHomeController.current
@@ -216,6 +223,7 @@ fun HomeWorkspace(
             state.defaultPage = defaultPage
             controller?.pager = pagerState
         }
+        val pageEffectNow = effectiveTransition(pageTransition, rememberAnimationsOn(), rearranging = editShown || controller?.drag?.session != null)
         val pageSpec = MaterialTheme.motionScheme.defaultSpatialSpec<Float>()
         LaunchedEffect(pagerState, state) {
             state.pageRequests.collect { request ->
@@ -317,7 +325,12 @@ fun HomeWorkspace(
                     .then(if (controller != null) Modifier.onPlaced { controller.drag.trackPager(it) } else Modifier),
             ) { index ->
                 val page = pages.getOrNull(index)
-                BoxWithConstraints(Modifier.fillMaxSize().padding(start = PageSidePadding, end = PageSidePadding, top = PageTopPadding)) {
+                BoxWithConstraints(
+                    Modifier
+                        .fillMaxSize()
+                        .then(if (pageEffectNow == PageTransition.SLIDE) Modifier else Modifier.pageEffect(pagerState, index, pageEffectNow, slideDirection < 0f))
+                        .padding(start = PageSidePadding, end = PageSidePadding, top = PageTopPadding),
+                ) {
                     val iconSize = fittedIconSize(iconDp, maxWidth / grid.columns, maxHeight / grid.rows, look.showLabels, look.labelScale)
                     when {
                         page != null -> {

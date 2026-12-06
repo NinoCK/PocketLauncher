@@ -23,6 +23,8 @@ import io.github.ninock.pocketlauncher.core.drawer.DrawerTab
 import io.github.ninock.pocketlauncher.core.drawer.drawerModel
 import io.github.ninock.pocketlauncher.core.gestures.DoubleTapAction
 import io.github.ninock.pocketlauncher.core.gestures.SwipeDownAction
+import io.github.ninock.pocketlauncher.core.look.DrawerBackground
+import io.github.ninock.pocketlauncher.core.look.PageTransition
 import io.github.ninock.pocketlauncher.core.gestures.SystemRoute
 import io.github.ninock.pocketlauncher.core.gestures.lockRoute
 import io.github.ninock.pocketlauncher.core.gestures.notificationsRoute
@@ -425,6 +427,14 @@ class HomeViewModel(private val graph: AppGraph, savedState: SavedStateHandle) :
         graph.settings.flow(Prefs.FolderTintOpacity),
     ) { background, tint, opacity -> FolderBackgroundChoice(background, tint, opacity) }
         .stateIn(viewModelScope, SharingStarted.Eagerly, FolderBackgroundChoice())
+
+    /** What the drawer has behind its apps (Settings › Drawer › Background, L17). */
+    val drawerBackground: StateFlow<DrawerBackground> = graph.settings.flow(Prefs.DrawerBackground)
+        .stateIn(viewModelScope, SharingStarted.Eagerly, Prefs.DrawerBackground.default)
+
+    /** How home's pages move as they are dragged and settle (Settings › Home › Page transition, L17). */
+    val pageTransition: StateFlow<PageTransition> = graph.settings.flow(Prefs.PageTransition)
+        .stateIn(viewModelScope, SharingStarted.Eagerly, Prefs.PageTransition.default)
 
     /** Where the drawer's search field sits, top or bottom (Settings › Drawer). */
     val drawerSearchPosition: StateFlow<DrawerSearchPosition> = graph.settings.flow(Prefs.DrawerSearchPosition)

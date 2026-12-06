@@ -7,6 +7,7 @@ import androidx.datastore.preferences.core.emptyPreferences
 import kotlinx.coroutines.flow.flowOf
 import java.io.IOException
 import io.github.ninock.pocketlauncher.core.layout.AUTO
+import io.github.ninock.pocketlauncher.core.look.AccentColor
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
@@ -55,10 +56,10 @@ class SettingsStoreTest {
         val s = store()
         assertEquals(ThemeMode.SYSTEM, s.flow(Prefs.ThemeMode).first())
         assertEquals(SearchProvider.POCKET_SEARCH, s.flow(Prefs.SearchProvider).first())
-        assertTrue(s.flow(Prefs.DynamicColor).first())
+        assertEquals(AccentColor.WALLPAPER, s.flow(Prefs.AccentColor).first())
         s.set(Prefs.ThemeMode, ThemeMode.DARK); assertEquals(ThemeMode.DARK, s.flow(Prefs.ThemeMode).first())
         s.set(Prefs.SearchProvider, SearchProvider.BUILT_IN); assertEquals(SearchProvider.BUILT_IN, s.flow(Prefs.SearchProvider).first())
-        s.set(Prefs.DynamicColor, false); assertFalse(s.flow(Prefs.DynamicColor).first())
+        s.set(Prefs.AccentColor, AccentColor.TEAL); assertEquals(AccentColor.TEAL, s.flow(Prefs.AccentColor).first())
     }
 
     @Test fun enumSetting_unknownName_readsAsDefault() {

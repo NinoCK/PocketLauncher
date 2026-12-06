@@ -126,8 +126,12 @@ androidx.window:window
 androidx.window:window-core
 androidx.window:window-core-android
 com.google.guava:listenablefuture
+com.materialkolor:material-color-utilities
+com.materialkolor:material-color-utilities-android
 com.squareup.okio:okio
 com.squareup.okio:okio-jvm
+dev.drewhamilton.poko:poko-annotations
+dev.drewhamilton.poko:poko-annotations-jvm
 org.jetbrains.kotlin:kotlin-stdlib
 org.jetbrains.kotlin:kotlin-stdlib-common
 org.jetbrains.kotlinx:atomicfu
