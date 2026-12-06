@@ -9,6 +9,13 @@ data class Section(val letter: String, val firstIndex: Int)
 
 enum class DrawerTab { ALL, WORK }
 
+/**
+ * Where the drawer's search field sits: at the top, above the tabs and apps (the default, as in 1.4), or at the bottom,
+ * above the keyboard, where its results line up from the bottom too, the best match next to the field, within one
+ * thumb's reach.
+ */
+enum class DrawerSearchPosition { TOP, BOTTOM }
+
 data class DrawerModel(
     val all: List<AppEntry>,
     val allSections: List<Section>,

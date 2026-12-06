@@ -446,6 +446,12 @@
     <!-- I2: the drawer's letter bar, the full-screen folder -->
     <string name="settings_drawer_letter_bar">Afficher la barre des lettres</string>
     <string name="settings_drawer_letter_bar_summary">Des lettres sur le bord droit pour parcourir vos applis</string>
+    <string name="settings_drawer_search_position">Position de la barre de recherche</string>
+    <string name="settings_drawer_search_position_summary">L’emplacement de la barre de recherche du tiroir et de ses résultats</string>
+    <string name="settings_drawer_search_top">En haut</string>
+    <string name="settings_drawer_search_top_summary">Au-dessus des applis, les résultats depuis le haut</string>
+    <string name="settings_drawer_search_bottom">En bas</string>
+    <string name="settings_drawer_search_bottom_summary">Au-dessus du clavier, le meilleur résultat juste à côté, à portée de pouce</string>
     <string name="folder_close">Fermer le dossier</string>
     <!-- I4: widget Padding, and locking the home screen -->
     <string name="menu_widget_padding">Marges</string>

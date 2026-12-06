@@ -66,6 +66,7 @@ import io.github.ninock.pocketlauncher.actions.LocalActionRunner
 import io.github.ninock.pocketlauncher.apps.WorkToggleResult
 import io.github.ninock.pocketlauncher.core.apps.AppKey
 import io.github.ninock.pocketlauncher.core.drawer.DrawerModel
+import io.github.ninock.pocketlauncher.core.drawer.DrawerSearchPosition
 import io.github.ninock.pocketlauncher.core.drawer.DrawerTab
 import io.github.ninock.pocketlauncher.core.drawer.resolveTab
 import io.github.ninock.pocketlauncher.core.search.EnterAction
@@ -99,6 +100,10 @@ private const val SCRIM_ALPHA = 0.32f
  * and Enter launches the top match. Below the matches is "Search the web", or, with PocketSearch installed and chosen,
  * "Search with PocketSearch", which hands the text on ([Action.OpenSearch]): the drawer's only way into PocketSearch.
  *
+ * Settings › Drawer can move the field to the bottom, above the keyboard, for one hand: the tabs stay at the top, and
+ * the matches line up from the bottom instead, the best one next to the field and "Search the web" (or PocketSearch's
+ * row) above the last of them; the list scrolls up for more.
+ *
  * The field empties when the drawer closes, and Back empties it before closing the drawer ([HomeState.onBack]). With
  * Settings › Drawer's keyboard on, it takes focus and the keyboard comes up once the drawer has settled open
  * ([HomeState.drawerSettledOpen]); the keyboard goes as soon as the drawer starts to close.
@@ -127,6 +132,9 @@ fun DrawerLayer(state: HomeState, vm: HomeViewModel) {
     val keys = remember(view, keyboard, focusManager) { DrawerKeyboard(view, keyboard, focusManager) }
     val keyboardOnOpen by rememberUpdatedState(vm.drawerKeyboard.collectAsState().value)
     val letterBar by vm.drawerLetterBar.collectAsState()
+    val searchPosition by vm.drawerSearchPosition.collectAsState()
+    val fromBottom = searchPosition == DrawerSearchPosition.BOTTOM
+    val resultsFromBottom by rememberUpdatedState(fromBottom)
     val webFailedMessage = stringResource(R.string.search_web_failed)
     val copiedMessage = stringResource(R.string.search_calc_copied)
 
@@ -155,7 +163,9 @@ fun DrawerLayer(state: HomeState, vm: HomeViewModel) {
     }
 
     val resultsGrid = rememberLazyGridState()
-    val closeResults = remember(state, resultsGrid, keys) { CloseDragConnection(state, resultsGrid, keys) { heightPx } }
+    val closeResults = remember(state, resultsGrid, keys) {
+        CloseDragConnection(state, resultsGrid, keys, reversed = { resultsFromBottom }) { heightPx }
+    }
 
     // Reopen at the top of the All tab, with an empty field.
     LaunchedEffect(visible) {
@@ -202,7 +212,8 @@ fun DrawerLayer(state: HomeState, vm: HomeViewModel) {
                     alpha = if (state.drawerProgress > 0f) 1f else 0f
                 },
         ) {
-            Column(Modifier.statusBarsPadding().navigationBarsPadding()) {
+            // The keyboard's room is the column's: with the field at the bottom, it sits right over the keyboard.
+            Column(Modifier.statusBarsPadding().navigationBarsPadding().imePadding()) {
                 val tab = model?.let { resolveTab(selected, it) }
                 LaunchedEffect(tab) { vm.drawerTab.value = tab ?: DrawerTab.ALL }
                 // The filter's results arrive a moment behind the field and the tabs. While typing in one tab, the
@@ -211,37 +222,46 @@ fun DrawerLayer(state: HomeState, vm: HomeViewModel) {
                 val lastShown = remember { arrayOfNulls<SearchResults<AppEntry>>(1) }
                 val current = results.forTyping(field.text.toString(), tab ?: DrawerTab.ALL, lastShown[0])
                 lastShown[0] = current
-                // The top row: the search field, and the settings button at the end.
-                Row(
-                    Modifier.fillMaxWidth().padding(start = 16.dp, end = 4.dp, top = 8.dp, bottom = 4.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    SearchField(
-                        state = field,
-                        placeholder = stringResource(R.string.drawer_search_hint),
-                        onSearch = {
-                            when (val action = vm.enterFor(field.text.toString(), tab ?: DrawerTab.ALL)) {
-                                is EnterAction.Launch -> if (!runner.run(Action.LaunchApp(action.item.key))) onLaunchFailed()
-                                // With PocketSearch the results end in its row, not the web's, so Enter only launches.
-                                is EnterAction.Web -> if (!handOff) onSearchWeb(action.query)
-                                null -> Unit
-                            }
-                        },
-                        modifier = Modifier
-                            .weight(1f)
-                            .testTag(DRAWER_SEARCH_TAG)
-                            .onFocusChanged { fieldFocused.value = it.isFocused },
-                        focusRequester = focus,
-                        // Parked below the screen, the drawer's field takes no focus (a hardware keyboard's Tab).
-                        enabled = visible,
-                    )
-                    IconButton(
-                        onClick = { runner.run(Action.OpenSettings()) },
-                        modifier = Modifier.testTag(DRAWER_SETTINGS_TAG),
+                // The search field, and the settings button at the end: the top row, or the bottom one (Settings ›
+                // Drawer).
+                val searchRow: @Composable () -> Unit = {
+                    Row(
+                        Modifier.fillMaxWidth().padding(
+                            start = 16.dp,
+                            end = 4.dp,
+                            top = if (fromBottom) 4.dp else 8.dp,
+                            bottom = if (fromBottom) 8.dp else 4.dp,
+                        ),
+                        verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Icon(Icons.Rounded.Settings, contentDescription = stringResource(R.string.drawer_settings))
+                        SearchField(
+                            state = field,
+                            placeholder = stringResource(R.string.drawer_search_hint),
+                            onSearch = {
+                                when (val action = vm.enterFor(field.text.toString(), tab ?: DrawerTab.ALL)) {
+                                    is EnterAction.Launch -> if (!runner.run(Action.LaunchApp(action.item.key))) onLaunchFailed()
+                                    // With PocketSearch the results end in its row, not the web's, so Enter only launches.
+                                    is EnterAction.Web -> if (!handOff) onSearchWeb(action.query)
+                                    null -> Unit
+                                }
+                            },
+                            modifier = Modifier
+                                .weight(1f)
+                                .testTag(DRAWER_SEARCH_TAG)
+                                .onFocusChanged { fieldFocused.value = it.isFocused },
+                            focusRequester = focus,
+                            // Parked below the screen, the drawer's field takes no focus (a hardware keyboard's Tab).
+                            enabled = visible,
+                        )
+                        IconButton(
+                            onClick = { runner.run(Action.OpenSettings()) },
+                            modifier = Modifier.testTag(DRAWER_SETTINGS_TAG),
+                        ) {
+                            Icon(Icons.Rounded.Settings, contentDescription = stringResource(R.string.drawer_settings))
+                        }
                     }
                 }
+                if (!fromBottom) searchRow()
                 // The All | Work tabs when there is a work profile; the filter searches the tab that is showing.
                 if (model?.work != null && tab != null) {
                     PrimaryTabRow(selectedTabIndex = tab.ordinal, containerColor = Color.Transparent, modifier = Modifier.padding(horizontal = 16.dp)) {
@@ -258,7 +278,7 @@ fun DrawerLayer(state: HomeState, vm: HomeViewModel) {
                     }
                 }
                 model?.let { m ->
-                    Box(Modifier.weight(1f).imePadding()) {
+                    Box(Modifier.weight(1f)) {
                         when {
                             searching && current == null -> Unit
                             searching -> FilteredTab(
@@ -274,12 +294,18 @@ fun DrawerLayer(state: HomeState, vm: HomeViewModel) {
                                 onLaunchFailed = onLaunchFailed,
                                 closeDrag = closeResults,
                                 letterBar = letterBar,
+                                fromBottom = fromBottom,
                             )
                             (tab ?: DrawerTab.ALL) == DrawerTab.ALL -> AllTab(m, columns, recentKeys, showHint, allGrid, vm, onLaunchFailed, closeAll, letterBar)
                             else -> WorkTab(m, columns, workGrid, vm, onLaunchFailed, onWorkToggled, closeWork, Modifier.fillMaxSize(), letterBar)
                         }
                         SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter))
                     }
+                }
+                // Before the drawer's apps have loaded the grid isn't there: the field still sits at the bottom.
+                if (fromBottom) {
+                    if (model == null) Box(Modifier.weight(1f))
+                    searchRow()
                 }
             }
         }
@@ -318,7 +344,8 @@ private fun AllTab(
 /**
  * The drawer filtered by its field: the calculator's answer, the tab's matching apps as tiles, best first, or a line
  * saying nothing matched; then "Search with PocketSearch" while it is installed and chosen ([handOff]), otherwise
- * "Search the web" (when an app handles it).
+ * "Search the web" (when an app handles it). [fromBottom] (the field at the bottom) lines them up from the bottom, in
+ * the same order upward: the calculator's answer, or the best matches, right over the field.
  */
 @Composable
 private fun FilteredTab(
@@ -334,6 +361,7 @@ private fun FilteredTab(
     onLaunchFailed: () -> Unit,
     closeDrag: NestedScrollConnection,
     letterBar: Boolean,
+    fromBottom: Boolean,
 ) {
     val apps = remember(results) { results.apps.map { it.item } }
     // The list starts again at the top for every new query.
@@ -367,6 +395,7 @@ private fun FilteredTab(
         },
         // The filtered list has no letters to jump to; it keeps the same width as the tab it filters.
         letterBar = letterBar,
+        fromBottom = fromBottom,
     )
 }
 
@@ -401,12 +430,14 @@ private class DrawerKeyboard(
  * Turns a downward drag on a grid already at its top into a drawer close drag. While that drag is live it also
  * takes upward movement, so the drawer follows the finger back up before the grid scrolls. With the keyboard up, the
  * same swipe closes the drawer straight away (the owner's call, over H1's keyboard-first swipe): the keyboard goes as
- * the drawer starts to close.
+ * the drawer starts to close. A [reversed] grid (lined up from the bottom) is at its top when it can't scroll on toward
+ * its end, which lies above.
  */
 private class CloseDragConnection(
     private val state: HomeState,
     private val grid: LazyGridState,
     private val keys: DrawerKeyboard,
+    private val reversed: () -> Boolean = { false },
     private val heightPx: () -> Int,
 ) : NestedScrollConnection {
     private var token: Int? = null
@@ -430,7 +461,11 @@ private class CloseDragConnection(
             if (dy > 0f) state.dragDrawerBy(-dy / height, current)
             return Offset(0f, dy.coerceAtLeast(0f))
         }
-        val atTop = grid.firstVisibleItemIndex == 0 && grid.firstVisibleItemScrollOffset == 0
+        val atTop = if (reversed()) {
+            !grid.canScrollForward
+        } else {
+            grid.firstVisibleItemIndex == 0 && grid.firstVisibleItemScrollOffset == 0
+        }
         if (dy <= 0f || !atTop) return Offset.Zero
         // The drawer starts to close: the keyboard goes now, in this same swipe (the drawer's effect would also put it
         // away a frame later, as the drawer stops being settled open).

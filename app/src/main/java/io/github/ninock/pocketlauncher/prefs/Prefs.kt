@@ -216,6 +216,12 @@ object Prefs {
 
     /** The drawer's letter bar along its right edge (spec §5.2), on by default; off, the grid takes the whole width. */
     val DrawerLetterBar = BoolSetting("drawer_letter_bar", true)
+
+    // K2: the drawer's search field at the bottom
+
+    /** Where the drawer's search field sits; at the bottom its results line up from the bottom too (one hand). */
+    val DrawerSearchPosition = enumSetting("drawer_search_position", io.github.ninock.pocketlauncher.core.drawer.DrawerSearchPosition.TOP)
+
     // I4: lock the home screen
 
     /**

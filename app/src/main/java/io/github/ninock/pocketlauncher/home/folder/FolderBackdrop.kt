@@ -8,18 +8,16 @@ import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.graphics.BlurEffect
-import androidx.compose.ui.graphics.RenderEffect
-import androidx.compose.ui.graphics.TileMode
 import androidx.compose.ui.unit.dp
 import io.github.ninock.pocketlauncher.home.HomeState
 import java.util.function.Consumer
 
 /**
- * What lies under the full-screen folder (the owner's reference: the wallpaper heavily blurred and a little dimmed, no
- * surface or card). Home itself (its pages, dock, bar and widgets) is drawn in this window, so it is blurred here, in
- * its own layer ([folderBackdropEffect]); the wallpaper is behind the window, so only the window's blur behind can reach
- * it ([WallpaperBlur]), and only where the system allows cross-window blur.
+ * What lies under the full-screen folder: the wallpaper alone, heavily blurred and a little dimmed, no surface or card
+ * (the owner's reference). Home itself (its pages, dock, bar and widgets) fades out as the folder opens
+ * ([homeAlphaUnderFolder]): the owner's call over J1's blurred home, whose per-frame blur of the whole workspace lagged
+ * and looked broken. The wallpaper is behind the window, so only the window's blur behind can reach it
+ * ([WallpaperBlur]), and only where the system allows cross-window blur; elsewhere it is dimmed more instead.
  */
 internal enum class FolderBackdrop(
     /** How dark the dim over it is, fully open (black at this alpha). */
@@ -27,22 +25,16 @@ internal enum class FolderBackdrop(
     /** Whether the wallpaper's own text hint holds through it (else the folder's text is light). */
     val followsWallpaper: Boolean,
 ) {
-    /** Android 12+ with cross-window blur: the wallpaper and home blurred, and a soft dim. */
+    /** Android 12+ with cross-window blur: the wallpaper blurred, under a soft dim. */
     BLURRED(0.2f, followsWallpaper = true),
 
-    /** Android 12+ without it (battery saver, or a device that turns it off): home blurred, the wallpaper dimmed more. */
-    HOME_BLURRED(0.4f, followsWallpaper = false),
-
-    /** Below Android 12, where nothing in a window can be blurred: a translucent scrim. */
-    SCRIM(0.6f, followsWallpaper = false),
+    /** Without it (below Android 12, battery saver, or a device that turns it off): the wallpaper dimmed. */
+    DIMMED(0.45f, followsWallpaper = false),
 }
 
 /** The backdrop this device gives: [wallpaperBlurs] is [LocalWallpaperBlur]'s. */
-internal fun folderBackdrop(wallpaperBlurs: Boolean): FolderBackdrop = when {
-    Build.VERSION.SDK_INT < Build.VERSION_CODES.S -> FolderBackdrop.SCRIM
-    wallpaperBlurs -> FolderBackdrop.BLURRED
-    else -> FolderBackdrop.HOME_BLURRED
-}
+internal fun folderBackdrop(wallpaperBlurs: Boolean): FolderBackdrop =
+    if (wallpaperBlurs) FolderBackdrop.BLURRED else FolderBackdrop.DIMMED
 
 /**
  * True while the home window can blur the wallpaper behind it ([WallpaperBlur.available]); false below Android 12.
@@ -50,25 +42,21 @@ internal fun folderBackdrop(wallpaperBlurs: Boolean): FolderBackdrop = when {
  */
 val LocalWallpaperBlur = compositionLocalOf { false }
 
-/** How heavily home's own content is blurred under the full-screen folder, fully open. */
-val FolderHomeBlur = 24.dp
-
 /** How heavily the wallpaper is blurred under it (the window's blur behind). */
 val FolderWallpaperBlur = 48.dp
 
-/** Below this many pixels a blur is left off: it would show nothing. */
-private const val MIN_BLUR_PX = 0.5f
+/** How far open the full-screen folder is when home has faded out under it altogether. */
+private const val HOME_GONE_AT = 0.6f
 
 /**
- * Home's content under the full-screen folder (Android 12+): blurred by up to [maxRadiusPx], as far as the folder is
- * open, so it follows the open, the close and a pull frame by frame; null when no full-screen folder shows. For home's
- * content layer's `graphicsLayer` block: the folder's progress is read there, while drawing, so nothing recomposes.
+ * How much of home's own content shows under the full-screen folder: all of it while none is shown, none once the
+ * folder is [HOME_GONE_AT] open, so only the wallpaper is left under it; it follows the open, the close and a pull frame
+ * by frame. For home's content layer's `graphicsLayer` block: the folder's progress is read there, while drawing, so
+ * nothing recomposes, and a layer at alpha 0 isn't drawn at all.
  */
-fun HomeState.folderBackdropEffect(maxRadiusPx: Float): RenderEffect? {
-    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return null
-    if (folderShown?.fullScreen != true) return null
-    val radius = maxRadiusPx * folderProgress.coerceIn(0f, 1f)
-    return if (radius < MIN_BLUR_PX) null else BlurEffect(radius, radius, TileMode.Clamp)
+fun HomeState.homeAlphaUnderFolder(): Float {
+    if (folderShown?.fullScreen != true) return 1f
+    return 1f - (folderProgress / HOME_GONE_AT).coerceIn(0f, 1f)
 }
 
 /**

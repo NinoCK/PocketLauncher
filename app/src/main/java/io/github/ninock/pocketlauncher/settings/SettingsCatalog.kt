@@ -12,6 +12,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.ninock.pocketlauncher.BuildConfig
 import io.github.ninock.pocketlauncher.R
 import io.github.ninock.pocketlauncher.actions.SettingsSection
+import io.github.ninock.pocketlauncher.core.drawer.DrawerSearchPosition
 import io.github.ninock.pocketlauncher.core.gestures.DoubleTapAction
 import io.github.ninock.pocketlauncher.core.gestures.SwipeDownAction
 import io.github.ninock.pocketlauncher.core.icons.ThemedIconMode
@@ -212,6 +213,26 @@ object SettingsCatalog {
                         title = R.string.settings_drawer_letter_bar,
                         summary = R.string.settings_drawer_letter_bar_summary,
                         setting = Prefs.DrawerLetterBar,
+                    ),
+                    ChoiceRow(
+                        id = "drawer_search_position",
+                        title = R.string.settings_drawer_search_position,
+                        summary = R.string.settings_drawer_search_position_summary,
+                        setting = Prefs.DrawerSearchPosition,
+                        options = {
+                            listOf(
+                                ChoiceOption(
+                                    DrawerSearchPosition.TOP,
+                                    stringResource(R.string.settings_drawer_search_top),
+                                    stringResource(R.string.settings_drawer_search_top_summary),
+                                ),
+                                ChoiceOption(
+                                    DrawerSearchPosition.BOTTOM,
+                                    stringResource(R.string.settings_drawer_search_bottom),
+                                    stringResource(R.string.settings_drawer_search_bottom_summary),
+                                ),
+                            )
+                        },
                     ),
                 ),
             ),

@@ -12,6 +12,7 @@ import androidx.compose.ui.test.assertIsNotFocused
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performImeAction
@@ -28,6 +29,7 @@ import io.github.ninock.pocketlauncher.actions.Action
 import io.github.ninock.pocketlauncher.actions.ActionRunner
 import io.github.ninock.pocketlauncher.actions.LocalActionRunner
 import io.github.ninock.pocketlauncher.core.apps.AppEntry
+import io.github.ninock.pocketlauncher.core.drawer.DrawerSearchPosition
 import io.github.ninock.pocketlauncher.core.home.Layer
 import io.github.ninock.pocketlauncher.core.search.matchLabel
 import io.github.ninock.pocketlauncher.home.HomeState
@@ -55,7 +57,8 @@ import org.junit.rules.RuleChain
 /**
  * The drawer's own search (H1, spec §5.2): its field always filters the drawer in place, PocketSearch chosen or not,
  * and reaches PocketSearch only through the row at the end of its results; Back empties it before closing the drawer;
- * and with Settings › Drawer's keyboard on, the field takes focus once the drawer has settled open.
+ * with Settings › Drawer's keyboard on, the field takes focus once the drawer has settled open; and with its search bar
+ * at the bottom, the field sits under the grid and the best match on the grid's lowest row, next to it.
  *
  * Inside [OwnerHomeGuard], which puts the owner's settings back: the tests set "Search with" and the keyboard setting.
  * Every action goes to a recording runner, so nothing is launched, PocketSearch least of all.
@@ -166,6 +169,33 @@ class DrawerSearchTest {
         }
         rule.runOnUiThread { rule.activity.onBackPressedDispatcher.onBackPressed() }
         rule.waitUntil(5_000) { Layer.DRAWER !in state.layers.layers }
+    }
+
+    @Test fun withTheSearchBarAtTheBottom_theFieldIsUnderTheGrid_andTheBestMatchIsOnItsLowestRow() {
+        set { graph.settings.set(Prefs.DrawerSearchPosition, DrawerSearchPosition.BOTTOM) }
+        rule.waitUntil(5_000) { vm.drawerSearchPosition.value == DrawerSearchPosition.BOTTOM }
+        showDrawer(Recording())
+
+        val (query, _) = queryAndMiss()
+        rule.onNodeWithTag(DRAWER_SEARCH_TAG).performTextInput(query)
+        rule.waitUntil(5_000) { vm.drawerResults.value.query == query && vm.drawerResults.value.apps.isNotEmpty() }
+        val top = vm.drawerResults.value.apps.first().item
+        val tag = APP_TILE_TAG_PREFIX + top.key.flatten()
+        rule.waitUntil(5_000) { rule.onAllNodesWithTag(tag).fetchSemanticsNodes().isNotEmpty() }
+        rule.waitForIdle()
+        val field = rule.onNodeWithTag(DRAWER_SEARCH_TAG).fetchSemanticsNode().boundsInRoot
+        val grid = rule.onNodeWithTag(DRAWER_GRID_TAG).fetchSemanticsNode().boundsInRoot
+        val best = rule.onAllNodesWithTag(tag).onFirst().fetchSemanticsNode().boundsInRoot
+        assertTrue("the field ($field) is under the grid ($grid)", field.top >= grid.bottom - 1f)
+        assertTrue("the best match ($best) is on the grid's lowest row ($grid)", grid.bottom - best.bottom < best.height)
+
+        // Back at the top, the field is over the grid again.
+        set { graph.settings.set(Prefs.DrawerSearchPosition, DrawerSearchPosition.TOP) }
+        rule.waitUntil(5_000) { vm.drawerSearchPosition.value == DrawerSearchPosition.TOP }
+        rule.waitForIdle()
+        val fieldAtTop = rule.onNodeWithTag(DRAWER_SEARCH_TAG).fetchSemanticsNode().boundsInRoot
+        val gridUnder = rule.onNodeWithTag(DRAWER_GRID_TAG).fetchSemanticsNode().boundsInRoot
+        assertTrue("the field ($fieldAtTop) is over the grid ($gridUnder)", fieldAtTop.bottom <= gridUnder.top + 1f)
     }
 
     @Test fun withTheKeyboardSettingOn_theFieldIsFocusedOnceTheDrawerSettlesOpen_andLetGoWhenItCloses() {

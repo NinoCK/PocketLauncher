@@ -59,7 +59,7 @@ object Motion {
 
     /**
      * A folder opening: the card out of its icon; a large folder's apps flying out of its card to the full-screen grid,
-     * and home blurring behind them.
+     * and home fading out behind them.
      */
     fun <T> folderOpen(): FiniteAnimationSpec<T> = spatial()
 
