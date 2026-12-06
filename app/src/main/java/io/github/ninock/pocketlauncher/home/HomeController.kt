@@ -25,6 +25,8 @@ import io.github.ninock.pocketlauncher.actions.Action
 import io.github.ninock.pocketlauncher.actions.ActionRunner
 import io.github.ninock.pocketlauncher.actions.SettingsSection
 import io.github.ninock.pocketlauncher.apps.AppShortcut
+import io.github.ninock.pocketlauncher.core.panel.PanelShortcut
+import io.github.ninock.pocketlauncher.panel.CardAdd
 import io.github.ninock.pocketlauncher.core.apps.AppEntry
 import io.github.ninock.pocketlauncher.core.apps.AppKey
 import io.github.ninock.pocketlauncher.core.home.opensFullScreen
@@ -282,6 +284,23 @@ class HomeController(
             label = shortcut.label,
         )
         placeNew(item, R.string.home_added_to_page)
+    }
+
+    /**
+     * "Add to panel" on a shortcut of an app's menu (L14): [shortcut] goes on the panel's first shortcuts card, which is
+     * made when the panel has none. Says how it went.
+     */
+    fun addToPanel(shortcut: AppShortcut) {
+        if (!allowed(HomeAction.PANEL_ADD)) return
+        scope.launch {
+            val entry = PanelShortcut.Shortcut(shortcut.packageName, shortcut.id, shortcut.userSerial, shortcut.label)
+            when (vm.panel.addShortcut(null, entry)) {
+                CardAdd.ADDED -> vm.say(R.string.panel_shortcut_added)
+                CardAdd.FULL -> vm.say(R.string.panel_shortcuts_full)
+                CardAdd.DUPLICATE -> vm.say(R.string.panel_shortcuts_duplicate)
+                CardAdd.UNREADABLE, CardAdd.FAILED -> vm.say(R.string.home_save_failed)
+            }
+        }
     }
 
     /** Adds [key]'s app to the page in view (the drawer menu's Add to home, and its accessibility action). */

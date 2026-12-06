@@ -1,10 +1,12 @@
 package io.github.ninock.pocketlauncher.panel
 
 import android.appwidget.AppWidgetProviderInfo
+import android.net.Uri
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.unit.IntRect
 import io.github.ninock.pocketlauncher.R
 import io.github.ninock.pocketlauncher.actions.Action
 import io.github.ninock.pocketlauncher.actions.ActionRunner
@@ -12,7 +14,10 @@ import io.github.ninock.pocketlauncher.core.home.HomeAction
 import io.github.ninock.pocketlauncher.core.news.Headline
 import io.github.ninock.pocketlauncher.core.panel.PanelCard
 import io.github.ninock.pocketlauncher.core.panel.PanelCardKind
+import io.github.ninock.pocketlauncher.core.panel.PanelShortcut
+import io.github.ninock.pocketlauncher.core.panel.Person
 import io.github.ninock.pocketlauncher.core.panel.addBuiltInCard
+import io.github.ninock.pocketlauncher.core.panel.addContentCard
 import io.github.ninock.pocketlauncher.core.panel.missingBuiltIns
 import io.github.ninock.pocketlauncher.core.panel.movePanelCard
 import io.github.ninock.pocketlauncher.core.panel.removePanelCard
@@ -29,10 +34,14 @@ import io.github.ninock.pocketlauncher.home.HomeState
 import io.github.ninock.pocketlauncher.home.HomeViewModel
 import io.github.ninock.pocketlauncher.home.PickerTarget
 import io.github.ninock.pocketlauncher.home.menu.MenuRequest
+import io.github.ninock.pocketlauncher.apps.AppShortcut
+import io.github.ninock.pocketlauncher.apps.CatalogState
+import io.github.ninock.pocketlauncher.core.apps.AppKey
 import io.github.ninock.pocketlauncher.news.NewsSource
 import io.github.ninock.pocketlauncher.news.RefreshAsked
 import io.github.ninock.pocketlauncher.widgets.WidgetController
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 import java.util.UUID
 
@@ -146,7 +155,10 @@ class PanelController(
                         val undone = vm.editor.editPanel { current -> undoPanelRemoval(result.before, result.cards, current) }
                         if (undone is PanelEditResult.Refused) vm.say(R.string.home_save_failed)
                     },
-                    decided = { vm.editor.releasePanelWidgets(result.before, result.cards) },
+                    decided = {
+                        vm.editor.releasePanelWidgets(result.before, result.cards)
+                        sources.releasePhotos(result.before)
+                    },
                 )
                 is PanelEditResult.Refused -> vm.say(R.string.home_save_failed)
                 is PanelEditResult.NotPossible, is PanelEditResult.Unchanged -> Unit
@@ -155,16 +167,16 @@ class PanelController(
     }
 
     /**
-     * "Add card": the widget picker, adding a widget card at the end (spec §5.4). When a built-in card (media,
-     * calendar) was removed, a small menu at [anchor] offers it back beside "Widget".
+     * "Add card": a small menu at [anchor] with Widget (the widget picker, adding a widget card at the end, spec §5.4),
+     * the people and shortcuts cards (L14), and any built-in card (media, calendar) that was removed.
      */
     fun addCard(anchor: Rect?) {
         if (!allowed(HomeAction.PANEL_ADD)) return
-        val missing = missingBuiltIns(sources.cards.value.orEmpty())
-        if (missing.isEmpty() || anchor == null) {
+        if (anchor == null) {
             addWidgetCard()
             return
         }
+        val missing = missingBuiltIns(sources.cards.value.orEmpty())
         state.openMenu(MenuRequest(anchor, tag = PANEL_ADD_MENU_TAG) { AddCardMenu(this@PanelController, missing) })
     }
 
@@ -176,6 +188,15 @@ class PanelController(
         if (!allowed(HomeAction.PANEL_ADD)) return
         scope.launch {
             val result = vm.editor.editPanel { addBuiltInCard(it, kind) { UUID.randomUUID().toString() } }
+            if (result is PanelEditResult.Refused) vm.say(R.string.home_save_failed)
+        }
+    }
+
+    /** Adds a new, empty people or shortcuts card ([PanelCardKind.PEOPLE], [PanelCardKind.SHORTCUTS]) at the end. */
+    fun addContentCard(kind: PanelCardKind) {
+        if (!allowed(HomeAction.PANEL_ADD)) return
+        scope.launch {
+            val result = vm.editor.editPanel { addContentCard(it, kind) { UUID.randomUUID().toString() } }
             if (result is PanelEditResult.Refused) vm.say(R.string.home_save_failed)
         }
     }
@@ -214,6 +235,103 @@ class PanelController(
     fun reconfigure(card: PanelCard) {
         val id = card.widgetId ?: return
         vm.widgets.reconfigure(id)
+    }
+
+    // People cards (L14).
+
+    /** Adds the contact the system's picker returned ([picked]) to the people card [cardId], and says if it didn't go in. */
+    fun addPerson(cardId: String, picked: Uri) {
+        if (!allowed(HomeAction.PANEL_ADD)) return
+        scope.launch {
+            when (sources.addPerson(cardId, picked)) {
+                CardAdd.ADDED -> Unit
+                CardAdd.FULL -> vm.say(R.string.people_full)
+                CardAdd.DUPLICATE -> vm.say(R.string.people_duplicate)
+                CardAdd.UNREADABLE -> vm.say(R.string.people_unreadable)
+                CardAdd.FAILED -> vm.say(R.string.home_save_failed)
+            }
+        }
+    }
+
+    fun removePerson(cardId: String, personId: String) {
+        if (!allowed(HomeAction.PANEL_REMOVE)) return
+        scope.launch { if (!sources.removePerson(cardId, personId)) vm.say(R.string.home_save_failed) }
+    }
+
+    fun reorderPeople(cardId: String, ids: List<String>) {
+        if (!allowed(HomeAction.PANEL_REORDER)) return
+        scope.launch { if (!sources.reorderPeople(cardId, ids)) vm.say(R.string.home_save_failed) }
+    }
+
+    /** The system's contact picker wasn't there to open. */
+    fun pickerMissing() = vm.say(R.string.people_picker_missing)
+
+    /** [person]'s menu at [anchor]: Call, Message, and Contact when the picker gave a lookup URI. */
+    fun personMenu(person: Person, anchor: Rect): MenuRequest =
+        MenuRequest(anchor, tag = PANEL_PERSON_MENU_TAG) { PersonMenu(this@PanelController, person) }
+
+    fun call(person: Person) = run(Action.DialNumber(person.number), R.string.launch_failed)
+
+    fun message(person: Person) = run(Action.MessageNumber(person.number), R.string.launch_failed)
+
+    /**
+     * Opens [person]'s contact. Without the contacts permission the launcher can't tell whether the lookup URI still
+     * leads to a contact (one deleted since leaves nothing to open), so it asks the contacts app and says so when that
+     * can't open it.
+     */
+    fun openContact(person: Person) {
+        val lookup = person.lookupUri ?: return
+        run(Action.OpenContact(lookup), R.string.people_contact_failed)
+    }
+
+    // Shortcuts cards (L14).
+
+    /** The apps the catalog lists, hidden ones included, for the shortcuts picker and the cards. */
+    val catalog: StateFlow<CatalogState> get() = vm.catalog.state
+
+    /** The apps the owner hid from the drawer (flattened keys): the picker marks them. */
+    val hiddenApps: StateFlow<Set<String>> get() = vm.hiddenApps
+
+    /** [key]'s name as the drawer shows it: the owner's own label, else the app's. */
+    fun appLabel(key: AppKey): String? = vm.appLabel(key) ?: vm.originalLabel(key)
+
+    /** [key]'s shortcuts (binder calls: call off the main thread). */
+    fun shortcutsOf(key: AppKey): List<AppShortcut> = vm.shortcuts.forApp(key)
+
+    /** Opens what the shortcuts card entry [entry] is, scaling up from [bounds] (root pixels) when given. */
+    fun open(entry: PanelShortcut, bounds: IntRect?) = run(
+        when (entry) {
+            is PanelShortcut.App -> Action.LaunchApp(entry.key, bounds)
+            is PanelShortcut.Shortcut -> Action.LaunchShortcut(entry.packageName, entry.shortcutId, entry.userSerial, bounds)
+        },
+        R.string.launch_failed,
+    )
+
+    /** Adds [entry] to the shortcuts card [cardId], and says if it didn't go in. */
+    fun addShortcut(cardId: String, entry: PanelShortcut) {
+        if (!allowed(HomeAction.PANEL_ADD)) return
+        scope.launch { say(sources.addShortcut(cardId, entry)) }
+    }
+
+    fun removeShortcut(cardId: String, entryId: String) {
+        if (!allowed(HomeAction.PANEL_REMOVE)) return
+        scope.launch { if (!sources.removeShortcut(cardId, entryId)) vm.say(R.string.home_save_failed) }
+    }
+
+    fun reorderShortcuts(cardId: String, ids: List<String>) {
+        if (!allowed(HomeAction.PANEL_REORDER)) return
+        scope.launch { if (!sources.reorderShortcuts(cardId, ids)) vm.say(R.string.home_save_failed) }
+    }
+
+    /** The picker for the shortcuts card [cardId] at [anchor]: apps, then an app's shortcuts. */
+    fun shortcutPicker(cardId: String, anchor: Rect): MenuRequest =
+        MenuRequest(anchor, tag = PANEL_SHORTCUT_PICKER_TAG, width = ShortcutPickerWidth) { ShortcutPicker(this@PanelController, cardId) }
+
+    private fun say(added: CardAdd) = when (added) {
+        CardAdd.ADDED -> Unit
+        CardAdd.FULL -> vm.say(R.string.panel_shortcuts_full)
+        CardAdd.DUPLICATE -> vm.say(R.string.panel_shortcuts_duplicate)
+        CardAdd.UNREADABLE, CardAdd.FAILED -> vm.say(R.string.home_save_failed)
     }
 
     // Headlines.
@@ -268,5 +386,7 @@ class PanelController(
         const val PANEL_ADD_MENU_TAG = "panel_add_menu"
         const val PANEL_TOPICS_MENU_TAG = "panel_topics_menu"
         const val PANEL_HEADLINE_MENU_TAG = "panel_headline_menu"
+        const val PANEL_PERSON_MENU_TAG = "panel_person_menu"
+        const val PANEL_SHORTCUT_PICKER_TAG = "panel_shortcut_picker"
     }
 }

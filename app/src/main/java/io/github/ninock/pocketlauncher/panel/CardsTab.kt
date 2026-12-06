@@ -113,7 +113,7 @@ const val PANEL_CARD_REMOVE_TAG_PREFIX = "panel_card_remove:"
 private const val ADD_KEY = "\u0000add-card"
 
 /**
- * The Cards tab (spec §5.4, §6.7): the panel's cards in their stored order (media, calendar and widget cards), then
+ * The Cards tab (spec §5.4, §6.7): the panel's cards in their stored order (media, calendar, widget, people and shortcuts cards), then
  * "Edit" and "Add card". A long press on a card (or Edit) brings in the panel's edit mode: a header with Done, and on
  * every card a drag handle, Remove (with Undo), a widget's options (Padding, Reconfigure) and its height bar, while
  * the cards' own content takes no touches. Moving on in the long press's gesture, or dragging a card's handle, drags
@@ -267,6 +267,8 @@ fun CardsTab(controller: PanelController, active: Boolean) {
                         PanelCardKind.MEDIA -> MediaCard(controller, card, active, onLongPress, moves)
                         PanelCardKind.CALENDAR -> CalendarCard(controller, card, active, onLongPress, moves)
                         PanelCardKind.WIDGET -> WidgetCard(controller, card, onLongPress, moves)
+                        PanelCardKind.PEOPLE -> PeopleCard(controller, card, onLongPress, moves)
+                        PanelCardKind.SHORTCUTS -> ShortcutsCard(controller, card, onLongPress, moves)
                     }
                 }
             }
@@ -469,7 +471,7 @@ private fun Modifier.cardDragInput(
     }
 }
 
-private fun rootBounds(coordinates: LayoutCoordinates): Rect? =
+internal fun rootBounds(coordinates: LayoutCoordinates): Rect? =
     coordinates.takeIf { it.isAttached }?.let { it.findRootCoordinates().localBoundingBoxOf(it, clipBounds = false) }
 
 /**

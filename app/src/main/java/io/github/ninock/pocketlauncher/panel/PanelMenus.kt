@@ -10,6 +10,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.DateRange
+import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -104,7 +105,7 @@ fun MenuScope.CardMenu(controller: PanelController, card: PanelCard) {
     )
 }
 
-/** "Add card" when a built-in card was removed: those back, or a widget. */
+/** "Add card": a built-in card that was removed comes back here, and the people and shortcuts cards (L14) and a widget are always offered. */
 @Composable
 fun MenuScope.AddCardMenu(controller: PanelController, missing: List<PanelCardKind>) {
     MenuGroup {
@@ -130,6 +131,24 @@ fun MenuScope.AddCardMenu(controller: PanelController, missing: List<PanelCardKi
                 modifier = Modifier.testTag(MENU_ITEM_TAG_PREFIX + "add_calendar"),
             )
         }
+        MenuItem(
+            stringResource(R.string.panel_card_people),
+            rememberVectorPainter(Icons.Rounded.Person),
+            onClick = {
+                dismiss()
+                controller.addContentCard(PanelCardKind.PEOPLE)
+            },
+            modifier = Modifier.testTag(MENU_ITEM_TAG_PREFIX + "add_people"),
+        )
+        MenuItem(
+            stringResource(R.string.panel_card_shortcuts),
+            painterResource(R.drawable.ic_apps),
+            onClick = {
+                dismiss()
+                controller.addContentCard(PanelCardKind.SHORTCUTS)
+            },
+            modifier = Modifier.testTag(MENU_ITEM_TAG_PREFIX + "add_shortcuts"),
+        )
         MenuItem(
             stringResource(R.string.panel_card_widget),
             painterResource(R.drawable.ic_widgets),
