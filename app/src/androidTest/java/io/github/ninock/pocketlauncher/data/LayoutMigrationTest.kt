@@ -160,6 +160,56 @@ class LayoutMigrationTest {
     }
 
     /**
+     * Version 4 adds extras: `items.extras` and `panel_cards.extras`. Every row is kept and reads as having none, and
+     * extras written after the migration decode into the models.
+     */
+    @Test fun migrate_3_to_4_keepsEveryRow_andReadsNoExtras() {
+        helper.createDatabase(DB, 3).use { db ->
+            db.execSQL("INSERT INTO pages (id, position) VALUES ('p1', 0)")
+            db.execSQL(
+                "INSERT INTO items (id, kind, container_type, container_id, cell_x, cell_y, span_w, span_h, rank, z, " +
+                    "package_name, class_name, user_serial) VALUES ('a', 'APP', 'PAGE', 'p1', 2, 3, 1, 1, 0, 0, 'com.a', 'com.a.Main', 0)",
+            )
+            db.execSQL("INSERT INTO panel_cards (id, type, position) VALUES ('c', 'CALENDAR', 0)")
+        }
+        // Runs the real migrations and checks the result against app/schemas/.../4.json.
+        helper.runMigrationsAndValidate(DB, 4, true, *LayoutDatabase.MIGRATIONS).use { db ->
+            db.query("SELECT extras, cell_x, cell_y FROM items WHERE id = 'a'").use { c ->
+                assertTrue(c.moveToFirst())
+                assertTrue("no extras before they were kept", c.isNull(0))
+                assertEquals(2, c.getInt(1))
+                assertEquals(3, c.getInt(2))
+            }
+            db.query("SELECT extras FROM panel_cards WHERE id = 'c'").use { c ->
+                assertTrue(c.moveToFirst())
+                assertTrue(c.isNull(0))
+            }
+            // An item and a card with extras, written after the migration.
+            db.execSQL(
+                "INSERT INTO items (id, kind, container_type, container_id, cell_x, cell_y, span_w, span_h, rank, z, " +
+                    "package_name, class_name, user_serial, extras) " +
+                    "VALUES ('b', 'APP', 'DOCK', NULL, 1, 0, 1, 1, 0, 0, 'com.b', 'com.b.Main', 0, '{\"test.key\":\"v\"}')",
+            )
+            db.execSQL("INSERT INTO panel_cards (id, type, position, extras) VALUES ('d', 'MEDIA', 1, '{\"test.key\":\"w\"}')")
+        }
+        // The app's own database class opens the migrated file, and the rows decode into the models.
+        val db = Room.databaseBuilder(instrumentation.targetContext, LayoutDatabase::class.java, DB)
+            .addMigrations(*LayoutDatabase.MIGRATIONS)
+            .build()
+        try {
+            val items = runBlocking { db.layoutDao().items() }.associate { it.id to it.toModel() }
+            assertEquals(emptyMap<String, String>(), items.getValue("a").extras)
+            assertEquals(Cell(2, 3), items.getValue("a").cell)
+            assertEquals(mapOf("test.key" to "v"), items.getValue("b").extras)
+            val cards = runBlocking { db.panelCardDao().cards() }.associate { it.id to it.toModel() }
+            assertEquals(emptyMap<String, String>(), cards.getValue("c").extras)
+            assertEquals(mapOf("test.key" to "w"), cards.getValue("d").extras)
+        } finally {
+            db.close()
+        }
+    }
+
+    /**
      * I fix wave (review M11): a 1.0 database (version 1) brought to version 3 in one go, as a phone that skipped a
      * release meets it: both migrations run in turn, the result matches app/schemas/.../3.json, every row is kept, and
      * the app's own database class reads the folders as small and the widgets and cards as Padding on.
