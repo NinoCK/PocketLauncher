@@ -13,7 +13,7 @@ import io.github.ninock.pocketlauncher.core.news.Headline
 import io.github.ninock.pocketlauncher.core.panel.PanelCard
 import io.github.ninock.pocketlauncher.core.panel.PanelCardKind
 import io.github.ninock.pocketlauncher.core.panel.addBuiltInCard
-import io.github.ninock.pocketlauncher.core.panel.missingBuiltIns
+import io.github.ninock.pocketlauncher.core.panel.missingCards
 import io.github.ninock.pocketlauncher.core.panel.movePanelCard
 import io.github.ninock.pocketlauncher.core.panel.removePanelCard
 import io.github.ninock.pocketlauncher.core.panel.setPanelCardHeight
@@ -156,11 +156,12 @@ class PanelController(
 
     /**
      * "Add card": the widget picker, adding a widget card at the end (spec §5.4). When a built-in card (media,
-     * calendar) was removed, a small menu at [anchor] offers it back beside "Widget".
+     * calendar) was removed, or the optional screen-time card isn't there, a small menu at [anchor] offers it beside
+     * "Widget".
      */
     fun addCard(anchor: Rect?) {
         if (!allowed(HomeAction.PANEL_ADD)) return
-        val missing = missingBuiltIns(sources.cards.value.orEmpty())
+        val missing = missingCards(sources.cards.value.orEmpty())
         if (missing.isEmpty() || anchor == null) {
             addWidgetCard()
             return

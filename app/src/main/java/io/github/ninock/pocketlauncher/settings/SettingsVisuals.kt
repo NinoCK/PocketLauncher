@@ -73,6 +73,7 @@ private fun lookOf(section: SettingsSection): SectionLook = when (section) {
     SettingsSection.HIDDEN_APPS -> SectionLook(res(R.drawable.ic_visibility_off), MaterialShapes.Pentagon, 1)
     SettingsSection.ABOUT -> SectionLook({ Icons.Rounded.Info }, MaterialShapes.Cookie9Sided, 2)
     SettingsSection.SEARCH_BAR -> SectionLook(res(R.drawable.ic_manage_search), MaterialShapes.Slanted, 2)
+    SettingsSection.FOCUS -> SectionLook(res(R.drawable.ic_focus), MaterialShapes.Cookie12Sided, 0)
 }
 
 /** A section's icon on its shaped badge. */

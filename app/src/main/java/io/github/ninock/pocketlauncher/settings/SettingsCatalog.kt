@@ -551,6 +551,54 @@ object SettingsCatalog {
         ),
     )
 
+    /**
+     * L16: Focus. Focus now for a chosen time, the schedules (name, days, hours; overnight ones work), and the apps
+     * that pause while focus is on. The rows are custom: lists and dialogs, kept in `FocusRows`.
+     */
+    private val focus = SectionSpec(
+        section = SettingsSection.FOCUS,
+        title = R.string.settings_section_focus,
+        summary = R.string.settings_section_focus_summary,
+        groups = listOf(
+            RowGroup(
+                R.string.settings_group_focus_now,
+                listOf(
+                    CustomRow(
+                        id = "focus_now",
+                        title = R.string.settings_focus_now,
+                        summary = R.string.settings_focus_now_summary,
+                        cells = { focusNowCells() },
+                        edits = listOf(Prefs.FocusNow),
+                    ),
+                ),
+            ),
+            RowGroup(
+                R.string.settings_group_focus_schedules,
+                listOf(
+                    CustomRow(
+                        id = "focus_schedules",
+                        title = R.string.settings_focus_schedules,
+                        summary = R.string.settings_focus_schedules_summary,
+                        cells = { focusScheduleCells() },
+                        edits = listOf(Prefs.FocusSchedules),
+                    ),
+                ),
+            ),
+            RowGroup(
+                R.string.settings_group_focus_apps,
+                listOf(
+                    CustomRow(
+                        id = "focus_apps",
+                        title = R.string.settings_focus_apps,
+                        summary = R.string.settings_focus_apps_summary,
+                        cells = { focusAppsCells() },
+                        edits = listOf(Prefs.FocusApps),
+                    ),
+                ),
+            ),
+        ),
+    )
+
     /** The apps hidden from the drawer (hidden from an app's long-press menu), each with Unhide. */
     private val hiddenApps = SectionSpec(
         section = SettingsSection.HIDDEN_APPS,
@@ -722,7 +770,7 @@ object SettingsCatalog {
     val resumedChecks: List<ResumedCheck<*>> = listOf(serviceOn, shadeWorks)
 
     /** Every section, in root order. Each [SettingsSection] has exactly one. */
-    val sections: List<SectionSpec> = listOf(home, dock, drawer, search, searchBar, panel, iconsAndLook, gestures, hiddenApps, about)
+    val sections: List<SectionSpec> = listOf(home, dock, drawer, search, searchBar, panel, iconsAndLook, gestures, focus, hiddenApps, about)
 
     /** How the root groups its sections; a section shows once it has rows. */
     val rootGroups: List<List<SettingsSection>> = listOf(
@@ -734,7 +782,7 @@ object SettingsCatalog {
             SettingsSection.SEARCH_BAR,
             SettingsSection.PANEL,
         ),
-        listOf(SettingsSection.ICONS_AND_LOOK, SettingsSection.GESTURES, SettingsSection.HIDDEN_APPS),
+        listOf(SettingsSection.ICONS_AND_LOOK, SettingsSection.GESTURES, SettingsSection.FOCUS, SettingsSection.HIDDEN_APPS),
         listOf(SettingsSection.ABOUT),
     )
 
@@ -743,6 +791,7 @@ object SettingsCatalog {
     /** Screens below the sections. */
     val pages: List<PageSpec> = listOf(
         PageSpec(OPEN_SOURCE_PAGE, R.string.settings_open_source) { padding -> OpenSourcePage(padding) },
+        PageSpec(FOCUS_APPS_PAGE, R.string.settings_focus_apps) { padding -> FocusAppsPage(padding) },
     ) + License.entries.map { license -> PageSpec(license.pageId, license.title) { padding -> LicenseTextPage(license, padding) } }
 
     fun section(section: SettingsSection): SectionSpec = sections.first { it.section == section }

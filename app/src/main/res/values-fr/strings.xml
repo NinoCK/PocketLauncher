@@ -602,4 +602,58 @@
 
     <!-- K1: a large folder's last slot is always its mini grid; with no apps left over, it only opens the folder. -->
     <string name="folder_expand">Ouvrir le dossier %1$s</string>
+
+    <!-- L16: Focus (schedules, Focus now, the paused apps) and the screen-time card -->
+    <string name="focus_dialog_title_until">%1$s est en pause jusqu’à %2$s</string>
+    <string name="focus_dialog_title">%1$s est en pause</string>
+    <string name="focus_dialog_text">Le mode Concentration est activé. Si vous en avez besoin, vous pouvez l’ouvrir pendant 5 minutes.</string>
+    <string name="focus_dialog_open">Ouvrir pendant 5 minutes</string>
+    <string name="focus_dialog_not_now">Pas maintenant</string>
+    <string name="focus_chip">Le mode Concentration est activé</string>
+    <string name="focus_chip_until">Le mode Concentration est activé jusqu’à %1$s</string>
+    <string name="panel_card_screen_time">Temps d’écran</string>
+    <string name="panel_screen_time_open">Ouvrir le temps d’écran</string>
+    <string name="panel_screen_time_access_text">Le temps d’écran du jour vient de l’accès aux données d’utilisation du téléphone, qui n’est pas encore autorisé pour PocketLauncher. Il ne quitte jamais le téléphone.</string>
+    <string name="panel_screen_time_access_button">Autoriser l’accès aux données d’utilisation</string>
+    <string name="panel_screen_time_unreadable">Impossible de lire le temps d’écran pour le moment.</string>
+    <string name="panel_screen_time_none">Aucune appli utilisée pour l’instant aujourd’hui.</string>
+    <string name="screen_time_hours_minutes">%1$d h %2$d min</string>
+    <string name="screen_time_hours">%1$d h</string>
+    <string name="screen_time_minutes">%1$d min</string>
+    <string name="screen_time_under_a_minute">Moins d’une minute</string>
+    <string name="settings_section_focus">Concentration</string>
+    <string name="settings_section_focus_summary">Plages horaires, Concentration maintenant et applis mises en pause</string>
+    <string name="settings_group_focus_now">Concentration maintenant</string>
+    <string name="settings_group_focus_schedules">Plages horaires</string>
+    <string name="settings_group_focus_apps">Applis</string>
+    <string name="settings_focus_now">Concentration maintenant</string>
+    <string name="settings_focus_now_summary">Mettre en pause les applis choisies pendant un moment, dès maintenant</string>
+    <string name="settings_focus_now_off">Le mode Concentration est désactivé</string>
+    <string name="settings_focus_now_until">Le mode Concentration est activé jusqu’à %1$s</string>
+    <string name="settings_focus_now_indefinite">Le mode Concentration est activé jusqu’à ce que vous le coupiez</string>
+    <string name="settings_focus_now_until_off">Jusqu’à ce que je le coupe</string>
+    <string name="settings_focus_now_turn_off">Désactiver</string>
+    <string name="settings_focus_schedules">Plages horaires</string>
+    <string name="settings_focus_schedules_summary">Le mode Concentration s’active tout seul aux jours et aux heures choisis, y compris la nuit</string>
+    <string name="settings_focus_schedule_unnamed">Concentration</string>
+    <string name="settings_focus_schedule_default_name">Concentration</string>
+    <string name="settings_focus_add_schedule">Ajouter une plage horaire</string>
+    <string name="settings_focus_hours">%1$s–%2$s</string>
+    <string name="settings_focus_every_day">Tous les jours</string>
+    <string name="settings_focus_weekdays">En semaine</string>
+    <string name="settings_focus_weekend">Week-end</string>
+    <string name="settings_focus_no_days">Aucun jour</string>
+    <string name="settings_focus_schedule_new">Nouvelle plage horaire</string>
+    <string name="settings_focus_schedule_edit">Modifier la plage horaire</string>
+    <string name="settings_focus_schedule_name">Nom</string>
+    <string name="settings_focus_days">Jours</string>
+    <string name="settings_focus_starts">Début : %1$s</string>
+    <string name="settings_focus_ends">Fin : %1$s</string>
+    <string name="settings_focus_overnight">Elle se termine le lendemain matin.</string>
+    <string name="settings_focus_schedule_delete">Supprimer cette plage horaire</string>
+    <string name="settings_focus_schedule_save">Enregistrer</string>
+    <string name="settings_focus_time_ok">OK</string>
+    <string name="settings_focus_apps">Applis en pause</string>
+    <string name="settings_focus_apps_summary">Les applis mises en pause tant que le mode Concentration est activé. L’ouverture de l’une d’elles demande d’abord, et autorise 5 minutes</string>
+    <string name="settings_focus_apps_search">Rechercher des applis</string>
 </resources>

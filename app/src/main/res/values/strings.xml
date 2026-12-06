@@ -617,4 +617,58 @@
 
     <!-- K1: a large folder's last slot is always its mini grid; with no apps left over, it only opens the folder. -->
     <string name="folder_expand">Open folder %1$s</string>
+
+    <!-- L16: Focus (schedules, Focus now, the paused apps) and the screen-time card -->
+    <string name="focus_dialog_title_until">%1$s is paused until %2$s</string>
+    <string name="focus_dialog_title">%1$s is paused</string>
+    <string name="focus_dialog_text">Focus is on. If you need it, you can open it for 5 minutes.</string>
+    <string name="focus_dialog_open">Open for 5 minutes</string>
+    <string name="focus_dialog_not_now">Not now</string>
+    <string name="focus_chip">Focus is on</string>
+    <string name="focus_chip_until">Focus is on until %1$s</string>
+    <string name="panel_card_screen_time">Screen time</string>
+    <string name="panel_screen_time_open">Open screen time</string>
+    <string name="panel_screen_time_access_text">Today’s screen time comes from the phone’s usage access, which isn’t allowed for PocketLauncher yet. It never leaves the phone.</string>
+    <string name="panel_screen_time_access_button">Allow usage access</string>
+    <string name="panel_screen_time_unreadable">Couldn’t read the screen time just now.</string>
+    <string name="panel_screen_time_none">No apps used yet today.</string>
+    <string name="screen_time_hours_minutes">%1$d h %2$d min</string>
+    <string name="screen_time_hours">%1$d h</string>
+    <string name="screen_time_minutes">%1$d min</string>
+    <string name="screen_time_under_a_minute">Under a minute</string>
+    <string name="settings_section_focus">Focus</string>
+    <string name="settings_section_focus_summary">Schedules, Focus now, and the apps that pause</string>
+    <string name="settings_group_focus_now">Focus now</string>
+    <string name="settings_group_focus_schedules">Schedules</string>
+    <string name="settings_group_focus_apps">Apps</string>
+    <string name="settings_focus_now">Focus now</string>
+    <string name="settings_focus_now_summary">Pause your chosen apps for a while, starting now</string>
+    <string name="settings_focus_now_off">Focus is off</string>
+    <string name="settings_focus_now_until">Focus is on until %1$s</string>
+    <string name="settings_focus_now_indefinite">Focus is on until you turn it off</string>
+    <string name="settings_focus_now_until_off">Until I turn it off</string>
+    <string name="settings_focus_now_turn_off">Turn off</string>
+    <string name="settings_focus_schedules">Schedules</string>
+    <string name="settings_focus_schedules_summary">Focus turns on by itself on the days and hours you set, overnight ones too</string>
+    <string name="settings_focus_schedule_unnamed">Focus</string>
+    <string name="settings_focus_schedule_default_name">Focus</string>
+    <string name="settings_focus_add_schedule">Add a schedule</string>
+    <string name="settings_focus_hours">%1$s–%2$s</string>
+    <string name="settings_focus_every_day">Every day</string>
+    <string name="settings_focus_weekdays">Weekdays</string>
+    <string name="settings_focus_weekend">Weekend</string>
+    <string name="settings_focus_no_days">No days</string>
+    <string name="settings_focus_schedule_new">New schedule</string>
+    <string name="settings_focus_schedule_edit">Edit schedule</string>
+    <string name="settings_focus_schedule_name">Name</string>
+    <string name="settings_focus_days">Days</string>
+    <string name="settings_focus_starts">Starts %1$s</string>
+    <string name="settings_focus_ends">Ends %1$s</string>
+    <string name="settings_focus_overnight">It ends the next morning.</string>
+    <string name="settings_focus_schedule_delete">Delete this schedule</string>
+    <string name="settings_focus_schedule_save">Save</string>
+    <string name="settings_focus_time_ok">OK</string>
+    <string name="settings_focus_apps">Paused apps</string>
+    <string name="settings_focus_apps_summary">The apps that pause while Focus is on. Opening one asks first, and allows 5 minutes</string>
+    <string name="settings_focus_apps_search">Search apps</string>
 </resources>

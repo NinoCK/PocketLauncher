@@ -229,7 +229,7 @@ private fun AppTile(
     val icon = rememberAppIcon(entry.key)
     // A work app outside the Work tab (in the All tab's recents) carries the work badge.
     val workBadge = if (badge && entry.profile == ProfileKind.WORK) rememberWorkBadge(entry.key.userSerial) else null
-    val grey = greyed || entry.suspended || entry.archived
+    val grey = greyed || entry.suspended || entry.archived || entry.focusPaused
     val coordinates = remember { arrayOfNulls<LayoutCoordinates>(1) }
     val iconCoordinates = remember { arrayOfNulls<LayoutCoordinates>(1) }
     val controller = LocalHomeController.current

@@ -211,7 +211,7 @@ private fun SectionTitle(text: String) {
  */
 @Composable
 private fun AppRow(app: AppEntry, ranges: List<IntRange>, top: Boolean, onClick: () -> Unit, onPlaced: (LayoutCoordinates) -> Unit) {
-    val grey = app.suspended || app.archived
+    val grey = app.suspended || app.archived || app.focusPaused
     ListItem(
         onClick = onClick,
         modifier = Modifier

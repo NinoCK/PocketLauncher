@@ -267,6 +267,7 @@ fun CardsTab(controller: PanelController, active: Boolean) {
                         PanelCardKind.MEDIA -> MediaCard(controller, card, active, onLongPress, moves)
                         PanelCardKind.CALENDAR -> CalendarCard(controller, card, active, onLongPress, moves)
                         PanelCardKind.WIDGET -> WidgetCard(controller, card, onLongPress, moves)
+                        PanelCardKind.SCREEN_TIME -> ScreenTimeCard(controller, card, active, onLongPress, moves)
                     }
                 }
             }

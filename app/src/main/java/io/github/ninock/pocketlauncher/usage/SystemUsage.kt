@@ -8,6 +8,8 @@ import android.content.Intent
 import android.net.Uri
 import android.os.Process
 import android.provider.Settings
+import io.github.ninock.pocketlauncher.core.usage.ForegroundEvent
+import io.github.ninock.pocketlauncher.core.usage.ForegroundEventType
 
 /** Android's usage-access data: which apps resumed recently. Needs the user to grant usage access. */
 class SystemUsage(context: Context) {
@@ -41,6 +43,30 @@ class SystemUsage(context: Context) {
             val known = into[pkg]
             if (known == null || at > known) into[pkg] = at
         }
+    }
+
+    /**
+     * The foreground events between [sinceMillis] and [untilMillis] (activities resumed and paused or stopped, the
+     * screen going off, a shutdown), in the form `:core`'s `foregroundTime` reads. Blocking IPC: call off the main
+     * thread; a [SecurityException] says access was revoked.
+     */
+    @Suppress("DEPRECATION")
+    fun foregroundEvents(sinceMillis: Long, untilMillis: Long): List<ForegroundEvent> {
+        val manager = appContext.getSystemService(UsageStatsManager::class.java)
+        val events = manager.queryEvents(sinceMillis, untilMillis) ?: return emptyList()
+        val out = ArrayList<ForegroundEvent>()
+        val event = UsageEvents.Event()
+        while (events.hasNextEvent()) {
+            events.getNextEvent(event)
+            val type = when (event.eventType) {
+                UsageEvents.Event.ACTIVITY_RESUMED -> ForegroundEventType.RESUMED
+                UsageEvents.Event.ACTIVITY_PAUSED, UsageEvents.Event.ACTIVITY_STOPPED -> ForegroundEventType.PAUSED
+                UsageEvents.Event.SCREEN_NON_INTERACTIVE, UsageEvents.Event.DEVICE_SHUTDOWN -> ForegroundEventType.SCREEN_OFF
+                else -> continue
+            }
+            out += ForegroundEvent(event.packageName.orEmpty(), event.className.orEmpty(), type, event.timeStamp)
+        }
+        return out
     }
 
     fun accessSettingsIntent(): Intent =

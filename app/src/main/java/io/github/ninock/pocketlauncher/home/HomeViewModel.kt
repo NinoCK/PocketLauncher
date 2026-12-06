@@ -33,6 +33,7 @@ import io.github.ninock.pocketlauncher.core.search.EnterAction
 import io.github.ninock.pocketlauncher.core.search.SearchResults
 import io.github.ninock.pocketlauncher.core.search.enterAction
 import io.github.ninock.pocketlauncher.core.search.searchApps
+import io.github.ninock.pocketlauncher.focus.FocusState
 import io.github.ninock.pocketlauncher.icons.IconCache
 import io.github.ninock.pocketlauncher.panel.PanelSources
 import io.github.ninock.pocketlauncher.prefs.Prefs
@@ -78,6 +79,10 @@ data class HomeLook(
     val labelScale: Float get() = labelSizePercent / 100f
 }
 
+/** These entries with those whose flattened key is in [paused] marked as paused by Focus (L16); the list itself when none is. */
+private fun List<AppEntry>.focusMarked(paused: Set<String>): List<AppEntry> =
+    if (paused.isEmpty()) this else map { if (it.key.flatten() in paused) it.copy(focusPaused = true) else it }
+
 /** A short in-tree message: a string resource and its format arguments. */
 data class HomeMessage(val text: Int, val args: List<Any> = emptyList())
 
@@ -115,6 +120,9 @@ class HomeViewModel(private val graph: AppGraph, savedState: SavedStateHandle) :
     private val appLabels: StateFlow<Map<String, String>> = graph.settings.flow(Prefs.AppLabels)
         .stateIn(viewModelScope, SharingStarted.Eagerly, emptyMap())
 
+    /** L16: Focus, the apps it pauses now and the dialog that asks about one (evaluated by the home screen). */
+    val focus: FocusState = FocusState(graph.settings, viewModelScope)
+
     /** Hidden apps (flattened AppKeys): out of the drawer, its sections and recents; kept on home. */
     val hiddenApps: StateFlow<Set<String>> = graph.settings.flow(Prefs.HiddenApps)
         .stateIn(viewModelScope, SharingStarted.Eagerly, emptySet())
@@ -124,12 +132,12 @@ class HomeViewModel(private val graph: AppGraph, savedState: SavedStateHandle) :
      * a collator for the language at each change, so after a language change (which rescans the labels) the drawer is
      * in the new language's order.
      */
-    val drawer: StateFlow<DrawerModel?> = combine(graph.catalog.state, hiddenApps, appLabels) { state, hidden, labels ->
+    val drawer: StateFlow<DrawerModel?> = combine(graph.catalog.state, hiddenApps, appLabels, focus.paused) { state, hidden, labels, paused ->
         if (!state.loaded) {
             null
         } else {
             drawerModel(
-                apps = drawerApps(state.apps, hidden, labels),
+                apps = drawerApps(state.apps.focusMarked(paused), hidden, labels),
                 hasWorkProfile = state.work != null,
                 workPaused = state.work?.paused ?: false,
                 labelOrder = Collator.getInstance(Locale.getDefault()).apply { strength = Collator.PRIMARY },
@@ -155,8 +163,8 @@ class HomeViewModel(private val graph: AppGraph, savedState: SavedStateHandle) :
         .stateIn(viewModelScope, SharingStarted.Eagerly, null)
 
     /** What home draws: null until the layout, the grid and the catalog are all known. */
-    val home: StateFlow<HomeModel?> = combine(graph.layout.fitted, graph.catalog.state, appLabels) { fitted, catalog, labels ->
-        if (fitted == null || !catalog.loaded) null else buildHomeModel(fitted, catalog, labels)
+    val home: StateFlow<HomeModel?> = combine(graph.layout.fitted, graph.catalog.state, appLabels, focus.paused) { fitted, catalog, labels, paused ->
+        if (fitted == null || !catalog.loaded) null else buildHomeModel(fitted, catalog, labels, paused)
     }.flowOn(Dispatchers.Default).stateIn(viewModelScope, SharingStarted.Eagerly, null)
 
     /** Every change home makes: layout edits, hiding, renaming. */

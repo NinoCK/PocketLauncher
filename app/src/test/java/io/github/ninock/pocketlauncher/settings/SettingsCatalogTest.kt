@@ -68,6 +68,8 @@ class SettingsCatalogTest {
             Prefs.OnboardingDone.key,
             // H2: the step the first-run flow has reached.
             Prefs.OnboardingStep.key,
+            // L16: the 5-minute allowances Focus's dialog grants.
+            Prefs.FocusAllowances.key,
         )
         val shown = catalog.sections.flatMap { it.rows }.flatMap { row ->
             when (row) {

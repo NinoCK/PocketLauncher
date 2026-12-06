@@ -265,6 +265,23 @@ object Prefs {
 
     /** °C or °F; by default the region's (°F in the US). */
     val WeatherUnits = enumSetting("weather_units", io.github.ninock.pocketlauncher.core.weather.TemperatureChoice.BY_REGION)
+
+    // L16: focus schedules and the apps they pause
+
+    /** The focus schedules, as core `encodeSchedules` writes them; empty for none. */
+    val FocusSchedules = StringSetting("focus_schedules")
+
+    /** The apps Focus pauses, as flattened app keys. */
+    val FocusApps = StringSetSetting("focus_apps")
+
+    /** Focus now, as core `FocusNow.encode` writes it: empty when it is off. */
+    val FocusNow = StringSetting("focus_now")
+
+    /**
+     * Internal: the 5-minute allowances of "Open for 5 minutes", flattened app key to the time it ends (epoch ms), kept
+     * so a restart of the launcher doesn't end one early.
+     */
+    val FocusAllowances = StringMapSetting("focus_allowances")
 }
 
 class SettingsStore(private val dataStore: DataStore<Preferences>) {

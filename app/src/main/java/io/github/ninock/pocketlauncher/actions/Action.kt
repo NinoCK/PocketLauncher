@@ -108,10 +108,18 @@ sealed interface Action {
 
     /** Turns the flashlight on, or off. */
     data object ToggleFlashlight : Action
+
+    // L16: the screen-time card
+
+    /** The system's usage access settings, where the screen-time card's access is given. */
+    data object OpenUsageAccess : Action
+
+    /** Digital Wellbeing, when the phone has it; else the usage access settings. */
+    data object OpenScreenTime : Action
 }
 
 /** The sections of the settings screen (spec §5.7), for [Action.OpenSettings]. */
-enum class SettingsSection { HOME, DOCK, DRAWER, SEARCH, PANEL, ICONS_AND_LOOK, GESTURES, HIDDEN_APPS, ABOUT, SEARCH_BAR }
+enum class SettingsSection { HOME, DOCK, DRAWER, SEARCH, PANEL, ICONS_AND_LOOK, GESTURES, HIDDEN_APPS, ABOUT, SEARCH_BAR, FOCUS }
 
 /** Carries out [Action]s. */
 fun interface ActionRunner {
