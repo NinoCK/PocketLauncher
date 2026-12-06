@@ -86,12 +86,12 @@ const val FOLDER_SCREEN_TAG = "folder_screen"
 const val FOLDER_SCREEN_GRID_TAG = "folder_screen_grid"
 
 /**
- * A large folder open full screen (the owner's reference, batch J): over home blurred, no surface or card, its name in
- * large light type and under it its apps three across, low on the screen where the thumb reaches them. An in-tree
- * layer over the whole window, never the pop-up card; moved by [progress].
+ * A large folder open full screen (the owner's reference, batch J): over the wallpaper blurred, no surface or card, its
+ * name in large light type and under it its apps three across, low on the screen where the thumb reaches them. An
+ * in-tree layer over the whole window, never the pop-up card; moved by [progress].
  *
- * - **Under it** ([FolderBackdrop]): home blurred in its own layer and, where the system allows it, the wallpaper
- *   blurred behind the window (HomeActivity), under a soft dim; a translucent scrim below Android 12.
+ * - **Under it** ([FolderBackdrop]): the wallpaper alone; home fades out as the folder opens. Where the system allows
+ *   it, the wallpaper is blurred behind the window (HomeActivity), under a soft dim; elsewhere it is dimmed more.
  * - **Where things go** (`:core` folderScreenLayout): the grid from 40 % of the height, the name above it, aligned with
  *   the first column's icons. More rows than fit keep the grid's bottom low and grow it upward; more than that stop the
  *   name under the status bar, and the grid scrolls.
@@ -159,7 +159,7 @@ internal fun FolderScreen(
                     },
                 )
             }
-            // The soft dim (or the scrim) as far as the folder is open; home under it is blurred in its own layer.
+            // The dim as far as the folder is open, over the wallpaper; home under it has faded out.
             .drawBehind { drawRect(Color.Black, alpha = backdrop.dim * progress().coerceIn(0f, 1f)) }
             .then(
                 if (closing) {

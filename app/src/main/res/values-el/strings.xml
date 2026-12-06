@@ -441,6 +441,12 @@
     <!-- I2: the drawer's letter bar, the full-screen folder -->
     <string name="settings_drawer_letter_bar">Εμφάνιση της γραμμής γραμμάτων</string>
     <string name="settings_drawer_letter_bar_summary">Γράμματα στη δεξιά άκρη για γρήγορη μετάβαση στις εφαρμογές σας</string>
+    <string name="settings_drawer_search_position">Θέση γραμμής αναζήτησης</string>
+    <string name="settings_drawer_search_position_summary">Πού βρίσκονται η γραμμή αναζήτησης του συρταριού και τα αποτελέσματά της</string>
+    <string name="settings_drawer_search_top">Επάνω</string>
+    <string name="settings_drawer_search_top_summary">Πάνω από τις εφαρμογές, τα αποτελέσματα από πάνω</string>
+    <string name="settings_drawer_search_bottom">Κάτω</string>
+    <string name="settings_drawer_search_bottom_summary">Πάνω από το πληκτρολόγιο, η καλύτερη αντιστοιχία δίπλα της, εκεί που φτάνει ο αντίχειράς σας</string>
     <string name="folder_close">Κλείσιμο φακέλου</string>
     <!-- I4: widget Padding, and locking the home screen -->
     <string name="menu_widget_padding">Περιθώριο</string>

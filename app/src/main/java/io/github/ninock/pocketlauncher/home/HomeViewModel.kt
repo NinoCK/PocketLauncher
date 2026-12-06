@@ -17,6 +17,7 @@ import io.github.ninock.pocketlauncher.core.apps.AppEntry
 import io.github.ninock.pocketlauncher.core.apps.AppKey
 import io.github.ninock.pocketlauncher.core.apps.drawerApps
 import io.github.ninock.pocketlauncher.core.drawer.DrawerModel
+import io.github.ninock.pocketlauncher.core.drawer.DrawerSearchPosition
 import io.github.ninock.pocketlauncher.core.drawer.DrawerTab
 import io.github.ninock.pocketlauncher.core.drawer.drawerModel
 import io.github.ninock.pocketlauncher.core.gestures.DoubleTapAction
@@ -415,6 +416,10 @@ class HomeViewModel(private val graph: AppGraph, savedState: SavedStateHandle) :
     /** Whether the drawer shows its letter bar along the right edge (Settings › Drawer). */
     val drawerLetterBar: StateFlow<Boolean> = graph.settings.flow(Prefs.DrawerLetterBar)
         .stateIn(viewModelScope, SharingStarted.Eagerly, Prefs.DrawerLetterBar.default)
+
+    /** Where the drawer's search field sits, top or bottom (Settings › Drawer). */
+    val drawerSearchPosition: StateFlow<DrawerSearchPosition> = graph.settings.flow(Prefs.DrawerSearchPosition)
+        .stateIn(viewModelScope, SharingStarted.Eagerly, Prefs.DrawerSearchPosition.default)
 
     /**
      * What Enter does for [query], worked out now (not from results that may lag a fast typist): the top hit among

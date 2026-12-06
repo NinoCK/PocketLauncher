@@ -461,6 +461,12 @@
     <!-- I2: the drawer's letter bar, the full-screen folder -->
     <string name="settings_drawer_letter_bar">Show the letter bar</string>
     <string name="settings_drawer_letter_bar_summary">Letters along the right edge to jump through your apps</string>
+    <string name="settings_drawer_search_position">Search bar position</string>
+    <string name="settings_drawer_search_position_summary">Where the drawer’s search bar and its results sit</string>
+    <string name="settings_drawer_search_top">Top</string>
+    <string name="settings_drawer_search_top_summary">Above the apps, the results from the top</string>
+    <string name="settings_drawer_search_bottom">Bottom</string>
+    <string name="settings_drawer_search_bottom_summary">Above the keyboard, the best match next to it, within your thumb’s reach</string>
     <string name="folder_close">Close folder</string>
     <!-- I4: widget Padding, and locking the home screen -->
     <string name="menu_widget_padding">Padding</string>

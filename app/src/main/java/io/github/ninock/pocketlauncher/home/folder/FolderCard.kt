@@ -102,8 +102,8 @@ const val FOLDER_TITLE_TAG = "folder_title"
  * - **a small folder** opens as a card that grows out of its icon (its outline and size morph from the icon's rounded
  *   square into the card) and shrinks back into it on close. Inside: the title (tap to rename), and a grid of the
  *   folder's apps, which open on tap, reorder by drag, and drag out to home. A tap outside, Back and HOME close it;
- * - **a large folder** opens full screen over home blurred, its apps flying out of its card ([FolderScreen]); its
- *   labels follow the wallpaper ([wallpaperDarkText]) where the wallpaper shows through, blurred.
+ * - **a large folder** opens full screen over the wallpaper blurred (home fades out), its apps flying out of its card
+ *   ([FolderScreen]); its labels follow the wallpaper ([wallpaperDarkText]) where it shows through, blurred.
  *
  * A folder that dissolves (one app left) closes by itself.
  */

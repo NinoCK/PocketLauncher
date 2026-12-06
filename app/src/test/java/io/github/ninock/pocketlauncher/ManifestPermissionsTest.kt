@@ -38,6 +38,8 @@ class ManifestPermissionsTest {
         "com.pocketnews.debug.permission.READ_FEED",
         "android.permission.INTERNET",
         "android.permission.ACCESS_COARSE_LOCATION",
+        // Never granted on install (signature|privileged): only over adb, by the owner.
+        "android.permission.WRITE_SECURE_SETTINGS",
     )
 
     @Test fun exactlyTheseAreDeclared() {

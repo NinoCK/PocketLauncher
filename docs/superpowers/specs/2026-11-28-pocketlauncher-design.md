@@ -262,7 +262,8 @@ never lose a layout or stall.
   the finger, and release settles with a spring based on the finger's speed. It closes by swiping
   down at the top of the list, by Back, or by the Home button.
 - **Top:** a search field, then a recents row (the most recently launched apps), then the A–Z
-  grid.
+  grid. *(1.5: the field can sit at the bottom instead, over the keyboard, its results then lined
+  up from the bottom; Settings › Drawer › Search bar position.)*
 - **Where recents come from** *(my call; the reviewer asked)*:
   - Apps opened from PocketSearch's overlay are started by PocketSearch, so the launcher never sees
     those launches.

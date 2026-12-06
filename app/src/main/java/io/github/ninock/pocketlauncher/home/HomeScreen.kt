@@ -61,9 +61,8 @@ import io.github.ninock.pocketlauncher.drawer.DrawerLayer
 import io.github.ninock.pocketlauncher.home.drag.DragController
 import io.github.ninock.pocketlauncher.home.drag.DragOverlay
 import io.github.ninock.pocketlauncher.home.drag.dragInput
-import io.github.ninock.pocketlauncher.home.folder.FolderHomeBlur
 import io.github.ninock.pocketlauncher.home.folder.FolderLayer
-import io.github.ninock.pocketlauncher.home.folder.folderBackdropEffect
+import io.github.ninock.pocketlauncher.home.folder.homeAlphaUnderFolder
 import io.github.ninock.pocketlauncher.home.menu.MenuLayer
 import io.github.ninock.pocketlauncher.home.search.SearchLayer
 import io.github.ninock.pocketlauncher.home.searchbar.SearchBarItemsRow
@@ -138,7 +137,6 @@ fun HomeScreen(
     val haptics = LocalHapticFeedback.current
     val flight = Motion.dragFlight<androidx.compose.ui.geometry.Offset>()
     val lift = Motion.dragLift<Float>()
-    val folderBlurPx = with(density) { FolderHomeBlur.toPx() }
     val controller = remember(state, viewModel, actions) {
         HomeController(state, viewModel, actions, scope, snackbar, resources).also {
             it.drag = DragController(scope, state, density, haptics, it, flight, lift)
@@ -267,7 +265,8 @@ fun HomeScreen(
             // Everything of home below the first-run flow; hidden from screen readers while the flow covers it.
             val onboardingShown by remember(state) { derivedStateOf { Layer.ONBOARDING in state.layers.layers } }
             Box(Modifier.fillMaxSize().then(if (onboardingShown) Modifier.clearAndSetSemantics {} else Modifier)) {
-                // The home content fades out as the drawer rises, or as the panel comes in (giving way to the right).
+                // The home content fades out as the drawer rises, as the panel comes in (giving way to the right), or
+                // as a large folder opens full screen (only the wallpaper, blurred, is left under it).
                 val barItems = bar?.items.orEmpty()
                 HomeWorkspace(
                     // Nothing is laid out until the real settings are in, so the first page shown is the default page
@@ -284,10 +283,8 @@ fun HomeScreen(
                     barItems = if (barItems.isEmpty()) null else { anchor -> SearchBarItemsRow(barItems, anchor, state, viewModel, actions) },
                     modifier = Modifier.graphicsLayer {
                         val panelIn = state.panelProgress
-                        alpha = (1f - state.drawerProgress) * (1f - panelIn)
+                        alpha = (1f - state.drawerProgress) * (1f - panelIn) * state.homeAlphaUnderFolder()
                         translationX = panelIn * PANEL_HOME_SHIFT * size.width
-                        // J1: blurred under a large folder open full screen, as far as it is open (Android 12+).
-                        renderEffect = state.folderBackdropEffect(folderBlurPx)
                     },
                 )
                 // A layer of its own over home, never a page of the pager; below the drawer and everything opened over

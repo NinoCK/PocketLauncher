@@ -90,7 +90,8 @@ class GridHeaders(
  * The tile grid shared by the All and Work tabs: [headers], then [apps] keyed by app key, then an optional [footer].
  * [greyAll] draws every tile greyed (paused work profile). With [letterBar] (Settings › Drawer, on by default) the
  * [FastScroller] runs down the right edge and the grid leaves room for it; without, there is no scroller at all and
- * the grid takes the whole width.
+ * the grid takes the whole width. [fromBottom] lines the grid up from its bottom instead, its first row lowest (the
+ * drawer's results with its search field at the bottom), and scrolls up for more.
  */
 @Composable
 fun AppGrid(
@@ -107,6 +108,7 @@ fun AppGrid(
     footer: (@Composable () -> Unit)? = null,
     workBadges: Boolean = true,
     letterBar: Boolean = true,
+    fromBottom: Boolean = false,
 ) {
     val launch = rememberTileLauncher(onLaunchFailed)
     val context = LocalContext.current
@@ -115,8 +117,16 @@ fun AppGrid(
         columns = GridCells.Fixed(columns),
         state = gridState,
         modifier = Modifier.fillMaxSize().nestedScroll(nestedScroll).testTag(DRAWER_GRID_TAG),
-        contentPadding = PaddingValues(start = 8.dp, end = if (letterBar) LetterBarRoom else 8.dp, top = 8.dp, bottom = 24.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
+        contentPadding = PaddingValues(
+            start = 8.dp,
+            end = if (letterBar) LetterBarRoom else 8.dp,
+            // From the bottom, the first row sits close over the search field under it.
+            top = if (fromBottom) 24.dp else 8.dp,
+            bottom = if (fromBottom) 8.dp else 24.dp,
+        ),
+        // From the bottom, a few rows sit low, next to the field, not at the top of an empty grid.
+        verticalArrangement = Arrangement.spacedBy(8.dp, if (fromBottom) Alignment.Bottom else Alignment.Top),
+        reverseLayout = fromBottom,
     ) {
         if (headers.recents.isNotEmpty()) {
             item(key = "recents", span = { GridItemSpan(maxLineSpan) }) {

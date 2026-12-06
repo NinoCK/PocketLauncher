@@ -107,6 +107,8 @@ class SettingsCatalogTest {
         assertEquals("the drawer's keyboard is the Drawer section's", "DRAWER", catalog.sectionOfRow("drawer_keyboard")?.section?.name)
         assertTrue("the drawer's letter bar", "drawer_letter_bar" in rows("letter bar"))
         assertEquals("the letter bar is the Drawer section's", "DRAWER", catalog.sectionOfRow("drawer_letter_bar")?.section?.name)
+        assertTrue("the drawer's search bar position", "drawer_search_position" in rows("search bar"))
+        assertEquals("its position is the Drawer section's", "DRAWER", catalog.sectionOfRow("drawer_search_position")?.section?.name)
         // Rows unavailable here (wallpaper colours needs API 31) are not found.
         assertFalse("dynamic_color" in rows("wallpaper"))
         // I1: the search bar's own section holds its switch, its position, its items and the weather.
