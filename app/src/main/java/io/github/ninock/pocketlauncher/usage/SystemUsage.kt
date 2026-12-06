@@ -8,6 +8,8 @@ import android.content.Intent
 import android.net.Uri
 import android.os.Process
 import android.provider.Settings
+import io.github.ninock.pocketlauncher.core.usage.SystemResumes
+import io.github.ninock.pocketlauncher.core.usage.UsageEvent
 
 /** Android's usage-access data: which apps resumed recently. Needs the user to grant usage access. */
 class SystemUsage(context: Context) {
@@ -24,10 +26,10 @@ class SystemUsage(context: Context) {
     }
 
     /**
-     * The newest ACTIVITY_RESUMED time of each package between [sinceMillis] and [untilMillis], merged into [into]
-     * (keeping the later time), the launcher's own package left out. Blocking IPC: call off the main thread.
+     * Every ACTIVITY_RESUMED between [sinceMillis] and [untilMillis], added to [into], the launcher's own package left
+     * out. Blocking IPC: call off the main thread.
      */
-    fun mergeLatestResumes(sinceMillis: Long, untilMillis: Long, into: MutableMap<String, Long>) {
+    fun collectResumes(sinceMillis: Long, untilMillis: Long, into: SystemResumes) {
         val manager = appContext.getSystemService(UsageStatsManager::class.java)
         val events = manager.queryEvents(sinceMillis, untilMillis) ?: return
         val own = appContext.packageName
@@ -37,9 +39,7 @@ class SystemUsage(context: Context) {
             if (event.eventType != UsageEvents.Event.ACTIVITY_RESUMED) continue
             val pkg = event.packageName ?: continue
             if (pkg == own) continue
-            val at = event.timeStamp
-            val known = into[pkg]
-            if (known == null || at > known) into[pkg] = at
+            into.add(UsageEvent(pkg, event.timeStamp))
         }
     }
 

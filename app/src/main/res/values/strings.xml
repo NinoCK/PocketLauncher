@@ -230,7 +230,7 @@
     <string name="settings_drawer_columns_summary">Apps across each row of the drawer</string>
     <string name="settings_group_recents">Recent apps</string>
     <string name="settings_usage_access">Show apps opened from anywhere</string>
-    <string name="settings_usage_access_summary">With usage access, recent apps include apps opened from search, notifications or other apps</string>
+    <string name="settings_usage_access_summary">With usage access, the top row also counts apps opened from search, notifications or other apps</string>
 
     <string name="settings_section_search">Search</string>
     <string name="settings_section_search_summary">PocketSearch or built-in search</string>
@@ -617,4 +617,15 @@
 
     <!-- K1: a large folder's last slot is always its mini grid; with no apps left over, it only opens the folder. -->
     <string name="folder_expand">Open folder %1$s</string>
+
+    <!-- L12: suggested apps in the drawer's top row -->
+    <string name="settings_drawer_top_row">Top row</string>
+    <string name="settings_drawer_top_row_summary">The row of apps above the drawer’s list</string>
+    <string name="settings_drawer_top_row_recent">Recent</string>
+    <string name="settings_drawer_top_row_recent_summary">The apps you used last</string>
+    <string name="settings_drawer_top_row_suggested">Suggested</string>
+    <string name="settings_drawer_top_row_suggested_summary">The apps you tend to open at this time of day, worked out on your phone</string>
+    <string name="settings_drawer_top_row_off">Off</string>
+    <string name="settings_drawer_top_row_off_summary">No row of apps</string>
+    <string name="search_suggested">Suggested</string>
 </resources>

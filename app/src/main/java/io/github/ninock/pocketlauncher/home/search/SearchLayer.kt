@@ -54,6 +54,7 @@ import io.github.ninock.pocketlauncher.actions.LocalActionRunner
 import io.github.ninock.pocketlauncher.core.apps.AppEntry
 import io.github.ninock.pocketlauncher.core.search.SearchResults
 import io.github.ninock.pocketlauncher.core.apps.AppKey
+import io.github.ninock.pocketlauncher.core.drawer.TopRowMode
 import io.github.ninock.pocketlauncher.core.apps.ProfileKind
 import io.github.ninock.pocketlauncher.core.search.EnterAction
 import io.github.ninock.pocketlauncher.home.AppIcon
@@ -85,7 +86,8 @@ private fun SearchSurface(state: HomeState, vm: HomeViewModel) {
     val results by vm.layerResults.collectAsStateWithLifecycle()
     val web by vm.webSearchAvailable.collectAsStateWithLifecycle()
     val drawer by vm.drawer.collectAsState()
-    val recentKeys by vm.recents.collectAsState()
+    val recentKeys by vm.searchRow.collectAsState()
+    val topRowMode by vm.topRowMode.collectAsState()
     val focus = remember { FocusRequester() }
     // Where each row sits, so a launch scales up from it, Enter's too.
     val rows = remember { HashMap<AppKey, LayoutCoordinates>() }
@@ -156,7 +158,7 @@ private fun SearchSurface(state: HomeState, vm: HomeViewModel) {
             ) {
                 if (text.isBlank()) {
                     if (recents.isNotEmpty()) {
-                        item(key = "recent_title") { SectionTitle(stringResource(R.string.search_recent)) }
+                        item(key = "recent_title") { SectionTitle(stringResource(if (topRowMode == TopRowMode.SUGGESTED) R.string.search_suggested else R.string.search_recent)) }
                         items(recents, key = { "recent:" + it.key.flatten() }) { app ->
                             AppRow(app, emptyList(), top = false, onClick = { launch(app.key) }, onPlaced = { rows[app.key] = it })
                         }
