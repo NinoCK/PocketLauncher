@@ -70,7 +70,7 @@ const val SEARCH_APP_TAG_PREFIX = "search_app:"
 /**
  * Built-in search (spec §5.3), the SEARCH layer: a full-height surface over home and the drawer, with the field at the
  * top, the keyboard up, and below it the calculator's answer, the matching apps (the top hit, which Enter launches,
- * tinted) and "Search the web". With an empty field it lists the recent apps. It is composed only while it is in
+ * tinted), the app shortcuts that match (a few, under the apps) and "Search the web". With an empty field it lists the recent apps. It is composed only while it is in
  * the layer stack, and fades and rises in with [HomeState.searchProgress].
  */
 @Composable
@@ -92,6 +92,8 @@ private fun SearchSurface(state: HomeState, vm: HomeViewModel) {
     // Where each row sits, so a launch scales up from it, Enter's too.
     val rows = remember { HashMap<AppKey, LayoutCoordinates>() }
 
+    // The shortcuts are indexed the first time search opens.
+    LaunchedEffect(vm) { vm.searchShortcutsWanted() }
     LaunchedEffect(field, vm) { snapshotFlow { field.text.toString() }.collect { vm.layerQuery.value = it } }
     KeyboardWhileOpen(focus, state.searchOpen)
 
@@ -116,10 +118,9 @@ private fun SearchSurface(state: HomeState, vm: HomeViewModel) {
     val lastShown = remember { arrayOfNulls<SearchResults<AppEntry>>(1) }
     val current = results.forTyping(text, scope = null, lastShown = lastShown[0])
     lastShown[0] = current
-    val recents = remember(recentKeys, drawer) {
-        val byKey = drawer?.let { (it.all + it.work.orEmpty()).associateBy { app -> app.key } }.orEmpty()
-        recentKeys.mapNotNull { byKey[it] }
-    }
+    val byKey = remember(drawer) { drawer?.let { (it.all + it.work.orEmpty()).associateBy { app -> app.key } }.orEmpty() }
+    val recents = remember(recentKeys, byKey) { recentKeys.mapNotNull { byKey[it] } }
+    val launchFailed = { vm.say(R.string.launch_failed) }
 
     Surface(
         color = MaterialTheme.colorScheme.surfaceContainer,
@@ -178,7 +179,10 @@ private fun SearchSurface(state: HomeState, vm: HomeViewModel) {
                             onPlaced = { rows[match.item.key] = it },
                         )
                     }
-                    if (current.apps.isEmpty() && current.calculation == null) {
+                    items(current.shortcuts, key = { "shortcut:" + it.item.entry.run { "$packageName/$id#$userSerial" } }) { hit ->
+                        ShortcutRow(hit, byKey[hit.item.entry.app]?.label.orEmpty(), onLaunchFailed = launchFailed)
+                    }
+                    if (current.apps.isEmpty() && current.shortcuts.isEmpty() && current.calculation == null) {
                         item(key = "none") {
                             Text(
                                 stringResource(R.string.search_no_apps, current.webQuery),

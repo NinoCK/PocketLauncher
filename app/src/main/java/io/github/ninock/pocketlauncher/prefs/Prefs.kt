@@ -270,6 +270,10 @@ object Prefs {
 
     /** What the drawer's top row shows: the recent apps (the default), the apps suggested for now, or nothing. */
     val DrawerTopRow = enumSetting("drawer_top_row", io.github.ninock.pocketlauncher.core.drawer.TopRowMode.RECENT)
+    // L10: app shortcuts in search
+
+    /** Settings › Search › App shortcuts in search (on by default): the built-in search and the drawer's field also find app shortcuts. */
+    val ShortcutsInSearch = BoolSetting("shortcuts_in_search", true)
 }
 
 class SettingsStore(private val dataStore: DataStore<Preferences>) {

@@ -6,6 +6,7 @@ import android.util.Log
 import androidx.datastore.preferences.preferencesDataStore
 import io.github.ninock.pocketlauncher.apps.AppCatalog
 import io.github.ninock.pocketlauncher.apps.PackageRemoval
+import io.github.ninock.pocketlauncher.apps.SearchShortcuts
 import io.github.ninock.pocketlauncher.apps.Shortcuts
 import io.github.ninock.pocketlauncher.core.layout.PackageUser
 import io.github.ninock.pocketlauncher.core.layout.Span
@@ -123,6 +124,9 @@ class AppGraph(val app: Application) {
 
     /** App shortcuts: the long-press menu's list, and the launcher's pinned shortcuts. */
     val shortcuts: Shortcuts by lazy { Shortcuts(app) }
+
+    /** The app shortcuts the built-in search finds (L10). */
+    val searchShortcuts: SearchShortcuts by lazy { SearchShortcuts(app, shortcuts) }
 
     /** Every change home makes to the layout, hidden apps and labels (pins and widget ids kept in step). */
     val editor: HomeEditor by lazy { HomeEditor(layout, shortcuts, settings, widgets = widgets) }

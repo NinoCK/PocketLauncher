@@ -642,4 +642,8 @@
     <string name="glance_preview_temperature" translatable="false">18°</string>
     <string name="glance_preview_event">10:30 · Team sync</string>
     <string name="glance_preview_alarm">Tomorrow 07:00</string>
+    <!-- L10: app shortcuts in search -->
+    <string name="settings_shortcuts_in_search">App shortcuts in search</string>
+    <string name="settings_shortcuts_in_search_summary">Also find apps’ shortcuts, like “New message” or “Scan QR code”, in the built-in search and the drawer’s search field</string>
+    <string name="search_shortcut_work_app">%1$s · Work</string>
 </resources>

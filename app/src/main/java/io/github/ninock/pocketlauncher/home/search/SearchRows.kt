@@ -2,9 +2,11 @@ package io.github.ninock.pocketlauncher.home.search
 
 import android.content.ClipData
 import android.os.Build
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
@@ -13,10 +15,14 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.toShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.platform.ClipEntry
 import androidx.compose.ui.platform.LocalClipboard
 import androidx.compose.ui.platform.testTag
@@ -28,13 +34,24 @@ import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.roundToIntRect
 import io.github.ninock.pocketlauncher.R
+import io.github.ninock.pocketlauncher.actions.Action
+import io.github.ninock.pocketlauncher.actions.LocalActionRunner
+import io.github.ninock.pocketlauncher.core.apps.ProfileKind
 import io.github.ninock.pocketlauncher.core.search.Calculation
+import io.github.ninock.pocketlauncher.core.search.Match
+import io.github.ninock.pocketlauncher.core.search.ShortcutLabel
+import io.github.ninock.pocketlauncher.home.LocalHomeController
+import io.github.ninock.pocketlauncher.icons.rememberShortcutIcon
 import kotlinx.coroutines.launch
 
 const val SEARCH_CALC_TAG = "search_calc"
 const val SEARCH_WEB_TAG = "search_web"
 const val SEARCH_POCKETSEARCH_TAG = "search_pocketsearch"
+
+/** Test tag of a shortcut row (search layer and drawer): this prefix plus the shortcut's package, id and profile. */
+const val SEARCH_SHORTCUT_TAG_PREFIX = "search_shortcut:"
 
 /** [label] with the matched [ranges] in the emphasised weight and the primary colour. */
 @Composable
@@ -47,6 +64,44 @@ fun highlighted(label: String, ranges: List<IntRange>): AnnotatedString {
             val end = (range.last + 1).coerceIn(start, label.length)
             if (end > start) addStyle(SpanStyle(fontWeight = FontWeight.Bold, color = color), start, end)
         }
+    }
+}
+
+/**
+ * One app shortcut found by search (L10): its icon, the label that matched with the matched parts highlighted, and its
+ * app's name ([appName], "· Work" for a work app). A tap starts it, scaling up from the row; a long press offers Add to
+ * home (in the home window, unless home is locked). A refused start runs [onLaunchFailed].
+ */
+@Composable
+fun ShortcutRow(hit: Match<ShortcutLabel>, appName: String, onLaunchFailed: () -> Unit, modifier: Modifier = Modifier) {
+    val entry = hit.item.entry
+    val runner = LocalActionRunner.current
+    val controller = LocalHomeController.current
+    val coordinates = remember { arrayOfNulls<LayoutCoordinates>(1) }
+    val icon = rememberShortcutIcon(entry.packageName, entry.id, entry.userSerial)
+    val app = if (entry.profile == ProfileKind.WORK) stringResource(R.string.search_shortcut_work_app, appName) else appName
+    ListItem(
+        onClick = {
+            val bounds = coordinates[0]?.takeIf { it.isAttached }?.boundsInRoot()?.roundToIntRect()
+            if (!runner.run(Action.LaunchShortcut(entry.packageName, entry.id, entry.userSerial, bounds))) onLaunchFailed()
+        },
+        onLongClick = controller?.let { home -> { coordinates[0]?.let { home.showSearchShortcutMenu(entry, hit.item.text, it) } } },
+        onLongClickLabel = stringResource(R.string.a11y_show_menu),
+        modifier = modifier
+            .testTag(SEARCH_SHORTCUT_TAG_PREFIX + entry.packageName + "/" + entry.id + "#" + entry.userSerial)
+            .clip(MaterialTheme.shapes.large)
+            .onPlaced { coordinates[0] = it },
+        leadingContent = {
+            if (icon != null) {
+                Image(icon, contentDescription = null, modifier = Modifier.size(40.dp))
+            } else {
+                Box(Modifier.size(40.dp).clip(CircleShape).background(MaterialTheme.colorScheme.surfaceVariant))
+            }
+        },
+        supportingContent = { Text(app, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+        colors = ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
+    ) {
+        Text(highlighted(hit.item.text, hit.ranges), maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
 

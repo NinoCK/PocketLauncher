@@ -626,4 +626,8 @@
     <string name="glance_preview_date">mardi 8 décembre</string>
     <string name="glance_preview_event">10:30 · Point d’équipe</string>
     <string name="glance_preview_alarm">Demain 07:00</string>
+    <!-- L10: app shortcuts in search -->
+    <string name="settings_shortcuts_in_search">Raccourcis d’applis dans la recherche</string>
+    <string name="settings_shortcuts_in_search_summary">Trouve aussi les raccourcis des applis, comme « Nouveau message » ou « Scanner un code QR », dans la recherche intégrée et le champ de recherche du tiroir</string>
+    <string name="search_shortcut_work_app">%1$s · Professionnel</string>
 </resources>

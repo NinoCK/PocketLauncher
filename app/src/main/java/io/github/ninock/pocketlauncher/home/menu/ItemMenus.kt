@@ -185,6 +185,22 @@ fun MenuScope.ShortcutMenu(controller: HomeController, tile: HomeTile) {
     }
 }
 
+/** The menu of a shortcut found by search (L10): Add to home, which [onAdd] does. */
+@Composable
+fun MenuScope.SearchShortcutMenu(onAdd: () -> Unit) {
+    MenuGroup {
+        MenuItem(
+            stringResource(R.string.menu_add_to_home),
+            rememberVectorPainter(Icons.Rounded.Add),
+            onClick = {
+                dismiss()
+                onAdd()
+            },
+            modifier = Modifier.testTag(MENU_ITEM_TAG_PREFIX + "add"),
+        )
+    }
+}
+
 /**
  * A folder's menu: Rename, and Remove folder (with its apps; Undo brings them back); on a page, also its size (Small,
  * Large · 4, Large · 9), in edit mode and out of it.

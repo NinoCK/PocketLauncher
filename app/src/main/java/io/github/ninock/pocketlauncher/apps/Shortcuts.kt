@@ -111,6 +111,20 @@ class Shortcuts(context: Context) : ShortcutPinner {
     }
 
     /**
+     * Every manifest and dynamic shortcut of [packageName] in profile [userSerial], whichever of its activities they
+     * belong to (the search index's query, L10); not cached. Null when they can't be read: a locked profile, or this
+     * app is not the default home app.
+     */
+    @WorkerThread
+    fun forPackage(packageName: String, userSerial: Long): List<ShortcutInfo>? {
+        val user = userManager.getUserForSerialNumber(userSerial) ?: return emptyList()
+        val query = LauncherApps.ShortcutQuery()
+            .setPackage(packageName)
+            .setQueryFlags(LauncherApps.ShortcutQuery.FLAG_MATCH_MANIFEST or LauncherApps.ShortcutQuery.FLAG_MATCH_DYNAMIC)
+        return query(query, user)
+    }
+
+    /**
      * Pins and unpins as [changes] say. `pinShortcuts` replaces the launcher's whole pinned list for a package, so
      * each change is merged into the list the system holds now: other pinned shortcuts are never dropped.
      */

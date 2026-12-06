@@ -348,6 +348,13 @@ object SettingsCatalog {
                             )
                         },
                     ),
+                    // L10: the built-in search's and the drawer's shortcut results.
+                    SwitchRow(
+                        id = "shortcuts_in_search",
+                        title = R.string.settings_shortcuts_in_search,
+                        summary = R.string.settings_shortcuts_in_search_summary,
+                        setting = Prefs.ShortcutsInSearch,
+                    ),
                     InfoRow(
                         id = "search_state",
                         title = R.string.settings_search_state,
