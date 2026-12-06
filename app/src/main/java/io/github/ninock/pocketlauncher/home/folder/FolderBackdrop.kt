@@ -118,9 +118,10 @@ fun HomeState.homeAlphaUnderFolder(): Float {
  * whether the blur is asked for. The blur is asked for whenever the folder wants it; where the system can't blur, it
  * draws nothing for it.
  *
- * The system can also miss the first ask after the screen comes on (the window still settling from the unlock), so
- * the blur is asked again a moment later, and as home regains focus or the system's blur comes back while the folder
- * is open ([REASK_AFTER_MS]): each time with the radius a pixel off the last, so the system really applies it again.
+ * The system also ignores the first ask after the screen comes on (HyperOS: no blur is drawn for it), while it draws a
+ * second ask at once, and on later opens the first, within a couple of frames. So the blur is asked again on the next
+ * frame and twice more soon after ([REASK_AFTER_MS]), and as home regains focus or the system's blur comes back while
+ * the folder is open: each time with the radius a pixel off the last, so the system really applies it again.
  * Below Android 12 it is never available and does nothing.
  */
 class WallpaperBlur(private val window: Window, private val radiusPx: Int) {
@@ -195,8 +196,11 @@ class WallpaperBlur(private val window: Window, private val radiusPx: Int) {
     private companion object {
         const val TAG = "WallpaperBlur"
 
-        /** When the blur is asked again after the folder starts to open, in ms. */
-        val REASK_AFTER_MS = listOf(150L, 600L, 1500L)
+        /**
+         * When the blur is asked again after the folder starts to open, in ms: the next frame (each ask is its own
+         * window update, so a frame apart), then in case the window is still settling.
+         */
+        val REASK_AFTER_MS = listOf(16L, 120L, 600L)
     }
 }
 
