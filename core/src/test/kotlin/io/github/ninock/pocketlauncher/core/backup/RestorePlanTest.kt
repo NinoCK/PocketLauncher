@@ -1,0 +1,260 @@
+package io.github.ninock.pocketlauncher.core.backup
+
+import io.github.ninock.pocketlauncher.core.apps.AppKey
+import io.github.ninock.pocketlauncher.core.apps.ProfileKind
+import io.github.ninock.pocketlauncher.core.layout.Cell
+import io.github.ninock.pocketlauncher.core.layout.Container
+import io.github.ninock.pocketlauncher.core.layout.ItemKind
+import io.github.ninock.pocketlauncher.core.layout.ItemTarget
+import io.github.ninock.pocketlauncher.core.layout.Layout
+import io.github.ninock.pocketlauncher.core.layout.LayoutItem
+import io.github.ninock.pocketlauncher.core.layout.Page
+import io.github.ninock.pocketlauncher.core.layout.Span
+import io.github.ninock.pocketlauncher.core.panel.PanelCard
+import io.github.ninock.pocketlauncher.core.panel.PanelCardKind
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class RestorePlanTest {
+    private val backupProfiles = listOf(BackupProfile(0, ProfileKind.PERSONAL), BackupProfile(10, ProfileKind.WORK))
+    private val withWork = SerialMapping(backupProfiles, listOf(BackupProfile(0, ProfileKind.PERSONAL), BackupProfile(14, ProfileKind.WORK)))
+    private val withoutWork = SerialMapping(backupProfiles, listOf(BackupProfile(0, ProfileKind.PERSONAL)))
+
+    private fun key(name: String, serial: Long = 0) = AppKey("com.$name", "com.$name.Main", serial)
+
+    private fun app(id: String, name: String = id, page: String = "p1", x: Int = 0, serial: Long = 0, extras: Map<String, String> = emptyMap()) =
+        LayoutItem(id, ItemKind.APP, Container.Page(page), Cell(x, 0), target = ItemTarget.app(key(name, serial)), extras = extras)
+
+    private fun member(id: String, folder: String, rank: Int, serial: Long = 0) =
+        LayoutItem(id, ItemKind.APP, Container.Folder(folder), rank = rank, target = ItemTarget.app(key(id, serial)))
+
+    private fun folder(id: String, page: String = "p1", x: Int = 3) =
+        LayoutItem(id, ItemKind.FOLDER, Container.Page(page), Cell(x, 0), label = "Games")
+
+    private fun widget(id: String, provider: String = "com.$id/com.$id.Widget", serial: Long = 0) = LayoutItem(
+        id,
+        ItemKind.WIDGET,
+        Container.Page("p1"),
+        Cell(0, 2),
+        Span(4, 2),
+        target = ItemTarget.widget(42, provider, serial, Span(2, 1)),
+        widgetPadding = false,
+        extras = mapOf("stack.id" to "s1"),
+    )
+
+    private fun shortcut(id: String, name: String, serial: Long = 0) =
+        LayoutItem(id, ItemKind.SHORTCUT, Container.Page("p1"), Cell(2, 1), target = ItemTarget.shortcut("com.$name", "compose", serial))
+
+    private fun layout(vararg items: LayoutItem, pages: List<String> = listOf("p1")) =
+        Layout(pages.mapIndexed { i, id -> Page(id, i) }, items.toList())
+
+    private fun installed(vararg keys: AppKey, providers: Set<ProviderKey> = emptySet(), unchecked: Set<Long> = emptySet()) =
+        InstalledHere(keys.toList(), providers, unchecked)
+
+    @Test fun installedApps_areKeptInThisPhonesProfile() {
+        val plan = planRestore(
+            layout(app("mail"), app("work", serial = 10, x = 1)),
+            emptyList(),
+            emptyMap(),
+            withWork,
+            installed(key("mail"), key("work", 14)),
+        )
+        assertEquals(listOf(key("mail"), key("work", 14)), plan.layout.items.map { it.target.appKey })
+        assertTrue(plan.leftOut.isEmpty())
+    }
+
+    @Test fun appsNotInstalledHere_areLeftOutAndListed() {
+        val plan = planRestore(layout(app("mail"), app("maps", x = 1)), emptyList(), emptyMap(), withWork, installed(key("mail")))
+        assertEquals(listOf("mail"), plan.layout.items.map { it.id })
+        assertEquals(listOf(LeftOut(LeftOutReason.NOT_INSTALLED, ItemKind.APP, "com.maps")), plan.leftOut)
+    }
+
+    @Test fun anAppWhoseActivityWasRenamed_pointsAtItsListedActivity() {
+        val renamed = AppKey("com.mail", "com.mail.ui.Launcher", 0)
+        val plan = planRestore(layout(app("mail")), emptyList(), emptyMap(), withWork, installed(renamed))
+        assertEquals(renamed, plan.layout.items.single().target.appKey)
+    }
+
+    @Test fun workItemsWithoutAWorkProfileHere_areLeftOut() {
+        val plan = planRestore(
+            layout(app("mail"), app("work", serial = 10, x = 1), widget("clock", serial = 10)),
+            emptyList(),
+            emptyMap(),
+            withoutWork,
+            installed(key("mail"), key("work", 10), providers = setOf(ProviderKey("com.clock/com.clock.Widget", 10))),
+        )
+        assertEquals(listOf("mail"), plan.layout.items.map { it.id })
+        assertEquals(
+            listOf(LeftOut(LeftOutReason.NO_PROFILE, ItemKind.APP, "com.work"), LeftOut(LeftOutReason.NO_PROFILE, ItemKind.WIDGET, "com.clock/com.clock.Widget")),
+            plan.leftOut,
+        )
+    }
+
+    @Test fun anItemInAProfileTheBackupDidNotRecord_isLeftOut() {
+        val plan = planRestore(layout(app("secret", serial = 77)), emptyList(), emptyMap(), withWork, installed(key("secret", 77)))
+        assertTrue(plan.layout.items.isEmpty())
+        assertEquals(LeftOutReason.NO_PROFILE, plan.leftOut.single().reason)
+    }
+
+    @Test fun foldersFollowTheFolderRules() {
+        val plan = planRestore(
+            layout(folder("f"), member("a", "f", 0), member("b", "f", 1), folder("g", x = 2), member("c", "g", 0), member("d", "g", 1)),
+            emptyList(),
+            emptyMap(),
+            withWork,
+            installed(key("a")),
+        )
+        // f keeps one app, so it turns into that app at its place; g lost both, so it goes.
+        val a = plan.layout.items.single()
+        assertEquals("a", a.id)
+        assertEquals(Container.Page("p1"), a.container)
+        assertEquals(Cell(3, 0), a.cell)
+    }
+
+    @Test fun pagesTheRestoreEmptied_go_butPagesEmptyInTheBackupStay() {
+        val plan = planRestore(
+            layout(app("mail", page = "p1"), app("maps", page = "p2"), pages = listOf("p1", "p2", "p3")),
+            emptyList(),
+            emptyMap(),
+            withWork,
+            installed(key("mail")),
+        )
+        assertEquals(listOf(Page("p1", 0), Page("p3", 1)), plan.layout.pages)
+    }
+
+    @Test fun widgets_comeBackAsPlaceholdersWhenTheirProviderIsInstalled() {
+        val plan = planRestore(
+            layout(widget("clock", serial = 10), widget("news")),
+            emptyList(),
+            emptyMap(),
+            withWork,
+            installed(providers = setOf(ProviderKey("com.clock/com.clock.Widget", 14))),
+        )
+        val clock = plan.layout.items.single()
+        assertNull(clock.target.widgetId)
+        assertEquals(14L, clock.target.userSerial)
+        assertEquals(14L, pendingWidgetSerial(clock.extras))
+        // Its spot, span, minimum, Padding and other extras stay.
+        assertEquals(Cell(0, 2), clock.cell)
+        assertEquals(Span(4, 2), clock.span)
+        assertEquals(Span(2, 1), clock.target.minSpan)
+        assertFalse(clock.widgetPadding)
+        assertEquals("s1", clock.extras["stack.id"])
+        assertEquals(listOf(LeftOut(LeftOutReason.WIDGET_UNAVAILABLE, ItemKind.WIDGET, "com.news/com.news.Widget")), plan.leftOut)
+    }
+
+    @Test fun shortcuts_stayWhileTheirAppIsInstalled() {
+        val plan = planRestore(
+            layout(shortcut("s1", "mail"), shortcut("s2", "maps")),
+            emptyList(),
+            emptyMap(),
+            withWork,
+            installed(key("mail")),
+        )
+        assertEquals(listOf("s1"), plan.layout.items.map { it.id })
+        assertEquals(listOf(LeftOut(LeftOutReason.NOT_INSTALLED, ItemKind.SHORTCUT, "com.maps")), plan.leftOut)
+    }
+
+    @Test fun aProfileThatCannotBeCheckedNow_keepsItsItems() {
+        val plan = planRestore(
+            layout(app("work", serial = 10), widget("clock", serial = 10)),
+            emptyList(),
+            emptyMap(),
+            withWork,
+            installed(unchecked = setOf(14)),
+        )
+        assertEquals(listOf(key("work", 14), null), plan.layout.items.map { it.target.appKey })
+        assertEquals(14L, pendingWidgetSerial(plan.layout.items[1].extras))
+        assertTrue(plan.leftOut.isEmpty())
+    }
+
+    @Test fun extrasNamingApps_moveWithTheirItems() {
+        val plan = planRestore(
+            layout(app("mail", extras = mapOf("gesture.swipe" to "com.work/com.work.Main#10", "icon.pack" to "com.pack"))),
+            emptyList(),
+            emptyMap(),
+            withWork,
+            installed(key("mail")),
+        )
+        assertEquals(mapOf("gesture.swipe" to "com.work/com.work.Main#14", "icon.pack" to "com.pack"), plan.layout.items.single().extras)
+    }
+
+    @Test fun panelCards_widgetsBecomePlaceholdersInTheirProfile() {
+        val cards = listOf(
+            PanelCard("media", PanelCardKind.MEDIA, position = 0),
+            PanelCard("gone", PanelCardKind.WIDGET, 7, "com.gone/com.gone.W", position = 1),
+            PanelCard("work", PanelCardKind.WIDGET, 8, "com.cal/com.cal.W", heightDp = 300, position = 2, padding = false),
+            PanelCard("mine", PanelCardKind.WIDGET, 9, "com.cal/com.cal.W", position = 3),
+            PanelCard("calendar", PanelCardKind.CALENDAR, position = 4),
+        )
+        val plan = planRestore(
+            layout(),
+            cards,
+            mapOf("work" to 10L),
+            withWork,
+            installed(providers = setOf(ProviderKey("com.cal/com.cal.W", 14), ProviderKey("com.cal/com.cal.W", 0))),
+        )
+        assertEquals(listOf("media", "work", "mine", "calendar"), plan.cards.map { it.id })
+        assertEquals(listOf(0, 1, 2, 3), plan.cards.map { it.position })
+        val work = plan.cards[1]
+        assertNull(work.widgetId)
+        assertEquals(14L, pendingWidgetSerial(work.extras))
+        assertEquals(300, work.heightDp)
+        assertFalse(work.padding)
+        // A card whose profile wasn't recorded is the personal profile's.
+        assertEquals(0L, pendingWidgetSerial(plan.cards[2].extras))
+        assertEquals(listOf(LeftOut(LeftOutReason.WIDGET_UNAVAILABLE, ItemKind.WIDGET, "com.gone/com.gone.W")), plan.leftOut)
+    }
+
+    @Test fun panelCards_ofAProfileThisPhoneLacks_areLeftOut() {
+        val plan = planRestore(
+            layout(),
+            listOf(PanelCard("work", PanelCardKind.WIDGET, 8, "com.cal/com.cal.W")),
+            mapOf("work" to 10L),
+            withoutWork,
+            installed(providers = setOf(ProviderKey("com.cal/com.cal.W", 0))),
+        )
+        assertTrue(plan.cards.isEmpty())
+        assertEquals(listOf(LeftOut(LeftOutReason.NO_PROFILE, ItemKind.WIDGET, "com.cal/com.cal.W")), plan.leftOut)
+    }
+
+    @Test fun counts() {
+        val plan = planRestore(
+            layout(app("mail"), shortcut("s", "mail"), folder("f"), member("a", "f", 0), member("b", "f", 1), widget("clock"), pages = listOf("p1", "p2")),
+            listOf(PanelCard("w", PanelCardKind.WIDGET, 1, "com.cal/com.cal.W"), PanelCard("m", PanelCardKind.MEDIA, position = 1)),
+            emptyMap(),
+            withWork,
+            installed(
+                key("mail"),
+                key("a"),
+                key("b"),
+                providers = setOf(ProviderKey("com.clock/com.clock.Widget", 0), ProviderKey("com.cal/com.cal.W", 0)),
+            ),
+        )
+        assertEquals(2, plan.pages)
+        assertEquals(3, plan.apps)
+        assertEquals(2, plan.widgets)
+    }
+
+    @Test fun isWellFormed_acceptsWhatTheAppKeeps() {
+        val l = layout(app("mail"), folder("f"), member("a", "f", 0), member("b", "f", 1), widget("clock"))
+        assertTrue(isWellFormed(l, listOf(PanelCard("m", PanelCardKind.MEDIA))))
+    }
+
+    @Test fun isWellFormed_refusesWhatDoesNotHoldTogether() {
+        val ok = layout(app("mail"), folder("f"), member("a", "f", 0))
+        assertTrue(isWellFormed(ok, emptyList()))
+        assertFalse("no pages", isWellFormed(ok.copy(pages = emptyList()), emptyList()))
+        assertFalse("page twice", isWellFormed(ok.copy(pages = listOf(Page("p1", 0), Page("p1", 1))), emptyList()))
+        assertFalse("item twice", isWellFormed(ok.copy(items = ok.items + app("mail", x = 2)), emptyList()))
+        assertFalse("missing page", isWellFormed(ok.copy(items = ok.items + app("x", page = "p9")), emptyList()))
+        assertFalse("missing folder", isWellFormed(ok.copy(items = ok.items + member("b", "nope", 1)), emptyList()))
+        assertFalse("member of an app", isWellFormed(ok.copy(items = ok.items + member("b", "mail", 0)), emptyList()))
+        val nested = folder("g").copy(container = Container.Folder("f"))
+        assertFalse("nested folder", isWellFormed(ok.copy(items = ok.items + nested + member("c", "g", 0)), emptyList()))
+        assertFalse("card twice", isWellFormed(ok, listOf(PanelCard("m", PanelCardKind.MEDIA), PanelCard("m", PanelCardKind.CALENDAR))))
+    }
+}
