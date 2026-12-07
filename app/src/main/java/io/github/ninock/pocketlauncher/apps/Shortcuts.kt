@@ -4,6 +4,7 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.pm.LauncherApps
 import android.content.pm.ShortcutInfo
+import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.os.UserHandle
@@ -131,6 +132,22 @@ class Shortcuts(context: Context) : ShortcutPinner {
                 Log.w(TAG, "Could not update the pinned shortcuts of ${change.packageName}", e)
             }
         }
+    }
+
+    /**
+     * L3: the shortcuts of [packageName] in the profile [userSerial] this launcher may pin, by id, with their labels:
+     * its dynamic and manifest shortcuts, those it already pins, and (Android 11+) cached long-lived ones, disabled ones
+     * left out. A shortcut pinned only by another launcher isn't among them: the system lets a launcher pin only these.
+     * Empty when the profile is gone or locked, or this app isn't the default home app.
+     */
+    @WorkerThread
+    fun pinnable(packageName: String, userSerial: Long): Map<String, String> {
+        val user = userManager.getUserForSerialNumber(userSerial) ?: return emptyMap()
+        var flags = LauncherApps.ShortcutQuery.FLAG_MATCH_DYNAMIC or LauncherApps.ShortcutQuery.FLAG_MATCH_MANIFEST or
+            LauncherApps.ShortcutQuery.FLAG_MATCH_PINNED
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) flags = flags or LauncherApps.ShortcutQuery.FLAG_MATCH_CACHED
+        val found = query(LauncherApps.ShortcutQuery().setPackage(packageName).setQueryFlags(flags), user) ?: return emptyMap()
+        return found.filter { it.isEnabled }.associate { info -> info.id to (info.shortLabel ?: info.longLabel ?: "").toString() }
     }
 
     private fun query(query: LauncherApps.ShortcutQuery, user: android.os.UserHandle): List<ShortcutInfo>? = try {

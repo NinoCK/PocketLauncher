@@ -197,6 +197,13 @@ object SettingsCatalog {
                             Confirmation(R.string.settings_reset_title, R.string.settings_reset_text, R.string.settings_reset_confirm),
                         ) { vm -> if (vm.resetHomeLayout()) R.string.settings_reset_done else R.string.settings_reset_failed },
                     ),
+                    // L3: import from another launcher.
+                    NavRow(
+                        id = "import_layout",
+                        title = R.string.settings_import_layout,
+                        summary = R.string.settings_import_layout_summary,
+                        target = SettingsTarget.Page(IMPORT_LAYOUT_PAGE),
+                    ),
                 ),
             ),
         ),
@@ -740,9 +747,14 @@ object SettingsCatalog {
 
     const val OPEN_SOURCE_PAGE = "open_source"
 
+    // L3: import from another launcher.
+    const val IMPORT_LAYOUT_PAGE = "import_layout"
+
     /** Screens below the sections. */
     val pages: List<PageSpec> = listOf(
         PageSpec(OPEN_SOURCE_PAGE, R.string.settings_open_source) { padding -> OpenSourcePage(padding) },
+        // L3: import from another launcher.
+        PageSpec(IMPORT_LAYOUT_PAGE, R.string.settings_import_layout) { padding -> ImportLayoutPage(padding) },
     ) + License.entries.map { license -> PageSpec(license.pageId, license.title) { padding -> LicenseTextPage(license, padding) } }
 
     fun section(section: SettingsSection): SectionSpec = sections.first { it.section == section }
