@@ -456,6 +456,8 @@ class WidgetHost(
                 val at = expected(target, span) ?: return null
                 homeWidgetReportDp(at.cell, at.span, grid, pageWidth, pageHeight, d, padding = true, spec = spec)
             }
+            // A restored placeholder's widget hears its first layout's size, like a widget bound before home measured.
+            is WidgetTarget.HomePlaceholder, is WidgetTarget.PanelPlaceholder -> null
         }
     }
 

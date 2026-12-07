@@ -218,8 +218,8 @@ needs it, and it is never required.
 ### Settings
 - Its own screen, opened by a long press on the search bar, from the drawer, from edit mode, from the search bar's
   gear, or from the system's "app settings" link.
-- Sections: Home, Dock, Drawer, Search, Search bar, Panel, Icons & look, Gestures, Focus, Hidden apps and About, with a search
-  across all of them.
+- Sections: Home, Dock, Drawer, Search, Search bar, Panel, Icons & look, Gestures, Focus, Hidden apps, Backup & restore
+  and About, with a search across all of them.
 - A live preview of home while you drag the grid, icon-size and label-size sliders, and in the icon-shape picker.
 - Reset home layout, which saves a snapshot first.
 - Hidden apps: the list, each with Unhide, and **Require fingerprint or screen lock** (off by default). With it on, the
@@ -231,9 +231,27 @@ needs it, and it is never required.
 A short, skippable introduction shown once: welcome, setting PocketLauncher as the home app, the optional usage access,
 and a few tips.
 
+### Backup and restore
+Settings › Backup & restore saves home to one file and brings it back, on the same phone or another one.
+- **Back up** writes a file such as `PocketLauncher-2026-12-06.plbackup` wherever you choose with the system's file
+  picker. It holds every home page, the dock and the folders, the panel's cards, and every setting except a few that
+  belong to the phone (how far the first-run introduction got, hints already shown, whether the home-app question was
+  asked, the panel's last tab). Widgets are kept by kind, size and place; a widget itself can't move between phones,
+  so it is added again on restore.
+- **Restore** opens a backup and checks it: a damaged file, or one made by a newer PocketLauncher, is refused with the
+  reason. It then shows what comes back (pages, apps, widgets) and what is left out: apps not installed on this phone,
+  widgets whose app isn't, and work-profile items when this phone has no work profile. Only once you confirm are home,
+  the panel's cards and the settings replaced, after a snapshot of the current layout, as for a reset.
+- Restored widgets wait at their places as "Tap to add …" placeholders; a tap adds the widget again (with the
+  system's permission and the widget's own setup screen, when it has one). A long press removes one you don't want.
+- Work-profile items go to this phone's work profile. The file stays where you saved it: nothing is uploaded, and
+  Android's own cloud backup stays off.
+
 ### Keeping the layout safe
 - The layout is saved after every change, with rolling snapshots of the last few versions, and a snapshot before a
   reset or before an edit replaces a layout fitted to a new grid.
+- A restore from a backup also saves a snapshot first, then replaces the layout and the panel's cards together: one
+  that fails changes nothing.
 - A layout database the app can't read is kept aside, never overwritten, and the newest snapshot is restored.
 - An app's items are removed from home only when it is really uninstalled, not while it is updating, disabled,
   suspended, archived or in a paused profile; those show greyed.
@@ -307,8 +325,8 @@ is the search bar's weather**, which is off until you turn it on:
 
 It doesn't ask for `QUERY_ALL_PACKAGES`, contacts, phone or precise-location permissions (the people card uses Android's
 contact picker, which hands over only the contact you pick, and the dialer and messaging apps do the calling and
-texting), and Android's backup is
-turned off for it, so its data stays on the phone.
+texting), and Android's backup is turned off for it, so its data stays on the phone. A backup file exists only when you
+save one, where you choose (Settings › Backup & restore).
 
 With **notification dots** on (they are off by default), it reads which apps have notifications, and their titles
 and texts only to list them in each app's menu. It keeps them in memory only, never stores or sends them, and keeps

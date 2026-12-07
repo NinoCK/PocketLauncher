@@ -159,7 +159,7 @@ sealed interface Action {
 }
 
 /** The sections of the settings screen (spec §5.7), for [Action.OpenSettings]. */
-enum class SettingsSection { HOME, DOCK, DRAWER, SEARCH, PANEL, ICONS_AND_LOOK, GESTURES, HIDDEN_APPS, ABOUT, SEARCH_BAR, FOCUS }
+enum class SettingsSection { HOME, DOCK, DRAWER, SEARCH, PANEL, ICONS_AND_LOOK, GESTURES, HIDDEN_APPS, ABOUT, SEARCH_BAR, FOCUS, BACKUP }
 
 /** Carries out [Action]s. */
 fun interface ActionRunner {

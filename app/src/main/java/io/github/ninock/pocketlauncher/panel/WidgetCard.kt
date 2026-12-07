@@ -3,6 +3,7 @@ package io.github.ninock.pocketlauncher.panel
 import android.appwidget.AppWidgetProviderInfo
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -38,14 +39,18 @@ import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import io.github.ninock.pocketlauncher.R
+import io.github.ninock.pocketlauncher.core.backup.pendingWidgetSerial
 import io.github.ninock.pocketlauncher.core.home.HomeAction
 import io.github.ninock.pocketlauncher.core.panel.PANEL_CARD_MIN_HEIGHT_DP
 import io.github.ninock.pocketlauncher.core.panel.PanelCard
 import io.github.ninock.pocketlauncher.core.panel.clampCardHeight
 import io.github.ninock.pocketlauncher.core.widgets.WIDGET_CELL_PADDING_DP
 import io.github.ninock.pocketlauncher.core.widgets.panelDrawsPadded
+import io.github.ninock.pocketlauncher.home.PendingWidgetRef
+import io.github.ninock.pocketlauncher.home.widget.PendingWidgetPlate
 import io.github.ninock.pocketlauncher.home.widget.RegisteredView
 import io.github.ninock.pocketlauncher.home.widget.WidgetPlaceholder
+import io.github.ninock.pocketlauncher.home.widget.pendingWidgetName
 import io.github.ninock.pocketlauncher.widgets.LauncherWidgetHostView
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -80,7 +85,7 @@ private sealed interface CardInfo {
  * shows only in the panel's edit mode (or after the card menu's Resize); there is none while home is locked, nor for
  * a widget that can't be resized vertically. A long press on the widget (its view reports it) opens
  * the card's menu and arms the list's drag. A widget whose id isn't bound any more shows a placeholder, still
- * long-pressed for Remove.
+ * long-pressed for Remove; a restored card not added again yet (L2) shows "Tap to add", which runs the add flow.
  */
 @Composable
 internal fun WidgetCard(
@@ -102,7 +107,21 @@ internal fun WidgetCard(
     when (val shown = info) {
         CardInfo.Loading -> PanelCardFrame(card, onLongPress, moves) { Box(Modifier.fillMaxWidth().height(PANEL_CARD_MIN_HEIGHT_DP.dp)) }
         CardInfo.Missing -> PanelCardFrame(card, onLongPress, moves) {
-            WidgetPlaceholder(stringResource(R.string.panel_card_widget), unavailable = true, modifier = Modifier.fillMaxWidth().height(PANEL_CARD_MIN_HEIGHT_DP.dp))
+            val provider = card.widgetProvider
+            val serial = pendingWidgetSerial(card.extras)
+            if (widgetId == null && provider != null && serial != null) {
+                // L2: a restored widget card not added again yet: tapping it runs the add flow for its provider.
+                val pending = PendingWidgetRef(provider, serial)
+                PendingWidgetPlate(
+                    pendingWidgetName(host, pending, stringResource(R.string.panel_card_widget)),
+                    Modifier
+                        .fillMaxWidth()
+                        .height(PANEL_CARD_MIN_HEIGHT_DP.dp)
+                        .clickable { widgets.addToPanelPlaceholder(card.id, provider, serial) },
+                )
+            } else {
+                WidgetPlaceholder(stringResource(R.string.panel_card_widget), unavailable = true, modifier = Modifier.fillMaxWidth().height(PANEL_CARD_MIN_HEIGHT_DP.dp))
+            }
         }
         is CardInfo.Ready -> HostedCard(controller, card, requireNotNull(widgetId), shown.info, onLongPress, moves)
     }

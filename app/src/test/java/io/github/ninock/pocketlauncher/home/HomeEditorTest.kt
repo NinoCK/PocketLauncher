@@ -211,6 +211,18 @@ class HomeEditorTest {
         assertEquals(listOf(41), widgets.released)
     }
 
+    @Test fun replaceHome_freesTheWidgetsThatLeftHomeAndThePanel_andSyncsPins() = runBlocking {
+        val widgets = RecordingReleaser()
+        val pinner = RecordingPinner()
+        val card = PanelCard("c", PanelCardKind.WIDGET, widgetId = 51, widgetProvider = "pkg.w/pkg.w.W")
+        val start = Layout(listOf(Page("p1", 0)), listOf(widget("w", 41, 0), shortcut("a", "compose", 2)))
+        val editor = editor(start, pinner, widgets, panel = listOf(card))
+        val restored = Layout(listOf(Page("p1", 0)), listOf(shortcut("b", "inbox", 0)))
+        assertTrue(editor.replaceHome(restored, listOf(PanelCard("m", PanelCardKind.MEDIA))))
+        assertEquals(setOf(41, 51), widgets.released.toSet())
+        assertEquals(listOf(PinChange("pkg.mail", 0, setOf("inbox"), setOf("compose"))), pinner.calls.single())
+    }
+
     @Test fun pinRequests_skipTheSync() = runBlocking {
         val pinner = RecordingPinner()
         val editor = editor(Layout(listOf(Page("p1", 0)), emptyList()), pinner)

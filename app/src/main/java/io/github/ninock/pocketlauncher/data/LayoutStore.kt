@@ -46,6 +46,16 @@ interface LayoutStore {
 
     /** Replaces the left panel's cards with [cards] in one transaction. */
     suspend fun writePanelCards(cards: List<PanelCard>)
+
+    /**
+     * Replaces everything, the layout with [layout] and the left panel's cards with [cards], together (L2: a restore,
+     * through [LayoutRepository.replaceHome]). This default writes one and then the other; a store that can do both in
+     * one transaction does.
+     */
+    suspend fun replaceAll(layout: Layout, cards: List<PanelCard>) {
+        replaceAll(layout)
+        writePanelCards(cards)
+    }
 }
 
 /** [LayoutStore] on Room. The database opens lazily, on the first call. */
@@ -92,6 +102,14 @@ class RoomLayoutStore(
             dao.clearPages()
             if (layout.pages.isNotEmpty()) dao.upsertPages(layout.pages.map { it.toEntity() })
             if (layout.items.isNotEmpty()) dao.upsertItems(layout.items.map { it.toEntity() })
+        }
+    }
+
+    /** Both in one transaction (Room nests [replaceAll] and [writePanelCards]'s own transactions in it). */
+    override suspend fun replaceAll(layout: Layout, cards: List<PanelCard>) {
+        database().withTransaction {
+            replaceAll(layout)
+            writePanelCards(cards)
         }
     }
 

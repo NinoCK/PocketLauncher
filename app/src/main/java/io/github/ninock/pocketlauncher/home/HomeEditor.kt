@@ -123,6 +123,18 @@ class HomeEditor(
         return true
     }
 
+    /**
+     * Replaces home's layout with [replacement] and the left panel's cards with [cards], together, after a snapshot
+     * ([LayoutRepository.replaceHome]; L2's restore). Then the shortcuts that left home are unpinned and those that came
+     * pinned, and the ids of the widgets that left home or the panel freed. False, changing nothing, when it was refused.
+     */
+    suspend fun replaceHome(replacement: Layout, cards: List<PanelCard>): Boolean {
+        val before = layout.replaceHome(replacement, cards) ?: return false
+        syncPins(before.layout, replacement)
+        releaseIds(widgetIdsRemoved(before.layout, replacement) + panelWidgetIdsRemoved(before.panelCards, cards), fallback = replacement)
+        return true
+    }
+
     /** Hides [key]'s app from the drawer, its sections and recents, or shows it again. False when it couldn't be saved. */
     suspend fun setHidden(key: AppKey, hidden: Boolean): Boolean = settings.update(Prefs.HiddenApps) { setHidden(it, key, hidden) }
 

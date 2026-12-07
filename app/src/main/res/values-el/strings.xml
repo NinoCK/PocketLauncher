@@ -855,4 +855,45 @@
     <!-- L5: sharing hidden apps, renamed labels and app shortcuts with PocketSearch (Settings › Search) -->
     <string name="settings_share_with_pocketsearch">Κοινή χρήση με το PocketSearch</string>
     <string name="settings_share_with_pocketsearch_summary">Το PocketSearch παραλείπει τις κρυφές εφαρμογές, δείχνει τα ονόματα που δώσατε στις εφαρμογές και βρίσκει τις συντομεύσεις τους</string>
+    <!-- L2: backup and restore -->
+    <string name="settings_section_backup">Αντίγραφο ασφαλείας και επαναφορά</string>
+    <string name="settings_section_backup_summary">Αποθήκευση της αρχικής οθόνης και των ρυθμίσεων σε αρχείο ή επαναφορά τους</string>
+    <string name="backup_create">Δημιουργία αντιγράφου ασφαλείας</string>
+    <string name="backup_create_summary">Αποθήκευση της αρχικής οθόνης, των καρτών του πάνελ και των ρυθμίσεών σας σε αρχείο</string>
+    <string name="backup_restore">Επαναφορά</string>
+    <string name="backup_restore_summary">Αντικατάσταση της αρχικής οθόνης, των καρτών του πάνελ και των ρυθμίσεών σας από ένα αντίγραφο ασφαλείας</string>
+    <string name="backup_saved">Το αντίγραφο ασφαλείας αποθηκεύτηκε</string>
+    <string name="backup_save_failed">Δεν ήταν δυνατή η αποθήκευση του αντιγράφου ασφαλείας</string>
+    <string name="backup_unreadable">Δεν ήταν δυνατή η ανάγνωση του αρχείου</string>
+    <string name="backup_not_a_backup">Το αρχείο δεν είναι αντίγραφο ασφαλείας του PocketLauncher</string>
+    <string name="backup_too_new">Αυτό το αντίγραφο ασφαλείας δημιουργήθηκε από νεότερη έκδοση του PocketLauncher. Ενημερώστε την εφαρμογή και δοκιμάστε ξανά.</string>
+    <string name="backup_damaged">Το αντίγραφο ασφαλείας είναι κατεστραμμένο και δεν μπορεί να γίνει επαναφορά του</string>
+    <string name="backup_restore_title">Επαναφορά αυτού του αντιγράφου ασφαλείας;</string>
+    <string name="backup_restore_made">Δημιουργήθηκε στις %1$s με το PocketLauncher %2$s.</string>
+    <string name="backup_restore_counts">Επαναφέρει %1$s, %2$s και %3$s.</string>
+    <plurals name="backup_pages">
+        <item quantity="one">%d σελίδα</item>
+        <item quantity="other">%d σελίδες</item>
+    </plurals>
+    <plurals name="backup_apps">
+        <item quantity="one">%d εφαρμογή</item>
+        <item quantity="other">%d εφαρμογές</item>
+    </plurals>
+    <plurals name="backup_widgets">
+        <item quantity="one">%d γραφικό στοιχείο</item>
+        <item quantity="other">%d γραφικά στοιχεία</item>
+    </plurals>
+    <string name="backup_restore_widgets_note">Τα γραφικά στοιχεία επιστρέφουν ως θέσεις: πατήστε το καθένα, στην αρχική οθόνη ή στο πάνελ, για να το προσθέσετε ξανά.</string>
+    <string name="backup_restore_apps_left_out">Δεν είναι εγκατεστημένες σε αυτό το τηλέφωνο και παραλείπονται: %1$s.</string>
+    <string name="backup_restore_widgets_left_out">Γραφικά στοιχεία των οποίων η εφαρμογή δεν υπάρχει σε αυτό το τηλέφωνο, παραλείπονται: %1$s.</string>
+    <plurals name="backup_restore_no_work_profile">
+        <item quantity="one">Παραλείπεται %d στοιχείο από προφίλ εργασίας: αυτό το τηλέφωνο δεν έχει.</item>
+        <item quantity="other">Παραλείπονται %d στοιχεία από προφίλ εργασίας: αυτό το τηλέφωνο δεν έχει.</item>
+    </plurals>
+    <string name="backup_restore_replaces">Η αρχική οθόνη, οι κάρτες του πάνελ και οι ρυθμίσεις σας αντικαθίστανται. Πρώτα αποθηκεύεται ένα αντίγραφο της τρέχουσας διάταξης.</string>
+    <string name="backup_restore_confirm">Επαναφορά</string>
+    <string name="backup_restored">Έγινε επαναφορά του αντιγράφου ασφαλείας</string>
+    <string name="backup_restore_failed">Δεν ήταν δυνατή η επαναφορά του αντιγράφου ασφαλείας. Δεν άλλαξε τίποτα.</string>
+    <string name="backup_restore_settings_failed">Η αρχική οθόνη επανήλθε, αλλά δεν ήταν δυνατή η αποθήκευση των ρυθμίσεων</string>
+    <string name="backup_widget_tap_to_add">Πατήστε για προσθήκη: %1$s</string>
 </resources>

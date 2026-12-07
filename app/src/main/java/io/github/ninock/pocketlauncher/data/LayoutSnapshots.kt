@@ -30,6 +30,20 @@ data class LayoutSnapshot(val layout: Layout, val panelCards: List<PanelCard>?)
 private const val SNAPSHOT_VERSION = 1
 
 /**
+ * [layout] and the panel's [panelCards] (null when they aren't known) in a snapshot file's JSON shape, taken at
+ * [takenAt]: exactly the rows the database holds. A backup file (L2) carries home in this shape too.
+ */
+internal fun snapshotFileOf(layout: Layout, panelCards: List<PanelCard>?, takenAt: Long) = SnapshotFile(
+    takenAt = takenAt,
+    pages = layout.pages.map { it.toEntity() },
+    items = layout.items.map { it.toEntity() },
+    panelCards = panelCards?.map { it.toEntity() },
+)
+
+/** The layout and panel cards this file holds. Throws [LayoutDecodeException] on a row that doesn't decode. */
+internal fun SnapshotFile.toSnapshot(): LayoutSnapshot = LayoutSnapshot(decodeLayout(pages, items), panelCards?.map { it.toModel() })
+
+/**
  * Rolling JSON exports of the layout and the left panel's cards in a folder (spec §6.3): `layout-<millis>.json`,
  * newest [keep] kept. Each file
  * is written to a `.part` file first and renamed, so a crash never leaves a half-written snapshot. The file just
@@ -61,12 +75,7 @@ class LayoutSnapshots(
     fun write(layout: Layout, panelCards: List<PanelCard>? = null): File {
         dir.mkdirs()
         val stamp = maxOf(clock(), (stamps().firstOrNull() ?: Long.MIN_VALUE) + 1)
-        val body = SnapshotFile(
-            takenAt = stamp,
-            pages = layout.pages.map { it.toEntity() },
-            items = layout.items.map { it.toEntity() },
-            panelCards = panelCards?.map { it.toEntity() },
-        )
+        val body = snapshotFileOf(layout, panelCards, stamp)
         val file = File(dir, "$PREFIX$stamp$SUFFIX")
         val part = File(dir, "${file.name}.${UUID.randomUUID()}.part")
         try {
@@ -116,10 +125,7 @@ class LayoutSnapshots(
         return ids
     }
 
-    private fun decode(file: File): LayoutSnapshot {
-        val body = json.decodeFromString(SnapshotFile.serializer(), file.readText())
-        return LayoutSnapshot(decodeLayout(body.pages, body.items), body.panelCards?.map { it.toModel() })
-    }
+    private fun decode(file: File): LayoutSnapshot = json.decodeFromString(SnapshotFile.serializer(), file.readText()).toSnapshot()
 
     /** When the newest snapshot was taken, or null when there is none. */
     @WorkerThread

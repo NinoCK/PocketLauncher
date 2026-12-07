@@ -10,6 +10,7 @@ import io.github.ninock.pocketlauncher.apps.NewApps
 import io.github.ninock.pocketlauncher.apps.PackageRemoval
 import io.github.ninock.pocketlauncher.apps.SearchShortcuts
 import io.github.ninock.pocketlauncher.apps.Shortcuts
+import io.github.ninock.pocketlauncher.backup.HomeBackups
 import io.github.ninock.pocketlauncher.core.apps.addNewApps
 import io.github.ninock.pocketlauncher.core.apps.appsToAddToHome
 import io.github.ninock.pocketlauncher.core.home.HomeAction
@@ -187,6 +188,9 @@ class AppGraph(val app: Application) {
 
     /** Builds the first-run layout; also what a "reset home layout" rebuilds. */
     val firstRun: FirstRunLayout by lazy { FirstRunLayout(app, catalog, layout) }
+
+    /** L2: backing up home, the panel's cards and the settings to a file the user picks, and restoring them. */
+    val backups: HomeBackups by lazy { HomeBackups(app, layout, editor, settings, catalog) }
 
     /**
      * I1: the search bar's weather, Open-Meteo's forecast kept on disk; the launcher's only network use. Made on first
