@@ -158,7 +158,7 @@ class PinRequestActivity : ComponentActivity() {
             enableEdgeToEdge()
             setContent {
                 val theme = rememberUserTheme()
-                PocketLauncherTheme(darkTheme = theme.dark, dynamicColor = theme.dynamicColor) {
+                PocketLauncherTheme(darkTheme = theme.dark, accent = theme.accent, font = theme.font) {
                     var adding by remember { mutableStateOf(false) }
                     ShortcutCard(
                         shortcut = shortcut,
@@ -225,7 +225,7 @@ class PinRequestActivity : ComponentActivity() {
             enableEdgeToEdge()
             setContent {
                 val theme = rememberUserTheme()
-                PocketLauncherTheme(darkTheme = theme.dark, dynamicColor = theme.dynamicColor) {
+                PocketLauncherTheme(darkTheme = theme.dark, accent = theme.accent, font = theme.font) {
                     var adding by remember { mutableStateOf(false) }
                     WidgetCard(
                         info = info,

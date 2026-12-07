@@ -19,5 +19,7 @@ kotlin {
 
 dependencies {
     implementation(libs.kotlinx.serialization.json)
+    // L17: tonal palettes from a seed colour (Google's Material Color Utilities, Apache-2.0, in a Kotlin port).
+    implementation(libs.material.color.utilities)
     testImplementation(libs.junit)
 }

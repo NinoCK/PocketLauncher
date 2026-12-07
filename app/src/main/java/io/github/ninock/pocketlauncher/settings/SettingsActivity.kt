@@ -12,6 +12,7 @@ import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import io.github.ninock.pocketlauncher.PocketLauncherApp
 import io.github.ninock.pocketlauncher.actions.SettingsSection
+import io.github.ninock.pocketlauncher.prefs.Prefs
 import io.github.ninock.pocketlauncher.ui.theme.PocketLauncherTheme
 import io.github.ninock.pocketlauncher.ui.theme.applySystemBars
 import io.github.ninock.pocketlauncher.ui.theme.applyWindowBackground
@@ -35,13 +36,13 @@ class SettingsActivity : ComponentActivity() {
         val dark = stored?.mode?.isDark(systemDark) ?: systemDark
         applySystemBars(dark = dark)
         // The window behind the first frame follows a forced light or dark theme too, not the system's night mode.
-        applyWindowBackground(dark, stored?.dynamicColor ?: true)
+        applyWindowBackground(dark, stored?.accent ?: Prefs.AccentColor.default)
         val start = sectionOf(intent)
         setContent {
             val theme = rememberUserTheme()
             LaunchedEffect(theme.dark) { applySystemBars(theme.dark) }
-            LaunchedEffect(theme) { applyWindowBackground(theme.dark, theme.dynamicColor) }
-            PocketLauncherTheme(darkTheme = theme.dark, dynamicColor = theme.dynamicColor) {
+            LaunchedEffect(theme) { applyWindowBackground(theme.dark, theme.accent) }
+            PocketLauncherTheme(darkTheme = theme.dark, accent = theme.accent, font = theme.font) {
                 SettingsApp(viewModel, startSection = start, onExit = ::finish)
             }
         }

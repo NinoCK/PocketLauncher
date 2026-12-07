@@ -165,6 +165,7 @@ fun HomeScreen(
     val leftEdgePx = with(density) { LEFT_EDGE_DP.dp.toPx() }
     val exclusionPx = with(density) { LEFT_EDGE_EXCLUSION_DP.dp.toPx() }
     val doubleTap by viewModel.doubleTap.collectAsStateWithLifecycle()
+    val pageTransition by viewModel.pageTransition.collectAsStateWithLifecycle()
     val serviceHint by viewModel.serviceHint.collectAsStateWithLifecycle()
     // L16: Focus is read again whenever home is shown and every minute while it is (never in the background).
     val focus = viewModel.focus
@@ -299,6 +300,7 @@ fun HomeScreen(
                         }
                         if (barItems.isNotEmpty()) SearchBarItemsRow(barItems, anchor, state, viewModel, actions)
                     },
+                    pageTransition = pageTransition,
                     modifier = Modifier.graphicsLayer {
                         val panelIn = state.panelProgress
                         alpha = (1f - state.drawerProgress) * (1f - panelIn) * state.homeAlphaUnderFolder()

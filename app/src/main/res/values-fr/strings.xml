@@ -280,7 +280,7 @@
     <string name="settings_calendar_access_summary">Permet à la carte Agenda d’afficher vos prochains événements</string>
 
     <string name="settings_section_look">Icônes et apparence</string>
-    <string name="settings_section_look_summary">Forme des icônes, icônes à thème, thème et couleurs</string>
+    <string name="settings_section_look_summary">Forme des icônes, icônes à thème, thème, couleurs et police</string>
     <string name="settings_group_look_icons">Icônes</string>
     <string name="settings_icon_shape">Forme des icônes</string>
     <string name="settings_icon_shape_summary">Le contour dans lequel chaque icône d’appli est dessinée</string>
@@ -300,8 +300,6 @@
     <string name="settings_theme_system">Selon le système</string>
     <string name="settings_theme_light">Clair</string>
     <string name="settings_theme_dark">Sombre</string>
-    <string name="settings_dynamic_color">Couleurs du fond d’écran</string>
-    <string name="settings_dynamic_color_summary">Reprendre les couleurs de votre fond d’écran dans PocketLauncher</string>
 
     <string name="settings_section_gestures">Gestes</string>
     <string name="settings_section_gestures_summary">Balayages et double appui</string>
@@ -712,4 +710,45 @@
     <string name="settings_focus_apps">Applis en pause</string>
     <string name="settings_focus_apps_summary">Les applis mises en pause tant que le mode Concentration est activé. L’ouverture de l’une d’elles demande d’abord, et autorise 5 minutes</string>
     <string name="settings_focus_apps_search">Rechercher des applis</string>
+    <!-- L17: look options: accent colour, font, drawer background and page transitions -->
+    <string name="settings_accent_color">Couleurs</string>
+    <string name="settings_accent_color_summary">Les couleurs du lanceur : celles de votre fond d’écran, ou l’une de celles-ci</string>
+    <string name="settings_accent_wallpaper">Fond d’écran</string>
+    <string name="settings_accent_indigo">Indigo</string>
+    <string name="settings_accent_blue">Bleu</string>
+    <string name="settings_accent_teal">Sarcelle</string>
+    <string name="settings_accent_green">Vert</string>
+    <string name="settings_accent_amber">Ambre</string>
+    <string name="settings_accent_red">Rouge</string>
+    <string name="settings_accent_pink">Rose</string>
+    <string name="settings_accent_purple">Violet</string>
+    <string name="settings_font">Police</string>
+    <string name="settings_font_summary">La police des textes du lanceur, noms des icônes compris. Uniquement celles du téléphone</string>
+    <string name="settings_font_system">Police du système</string>
+    <string name="settings_font_sans_serif">Sans empattement</string>
+    <string name="settings_font_serif">Avec empattement</string>
+    <string name="settings_font_monospace">Chasse fixe</string>
+    <string name="settings_font_condensed">Condensée</string>
+    <string name="settings_drawer_background">Fond</string>
+    <string name="settings_drawer_background_summary">Ce que le tiroir d’applis montre derrière ses applis</string>
+    <string name="settings_drawer_background_theme">Thème</string>
+    <string name="settings_drawer_background_theme_summary">Une surface de la couleur du thème</string>
+    <string name="settings_drawer_background_blur">Flou</string>
+    <string name="settings_drawer_background_blur_summary">Le fond d’écran flouté derrière les applis ; assombri là où le téléphone ne sait pas flouter</string>
+    <string name="settings_drawer_background_dim">Assombri</string>
+    <string name="settings_drawer_background_dim_summary">Le fond d’écran, assombri</string>
+    <string name="settings_drawer_background_transparent">Transparent</string>
+    <string name="settings_drawer_background_transparent_summary">Le fond d’écran tel quel derrière les applis</string>
+    <string name="settings_page_transition">Transition de page</string>
+    <string name="settings_page_transition_summary">La façon dont les pages bougent quand vous les faites défiler. Toujours Glissement quand les animations du système sont désactivées</string>
+    <string name="settings_page_transition_slide">Glissement</string>
+    <string name="settings_page_transition_slide_summary">Les pages suivent votre doigt</string>
+    <string name="settings_page_transition_fade">Fondu</string>
+    <string name="settings_page_transition_fade_summary">Les pages se fondent l’une dans l’autre</string>
+    <string name="settings_page_transition_depth">Profondeur</string>
+    <string name="settings_page_transition_depth_summary">La page suivante grandit depuis l’arrière</string>
+    <string name="settings_page_transition_cube">Cube</string>
+    <string name="settings_page_transition_cube_summary">Les pages tournent comme les faces d’un cube</string>
+    <string name="settings_page_transition_stack">Pile</string>
+    <string name="settings_page_transition_stack_summary">La page suivante recouvre celle que vous quittez, qui rétrécit en dessous</string>
 </resources>

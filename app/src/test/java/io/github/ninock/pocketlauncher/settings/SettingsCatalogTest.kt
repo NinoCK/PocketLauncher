@@ -111,8 +111,15 @@ class SettingsCatalogTest {
         assertEquals("the letter bar is the Drawer section's", "DRAWER", catalog.sectionOfRow("drawer_letter_bar")?.section?.name)
         assertTrue("the drawer's search bar position", "drawer_search_position" in rows("search bar"))
         assertEquals("its position is the Drawer section's", "DRAWER", catalog.sectionOfRow("drawer_search_position")?.section?.name)
-        // Rows unavailable here (wallpaper colours needs API 31) are not found.
-        assertFalse("dynamic_color" in rows("wallpaper"))
+        // L17: the colours (the wallpaper's or a seed's), the font, the drawer's background, the page transition.
+        assertTrue("the colours", "accent_color" in rows("wallpaper"))
+        assertEquals("the colours are in Icons & look", "ICONS_AND_LOOK", catalog.sectionOfRow("accent_color")?.section?.name)
+        assertTrue("the font", "app_font" in rows("typeface"))
+        assertEquals("the font is in Icons & look", "ICONS_AND_LOOK", catalog.sectionOfRow("app_font")?.section?.name)
+        assertTrue("the drawer's background", "drawer_background" in rows("behind"))
+        assertEquals("its background is the Drawer section's", "DRAWER", catalog.sectionOfRow("drawer_background")?.section?.name)
+        assertTrue("the page transition", "page_transition" in rows("transition"))
+        assertEquals("the transition is the Home section's", "HOME", catalog.sectionOfRow("page_transition")?.section?.name)
         // I1: the search bar's own section holds its switch, its position, its items and the weather.
         assertTrue("the search bar section", "SEARCH_BAR" in rows("search bar"))
         assertEquals("the search bar's switch moved there", "SEARCH_BAR", catalog.sectionOfRow("search_pill")?.section?.name)

@@ -17,179 +17,175 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import androidx.core.graphics.drawable.toDrawable
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.DeviceFontFamilyName
+import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
 import io.github.ninock.pocketlauncher.PocketLauncherApp
+import io.github.ninock.pocketlauncher.core.look.AccentColor
+import io.github.ninock.pocketlauncher.core.look.AppFont
+import io.github.ninock.pocketlauncher.core.look.accentScheme
 import io.github.ninock.pocketlauncher.prefs.Prefs
 import io.github.ninock.pocketlauncher.prefs.ThemeMode
+import java.util.concurrent.ConcurrentHashMap
 
-// Cool blue-violet brand seed (#4F5BD5), used when dynamic colour is unavailable (API < 31).
-private val LightColors = lightColorScheme(
-    primary = Color(0xFF4A56C9),
-    onPrimary = Color(0xFFFFFFFF),
-    primaryContainer = Color(0xFFE0E0FF),
-    onPrimaryContainer = Color(0xFF000C8F),
-    inversePrimary = Color(0xFFBDC2FF),
-    secondary = Color(0xFF5B5D72),
-    onSecondary = Color(0xFFFFFFFF),
-    secondaryContainer = Color(0xFFE0E0F9),
-    onSecondaryContainer = Color(0xFF181A2C),
-    tertiary = Color(0xFF77536D),
-    onTertiary = Color(0xFFFFFFFF),
-    tertiaryContainer = Color(0xFFFFD7F2),
-    onTertiaryContainer = Color(0xFF2D1228),
-    error = Color(0xFFBA1A1A),
-    onError = Color(0xFFFFFFFF),
-    errorContainer = Color(0xFFFFDAD6),
-    onErrorContainer = Color(0xFF410002),
-    background = Color(0xFFFBF8FF),
-    onBackground = Color(0xFF1B1B21),
-    surface = Color(0xFFFBF8FF),
-    onSurface = Color(0xFF1B1B21),
-    surfaceVariant = Color(0xFFE3E1EC),
-    onSurfaceVariant = Color(0xFF46464F),
-    surfaceTint = Color(0xFF4A56C9),
-    inverseSurface = Color(0xFF303036),
-    inverseOnSurface = Color(0xFFF2EFF7),
-    outline = Color(0xFF777680),
-    outlineVariant = Color(0xFFC7C5D0),
-    scrim = Color(0xFF000000),
-    surfaceBright = Color(0xFFFBF8FF),
-    surfaceDim = Color(0xFFDBD9E0),
-    surfaceContainerLowest = Color(0xFFFFFFFF),
-    surfaceContainerLow = Color(0xFFF5F2FA),
-    surfaceContainer = Color(0xFFEFEDF4),
-    surfaceContainerHigh = Color(0xFFE9E7EF),
-    surfaceContainerHighest = Color(0xFFE4E1E9),
-)
+/**
+ * Expressive type: heavier, tighter headlines; emphasized variants for key moments. Every style is in [family] (the
+ * Font setting), from the type scale's own sizes, so one choice reaches all the launcher's text, labels included.
+ */
+private fun pocketTypography(family: FontFamily): Typography {
+    val base = Typography(fontFamily = family)
+    return Typography(
+        fontFamily = family,
+        displayLarge = base.displayLarge.copy(fontWeight = FontWeight.Bold, letterSpacing = (-1).sp),
+        displayMedium = base.displayMedium.copy(fontWeight = FontWeight.Bold, letterSpacing = (-0.5).sp),
+        displaySmall = base.displaySmall.copy(fontWeight = FontWeight.Bold),
+        headlineLarge = base.headlineLarge.copy(fontWeight = FontWeight.Bold, letterSpacing = (-0.5).sp),
+        headlineMedium = base.headlineMedium.copy(fontWeight = FontWeight.SemiBold),
+        headlineSmall = base.headlineSmall.copy(fontWeight = FontWeight.SemiBold),
+        titleLarge = base.titleLarge.copy(fontWeight = FontWeight.SemiBold),
+        titleMedium = base.titleMedium.copy(fontWeight = FontWeight.SemiBold),
+        titleSmall = base.titleSmall,
+        bodyLarge = base.bodyLarge,
+        bodyMedium = base.bodyMedium,
+        bodySmall = base.bodySmall,
+        labelLarge = base.labelLarge.copy(fontWeight = FontWeight.SemiBold),
+        labelMedium = base.labelMedium.copy(fontWeight = FontWeight.SemiBold),
+        labelSmall = base.labelSmall,
+        displayLargeEmphasized = base.displayLarge.copy(fontWeight = FontWeight.Black, letterSpacing = (-1.5).sp),
+        displayMediumEmphasized = base.displayMedium.copy(fontWeight = FontWeight.Black, letterSpacing = (-1).sp),
+        displaySmallEmphasized = base.displaySmall.copy(fontWeight = FontWeight.Black, letterSpacing = (-0.5).sp),
+        headlineLargeEmphasized = base.headlineLarge.copy(fontWeight = FontWeight.ExtraBold, letterSpacing = (-0.5).sp),
+        headlineMediumEmphasized = base.headlineMedium.copy(fontWeight = FontWeight.ExtraBold, letterSpacing = (-0.25).sp),
+        headlineSmallEmphasized = base.headlineSmall.copy(fontWeight = FontWeight.Bold),
+        titleLargeEmphasized = base.titleLarge.copy(fontWeight = FontWeight.Bold),
+        titleMediumEmphasized = base.titleMedium.copy(fontWeight = FontWeight.Bold),
+        titleSmallEmphasized = base.titleSmall.copy(fontWeight = FontWeight.Bold),
+        bodyLargeEmphasized = base.bodyLarge.copy(fontWeight = FontWeight.Medium),
+        bodyMediumEmphasized = base.bodyMedium.copy(fontWeight = FontWeight.Medium),
+        bodySmallEmphasized = base.bodySmall.copy(fontWeight = FontWeight.Medium),
+        labelLargeEmphasized = base.labelLarge.copy(fontWeight = FontWeight.Bold),
+        labelMediumEmphasized = base.labelMedium.copy(fontWeight = FontWeight.Bold),
+        labelSmallEmphasized = base.labelSmall.copy(fontWeight = FontWeight.Bold),
+    )
+}
 
-private val DarkColors = darkColorScheme(
-    primary = Color(0xFFBDC2FF),
-    onPrimary = Color(0xFF14209B),
-    primaryContainer = Color(0xFF3040B1),
-    onPrimaryContainer = Color(0xFFE0E0FF),
-    inversePrimary = Color(0xFF4A56C9),
-    secondary = Color(0xFFC4C4DD),
-    onSecondary = Color(0xFF2D2F42),
-    secondaryContainer = Color(0xFF434559),
-    onSecondaryContainer = Color(0xFFE0E0F9),
-    tertiary = Color(0xFFE7BAD9),
-    onTertiary = Color(0xFF45263F),
-    tertiaryContainer = Color(0xFF5D3C55),
-    onTertiaryContainer = Color(0xFFFFD7F2),
-    error = Color(0xFFFFB4AB),
-    onError = Color(0xFF690005),
-    errorContainer = Color(0xFF93000A),
-    onErrorContainer = Color(0xFFFFDAD6),
-    background = Color(0xFF121318),
-    onBackground = Color(0xFFE4E1E9),
-    surface = Color(0xFF121318),
-    onSurface = Color(0xFFE4E1E9),
-    surfaceVariant = Color(0xFF46464F),
-    onSurfaceVariant = Color(0xFFC7C5D0),
-    surfaceTint = Color(0xFFBDC2FF),
-    inverseSurface = Color(0xFFE4E1E9),
-    inverseOnSurface = Color(0xFF303036),
-    outline = Color(0xFF918F9A),
-    outlineVariant = Color(0xFF46464F),
-    scrim = Color(0xFF000000),
-    surfaceBright = Color(0xFF38393F),
-    surfaceDim = Color(0xFF121318),
-    surfaceContainerLowest = Color(0xFF0D0E13),
-    surfaceContainerLow = Color(0xFF1B1B21),
-    surfaceContainer = Color(0xFF1F1F25),
-    surfaceContainerHigh = Color(0xFF292A2F),
-    surfaceContainerHighest = Color(0xFF34343A),
-)
+/** The weights the type scale uses, for a family made of the device's own named family. */
+private val UsedWeights = listOf(FontWeight.Normal, FontWeight.Medium, FontWeight.SemiBold, FontWeight.Bold, FontWeight.ExtraBold, FontWeight.Black)
 
-private val base = Typography()
-
-/** Expressive type: heavier, tighter headlines; emphasized variants for key moments. */
-private val PocketTypography = Typography(
-    fontFamily = FontFamily.Default,
-    displayLarge = base.displayLarge.copy(fontWeight = FontWeight.Bold, letterSpacing = (-1).sp),
-    displayMedium = base.displayMedium.copy(fontWeight = FontWeight.Bold, letterSpacing = (-0.5).sp),
-    displaySmall = base.displaySmall.copy(fontWeight = FontWeight.Bold),
-    headlineLarge = base.headlineLarge.copy(fontWeight = FontWeight.Bold, letterSpacing = (-0.5).sp),
-    headlineMedium = base.headlineMedium.copy(fontWeight = FontWeight.SemiBold),
-    headlineSmall = base.headlineSmall.copy(fontWeight = FontWeight.SemiBold),
-    titleLarge = base.titleLarge.copy(fontWeight = FontWeight.SemiBold),
-    titleMedium = base.titleMedium.copy(fontWeight = FontWeight.SemiBold),
-    titleSmall = base.titleSmall,
-    bodyLarge = base.bodyLarge,
-    bodyMedium = base.bodyMedium,
-    bodySmall = base.bodySmall,
-    labelLarge = base.labelLarge.copy(fontWeight = FontWeight.SemiBold),
-    labelMedium = base.labelMedium.copy(fontWeight = FontWeight.SemiBold),
-    labelSmall = base.labelSmall,
-    displayLargeEmphasized = base.displayLarge.copy(fontWeight = FontWeight.Black, letterSpacing = (-1.5).sp),
-    displayMediumEmphasized = base.displayMedium.copy(fontWeight = FontWeight.Black, letterSpacing = (-1).sp),
-    displaySmallEmphasized = base.displaySmall.copy(fontWeight = FontWeight.Black, letterSpacing = (-0.5).sp),
-    headlineLargeEmphasized = base.headlineLarge.copy(fontWeight = FontWeight.ExtraBold, letterSpacing = (-0.5).sp),
-    headlineMediumEmphasized = base.headlineMedium.copy(fontWeight = FontWeight.ExtraBold, letterSpacing = (-0.25).sp),
-    headlineSmallEmphasized = base.headlineSmall.copy(fontWeight = FontWeight.Bold),
-    titleLargeEmphasized = base.titleLarge.copy(fontWeight = FontWeight.Bold),
-    titleMediumEmphasized = base.titleMedium.copy(fontWeight = FontWeight.Bold),
-    titleSmallEmphasized = base.titleSmall.copy(fontWeight = FontWeight.Bold),
-    bodyLargeEmphasized = base.bodyLarge.copy(fontWeight = FontWeight.Medium),
-    bodyMediumEmphasized = base.bodyMedium.copy(fontWeight = FontWeight.Medium),
-    bodySmallEmphasized = base.bodySmall.copy(fontWeight = FontWeight.Medium),
-    labelLargeEmphasized = base.labelLarge.copy(fontWeight = FontWeight.Bold),
-    labelMediumEmphasized = base.labelMedium.copy(fontWeight = FontWeight.Bold),
-    labelSmallEmphasized = base.labelSmall.copy(fontWeight = FontWeight.Bold),
-)
+/**
+ * The platform's family of [AppFont]'s kind: the system's own, never a bundled or downloaded font. The condensed one is
+ * the device's `sans-serif-condensed`, asked for at each weight the type scale uses; a device without one draws its
+ * default sans-serif there.
+ */
+private fun AppFont.family(): FontFamily = when (this) {
+    AppFont.SYSTEM -> FontFamily.Default
+    AppFont.SANS_SERIF -> FontFamily.SansSerif
+    AppFont.SERIF -> FontFamily.Serif
+    AppFont.MONOSPACE -> FontFamily.Monospace
+    AppFont.CONDENSED -> FontFamily(UsedWeights.map { Font(DeviceFontFamilyName("sans-serif-condensed"), it) })
+}
 
 /**
  * The app's Material 3 Expressive theme, with calm motion ([Motion.scheme], Material's standard motion scheme).
- * [dynamicColor] takes the colours from the wallpaper on API 31+; otherwise, and below API 31, the brand scheme is used.
- * Changing either parameter recomposes; nothing is recreated.
+ * [accent] picks the colours (the wallpaper's on API 31+, otherwise a scheme made from a seed colour) and [font] the
+ * typeface. Changing any parameter recomposes; nothing is recreated.
  */
 @Composable
 fun PocketLauncherTheme(
     darkTheme: Boolean = isSystemInDarkTheme(),
-    dynamicColor: Boolean = true,
+    accent: AccentColor = AccentColor.WALLPAPER,
+    font: AppFont = AppFont.SYSTEM,
     content: @Composable () -> Unit,
 ) {
     val context = LocalContext.current
-    val colors: ColorScheme = colorSchemeFor(context, darkTheme, dynamicColor)
+    val colors: ColorScheme = colorSchemeFor(context, darkTheme, accent)
+    val typography = remember(font) { pocketTypography(font.family()) }
     MaterialExpressiveTheme(
         colorScheme = colors,
         motionScheme = Motion.scheme,
-        typography = PocketTypography,
+        typography = typography,
         content = content,
     )
 }
 
 /**
- * The colour scheme [PocketLauncherTheme] uses: the wallpaper's (API 31+, with [dynamicColor]) or the brand's, light or
- * [dark]. Not composable, so the icon cache can bake the same colours into icons off the main thread.
+ * The colour scheme [PocketLauncherTheme] uses, light or [dark]: the wallpaper's (API 31+, with [AccentColor.WALLPAPER]),
+ * or the one made from [accent]'s seed (the launcher's blue-violet where [AccentColor.WALLPAPER] can't be had). Not
+ * composable, so the icon cache can bake the same colours into icons off the main thread.
  */
-fun colorSchemeFor(context: Context, dark: Boolean, dynamicColor: Boolean): ColorScheme = when {
-    dynamicColor && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S ->
+fun colorSchemeFor(context: Context, dark: Boolean, accent: AccentColor): ColorScheme = when {
+    accent == AccentColor.WALLPAPER && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S ->
         if (dark) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
-    dark -> DarkColors
-    else -> LightColors
+    else -> seededColorScheme(accent.withoutWallpaper(), dark)
 }
 
-/** The user's theme settings as stored ([Prefs.ThemeMode], [Prefs.DynamicColor]). */
+/** The schemes made from seeds, kept: a few dozen colours each, and asked for by every window and by the icon cache. */
+private val seededSchemes = ConcurrentHashMap<Pair<AccentColor, Boolean>, ColorScheme>()
+
+private fun seededColorScheme(accent: AccentColor, dark: Boolean): ColorScheme = seededSchemes.getOrPut(accent to dark) {
+    val c = accentScheme(requireNotNull(accent.seed), dark)
+    (if (dark) darkColorScheme() else lightColorScheme()).copy(
+        primary = Color(c.primary),
+        onPrimary = Color(c.onPrimary),
+        primaryContainer = Color(c.primaryContainer),
+        onPrimaryContainer = Color(c.onPrimaryContainer),
+        inversePrimary = Color(c.inversePrimary),
+        secondary = Color(c.secondary),
+        onSecondary = Color(c.onSecondary),
+        secondaryContainer = Color(c.secondaryContainer),
+        onSecondaryContainer = Color(c.onSecondaryContainer),
+        tertiary = Color(c.tertiary),
+        onTertiary = Color(c.onTertiary),
+        tertiaryContainer = Color(c.tertiaryContainer),
+        onTertiaryContainer = Color(c.onTertiaryContainer),
+        error = Color(c.error),
+        onError = Color(c.onError),
+        errorContainer = Color(c.errorContainer),
+        onErrorContainer = Color(c.onErrorContainer),
+        background = Color(c.background),
+        onBackground = Color(c.onBackground),
+        surface = Color(c.surface),
+        onSurface = Color(c.onSurface),
+        surfaceVariant = Color(c.surfaceVariant),
+        onSurfaceVariant = Color(c.onSurfaceVariant),
+        surfaceTint = Color(c.surfaceTint),
+        inverseSurface = Color(c.inverseSurface),
+        inverseOnSurface = Color(c.inverseOnSurface),
+        outline = Color(c.outline),
+        outlineVariant = Color(c.outlineVariant),
+        scrim = Color(c.scrim),
+        surfaceBright = Color(c.surfaceBright),
+        surfaceDim = Color(c.surfaceDim),
+        surfaceContainerLowest = Color(c.surfaceContainerLowest),
+        surfaceContainerLow = Color(c.surfaceContainerLow),
+        surfaceContainer = Color(c.surfaceContainer),
+        surfaceContainerHigh = Color(c.surfaceContainerHigh),
+        surfaceContainerHighest = Color(c.surfaceContainerHighest),
+    )
+}
+
+/** The user's theme settings as stored ([Prefs.ThemeMode], [Prefs.AccentColor], [Prefs.AppFont]). */
 @Immutable
 data class ThemeSettings(
     val mode: ThemeMode = Prefs.ThemeMode.default,
-    val dynamicColor: Boolean = Prefs.DynamicColor.default,
+    val accent: AccentColor = Prefs.AccentColor.default,
+    val font: AppFont = Prefs.AppFont.default,
 )
 
 /** [ThemeSettings] resolved against the system's dark setting: what [PocketLauncherTheme] should show. */
 @Immutable
-data class ResolvedTheme(val dark: Boolean, val dynamicColor: Boolean)
+data class ResolvedTheme(val dark: Boolean, val accent: AccentColor, val font: AppFont)
 
 /**
  * The theme the user chose in Settings, followed live (from [io.github.ninock.pocketlauncher.AppGraph.theme]). Until
- * the settings have loaded it is the default: follow the system, wallpaper colours on.
+ * the settings have loaded it is the default: follow the system, wallpaper colours, the system font.
  */
 @Composable
 fun rememberUserTheme(): ResolvedTheme {
@@ -197,7 +193,7 @@ fun rememberUserTheme(): ResolvedTheme {
     val stored by graph.theme.collectAsState()
     val settings = stored ?: ThemeSettings()
     val systemDark = isSystemInDarkTheme()
-    return ResolvedTheme(dark = settings.mode.isDark(systemDark), dynamicColor = settings.dynamicColor)
+    return ResolvedTheme(dark = settings.mode.isDark(systemDark), accent = settings.accent, font = settings.font)
 }
 
 /**
@@ -205,8 +201,8 @@ fun rememberUserTheme(): ResolvedTheme {
  * [dark] as the user's theme is, not the system's night mode, which the user may have overridden: what shows before
  * Compose draws the first frame, and behind it. Safe to call again on every change.
  */
-fun ComponentActivity.applyWindowBackground(dark: Boolean, dynamicColor: Boolean) {
-    window.setBackgroundDrawable(colorSchemeFor(this, dark, dynamicColor).surfaceContainer.toArgb().toDrawable())
+fun ComponentActivity.applyWindowBackground(dark: Boolean, accent: AccentColor) {
+    window.setBackgroundDrawable(colorSchemeFor(this, dark, accent).surfaceContainer.toArgb().toDrawable())
 }
 
 /**

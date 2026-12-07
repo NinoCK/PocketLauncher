@@ -143,9 +143,6 @@ object Prefs {
     /** Light, dark or follow the system; switched live, without recreating any activity. */
     val ThemeMode = enumSetting("theme_mode", io.github.ninock.pocketlauncher.prefs.ThemeMode.SYSTEM)
 
-    /** Colours from the wallpaper (API 31+); otherwise, and below API 31, the brand scheme. */
-    val DynamicColor = BoolSetting("dynamic_color", true)
-
     /** Which search the entry points open. */
     val SearchProvider = enumSetting("search_provider", io.github.ninock.pocketlauncher.prefs.SearchProvider.POCKET_SEARCH)
 
@@ -297,6 +294,23 @@ object Prefs {
      * so a restart of the launcher doesn't end one early.
      */
     val FocusAllowances = StringMapSetting("focus_allowances")
+    // L17: look options
+
+    /**
+     * The theme's colours: the wallpaper's (API 31+, the default) or one seed colour's scheme. Where the system has no
+     * wallpaper colours the seed is the launcher's own blue-violet. Replaces the on/off `dynamic_color` of 1.6, which
+     * [SettingsMigrations.AccentChoice] moves here (off is the blue-violet).
+     */
+    val AccentColor = enumSetting("accent_color", io.github.ninock.pocketlauncher.core.look.AccentColor.WALLPAPER)
+
+    /** The typeface of every text in the launcher, icon labels included: the system's, or one of its own families. */
+    val AppFont = enumSetting("app_font", io.github.ninock.pocketlauncher.core.look.AppFont.SYSTEM)
+
+    /** What the app drawer has behind its apps: its theme surface (the default), the wallpaper blurred, dimmed, or bare. */
+    val DrawerBackground = enumSetting("drawer_background", io.github.ninock.pocketlauncher.core.look.DrawerBackground.THEME)
+
+    /** How home's pages move as they are dragged and settle; slide is the pager's own. */
+    val PageTransition = enumSetting("page_transition", io.github.ninock.pocketlauncher.core.look.PageTransition.SLIDE)
 }
 
 class SettingsStore(private val dataStore: DataStore<Preferences>) {

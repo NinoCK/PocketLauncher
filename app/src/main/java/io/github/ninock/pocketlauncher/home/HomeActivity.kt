@@ -56,9 +56,10 @@ import io.github.ninock.pocketlauncher.core.home.HomeEvent
 import io.github.ninock.pocketlauncher.core.home.Layer
 import io.github.ninock.pocketlauncher.core.home.classifyHomeIntent
 import io.github.ninock.pocketlauncher.core.home.drawerCoversStatusBar
-import io.github.ninock.pocketlauncher.home.folder.FolderWallpaperBlur
+import io.github.ninock.pocketlauncher.core.look.DrawerBackground
+import io.github.ninock.pocketlauncher.core.look.drawerBackdropSpec
+import io.github.ninock.pocketlauncher.drawer.LocalDrawerBackdrop
 import io.github.ninock.pocketlauncher.home.folder.LocalFolderBackdrop
-import io.github.ninock.pocketlauncher.home.folder.WallpaperBlur
 import io.github.ninock.pocketlauncher.home.folder.folderBackdrop
 import io.github.ninock.pocketlauncher.searchbar.SearchBarSources
 import io.github.ninock.pocketlauncher.searchbar.VoiceSearchHost
@@ -141,7 +142,7 @@ class HomeActivity : ComponentActivity(), WidgetScreens, VoiceSearchHost {
         window.isNavigationBarContrastEnforced = false
         roleHeld = HomeRole.isHeld(this)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-            val radius = (FolderWallpaperBlur.value * resources.displayMetrics.density).roundToInt()
+            val radius = (WallpaperBlurRadius.value * resources.displayMetrics.density).roundToInt()
             wallpaperBlur = WallpaperBlur(window, radius).also { it.attach() }
         }
         val settings = graph.settings
@@ -168,18 +169,17 @@ class HomeActivity : ComponentActivity(), WidgetScreens, VoiceSearchHost {
         setContent {
             // Theme mode and wallpaper colours switch live: the theme recomposes, the activity is never recreated.
             val theme = rememberUserTheme()
-            PocketLauncherTheme(darkTheme = theme.dark, dynamicColor = theme.dynamicColor) {
+            PocketLauncherTheme(darkTheme = theme.dark, accent = theme.accent, font = theme.font) {
                 val state = rememberHomeState()
                 val darkTheme = theme.dark
                 // The bar's icons follow the drawer once its top edge is over the status bar, and the panel past half
                 // open; read through derivedStateOf, so this changes at those points, not every frame.
                 val statusBarPx = WindowInsets.statusBars.getTop(LocalDensity.current).toFloat()
                 val windowHeightPx = LocalWindowInfo.current.containerSize.height.toFloat()
-                val surfaceCovers by remember(state, statusBarPx, windowHeightPx) {
-                    derivedStateOf {
-                        drawerCoversStatusBar(state.drawerProgress, windowHeightPx, statusBarPx) || state.panelProgress > 0.5f
-                    }
+                val drawerCovers by remember(state, statusBarPx, windowHeightPx) {
+                    derivedStateOf { drawerCoversStatusBar(state.drawerProgress, windowHeightPx, statusBarPx) }
                 }
+                val panelCovers by remember(state) { derivedStateOf { state.panelProgress > 0.5f } }
                 // K3: what a large folder open full screen shows under it (Settings › Home), on this device and over
                 // this wallpaper. It has no surface: past half open the bar's icons follow its text, which is the
                 // wallpaper's own hint over the wallpaper blurred or left as it is.
@@ -192,9 +192,16 @@ class HomeActivity : ComponentActivity(), WidgetScreens, VoiceSearchHost {
                 val folderOver by remember(state) {
                     derivedStateOf { state.folderShown?.fullScreen == true && state.folderProgress > 0.5f }
                 }
-                LaunchedEffect(surfaceCovers, folderOver, backdrop, darkTheme) {
+                // L17: what the drawer has behind its apps (Settings › Drawer); over the wallpaper, the bar's icons follow
+                // its text, not the theme.
+                val drawerChoice by viewModel.drawerBackground.collectAsStateWithLifecycle()
+                val drawerBackdrop = remember(drawerChoice, blurs, wallpaperDarkText) {
+                    drawerBackdropSpec(drawerChoice, blurs, wallpaperDarkText)
+                }
+                LaunchedEffect(drawerCovers, panelCovers, folderOver, backdrop, darkTheme, drawerBackdrop) {
                     surfaceDarkIcons = when {
-                        surfaceCovers -> !darkTheme
+                        panelCovers -> !darkTheme
+                        drawerCovers -> if (drawerBackdrop.themed) !darkTheme else drawerBackdrop.darkText
                         folderOver && !backdrop.followsWallpaper -> backdrop.darkText
                         else -> null
                     }
@@ -203,9 +210,13 @@ class HomeActivity : ComponentActivity(), WidgetScreens, VoiceSearchHost {
                 // J1: the wallpaper blurs behind the window while a large folder is open full screen, and stops as it
                 // starts to close; the system fades it in and out. Asked for whenever Blur is chosen, whatever the
                 // system said last about its blur, which can come late after the screen comes on (WallpaperBlur).
+                // The drawer's Blur background (L17) asks for the same blur while the drawer is out.
                 val wantsBlur = folderChoice.background == FolderBackground.BLUR
-                LaunchedEffect(state, wantsBlur) {
-                    snapshotFlow { state.folder?.fullScreen == true }.collect { wallpaperBlur?.blurBehind(it && wantsBlur) }
+                val drawerWantsBlur = drawerChoice == DrawerBackground.BLUR
+                LaunchedEffect(state, wantsBlur, drawerWantsBlur) {
+                    snapshotFlow {
+                        (wantsBlur && state.folder?.fullScreen == true) || (drawerWantsBlur && state.drawerProgress > 0f)
+                    }.collect { wallpaperBlur?.blurBehind(it) }
                 }
                 // The window's one action runner, made here so hardware keys typed on home reach search through it.
                 val view = LocalView.current
@@ -218,7 +229,7 @@ class HomeActivity : ComponentActivity(), WidgetScreens, VoiceSearchHost {
                         if (homeRunner === runner) homeRunner = null
                     }
                 }
-                CompositionLocalProvider(LocalFolderBackdrop provides backdrop) {
+                CompositionLocalProvider(LocalFolderBackdrop provides backdrop, LocalDrawerBackdrop provides drawerBackdrop) {
                     HomeScreen(
                         state = state,
                         viewModel = viewModel,

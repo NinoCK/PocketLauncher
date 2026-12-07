@@ -6,6 +6,7 @@ import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.preferencesOf
 import androidx.datastore.preferences.core.stringPreferencesKey
 import io.github.ninock.pocketlauncher.core.icons.ThemedIconMode
+import io.github.ninock.pocketlauncher.core.look.AccentColor
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -60,5 +61,35 @@ class SettingsMigrationsTest {
         assertEquals(ThemedIconMode.OFF, store.flow(Prefs.ThemedIcons).first())
         assertTrue(store.set(Prefs.ThemedIcons, ThemedIconMode.ALL))
         assertEquals(ThemedIconMode.ALL, store.flow(Prefs.ThemedIcons).first())
+    }
+
+    private val dynamicColor = booleanPreferencesKey("dynamic_color")
+    private val accent = stringPreferencesKey(Prefs.AccentColor.key)
+
+    @Test fun wallpaperColoursOff_becomeTheBrandColour_andOnStaysTheDefault() = runBlocking {
+        val off = SettingsMigrations.AccentChoice.migrate(preferencesOf(dynamicColor to false))
+        assertEquals(AccentColor.INDIGO.name, off[accent])
+        assertFalse(dynamicColor in off)
+        val on = SettingsMigrations.AccentChoice.migrate(preferencesOf(dynamicColor to true))
+        assertFalse(accent in on)
+        assertFalse(dynamicColor in on)
+        assertEquals(AccentColor.WALLPAPER, Prefs.AccentColor.parse(on[accent]))
+    }
+
+    @Test fun anAccentAlreadyChosen_winsOverTheOldSwitch() = runBlocking {
+        val both = SettingsMigrations.AccentChoice.migrate(preferencesOf(dynamicColor to false, accent to AccentColor.PINK.name))
+        assertEquals(AccentColor.PINK.name, both[accent])
+        assertFalse(SettingsMigrations.AccentChoice.shouldMigrate(preferencesOf(accent to AccentColor.PINK.name)))
+        assertTrue(SettingsMigrations.AccentChoice.shouldMigrate(preferencesOf(dynamicColor to true)))
+    }
+
+    @Test fun theStore_readsAnOldOff_asTheBrandColour() = runBlocking {
+        val file = File(tmp.root, "accent.preferences_pb")
+        val old = CoroutineScope(Dispatchers.IO + SupervisorJob())
+        PreferenceDataStoreFactory.create(scope = old) { file }.edit { it[dynamicColor] = false }
+        old.coroutineContext[Job]!!.cancelAndJoin()
+        val store = SettingsStore(PreferenceDataStoreFactory.create(migrations = SettingsMigrations.all) { file })
+        assertEquals(AccentColor.INDIGO, store.flow(Prefs.AccentColor).first())
+        assertFalse("the old key is gone", "dynamic_color" in store.readAll())
     }
 }

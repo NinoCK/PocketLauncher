@@ -67,7 +67,7 @@ class ThemeSettingsTest {
         var darkSurface: Boolean? = null
         rule.setContent {
             val theme = rememberUserTheme()
-            PocketLauncherTheme(darkTheme = theme.dark, dynamicColor = theme.dynamicColor) {
+            PocketLauncherTheme(darkTheme = theme.dark, accent = theme.accent, font = theme.font) {
                 darkSurface = MaterialTheme.colorScheme.surface.luminance() < 0.5f
             }
         }

@@ -84,7 +84,7 @@ class SetupActivity : ComponentActivity() {
         setContent {
             val theme = rememberUserTheme()
             LaunchedEffect(theme.dark) { applySystemBars(theme.dark) }
-            PocketLauncherTheme(darkTheme = theme.dark, dynamicColor = theme.dynamicColor) {
+            PocketLauncherTheme(darkTheme = theme.dark, accent = theme.accent, font = theme.font) {
                 val doneFlow = remember(graph) { graph.settings.flow(Prefs.OnboardingDone) }
                 val done by doneFlow.collectAsState(initial = null)
                 val stored by graph.onboarding.step.collectAsState()
