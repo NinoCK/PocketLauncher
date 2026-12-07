@@ -106,7 +106,10 @@ class HomeBackups(
         }
     }
 
-    /** Reads the backup at [uri] and plans its restore on this phone; nothing is written. */
+    /**
+     * Reads the backup at [uri] and plans its restore on this phone; nothing is written. A file that passed the checks
+     * but can't be planned (a hand-edited one, say) reads as damaged rather than failing.
+     */
     suspend fun prepare(uri: Uri): RestoreRead = withContext(Dispatchers.IO) {
         val text = try {
             read(uri)
@@ -120,7 +123,14 @@ class HomeBackups(
             BackupRead.NotABackup -> RestoreRead.Problem(RestoreProblem.NOT_A_BACKUP)
             is BackupRead.TooNew -> RestoreRead.Problem(RestoreProblem.TOO_NEW)
             BackupRead.Damaged -> RestoreRead.Problem(RestoreProblem.DAMAGED)
-            is BackupRead.Read -> RestoreRead.Ready(plan(read.backup))
+            is BackupRead.Read -> try {
+                RestoreRead.Ready(plan(read.backup))
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Log.w(TAG, "Backup file couldn't be planned", e)
+                RestoreRead.Problem(RestoreProblem.DAMAGED)
+            }
         }
     }
 
