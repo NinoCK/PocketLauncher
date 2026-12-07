@@ -14,6 +14,16 @@ class HomeGestureRulesTest {
         assertEquals(HomeSwipe.DRAWER, resolveHomeSwipe(SwipeDirection.UP, home))
     }
 
+    @Test fun aSwipeDown_fromTheRightHalf_runsTheRightHalfsGesture_fromTheMiddleOn() {
+        // L18: the halves meet at the middle; the middle itself is the right half's.
+        assertEquals(HomeGesture.SWIPE_DOWN, swipeDownGesture(startX = 0f, width = 1080f))
+        assertEquals(HomeGesture.SWIPE_DOWN, swipeDownGesture(startX = 539.9f, width = 1080f))
+        assertEquals(HomeGesture.SWIPE_DOWN_RIGHT, swipeDownGesture(startX = 540f, width = 1080f))
+        assertEquals(HomeGesture.SWIPE_DOWN_RIGHT, swipeDownGesture(startX = 1079f, width = 1080f))
+        // Home not measured yet: the whole width's gesture, as before L18.
+        assertEquals(HomeGesture.SWIPE_DOWN, swipeDownGesture(startX = 10f, width = 0f))
+    }
+
     @Test fun nothingIsClaimed_whileALayerIsOpen_orADragOwnsTheStream() {
         val icon = SwipeContext(panelAvailable = true, icon = IconSwipes(GestureAction.Search, GestureAction.Flashlight))
         SwipeDirection.entries.forEach { direction ->

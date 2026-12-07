@@ -303,8 +303,10 @@
 
     <string name="settings_section_gestures">Gestes</string>
     <string name="settings_section_gestures_summary">Balayages, appuis et pincements</string>
-    <string name="settings_swipe_down">Balayage vers le bas sur l’écran d’accueil</string>
-    <string name="settings_swipe_down_summary">L’effet d’un balayage vers le bas sur l’écran d’accueil</string>
+    <string name="settings_swipe_down">Balayage vers le bas à gauche</string>
+    <string name="settings_swipe_down_summary">L’effet d’un balayage vers le bas sur la moitié gauche de l’écran d’accueil, et sur la droite tant qu’elle n’a pas le sien</string>
+    <string name="settings_swipe_down_right">Balayage vers le bas à droite</string>
+    <string name="settings_swipe_down_right_summary">L’effet d’un balayage vers le bas sur la moitié droite de l’écran d’accueil : les réglages rapides, par exemple. Tant que vous n’avez rien choisi, le même qu’à gauche</string>
     <string name="settings_double_tap">Double appui sur l’écran d’accueil</string>
     <string name="settings_double_tap_summary">L’effet d’un double appui sur une zone vide de l’écran d’accueil</string>
     <string name="settings_service">Service d’accessibilité</string>

@@ -199,6 +199,7 @@ system's per-app language settings.
 |---|---|
 | Swipe up | Opens the drawer |
 | Swipe down | Any action (Settings › Gestures); the notifications by default |
+| Swipe down on the right half | Its own action once chosen (quick settings, say), so the left half and the right half do different things; until then, what swipe down does |
 | Double tap on empty space | Any action; nothing by default |
 | Two-finger swipe up or down | Any action; nothing by default |
 | Pinch in | Any action; edit mode by default |

@@ -174,11 +174,19 @@ enum class ServiceUse {
  * the drawer and isn't one of them.
  *
  * Swipe down and double tap were 1.6's two choices; their settings keep their keys, and what 1.6 stored there (an enum
- * name) reads back as the same action ([read]).
+ * name) reads back as the same action ([read]). A gesture that [follows] another does what that one does until its
+ * own action is chosen.
  */
-enum class HomeGesture(val default: GestureAction) {
-    /** One finger down on home: the notifications, as before. */
+enum class HomeGesture(val default: GestureAction, val follows: HomeGesture? = null) {
+    /** One finger down on home: the notifications, as before. On the left half only once [SWIPE_DOWN_RIGHT] is chosen. */
     SWIPE_DOWN(GestureAction.Notifications),
+
+    /**
+     * L18: one finger down on the right half of home (where the phone's own status bar may open its quick settings).
+     * Until it is chosen it does what [SWIPE_DOWN] does, so a swipe down stays one gesture across the whole width, and an
+     * upgrade changes nothing.
+     */
+    SWIPE_DOWN_RIGHT(GestureAction.Notifications, follows = SWIPE_DOWN),
 
     /** A double tap on empty home space: nothing, as before. */
     DOUBLE_TAP(GestureAction.None),
@@ -196,8 +204,13 @@ enum class HomeGesture(val default: GestureAction) {
     PINCH_OUT(GestureAction.None),
     ;
 
-    /** The action [stored] (this gesture's setting) stands for: what [GestureAction.encode] wrote, 1.6's value, else the default. */
-    fun read(stored: String?): GestureAction = GestureAction.decode(stored) ?: legacy(stored) ?: default
+    /**
+     * The action [stored] (this gesture's setting) stands for: what [GestureAction.encode] wrote, 1.6's value, else
+     * [followed] (what the gesture it [follows] does now) for a gesture that follows one and was given it, else the
+     * default.
+     */
+    fun read(stored: String?, followed: GestureAction? = null): GestureAction =
+        GestureAction.decode(stored) ?: legacy(stored) ?: followed.takeIf { follows != null } ?: default
 
     private fun legacy(stored: String?): GestureAction? = when (this) {
         SWIPE_DOWN -> when (stored) {

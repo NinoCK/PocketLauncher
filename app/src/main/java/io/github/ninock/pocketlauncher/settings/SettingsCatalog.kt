@@ -732,6 +732,14 @@ object SettingsCatalog {
                 R.string.settings_group_one_finger,
                 listOf(
                     gestureRow(HomeGesture.SWIPE_DOWN, "swipe_down", R.string.settings_swipe_down, R.string.settings_swipe_down_summary, ::needsService, ::explainIfNeeded),
+                    gestureRow(
+                        HomeGesture.SWIPE_DOWN_RIGHT,
+                        "swipe_down_right",
+                        R.string.settings_swipe_down_right,
+                        R.string.settings_swipe_down_right_summary,
+                        ::needsService,
+                        ::explainIfNeeded,
+                    ),
                     gestureRow(HomeGesture.DOUBLE_TAP, "double_tap", R.string.settings_double_tap, R.string.settings_double_tap_summary, ::needsService, ::explainIfNeeded),
                 ),
             ),

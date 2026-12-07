@@ -59,6 +59,7 @@ import io.github.ninock.pocketlauncher.core.gestures.TwoFingerMove
 import io.github.ninock.pocketlauncher.core.gestures.downSwipeFires
 import io.github.ninock.pocketlauncher.core.gestures.iconSwipeFires
 import io.github.ninock.pocketlauncher.core.gestures.resolveHomeSwipe
+import io.github.ninock.pocketlauncher.core.gestures.swipeDownGesture
 import io.github.ninock.pocketlauncher.core.gestures.widgetMayKeepSwipe
 import io.github.ninock.pocketlauncher.core.home.HomeAction
 import io.github.ninock.pocketlauncher.core.home.Layer
@@ -136,6 +137,8 @@ fun HomeScreen(
     // The swipe the arbiter claimed (and its way), how far down it has gone, and whether its action has run.
     val claimed = remember { arrayOfNulls<HomeSwipe>(1) }
     val claimedWay = remember { arrayOfNulls<SwipeDirection>(1) }
+    // L18: which swipe-down gesture a claimed swipe down runs, by the half of home it began on.
+    val downGesture = remember { arrayOf(HomeGesture.SWIPE_DOWN) }
     val travel = remember { FloatArray(1) }
     val fired = remember { BooleanArray(1) }
     val touchSlop = LocalViewConfiguration.current.touchSlop
@@ -260,6 +263,7 @@ fun HomeScreen(
                         if (swipe == HomeSwipe.NONE) return@homeGestures false
                         claimed[0] = swipe
                         claimedWay[0] = direction
+                        downGesture[0] = swipeDownGesture(start.x, widthPx.toFloat())
                         gesture[0] = state.beginDrag()
                         travel[0] = 0f
                         fired[0] = false
@@ -275,7 +279,7 @@ fun HomeScreen(
                                 travel[0] += delta.y
                                 if (!fired[0] && downSwipeFires(travel[0], touchSlop) && state.isCurrent(gesture[0])) {
                                     fired[0] = true
-                                    controller.runGesture(viewModel.gestureAction(HomeGesture.SWIPE_DOWN).value)
+                                    controller.runGesture(viewModel.gestureAction(downGesture[0]).value)
                                 }
                             }
                             // L6: the pressed icon's own action that way.

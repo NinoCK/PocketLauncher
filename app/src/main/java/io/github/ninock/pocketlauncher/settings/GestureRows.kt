@@ -99,7 +99,9 @@ private fun GestureCell(
     val host = LocalSettingsHost.current
     val setting = Prefs.gesture(gesture)
     val stored = rememberStored(setting)
-    val action = gesture.read(stored)
+    // L18: a gesture that follows another shows (and is marked in the picker as) what that one does, until chosen.
+    val followed = gesture.follows?.let { it.read(rememberStored(Prefs.gesture(it))) }
+    val action = gesture.read(stored, followed)
     val apps = rememberGestureApps()
     var picking by remember { mutableStateOf(false) }
     SegmentedListItem(

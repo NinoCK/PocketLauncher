@@ -337,6 +337,12 @@ object Prefs {
      */
     val SwipeDown = StringSetting("swipe_down")
 
+    /**
+     * L18: what a swipe down that begins on the right half of home does, like [SwipeDown]; empty until it is chosen, and
+     * then it does what [SwipeDown] does ([HomeGesture.SWIPE_DOWN_RIGHT] follows [HomeGesture.SWIPE_DOWN]).
+     */
+    val SwipeDownRight = StringSetting("swipe_down_right")
+
     /** What a double tap on empty home space does, like [SwipeDown] (default nothing; 1.6's OFF and LOCK_SCREEN read as before). */
     val DoubleTap = StringSetting("double_tap")
 
@@ -355,6 +361,7 @@ object Prefs {
     /** The setting that keeps [gesture]'s action. */
     fun gesture(gesture: HomeGesture): StringSetting = when (gesture) {
         HomeGesture.SWIPE_DOWN -> SwipeDown
+        HomeGesture.SWIPE_DOWN_RIGHT -> SwipeDownRight
         HomeGesture.DOUBLE_TAP -> DoubleTap
         HomeGesture.TWO_FINGER_SWIPE_UP -> TwoFingerSwipeUp
         HomeGesture.TWO_FINGER_SWIPE_DOWN -> TwoFingerSwipeDown
