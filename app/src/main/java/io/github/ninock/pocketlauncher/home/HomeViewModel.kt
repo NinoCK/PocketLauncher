@@ -16,6 +16,7 @@ import io.github.ninock.pocketlauncher.apps.WorkToggleResult
 import io.github.ninock.pocketlauncher.core.apps.AppEntry
 import io.github.ninock.pocketlauncher.core.apps.AppKey
 import io.github.ninock.pocketlauncher.core.apps.drawerApps
+import io.github.ninock.pocketlauncher.core.apps.recordsLaunch
 import io.github.ninock.pocketlauncher.core.drawer.DrawerModel
 import io.github.ninock.pocketlauncher.core.drawer.DrawerSearchPosition
 import io.github.ninock.pocketlauncher.core.home.FolderBackgroundChoice
@@ -33,6 +34,7 @@ import io.github.ninock.pocketlauncher.core.search.EnterAction
 import io.github.ninock.pocketlauncher.core.search.SearchResults
 import io.github.ninock.pocketlauncher.core.search.enterAction
 import io.github.ninock.pocketlauncher.core.search.searchApps
+import io.github.ninock.pocketlauncher.drawer.LockedApps
 import io.github.ninock.pocketlauncher.icons.IconCache
 import io.github.ninock.pocketlauncher.panel.PanelSources
 import io.github.ninock.pocketlauncher.prefs.Prefs
@@ -189,6 +191,9 @@ class HomeViewModel(private val graph: AppGraph, savedState: SavedStateHandle) :
     /** I1: the search bar's position and items, the weather, the flashlight and voice search. */
     val searchBar: SearchBarSources = SearchBarSources(graph, viewModelScope)
 
+    /** L15: the drawer's Hidden apps and Private containers, at the end of its All tab. */
+    val lockedApps: LockedApps = LockedApps(graph, viewModelScope) { message -> say(message) }
+
     /** The drawer label override of [key], or null. */
     fun appLabel(key: AppKey): String? = appLabels.value[key.flatten()]
 
@@ -292,10 +297,14 @@ class HomeViewModel(private val graph: AppGraph, savedState: SavedStateHandle) :
         if (area.insetsKnown) graph.homeArea.value = area
     }
 
-    /** Starts the app; the launch is logged only when the system accepted it. */
+    /**
+     * Starts the app; the launch is logged only when the system accepted it, and never for an app in the private space
+     * (L15: nothing about it is stored).
+     */
     fun launch(key: AppKey, sourceBounds: Rect?, options: Bundle?): Boolean {
         val started = graph.catalog.launch(key, sourceBounds, options)
-        if (started) viewModelScope.launch { graph.launchLog.record(key, System.currentTimeMillis()) }
+        val recorded = started && recordsLaunch(key, graph.catalog.state.value.privateSpace?.userSerial)
+        if (recorded) viewModelScope.launch { graph.launchLog.record(key, System.currentTimeMillis()) }
         return started
     }
 

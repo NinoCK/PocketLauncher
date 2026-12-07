@@ -213,7 +213,7 @@ fun MenuScope.FolderMenu(controller: HomeController, tile: HomeTile) {
 
 /** A shortcut of an app's menu: tap to open it; its pin button (when [pinnable]: not while home is locked) places it. */
 @Composable
-private fun MenuScope.ShortcutRow(controller: HomeController, shortcut: AppShortcut, icon: LayoutCoordinates?, pinnable: Boolean) {
+internal fun MenuScope.ShortcutRow(controller: HomeController, shortcut: AppShortcut, icon: LayoutCoordinates?, pinnable: Boolean) {
     MenuItem(
         label = shortcut.label,
         icon = null,
