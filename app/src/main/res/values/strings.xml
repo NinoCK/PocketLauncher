@@ -617,4 +617,40 @@
 
     <!-- K1: a large folder's last slot is always its mini grid; with no apps left over, it only opens the folder. -->
     <string name="folder_expand">Open folder %1$s</string>
+
+    <!-- L11: drawer sorting, custom tabs and drawer folders -->
+    <string name="settings_drawer_sort">Sort</string>
+    <string name="settings_drawer_sort_summary">The order of the apps in the drawer</string>
+    <string name="settings_drawer_sort_az">A to Z</string>
+    <string name="settings_drawer_sort_az_summary">By name, with the letter bar</string>
+    <string name="settings_drawer_sort_used">Most used</string>
+    <string name="settings_drawer_sort_used_summary">The apps you open most first, counting other apps’ use with usage access. No letter bar</string>
+    <string name="settings_drawer_sort_installed">Recently installed</string>
+    <string name="settings_drawer_sort_installed_summary">The newest apps first. No letter bar</string>
+    <string name="settings_group_drawer_tabs">Tabs</string>
+    <string name="settings_drawer_tabs">Your tabs</string>
+    <string name="settings_drawer_tabs_summary">Tabs of your own after All and Work, with the apps you choose</string>
+    <plurals name="settings_drawer_tab_apps">
+        <item quantity="one">%d app</item>
+        <item quantity="other">%d apps</item>
+    </plurals>
+    <string name="settings_drawer_tab_add">Add a tab</string>
+    <string name="settings_drawer_tab_add_summary">Put apps together in a tab of their own, such as Games or Travel</string>
+    <string name="settings_drawer_tab_new">New tab</string>
+    <string name="settings_drawer_tab_edit">Edit tab</string>
+    <string name="settings_drawer_tab_name">Name</string>
+    <string name="settings_drawer_tab_search">Search apps</string>
+    <plurals name="settings_drawer_tab_chosen">
+        <item quantity="one">%d app chosen</item>
+        <item quantity="other">%d apps chosen</item>
+    </plurals>
+    <string name="settings_drawer_tab_delete">Delete tab</string>
+    <string name="settings_drawer_tab_delete_title">Delete “%1$s”?</string>
+    <string name="settings_drawer_tab_delete_text">The tab leaves the drawer. Its apps stay in All.</string>
+    <string name="drawer_tab_empty">No apps in this tab yet</string>
+    <string name="drawer_tab_choose_apps">Choose apps</string>
+    <string name="drawer_folder_add">Add to folder</string>
+    <string name="drawer_folder_new">New folder</string>
+    <string name="drawer_folder_take_out">Remove from folder</string>
+    <string name="drawer_folder_removed">Folder removed. Its apps are back in the drawer.</string>
 </resources>

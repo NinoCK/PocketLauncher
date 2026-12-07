@@ -19,6 +19,7 @@ import io.github.ninock.pocketlauncher.data.FirstRunLayout
 import io.github.ninock.pocketlauncher.data.LayoutRepository
 import io.github.ninock.pocketlauncher.data.LayoutSnapshots
 import io.github.ninock.pocketlauncher.data.RoomLayoutStore
+import io.github.ninock.pocketlauncher.drawer.DrawerGroupsStore
 import io.github.ninock.pocketlauncher.home.GridArea
 import io.github.ninock.pocketlauncher.home.HomeEditor
 import io.github.ninock.pocketlauncher.home.PageSidePadding
@@ -31,6 +32,7 @@ import io.github.ninock.pocketlauncher.prefs.SettingsStore
 import io.github.ninock.pocketlauncher.search.PocketSearch
 import io.github.ninock.pocketlauncher.system.SystemActions
 import io.github.ninock.pocketlauncher.ui.theme.ThemeSettings
+import io.github.ninock.pocketlauncher.usage.DrawerRanks
 import io.github.ninock.pocketlauncher.usage.LaunchLog
 import io.github.ninock.pocketlauncher.usage.RecentsRepository
 import io.github.ninock.pocketlauncher.usage.SystemUsage
@@ -69,6 +71,7 @@ class AppGraph(val app: Application) {
                 catalog.packageRemovals.collect { removal -> removeUninstalled(removal.packageName, removal.userSerial) }
             }
             scope.launch { reconcileUninstalled(catalog) }
+            scope.launch { drawerGroups.reconcileUninstalled(catalog) }
         }
     }
     private val iconsHolder = lazy {
@@ -110,6 +113,12 @@ class AppGraph(val app: Application) {
             setOf(app.packageName) + packagesResolving(PocketSearch.ACTION_SEARCH)
         }
     }
+
+    /** L11: the drawer's custom tabs and folders. */
+    val drawerGroups: DrawerGroupsStore by lazy { DrawerGroupsStore(settings) }
+
+    /** L11: what the drawer's Most used and Recently installed sorts go by. */
+    val drawerRanks: DrawerRanks by lazy { DrawerRanks(catalog, launchLog, systemUsage, scope, app.packageName) }
 
     /** The home layout and its single writer. */
     val layout: LayoutRepository by lazy {
@@ -190,8 +199,12 @@ class AppGraph(val app: Application) {
         }
     }
 
-    /** Removes an uninstalled package's items (a system edit), and frees the ids of its widgets that went with them. */
+    /**
+     * Removes an uninstalled package's items (a system edit), and frees the ids of its widgets that went with them; its
+     * apps leave the drawer's tabs and folders too (L11).
+     */
     private suspend fun removeUninstalled(packageName: String, userSerial: Long) {
+        drawerGroups.removeUninstalled(packageName, userSerial)
         val result = layout.removeUninstalled(packageName, userSerial)
         if (result is EditResult.Saved) editor.releaseWidgets(result.before, result.layout)
     }

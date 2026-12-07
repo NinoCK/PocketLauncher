@@ -57,6 +57,7 @@ import io.github.ninock.pocketlauncher.actions.Action
 import io.github.ninock.pocketlauncher.actions.LocalActionRunner
 import io.github.ninock.pocketlauncher.core.apps.AppEntry
 import io.github.ninock.pocketlauncher.core.apps.AppKey
+import io.github.ninock.pocketlauncher.core.drawer.DrawerItem
 import io.github.ninock.pocketlauncher.core.drawer.Section
 import io.github.ninock.pocketlauncher.home.AppIcon
 import io.github.ninock.pocketlauncher.home.FadingLabel
@@ -87,15 +88,16 @@ class GridHeaders(
 }
 
 /**
- * The tile grid shared by the All and Work tabs: [headers], then [apps] keyed by app key, then an optional [footer].
- * [greyAll] draws every tile greyed (paused work profile). With [letterBar] (Settings › Drawer, on by default) the
+ * The tile grid shared by the All and Work tabs: [headers], then [items] (apps keyed by app key, and in All the drawer's
+ * folders, L11), then an optional [footer]. [greyAll] draws every tile greyed (paused work profile), [greyWork] only the
+ * work apps' (a custom tab, L11). With [letterBar] (Settings › Drawer, on by default) the
  * [FastScroller] runs down the right edge and the grid leaves room for it; without, there is no scroller at all and
  * the grid takes the whole width. [fromBottom] lines the grid up from its bottom instead, its first row lowest (the
  * drawer's results with its search field at the bottom), and scrolls up for more.
  */
 @Composable
 fun AppGrid(
-    apps: List<AppEntry>,
+    items: List<DrawerItem>,
     columns: Int,
     sections: List<Section>,
     gridState: LazyGridState,
@@ -105,6 +107,7 @@ fun AppGrid(
     modifier: Modifier = Modifier,
     headers: GridHeaders = GridHeaders(),
     greyAll: Boolean = false,
+    greyWork: Boolean = false,
     footer: (@Composable () -> Unit)? = null,
     workBadges: Boolean = true,
     letterBar: Boolean = true,
@@ -164,8 +167,17 @@ fun AppGrid(
         headers.card?.let { card ->
             item(key = "card", span = { GridItemSpan(maxLineSpan) }) { card() }
         }
-        items(apps, key = { it.key.flatten() }) { entry ->
-            AppTile(entry = entry, greyed = greyAll, tagPrefix = APP_TILE_TAG_PREFIX, onLaunch = launch, badge = workBadges)
+        items(items, key = { it.key }) { item ->
+            when (item) {
+                is DrawerItem.App -> AppTile(
+                    entry = item.entry,
+                    greyed = greyAll || (greyWork && item.entry.profile == ProfileKind.WORK),
+                    tagPrefix = APP_TILE_TAG_PREFIX,
+                    onLaunch = launch,
+                    badge = workBadges,
+                )
+                is DrawerItem.Folder -> DrawerFolderTile(item)
+            }
         }
         footer?.let { f ->
             item(key = "footer", span = { GridItemSpan(maxLineSpan) }) { f() }
@@ -204,7 +216,7 @@ private fun UsageHint(onOpen: () -> Unit, onDismiss: () -> Unit) {
  * reports a refusal. Bounds are root-relative, as the runner expects.
  */
 @Composable
-private fun rememberTileLauncher(onLaunchFailed: () -> Unit): (AppKey, LayoutCoordinates) -> Unit {
+internal fun rememberTileLauncher(onLaunchFailed: () -> Unit): (AppKey, LayoutCoordinates) -> Unit {
     val runner = LocalActionRunner.current
     return { key, coordinates ->
         val bounds = coordinates.takeIf { it.isAttached }?.boundsInRoot()?.roundToIntRect()
@@ -218,7 +230,7 @@ private fun rememberTileLauncher(onLaunchFailed: () -> Unit): (AppKey, LayoutCoo
  * (instead of the drag), App info and Hide.
  */
 @Composable
-private fun AppTile(
+internal fun AppTile(
     entry: AppEntry,
     greyed: Boolean,
     tagPrefix: String,

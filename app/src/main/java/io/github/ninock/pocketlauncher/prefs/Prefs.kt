@@ -265,6 +265,14 @@ object Prefs {
 
     /** °C or °F; by default the region's (°F in the US). */
     val WeatherUnits = enumSetting("weather_units", io.github.ninock.pocketlauncher.core.weather.TemperatureChoice.BY_REGION)
+
+    // L11: drawer sorting, custom tabs and drawer folders
+
+    /** How the drawer orders its apps: A to Z (the default, with the letter bar), most used, or recently installed. */
+    val DrawerSort = enumSetting("drawer_sort", io.github.ninock.pocketlauncher.core.drawer.DrawerSort.ALPHABETICAL)
+
+    /** The drawer's custom tabs and folders, as core `DrawerGroups.encode` writes them; empty for none. */
+    val DrawerGroups = StringSetting("drawer_groups")
 }
 
 class SettingsStore(private val dataStore: DataStore<Preferences>) {

@@ -43,6 +43,22 @@ class SystemUsage(context: Context) {
         }
     }
 
+    /**
+     * L11: every ACTIVITY_RESUMED between [sinceMillis] and [untilMillis], in time order, the launcher's own included
+     * (going home is how the drawer's Most used tells one visit to an app from the next). Blocking IPC: call off the
+     * main thread.
+     */
+    fun forEachResume(sinceMillis: Long, untilMillis: Long, action: (packageName: String, atMillis: Long) -> Unit) {
+        val manager = appContext.getSystemService(UsageStatsManager::class.java)
+        val events = manager.queryEvents(sinceMillis, untilMillis) ?: return
+        val event = UsageEvents.Event()
+        while (events.hasNextEvent()) {
+            events.getNextEvent(event)
+            if (event.eventType != UsageEvents.Event.ACTIVITY_RESUMED) continue
+            action(event.packageName ?: continue, event.timeStamp)
+        }
+    }
+
     fun accessSettingsIntent(): Intent =
         Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS, Uri.parse("package:${appContext.packageName}"))
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)

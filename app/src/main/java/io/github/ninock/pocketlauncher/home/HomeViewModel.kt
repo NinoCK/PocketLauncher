@@ -33,6 +33,7 @@ import io.github.ninock.pocketlauncher.core.search.EnterAction
 import io.github.ninock.pocketlauncher.core.search.SearchResults
 import io.github.ninock.pocketlauncher.core.search.enterAction
 import io.github.ninock.pocketlauncher.core.search.searchApps
+import io.github.ninock.pocketlauncher.drawer.DrawerGroupSources
 import io.github.ninock.pocketlauncher.icons.IconCache
 import io.github.ninock.pocketlauncher.panel.PanelSources
 import io.github.ninock.pocketlauncher.prefs.Prefs
@@ -359,6 +360,7 @@ class HomeViewModel(private val graph: AppGraph, savedState: SavedStateHandle) :
     fun refreshOnResume() {
         panel.refreshOnResume()
         searchBar.refreshOnResume()
+        drawerGroups.refreshOnResume()
         // Usage access may have been given in the system screen the first-run flow or the drawer's hint opened.
         refreshUsageAccess()
         viewModelScope.launch(Dispatchers.IO) {
@@ -509,6 +511,11 @@ class HomeViewModel(private val graph: AppGraph, savedState: SavedStateHandle) :
      */
     val homeLocked: StateFlow<Boolean?> = graph.settings.flow(Prefs.LockHome)
         .stateIn(viewModelScope, SharingStarted.Eagerly, null)
+
+    // L11: the drawer's sort, custom tabs and folders.
+
+    /** The drawer's grids in the chosen sort, with its custom tabs and folders, and the field's search in a custom tab. */
+    val drawerGroups: DrawerGroupSources = DrawerGroupSources(graph, viewModelScope, drawer, drawerQuery)
 
     private companion object {
         const val STOP_TIMEOUT_MS = 5_000L

@@ -23,15 +23,17 @@ import androidx.compose.ui.unit.dp
 import io.github.ninock.pocketlauncher.R
 import io.github.ninock.pocketlauncher.apps.WorkToggleResult
 import io.github.ninock.pocketlauncher.core.drawer.DrawerModel
+import io.github.ninock.pocketlauncher.core.drawer.DrawerPage
 import io.github.ninock.pocketlauncher.home.HomeViewModel
 
 /**
- * The work-profile apps: greyed with a resume card while paused, otherwise with a pause button at the end.
- * [onWorkToggled] receives every pause/resume outcome, so the drawer can explain a refusal.
+ * The work-profile apps ([page]: in the drawer's sort, L11): greyed with a resume card while paused, otherwise with a
+ * pause button at the end. [onWorkToggled] receives every pause/resume outcome, so the drawer can explain a refusal.
  */
 @Composable
 fun WorkTab(
     model: DrawerModel,
+    page: DrawerPage,
     columns: Int,
     gridState: LazyGridState,
     vm: HomeViewModel,
@@ -48,9 +50,9 @@ fun WorkTab(
         GridHeaders(card = if (paused) ({ PausedCard(onResume = { currentToggle(false) }) }) else null)
     }
     AppGrid(
-        apps = model.work.orEmpty(),
+        items = page.items,
         columns = columns,
-        sections = model.workSections,
+        sections = page.sections,
         gridState = gridState,
         vm = vm,
         onLaunchFailed = onLaunchFailed,
