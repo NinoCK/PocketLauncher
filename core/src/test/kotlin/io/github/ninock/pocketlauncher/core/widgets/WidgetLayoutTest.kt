@@ -191,4 +191,140 @@ class WidgetLayoutTest {
         assertEquals(setOf(12), widgetIdsRemoved(before, removeItem(before, "b")))
         assertTrue(widgetIdsRemoved(before, removeItem(before, "x")).isEmpty())
     }
+
+    // Resizing: what is not on a page, and what leaves it.
+
+    @Test fun resizeBounds_forAMissingItem_isNull_andForOneNotOnAPage_itsCurrentBounds() {
+        assertNull(resizeBounds(layout(), "nope", ResizeEdge.RIGHT, 1, any, big, grid))
+        val inStack = widget("w", 0, 0, 2, 2).copy(container = Container.Stack("s"))
+        assertEquals(CellBounds(Cell(0, 0), Span(2, 2)), resizeBounds(layout(inStack), "w", ResizeEdge.RIGHT, 1, any, big, grid))
+    }
+
+    @Test fun resizeBounds_aZeroDelta_changesNothing_onEveryEdge() {
+        val l = layout(widget("w", 1, 1, 2, 2))
+        for (edge in ResizeEdge.values()) assertEquals(CellBounds(Cell(1, 1), Span(2, 2)), resizeBounds(l, "w", edge, 0, any, big, grid))
+    }
+
+    @Test fun resizeBounds_oneSizeAlongAnAxis_keepsTheSpanThere_onEveryEdge() {
+        val l = layout(widget("w", 1, 1, 3, 2))
+        // Width 2..2 and height 1..4: left and right edges have no handle, top and bottom resize.
+        assertEquals(CellBounds(Cell(1, 1), Span(3, 2)), resizeBounds(l, "w", ResizeEdge.LEFT, 1, Span(2, 1), Span(2, 4), grid))
+        assertEquals(CellBounds(Cell(1, 1), Span(3, 2)), resizeBounds(l, "w", ResizeEdge.RIGHT, 1, Span(2, 1), Span(2, 4), grid))
+        assertEquals(CellBounds(Cell(1, 1), Span(3, 3)), resizeBounds(l, "w", ResizeEdge.BOTTOM, 1, Span(2, 1), Span(2, 4), grid))
+    }
+
+    @Test fun resizeBounds_shrinkingFromTheLeftOrTop_stopsAtTheMinimum() {
+        val l = layout(widget("w", 1, 1, 3, 3))
+        assertEquals(CellBounds(Cell(2, 1), Span(2, 3)), resizeBounds(l, "w", ResizeEdge.LEFT, 5, Span(2, 2), big, grid))
+        assertEquals(CellBounds(Cell(1, 2), Span(3, 2)), resizeBounds(l, "w", ResizeEdge.TOP, 5, Span(2, 2), big, grid))
+    }
+
+    @Test fun resizeWidget_aMissingItem_orOneThatIsNoWidgetOrNotOnAPage_isNull() {
+        val inStack = widget("w", 0, 0, 2, 2).copy(container = Container.Stack("s"))
+        val docked = widget("d", 0, 0, 1, 1).copy(container = Container.Dock)
+        val l = layout(inStack, docked)
+        val to = CellBounds(Cell(0, 0), Span(1, 1))
+        assertNull(resizeWidget(l, "nope", to, grid))
+        assertNull(resizeWidget(l, "w", to, grid))
+        assertNull(resizeWidget(l, "d", to, grid))
+    }
+
+    @Test fun resizeWidget_boundsThatPokeOutOnAnyEdge_areRefused() {
+        val l = layout(widget("w", 1, 1, 2, 2))
+        assertNull("left", resizeWidget(l, "w", CellBounds(Cell(-1, 1), Span(2, 2)), grid))
+        assertNull("top", resizeWidget(l, "w", CellBounds(Cell(1, -1), Span(2, 2)), grid))
+        assertNull("right", resizeWidget(l, "w", CellBounds(Cell(4, 1), Span(2, 2)), grid))
+        assertNull("bottom", resizeWidget(l, "w", CellBounds(Cell(1, 4), Span(2, 2)), grid))
+        assertEquals("flush with the right and bottom edges is fine", Cell(3, 3), resizeWidget(l, "w", CellBounds(Cell(3, 3), Span(2, 2)), grid)!!.item("w")!!.cell)
+    }
+
+    @Test fun resizeWidget_toAFreeSpot_movesNothingElse() {
+        val l = layout(widget("w", 0, 0, 2, 2), app("a", x = 4, y = 4))
+        val out = resizeWidget(l, "w", CellBounds(Cell(0, 0), Span(3, 3)), grid)!!
+        assertEquals(l.item("a"), out.item("a"))
+        assertEquals(listOf("w", "a"), out.items.map { it.id })
+    }
+
+    @Test fun resizeWidget_keepsEveryItemsPlaceInTheList_whenOthersAreDisplaced() {
+        val l = layout(app("a", x = 3, y = 0), widget("w", 0, 0, 2, 2), app("b", x = 2, y = 0))
+        val out = resizeWidget(l, "w", CellBounds(Cell(0, 0), Span(3, 2)), grid)!!
+        assertEquals(listOf("a", "w", "b"), out.items.map { it.id })
+        assertEquals(Span(3, 2), out.item("w")!!.span)
+    }
+
+    @Test fun resizeWidget_aStack_resizesAsAWhole_itsWidgetsTakingTheNewSpan() {
+        val stack = LayoutItem("s", ItemKind.STACK, Container.Page("p1"), Cell(0, 0), Span(2, 2))
+        val a = widget("a", 0, 0, 2, 2).copy(container = Container.Stack("s"), rank = 0)
+        val b = widget("b", 0, 0, 2, 2, widgetId = 8).copy(container = Container.Stack("s"), rank = 1)
+        val out = resizeWidget(layout(stack, a, b), "s", CellBounds(Cell(0, 0), Span(3, 2)), grid)!!
+        assertEquals(Span(3, 2), out.item("s")!!.span)
+        assertEquals(listOf(Span(3, 2), Span(3, 2)), listOf(out.item("a")!!.span, out.item("b")!!.span))
+    }
+
+    // Overlap and stacking order.
+
+    @Test fun overlapsAnother_aMissingItem_orOneNotOnAPage_isFalse() {
+        val docked = widget("d", 0, 0, 1, 1).copy(container = Container.Dock)
+        val l = layout(widget("a", 0, 0, 2, 2), docked)
+        assertFalse(overlapsAnother(l, "nope"))
+        assertFalse(overlapsAnother(l, "d"))
+    }
+
+    @Test fun overlapsAnother_neighboursThatOnlyTouch_dontOverlap_onAnySide() {
+        val l = layout(widget("m", 2, 2, 2, 2), widget("l", 0, 2, 2, 2), widget("r", 4, 2, 1, 2), widget("t", 2, 0, 2, 2), widget("b", 2, 4, 2, 1))
+        assertFalse(overlapsAnother(l, "m"))
+        val oneCell = layout(widget("m", 2, 2, 2, 2), widget("c", 3, 3, 2, 2))
+        assertTrue("sharing one corner cell", overlapsAnother(oneCell, "m"))
+    }
+
+    @Test fun bringToFront_andSendToBack_ofAMissingItem_orOneOnNoPage_areTheLayoutItself() {
+        val inStack = widget("w", 0, 0, 2, 2).copy(container = Container.Stack("s"))
+        val l = layout(inStack, widget("a", 0, 0, 2, 2))
+        assertSame(l, bringToFront(l, "nope"))
+        assertSame(l, sendToBack(l, "nope"))
+        assertSame("a stack member has no page to be in front on", l, bringToFront(l, "w"))
+        assertSame(l, sendToBack(l, "w"))
+    }
+
+    @Test fun sendToBack_alreadyBelowEverything_isTheLayoutItself_andNothingOverlappingToo() {
+        val l = layout(widget("a", 0, 0, 3, 3, z = -2), widget("b", 2, 2, 2, 2, z = 1), widget("c", 4, 4, 1, 1))
+        assertSame(l, sendToBack(l, "a"))
+        assertSame("nothing overlaps c", l, sendToBack(l, "c"))
+    }
+
+    @Test fun bringToFront_andSendToBack_aTieInZ_goesPastItByOne() {
+        val l = layout(widget("a", 0, 0, 2, 2, z = 3), widget("b", 1, 1, 2, 2, z = 3))
+        assertEquals(4, bringToFront(l, "a").item("a")!!.z)
+        assertEquals(2, sendToBack(l, "a").item("a")!!.z)
+    }
+
+    @Test fun bringToFront_overSeveralOverlapping_goesAboveTheHighest() {
+        val l = layout(widget("a", 0, 0, 3, 3), widget("b", 1, 1, 1, 1, z = 5), widget("c", 2, 2, 1, 1, z = 2))
+        assertEquals(6, bringToFront(l, "a").item("a")!!.z)
+        assertSame("already above the only thing it overlaps", l, bringToFront(l, "c"))
+    }
+
+    @Test fun widgetIds_onlyCountWidgets_notAnAppThatCarriesAnId() {
+        val odd = app("a").copy(target = ItemTarget.widget(99, "pkg/pkg.W", 0))
+        assertEquals(emptySet<Int>(), widgetIds(layout(odd)))
+        assertEquals(setOf(5), widgetIds(layout(odd, widget("w", 0, 0, 2, 2, widgetId = 5))))
+        assertEquals(emptySet<Int>(), widgetIds(Layout.EMPTY))
+    }
+
+    @Test fun resizeWidget_whenOnlyTheWidgetItselfCouldMove_isRefusedNotRelocated() {
+        // "big" is wider than this 4×4 grid, so it can be neither pushed nor moved; the free 1×2 spot lower down is no
+        // answer to "grow in place".
+        val small = Grid(4, 4)
+        val l = layout(widget("w", 0, 0, 1, 1), widget("big", 0, 1, 5, 1, widgetId = 8))
+        assertNull(resizeWidget(l, "w", CellBounds(Cell(0, 0), Span(1, 2)), small))
+    }
+
+    @Test fun bringToFront_andSendToBack_dontDependOnTheOrderOfWhatItOverlaps() {
+        val ascending = layout(widget("a", 0, 0, 4, 4, z = 3), widget("b", 0, 0, 1, 1, z = 2), widget("c", 1, 1, 1, 1, z = 5))
+        val descending = layout(widget("a", 0, 0, 4, 4, z = 3), widget("b", 0, 0, 1, 1, z = 5), widget("c", 1, 1, 1, 1, z = 2))
+        for (l in listOf(ascending, descending)) {
+            assertEquals(6, bringToFront(l, "a").item("a")!!.z)
+            assertEquals(1, sendToBack(l, "a").item("a")!!.z)
+        }
+    }
 }

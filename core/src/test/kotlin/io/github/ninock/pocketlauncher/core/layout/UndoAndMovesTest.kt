@@ -2,6 +2,7 @@ package io.github.ninock.pocketlauncher.core.layout
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertSame
 import org.junit.Test
 
 class UndoAndMovesTest {
@@ -123,5 +124,78 @@ class UndoAndMovesTest {
         assertEquals("p2", placeOnPage(l, shortcut, 0, G4x4, Ids())!!.pageOf("s"))
         val two = layout(*fullPage(G4x4).toTypedArray())
         assertEquals("n0", placeOnPage(two, shortcut, 0, G4x4, Ids())!!.pageOf("s"))
+    }
+
+    @Test fun moveToPage_aMissingItem_orOneThatCantFitAnyPage_isNull() {
+        assertNull(moveToPage(layout(app("a")), "nope", 0, G4x4, Ids()))
+        val tooWide = layout(app("a"), widget("big", y = 1, w = 5, h = 1), pageIds = listOf("p1", "p2"))
+        assertNull("wider than the grid and can't shrink", moveToPage(tooWide, "big", 1, G4x4, Ids()))
+    }
+
+    @Test fun moveToPage_aNegativeIndex_countsAsTheFirstPage() {
+        val l = layout(app("a", page = "p2"), app("b", page = "p1"), pageIds = listOf("p1", "p2"))
+        val out = moveToPage(l, "a", -3, G4x4, Ids())!!
+        assertEquals("p1", out.pageOf("a"))
+        assertEquals("the first free cell after b", Cell(1, 0), out.cellOf("a"))
+        assertEquals("p2 emptied, so it goes", listOf("p1"), out.pages.map { it.id })
+    }
+
+    @Test fun moveToPage_toAFullPage_goesToALaterOne_andThePageItLeftEmptyGoes() {
+        val l = layout(*fullPage(G4x4, "p1").toTypedArray(), app("b", page = "p2"), app("a", page = "p3"), pageIds = listOf("p1", "p2", "p3"))
+        val out = moveToPage(l, "a", 0, G4x4, Ids())!!
+        assertEquals("p2", out.pageOf("a"))
+        assertEquals(Cell(1, 0), out.cellOf("a"))
+        assertEquals(listOf(Page("p1", 0), Page("p2", 1)), out.pages)
+        out.assertValidOn(G4x4)
+    }
+
+    @Test fun moveToPage_aFolderKeepsItsMembers() {
+        val l = layout(folder("f", page = "p1"), member("m1", "f", 0), member("m2", "f", 1), app("b", page = "p2"), pageIds = listOf("p1", "p2"))
+        val out = moveToPage(l, "f", 1, G4x4, Ids())!!
+        assertEquals("p2", out.pageOf("f"))
+        assertEquals(listOf("m1", "m2"), out.folderMembers("f").map { it.id })
+    }
+
+    @Test fun moveToDock_aMissingItem_orAWidget_isNull() {
+        val l = layout(widget("w", w = 2, h = 2), app("a", x = 3))
+        assertNull(moveToDock(l, "nope", dock))
+        assertNull(moveToDock(l, "w", dock))
+    }
+
+    @Test fun moveToDock_theLastItemOffAPage_emptiesThatPage() {
+        val l = layout(app("a", page = "p2"), app("b"), pageIds = listOf("p1", "p2"))
+        val out = moveToDock(l, "a", dock)!!
+        assertEquals(Container.Dock, out.item("a")!!.container)
+        assertEquals(listOf("p1"), out.pages.map { it.id })
+    }
+
+    @Test fun moveToDock_aLargeFolder_isNull() {
+        val l = layout(folder("f").copy(folderStyle = FolderStyle.LARGE_4, span = Span(2, 2)))
+        assertNull(moveToDock(l, "f", dock))
+    }
+
+    @Test fun placeOnPage_anIndexOutOfRange_isClamped() {
+        val l = layout(app("x", page = "p2"), pageIds = listOf("p1", "p2"))
+        val shortcut = LayoutItem("s", ItemKind.SHORTCUT, Container.Page(""), target = ItemTarget.shortcut("pkg.s", "id", 0))
+        assertEquals("p1", placeOnPage(l, shortcut, -4, G4x4, Ids())!!.pageOf("s"))
+        assertEquals("past the end means a new page", "n0", placeOnPage(l, shortcut, 99, G4x4, Ids())!!.pageOf("s"))
+    }
+
+    @Test fun placeOnPage_anItemThatCantFitAnEmptyPage_isNull() {
+        val wide = LayoutItem("w", ItemKind.SHORTCUT, Container.Page(""), span = Span(5, 1), target = ItemTarget.shortcut("pkg.s", "id", 0))
+        assertNull(placeOnPage(layout(app("a")), wide, 0, G4x4, Ids()))
+    }
+
+    @Test fun rename_toTheSameLabel_orClearingNothing_isTheLayoutItself() {
+        val l = layout(app("a"), folder("f", x = 1, label = "Work"))
+        assertSame("same label", l, renameItem(l, "f", " Work "))
+        assertSame("nothing to clear", l, renameItem(l, "a", null))
+        assertSame("blank on an unlabelled item", l, renameItem(l, "a", "   "))
+    }
+
+    @Test fun rename_aNullLabel_clearsTheOverride_andANonMatchingOriginalKeepsIt() {
+        val l = layout(app("a"), folder("f", x = 1, label = "Work"))
+        assertNull(renameItem(l, "f", null).item("f")!!.label)
+        assertEquals("Mail", renameItem(l, "a", "Mail", original = "Messages").item("a")!!.label)
     }
 }

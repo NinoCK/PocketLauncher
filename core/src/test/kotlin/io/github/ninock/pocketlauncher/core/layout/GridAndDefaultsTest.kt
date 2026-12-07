@@ -1,6 +1,7 @@
 package io.github.ninock.pocketlauncher.core.layout
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -89,5 +90,30 @@ class GridAndDefaultsTest {
         assertEquals(listOf("y", "w"), d.upsertItems.map { it.id })
         assertEquals(listOf("z"), d.deleteItemIds)
         assertTrue(diff(new, new).isEmpty)
+    }
+
+    @Test fun resolve_eachSettingIsCheckedAgainstItsOwnRange_atBothEnds() {
+        // Columns 3 and 9 are outside 4..8, rows 3 and 11 outside 4..10, dock slots 2 and 8 outside 3..7: all Auto.
+        assertEquals(HomeGeometry(Grid(5, 6), DockSpec(5)), resolveGeometry(3, 3, 2, 393f, 593f))
+        assertEquals(HomeGeometry(Grid(5, 6), DockSpec(5)), resolveGeometry(9, 11, 8, 393f, 593f))
+        // The ends of each range are kept.
+        assertEquals(HomeGeometry(Grid(8, 10), DockSpec(7)), resolveGeometry(8, 10, 7, 393f, 593f))
+        assertEquals(HomeGeometry(Grid(4, 4), DockSpec(3)), resolveGeometry(4, 4, 3, 393f, 593f))
+    }
+
+    @Test fun diff_eachKindOfChangeAlone_makesTheDiffNotEmpty() {
+        val base = Layout(pages("a"), listOf(app("x", page = "a")))
+        val newPage = diff(base, base.copy(pages = pages("a", "b")))
+        assertEquals(listOf(Page("b", 1)), newPage.upsertPages)
+        assertFalse(newPage.isEmpty)
+        val gonePage = diff(Layout(pages("a", "b"), base.items), base)
+        assertEquals(listOf("b"), gonePage.deletePageIds)
+        assertFalse(gonePage.isEmpty)
+        val newItem = diff(base, base.copy(items = base.items + app("y", page = "a", x = 1)))
+        assertEquals(listOf("y"), newItem.upsertItems.map { it.id })
+        assertFalse(newItem.isEmpty)
+        val goneItem = diff(base, base.copy(items = emptyList()))
+        assertEquals(listOf("x"), goneItem.deleteItemIds)
+        assertFalse(goneItem.isEmpty)
     }
 }

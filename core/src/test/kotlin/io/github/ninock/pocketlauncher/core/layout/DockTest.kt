@@ -51,4 +51,57 @@ class DockTest {
         assertEquals(listOf("a"), dockRemove(l, "d").items.map { it.id })
         assertSame(l, dockRemove(l, "a"))
     }
+
+    @Test fun place_onTheLastSlot_shiftsLeftWhenTheGapIsOnlyThere() {
+        // Slots 1..3 are taken and slot 0 is the only gap: dropping on slot 3 moves c, b and a one step left.
+        val l = Layout(pages("p1"), listOf(docked("a", 1), docked("b", 2), docked("c", 3)))
+        val out = dockPlace(l, app("n"), 3, DockSpec(4))!!
+        assertEquals(mapOf("a" to 0, "b" to 1, "c" to 2, "n" to 3), out.slots())
+    }
+
+    @Test fun place_withGapsBothSidesAtTheSameDistance_shiftsRight() {
+        val l = Layout(pages("p1"), listOf(docked("a", 2)))
+        val out = dockPlace(l, app("n"), 2, DockSpec(5))!!
+        assertEquals(mapOf("a" to 3, "n" to 2), out.slots())
+    }
+
+    @Test fun place_withTheNearerGapOnTheLeft_shiftsLeft() {
+        val l = Layout(pages("p1"), listOf(docked("a", 1), docked("b", 2), docked("c", 3), docked("d", 4)))
+        val out = dockPlace(l, app("n"), 2, DockSpec(6))!!
+        assertEquals("the gap at 0 is nearer than the one at 5", mapOf("a" to 0, "b" to 1, "n" to 2, "c" to 3, "d" to 4), out.slots())
+    }
+
+    @Test fun place_slotsPastTheDockOrBelowZero_areRefused() {
+        val l = Layout(pages("p1"), emptyList())
+        assertNull(dockPlace(l, app("n"), -1, five))
+        assertNull(dockPlace(l, app("n"), 5, five))
+    }
+
+    @Test fun place_aStoredDockItemOutsideTheDock_isIgnoredWhenLookingForRoom() {
+        // "far" sits in slot 9 of a 3-slot dock (the dock shrank): it takes no slot, and the others shift among 0..2.
+        val l = Layout(pages("p1"), listOf(docked("a", 0), docked("b", 1), docked("far", 9)))
+        val out = dockPlace(l, app("n"), 0, DockSpec(3))!!
+        assertEquals(mapOf("n" to 0, "a" to 1, "b" to 2, "far" to 9), out.slots())
+    }
+
+    @Test fun place_aSmallFolder_goesInTheDock_aWidgetDoesNot() {
+        val l = Layout(pages("p1"), emptyList())
+        assertEquals(Container.Dock, dockPlace(l, folder("f"), 0, five)!!.item("f")!!.container)
+        assertNull(dockPlace(l, widget("w", w = 1, h = 1), 0, five))
+    }
+
+    @Test fun move_aMissingItem_isNull() {
+        assertNull(dockMove(layout(app("a")), "nope", 0, five))
+    }
+
+    @Test fun remove_aMissingId_isTheLayoutItself() {
+        val l = layout(docked("d", 0))
+        assertSame(l, dockRemove(l, "nope"))
+    }
+
+    @Test fun place_aStoredDockItemWithANegativeSlot_isIgnoredWhenLookingForRoom() {
+        val l = Layout(pages("p1"), listOf(docked("a", 0), docked("odd", -1)))
+        val out = dockPlace(l, app("n"), 0, DockSpec(3))!!
+        assertEquals(mapOf("n" to 0, "a" to 1, "odd" to -1), out.slots())
+    }
 }

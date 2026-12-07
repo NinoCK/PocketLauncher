@@ -151,4 +151,76 @@ class PushTest {
         assertEquals(setOf("a", "n"), out.items.map { it.id }.toSet())
         out.assertValidOn(G4x4)
     }
+
+    @Test fun anItemTallerThanTheGrid_isNullToo() {
+        assertNull(planMove(layout(), widget("w", w = 1, h = 5), "p1", Cell(0, 0), G4x4))
+        assertEquals("exactly the grid fits", Cell(0, 0), planMove(layout(), widget("w", w = 4, h = 4), "p1", Cell(3, 3), G4x4)!!.cell)
+    }
+
+    @Test fun blockersBelowTheTarget_arePushedDownBeforeRight() {
+        // The tall widget's centre lies below the target's, so down scores higher than right (which would also fit).
+        val l = layout(widget("w", x = 0, y = 1, w = 1, h = 2))
+        val plan = planMove(l, app("n"), "p1", Cell(0, 1), G4x4)!!
+        assertEquals(mapOf("w" to Cell(0, 2)), plan.displaced)
+    }
+
+    @Test fun blockersLeftOfTheTarget_arePushedLeftBeforeRight() {
+        val l = layout(widget("w", x = 1, y = 1, w = 2, h = 2))
+        val plan = planMove(l, app("n"), "p1", Cell(2, 1), G4x4)!!
+        assertEquals(mapOf("w" to Cell(0, 1)), plan.displaced)
+    }
+
+    @Test fun blockersAboveTheTarget_arePushedUp_whenLeftWouldPokeOut() {
+        // Left and up tie; left would leave the grid, so the widget goes up.
+        val l = layout(widget("w", x = 0, y = 1, w = 2, h = 2))
+        val plan = planMove(l, app("n"), "p1", Cell(1, 2), G4x4)!!
+        assertEquals(mapOf("w" to Cell(0, 0)), plan.displaced)
+    }
+
+    @Test fun aBlockerWiderThanTheGrid_cantBePushedOrRelocated_soTheItemTakesTheNearestFreeCell() {
+        val wide = layout(widget("big", w = 5, h = 1))
+        assertEquals(MovePlan("p1", Cell(1, 1), emptyMap()), planMove(wide, app("n"), "p1", Cell(1, 0), G4x4))
+        val tall = layout(widget("big", w = 1, h = 5))
+        assertEquals(MovePlan("p1", Cell(1, 1), emptyMap()), planMove(tall, app("n"), "p1", Cell(0, 1), G4x4))
+    }
+
+    @Test fun applyMove_toAMissingPage_isNull() {
+        val l = layout(app("a"))
+        assertNull(applyMove(l, app("n"), MovePlan("gone", Cell(0, 0), emptyMap()), G4x4))
+    }
+
+    @Test fun applyMove_aPlanWithoutItsOrigins_isPlannedAgain() {
+        val l = layout(app("a"), app("b", x = 1))
+        val bare = MovePlan("p1", Cell(0, 0), mapOf("a" to Cell(1, 0)))
+        val out = applyMove(l, app("n"), bare, G4x4)!!
+        assertEquals(moveTo(l, app("n"), "p1", Cell(0, 0), G4x4), out)
+        out.assertValidOn(G4x4)
+    }
+
+    @Test fun applyMove_aPlanThatPokesOutOfTheGrid_isPlannedAgainAndPulledInside() {
+        val l = layout(app("a"))
+        val out = applyMove(l, app("n"), MovePlan("p1", Cell(4, 4), emptyMap()), G4x4)!!
+        assertEquals(Cell(3, 3), out.cellOf("n"))
+    }
+
+    @Test fun applyMove_aPlanThatOverlapsSomethingNew_isPlannedAgain() {
+        val l = layout(app("a", x = 2))
+        val out = applyMove(l, app("n"), MovePlan("p1", Cell(2, 0), emptyMap()), G4x4)!!
+        out.assertValidOn(G4x4)
+        assertEquals(Cell(2, 0), out.cellOf("n"))
+        assertEquals(Cell(3, 0), out.cellOf("a"))
+    }
+
+    @Test fun moveTo_aWidgetOutOfAStack_leavesTheStackRulesHolding() {
+        val stackItem = LayoutItem("s", ItemKind.STACK, Container.Page("p1"), Cell(0, 0), Span(2, 2))
+        val a = widget("a", w = 2, h = 2).copy(container = Container.Stack("s"))
+        val b = widget("b", w = 2, h = 2).copy(container = Container.Stack("s"), rank = 1)
+        val l = layout(stackItem, a, b)
+        val out = moveTo(l, a, "p1", Cell(2, 2), G4x4)!!
+        // The stack was left with b alone, which takes the stack's place.
+        assertEquals(Cell(0, 0), out.cellOf("b"))
+        assertEquals(Container.Page("p1"), out.item("b")!!.container)
+        assertNull(out.item("s"))
+        out.assertValidOn(G4x4)
+    }
 }

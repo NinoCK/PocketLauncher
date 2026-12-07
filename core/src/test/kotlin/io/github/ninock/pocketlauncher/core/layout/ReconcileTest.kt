@@ -24,4 +24,19 @@ class ReconcileTest {
         val l = layout(app("a"), app("w", x = 1, serial = 10))
         assertEquals(setOf(PackageUser("pkg.a", 0)), unlistedPackages(l, emptySet()) { it == 0L })
     }
+
+    @Test fun anItemWithoutAPackage_orWithoutAProfile_isNeverACandidate() {
+        val noPackage = LayoutItem("n", ItemKind.APP, Container.Page("p1"), target = ItemTarget(userSerial = 0))
+        val noSerial = LayoutItem("s", ItemKind.APP, Container.Page("p1"), Cell(1, 0), target = ItemTarget(packageName = "pkg.s"))
+        assertEquals(emptySet<PackageUser>(), unlistedPackages(layout(noPackage, noSerial), emptySet()))
+    }
+
+    @Test fun aPackageListedInAnotherProfileOnly_isStillACandidate() {
+        val l = layout(app("a", serial = 10))
+        assertEquals(setOf(PackageUser("pkg.a", 10)), unlistedPackages(l, setOf(PackageUser("pkg.a", 0))))
+    }
+
+    @Test fun aLayoutWithNothingPlaced_hasNoCandidates() {
+        assertEquals(emptySet<PackageUser>(), unlistedPackages(Layout.EMPTY, emptySet()))
+    }
 }

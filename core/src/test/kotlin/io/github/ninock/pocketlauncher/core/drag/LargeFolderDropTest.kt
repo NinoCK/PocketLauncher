@@ -103,4 +103,26 @@ class LargeFolderDropTest {
         assertEquals(Span(2, 2), after.item("f")!!.span)
         assertEquals(2, after.pages.size)
     }
+
+    @Test fun aWidgetOverALargeFoldersMiddle_pushesIt_itNeverJoins() {
+        val widget = LayoutItem("w", ItemKind.WIDGET, Container.Page("p1"), Cell(3, 2), Span.ONE, target = ItemTarget.widget(3, "pkg.w/pkg.w.P", 0))
+        val drop = resolveDrop(withFolder, widget, page, Point(100f, 200f))
+        assertTrue("$drop", drop is Drop.OnPage)
+    }
+
+    @Test fun aNewApp_droppedOnALargeFolder_joinsIt() {
+        assertEquals(Drop.Join("f"), resolveDrop(withFolder, app("new"), page, Point(100f, 200f)))
+    }
+
+    @Test fun anAppOfAnotherFolder_droppedOnALargeFolder_joinsIt_itIsNotItsOwn() {
+        val other = Layout(
+            withFolder.pages,
+            withFolder.items + listOf(
+                LayoutItem("g", ItemKind.FOLDER, Container.Page("p1"), Cell(3, 0)),
+                app("g1").copy(container = Container.Folder("g"), rank = 0),
+                app("g2").copy(container = Container.Folder("g"), rank = 1),
+            ),
+        )
+        assertEquals(Drop.Join("f"), resolveDrop(other, other.item("g1")!!, page, Point(100f, 200f)))
+    }
 }

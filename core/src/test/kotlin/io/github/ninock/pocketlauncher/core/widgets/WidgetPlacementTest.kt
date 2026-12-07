@@ -80,4 +80,44 @@ class WidgetPlacementTest {
         assertNotNull(again)
         assertEquals(3, again!!.pages.size)
     }
+
+    @Test fun room_onAPage_needsBothAxesToFit_orShrink() {
+        val l = layout(app("a"))
+        assertFalse("too tall", hasRoomFor(l, Span(2, 5), null, HomeSpot.OnPage(0), grid))
+        assertFalse("too wide", hasRoomFor(l, Span(5, 2), null, HomeSpot.OnPage(0), grid))
+        assertTrue("shrinks to 4 tall", hasRoomFor(l, Span(2, 5), Span(2, 4), HomeSpot.OnPage(0), grid))
+        assertFalse("its minimum is taller than the grid", hasRoomFor(l, Span(2, 6), Span(2, 5), HomeSpot.OnPage(0), grid))
+    }
+
+    @Test fun room_onANewPage_isTheWholeGrid_neverShrunk() {
+        val l = layout(app("a"))
+        assertTrue(hasRoomFor(l, Span(4, 4), null, HomeSpot.OnNewPage("n", Cell(0, 0)), grid))
+        assertFalse("too wide", hasRoomFor(l, Span(5, 1), Span(1, 1), HomeSpot.OnNewPage("n", Cell(0, 0)), grid))
+        assertFalse("too tall", hasRoomFor(l, Span(1, 5), Span(1, 1), HomeSpot.OnNewPage("n", Cell(0, 0)), grid))
+    }
+
+    @Test fun atCell_onAFullPage_goesToANewPageInstead() {
+        val full = Layout(pages("p1"), fullPage(grid))
+        val placed = placeWidget(full, item(), HomeSpot.AtCell("p1", Cell(0, 0)), grid, Ids("new"))!!
+        assertEquals("new0", placed.pageOf("w"))
+        assertEquals(Cell(0, 0), placed.item("w")!!.cell)
+        assertEquals("nothing was lost", 17, placed.items.size)
+        placed.assertValidOn(grid)
+    }
+
+    @Test fun onPage_aWidgetThatCantFitAtAll_isNull() {
+        assertNull(placeWidget(layout(app("a")), item(Span(5, 5)), HomeSpot.OnPage(0), grid, Ids()))
+    }
+
+    @Test fun expectedPlacement_isWhereAndHowBigThePlacementWouldPutIt() {
+        val l = layout(app("a"), app("b", x = 1))
+        assertEquals(CellBounds(Cell(2, 0), Span(2, 2)), expectedPlacement(l, Span(2, 2), null, HomeSpot.OnPage(0), grid))
+        assertEquals("shrunk to the grid", CellBounds(Cell(0, 1), Span(4, 2)), expectedPlacement(l, Span(6, 2), Span(3, 2), HomeSpot.OnPage(0), grid))
+        assertEquals(CellBounds(Cell(1, 1), Span(2, 2)), expectedPlacement(l, Span(2, 2), null, HomeSpot.OnNewPage("n", Cell(1, 1)), grid))
+    }
+
+    @Test fun expectedPlacement_whenThereIsNoRoom_isNull() {
+        assertNull(expectedPlacement(layout(app("a")), Span(6, 6), null, HomeSpot.OnPage(0), grid))
+        assertNull("a minimum the grid can't hold", expectedPlacement(layout(app("a")), Span(6, 2), Span(5, 2), HomeSpot.OnPage(0), grid))
+    }
 }
