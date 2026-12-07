@@ -617,4 +617,26 @@
 
     <!-- K1: a large folder's last slot is always its mini grid; with no apps left over, it only opens the folder. -->
     <string name="folder_expand">Open folder %1$s</string>
+
+    <!-- L15: locked hidden apps (Settings › Hidden apps, the drawer's Hidden apps container) and the private space -->
+    <string name="settings_hidden_apps_lock">Require fingerprint or screen lock</string>
+    <string name="settings_hidden_apps_lock_summary">Hidden apps show only after you unlock them with your fingerprint, face or screen lock, at the end of the drawer’s All tab and here</string>
+    <string name="hidden_apps_locked">Hidden apps are locked</string>
+    <string name="hidden_apps_locked_hint">Unlock them with your fingerprint, face or screen lock to see them.</string>
+    <string name="locked_place_unlock">Unlock</string>
+    <string name="locked_place_lock">Lock</string>
+    <string name="hidden_apps_prompt_unlock">Unlock hidden apps</string>
+    <string name="hidden_apps_prompt_on">Lock hidden apps</string>
+    <string name="hidden_apps_prompt_off">Stop locking hidden apps</string>
+    <string name="hidden_apps_auth_failed">Couldn’t check it’s you. Try again.</string>
+    <string name="hidden_apps_needs_screen_lock">Set a screen lock to unlock hidden apps</string>
+    <string name="hidden_apps_no_screen_lock_title">Set a screen lock first</string>
+    <string name="hidden_apps_no_screen_lock_text">Hidden apps are locked with your fingerprint, face or screen lock, and this phone has no screen lock. Set a PIN, pattern or password in the system’s security settings, then try again.</string>
+    <string name="hidden_apps_no_screen_lock_open">Security settings</string>
+    <string name="private_space">Private space</string>
+    <string name="private_space_settings">Private space settings</string>
+    <string name="private_space_install">Install apps</string>
+    <string name="private_space_empty">No apps in the private space yet</string>
+    <string name="private_space_needs_home">Set PocketLauncher as your home app to lock or unlock the private space</string>
+    <string name="private_space_gone">Private space not available</string>
 </resources>
