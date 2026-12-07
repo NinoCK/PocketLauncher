@@ -606,4 +606,12 @@
     <string name="settings_icon_pack_none">Δεν υπάρχουν εγκατεστημένα πακέτα εικονιδίων</string>
     <string name="settings_icon_pack_style">Στυλ του πακέτου και στα υπόλοιπα εικονίδια</string>
     <string name="settings_icon_pack_style_summary">Οι εφαρμογές για τις οποίες το πακέτο δεν έχει εικονίδιο παίρνουν το φόντο, τη μάσκα και την επικάλυψή του</string>
+    <string name="menu_change_icon">Αλλαγή εικονιδίου</string>
+    <string name="icon_picker_title">Επιλέξτε εικονίδιο</string>
+    <string name="icon_picker_none">Δεν υπάρχουν εγκατεστημένα πακέτα εικονιδίων. Εγκαταστήστε ένα για να επιλέξετε από τα εικονίδιά του.</string>
+    <string name="icon_picker_search">Αναζήτηση εικονιδίων</string>
+    <string name="icon_picker_clear">Διαγραφή αναζήτησης</string>
+    <string name="icon_picker_default">Προεπιλεγμένο εικονίδιο</string>
+    <string name="icon_picker_no_match">Κανένα εικονίδιο δεν ταιριάζει με «%1$s»</string>
+    <string name="icon_picker_empty_pack">Αυτό το πακέτο δεν έχει εικονίδια για επιλογή</string>
 </resources>

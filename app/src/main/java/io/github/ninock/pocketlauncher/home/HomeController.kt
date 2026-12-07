@@ -29,6 +29,8 @@ import io.github.ninock.pocketlauncher.core.apps.AppEntry
 import io.github.ninock.pocketlauncher.core.apps.AppKey
 import io.github.ninock.pocketlauncher.core.home.opensFullScreen
 import io.github.ninock.pocketlauncher.core.home.HomeAction
+import io.github.ninock.pocketlauncher.core.icons.IconRef
+import io.github.ninock.pocketlauncher.core.icons.setItemCustomIcon
 import io.github.ninock.pocketlauncher.core.layout.Container
 import io.github.ninock.pocketlauncher.core.layout.FolderStyle
 import io.github.ninock.pocketlauncher.core.layout.HomeGeometry
@@ -64,6 +66,10 @@ import io.github.ninock.pocketlauncher.home.menu.MenuRequest
 import io.github.ninock.pocketlauncher.home.menu.AppMenu
 import io.github.ninock.pocketlauncher.home.menu.FolderMenu
 import io.github.ninock.pocketlauncher.home.menu.FolderMenuMaxWidth
+import io.github.ninock.pocketlauncher.home.menu.ICON_PICKER_TAG
+import io.github.ninock.pocketlauncher.home.menu.IconPicker
+import io.github.ninock.pocketlauncher.home.menu.IconPickerWidth
+import io.github.ninock.pocketlauncher.home.menu.IconTarget
 import io.github.ninock.pocketlauncher.home.menu.ShortcutMenu
 import io.github.ninock.pocketlauncher.home.widget.WidgetMenu
 import io.github.ninock.pocketlauncher.widgets.WidgetController
@@ -370,6 +376,30 @@ class HomeController(
     fun drawerLabel(key: AppKey): String = vm.appLabel(key) ?: vm.originalLabel(key) ?: key.packageName
 
     fun originalLabel(key: AppKey): String? = vm.originalLabel(key)
+
+    /** L4: turns the menu showing into the icon picker for [target], where the menu was (its Edit's icon). */
+    fun openIconPicker(target: IconTarget) {
+        val anchor = state.menu?.anchor ?: return
+        state.openMenu(MenuRequest(anchor, tag = ICON_PICKER_TAG, width = IconPickerWidth) { IconPicker(this@HomeController, target) })
+    }
+
+    /**
+     * L4: sets [target]'s custom icon to [icon], or back to its own with null: an app's everywhere it shows, a placed
+     * shortcut's or folder's its own. Gated like renaming it.
+     */
+    fun setCustomIcon(target: IconTarget, icon: IconRef?) {
+        when (target) {
+            is IconTarget.App -> {
+                if (!allowed(HomeAction.RENAME)) return
+                scope.launch { if (!vm.editor.setAppIcon(target.key, icon)) vm.say(R.string.home_save_failed) }
+            }
+            is IconTarget.Item -> {
+                val kind = vm.home.value?.layout?.item(target.id)?.kind
+                if (!allowed(if (kind == ItemKind.FOLDER) HomeAction.FOLDER_RENAME else HomeAction.RENAME)) return
+                scope.launch { report(vm.editor.edit { layout, _ -> setItemCustomIcon(layout, target.id, icon) }) {} }
+            }
+        }
+    }
 
     // Edit mode.
 

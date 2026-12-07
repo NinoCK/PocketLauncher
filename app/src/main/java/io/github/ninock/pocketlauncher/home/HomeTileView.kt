@@ -66,13 +66,16 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.roundToIntRect
 import io.github.ninock.pocketlauncher.R
 import io.github.ninock.pocketlauncher.core.apps.AppKey
+import io.github.ninock.pocketlauncher.core.icons.IconRef
 import io.github.ninock.pocketlauncher.core.layout.ItemKind
 import io.github.ninock.pocketlauncher.home.drag.dragIcon
 import io.github.ninock.pocketlauncher.home.drag.itemGestures
 import io.github.ninock.pocketlauncher.home.folder.LargeFolderCard
 import io.github.ninock.pocketlauncher.home.widget.WidgetPlaceholder
 import io.github.ninock.pocketlauncher.home.widget.WidgetTileView
+import io.github.ninock.pocketlauncher.icons.CustomIcon
 import io.github.ninock.pocketlauncher.icons.rememberAppIcon
+import io.github.ninock.pocketlauncher.icons.rememberCustomIcon
 import io.github.ninock.pocketlauncher.icons.rememberShortcutIcon
 import io.github.ninock.pocketlauncher.icons.rememberWorkBadge
 import io.github.ninock.pocketlauncher.ui.theme.Motion
@@ -256,20 +259,39 @@ private fun tileDescription(tile: HomeTile): String {
 
 /**
  * The icon of [tile] alone: the app's or shortcut's icon, or a folder's 2×2 preview. Also what a drag shows under the
- * finger.
+ * finger. L4: a shortcut, or a small folder, with a custom icon draws it instead, while its pack can draw it.
  */
 @Composable
 fun ItemIcon(tile: HomeTile, modifier: Modifier) {
     when (tile.kind) {
         ItemKind.APP -> TileIcon(tile.app?.let { rememberAppIcon(it) }, tile.greyed, modifier, tile.app?.userSerial?.takeIf { tile.work })
-        ItemKind.SHORTCUT -> TileIcon(
-            tile.shortcut?.let { rememberShortcutIcon(it.packageName, it.shortcutId, it.userSerial) },
-            tile.greyed,
-            modifier,
-            tile.shortcut?.userSerial?.takeIf { tile.work },
-        )
-        ItemKind.FOLDER -> if (tile.folderStyle.isLarge) LargeFolderCard(tile, modifier) else FolderIcon(tile.folderPreview, modifier)
+        ItemKind.SHORTCUT -> CustomOrOwn(tile.customIcon, tile.greyed, modifier, tile.shortcut?.userSerial?.takeIf { tile.work }) {
+            TileIcon(
+                tile.shortcut?.let { rememberShortcutIcon(it.packageName, it.shortcutId, it.userSerial) },
+                tile.greyed,
+                modifier,
+                tile.shortcut?.userSerial?.takeIf { tile.work },
+            )
+        }
+        ItemKind.FOLDER -> if (tile.folderStyle.isLarge) {
+            LargeFolderCard(tile, modifier)
+        } else {
+            CustomOrOwn(tile.customIcon, greyed = false, modifier, badgeSerial = null) { FolderIcon(tile.folderPreview, modifier) }
+        }
         ItemKind.WIDGET -> WidgetPlaceholder(tile.label, unavailable = false, modifier = modifier)
+    }
+}
+
+/**
+ * L4: the [custom] icon when one is set and its pack can draw it (the placeholder while it loads, so the item's own
+ * icon never flashes first); otherwise the item's [own] icon.
+ */
+@Composable
+private fun CustomOrOwn(custom: IconRef?, greyed: Boolean, modifier: Modifier, badgeSerial: Long?, own: @Composable () -> Unit) {
+    when (val shown = custom?.let { rememberCustomIcon(it) }) {
+        is CustomIcon.Ready -> TileIcon(shown.bitmap, greyed, modifier, badgeSerial)
+        CustomIcon.Loading -> TileIcon(null, greyed, modifier)
+        CustomIcon.Unavailable, null -> own()
     }
 }
 

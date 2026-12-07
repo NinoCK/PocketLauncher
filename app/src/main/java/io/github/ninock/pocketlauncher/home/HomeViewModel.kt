@@ -281,6 +281,7 @@ class HomeViewModel(private val graph: AppGraph, savedState: SavedStateHandle) :
             val model = home.filterNotNull().first { it.pages.isNotEmpty() }
             val page = model.pages[defaultPage.coerceIn(0, model.pages.lastIndex)]
             graph.icons.warm((page.tiles + model.dock).flatMap { it.iconKeys }.distinct())
+            graph.icons.warmCustom((page.tiles + model.dock).mapNotNull { it.customIcon }.distinct())
             _ready.value = true
         }
     }

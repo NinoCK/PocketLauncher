@@ -611,4 +611,12 @@
     <string name="settings_icon_pack_none">Aucun pack d’icônes n’est installé</string>
     <string name="settings_icon_pack_style">Adapter les autres icônes au pack</string>
     <string name="settings_icon_pack_style_summary">Les applis pour lesquelles le pack n’a pas d’icône reçoivent son fond, son masque et sa surcouche</string>
+    <string name="menu_change_icon">Changer l’icône</string>
+    <string name="icon_picker_title">Choisir une icône</string>
+    <string name="icon_picker_none">Aucun pack d’icônes n’est installé. Installez-en un pour choisir parmi ses icônes.</string>
+    <string name="icon_picker_search">Rechercher des icônes</string>
+    <string name="icon_picker_clear">Effacer la recherche</string>
+    <string name="icon_picker_default">Icône par défaut</string>
+    <string name="icon_picker_no_match">Aucune icône ne correspond à « %1$s »</string>
+    <string name="icon_picker_empty_pack">Ce pack ne propose aucune icône à choisir</string>
 </resources>

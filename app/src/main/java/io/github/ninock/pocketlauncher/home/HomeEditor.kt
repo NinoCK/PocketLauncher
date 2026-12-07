@@ -5,6 +5,8 @@ import io.github.ninock.pocketlauncher.apps.ShortcutPinner
 import io.github.ninock.pocketlauncher.core.apps.AppKey
 import io.github.ninock.pocketlauncher.core.apps.setHidden
 import io.github.ninock.pocketlauncher.core.apps.setLabelOverride
+import io.github.ninock.pocketlauncher.core.icons.IconRef
+import io.github.ninock.pocketlauncher.core.icons.setCustomIcon
 import io.github.ninock.pocketlauncher.core.layout.HomeGeometry
 import io.github.ninock.pocketlauncher.core.layout.Layout
 import io.github.ninock.pocketlauncher.core.panel.PanelCard
@@ -130,6 +132,9 @@ class HomeEditor(
      */
     suspend fun setAppLabel(key: AppKey, label: String, original: String?): Boolean =
         settings.update(Prefs.AppLabels) { setLabelOverride(it, key, label, original) }
+
+    /** L4: sets [key]'s custom icon to [icon], or back to its own with null. False when it couldn't be saved. */
+    suspend fun setAppIcon(key: AppKey, icon: IconRef?): Boolean = settings.update(Prefs.AppIcons) { setCustomIcon(it, key, icon) }
 
     /**
      * Brings the pins in step with an edit from [before] to [after]. Serialized, and settled against the layout stored
