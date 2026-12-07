@@ -26,6 +26,12 @@ internal const val CONTAINER_PAGE = "PAGE"
 internal const val CONTAINER_DOCK = "DOCK"
 internal const val CONTAINER_FOLDER = "FOLDER"
 
+/**
+ * A widget stack's member (L7). Versions before stacks don't know it: they read such a row as damaged, like any
+ * container type from a newer version.
+ */
+internal const val CONTAINER_STACK = "STACK"
+
 fun Page.toEntity() = PageEntity(id = id, position = position)
 
 fun LayoutItem.toEntity(): ItemEntity {
@@ -33,6 +39,7 @@ fun LayoutItem.toEntity(): ItemEntity {
         is Container.Page -> CONTAINER_PAGE to c.pageId
         Container.Dock -> CONTAINER_DOCK to null
         is Container.Folder -> CONTAINER_FOLDER to c.folderId
+        is Container.Stack -> CONTAINER_STACK to c.stackId
     }
     return ItemEntity(
         id = id,
@@ -55,7 +62,7 @@ fun LayoutItem.toEntity(): ItemEntity {
         minSpanH = target.minSpan?.h,
         label = label,
         folderStyle = folderStyle.takeIf { kind == ItemKind.FOLDER && it.isLarge }?.name,
-        widgetPadding = storedPadding(kind == ItemKind.WIDGET, widgetPadding),
+        widgetPadding = storedPadding(showsWidget, widgetPadding),
         extras = extras.takeIf { it.isNotEmpty() },
     )
 }
@@ -69,6 +76,7 @@ fun ItemEntity.toModel(): LayoutItem = try {
         CONTAINER_PAGE -> Container.Page(requireNotNull(containerId) { "page item without a page id" })
         CONTAINER_DOCK -> Container.Dock
         CONTAINER_FOLDER -> Container.Folder(requireNotNull(containerId) { "folder member without a folder id" })
+        CONTAINER_STACK -> Container.Stack(requireNotNull(containerId) { "stack member without a stack id" })
         else -> throw IllegalArgumentException("unknown container type $containerType")
     }
     val minSpan = if (minSpanW != null && minSpanH != null) Span(minSpanW, minSpanH) else null
@@ -106,7 +114,7 @@ internal fun folderStyleOf(stored: String?): FolderStyle =
     stored?.let { name -> FolderStyle.entries.firstOrNull { it.name == name } } ?: FolderStyle.SMALL
 
 /**
- * A widget's Padding as stored: false when it is off, null when it is on (and for everything that isn't a widget), so
+ * A widget's or a stack's Padding as stored: false when it is off, null when it is on (and for everything else), so
  * rows and snapshots from before it was kept, which have none, read as on.
  */
 internal fun storedPadding(isWidget: Boolean, padding: Boolean): Boolean? = if (isWidget && !padding) false else null
