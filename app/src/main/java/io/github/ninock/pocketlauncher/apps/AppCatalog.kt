@@ -6,9 +6,11 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
+import android.content.IntentSender
 import android.content.pm.ApplicationInfo
 import android.content.pm.LauncherActivityInfo
 import android.content.pm.LauncherApps
+import android.content.pm.LauncherUserInfo
 import android.content.pm.PackageManager
 import android.graphics.Rect
 import android.net.Uri
@@ -25,6 +27,7 @@ import androidx.annotation.WorkerThread
 import androidx.core.content.ContextCompat
 import io.github.ninock.pocketlauncher.core.apps.AppEntry
 import io.github.ninock.pocketlauncher.core.apps.AppKey
+import io.github.ninock.pocketlauncher.core.apps.PrivateSpace
 import io.github.ninock.pocketlauncher.core.apps.ProfileKind
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -44,7 +47,16 @@ import java.util.concurrent.atomic.AtomicReference
 
 data class WorkProfileState(val userSerial: Long, val paused: Boolean)
 
-data class CatalogState(val loaded: Boolean, val apps: List<AppEntry>, val work: WorkProfileState?)
+/**
+ * What the last scan found. [privateSpace] is Android 15's private space when this launcher may see it (L15); its apps
+ * are never among [apps], which the drawer's tabs, search, recents and home read.
+ */
+data class CatalogState(
+    val loaded: Boolean,
+    val apps: List<AppEntry>,
+    val work: WorkProfileState?,
+    val privateSpace: PrivateSpace? = null,
+)
 
 /** The outcome of [AppCatalog.setWorkPaused]. */
 enum class WorkToggleResult {
@@ -134,6 +146,8 @@ class AppCatalog(context: Context, private val scope: CoroutineScope) {
                 changed(*packageNames)
             override fun onPackagesUnsuspended(packageNames: Array<out String>, user: UserHandle) =
                 changed(*packageNames)
+            // L15: Android 16 tells launchers when "Hide private space when it's locked" changes.
+            override fun onUserConfigChanged(info: LauncherUserInfo) = requestRescan()
         }, Handler(Looper.getMainLooper()))
         val profileReceiver = object : BroadcastReceiver() {
             override fun onReceive(context: Context, intent: Intent) = requestRescan()
@@ -142,6 +156,13 @@ class AppCatalog(context: Context, private val scope: CoroutineScope) {
             addAction(Intent.ACTION_MANAGED_PROFILE_AVAILABLE)
             addAction(Intent.ACTION_MANAGED_PROFILE_UNAVAILABLE)
             addAction(Intent.ACTION_MANAGED_PROFILE_UNLOCKED)
+            // L15: the private space locking, unlocking, appearing or going (only ever sent to registered receivers).
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.VANILLA_ICE_CREAM) {
+                addAction(Intent.ACTION_PROFILE_AVAILABLE)
+                addAction(Intent.ACTION_PROFILE_UNAVAILABLE)
+                addAction(Intent.ACTION_PROFILE_ADDED)
+                addAction(Intent.ACTION_PROFILE_REMOVED)
+            }
         }
         ContextCompat.registerReceiver(appContext, profileReceiver, filter, ContextCompat.RECEIVER_NOT_EXPORTED)
         // A new language renames the apps: every label is read again (the drawer sorts them for the new language).
@@ -291,6 +312,21 @@ class AppCatalog(context: Context, private val scope: CoroutineScope) {
         }
     }
 
+    /**
+     * Locks or unlocks the private space (L15). Only the foreground default home app may; unlocking, the system asks
+     * for the private space's credential itself. Binder calls: call it off the main thread.
+     */
+    @WorkerThread
+    fun setPrivateLocked(locked: Boolean): PrivateToggleResult = setPrivateLocked(launcherApps, userManager, locked)
+
+    /** The private space's app store (L15), or null. Binder calls: call it off the main thread. */
+    @WorkerThread
+    fun privateInstallIntent(): IntentSender? = privateInstallSender(launcherApps)
+
+    /** The system's private space settings (L15; Android 16 on), or null. Binder calls: call it off the main thread. */
+    @WorkerThread
+    fun privateSettingsIntent(): IntentSender? = privateSettingsSender(launcherApps)
+
     private fun changed(vararg packageNames: String) {
         pendingChanges.addAll(packageNames)
         requestRescan()
@@ -401,8 +437,15 @@ class AppCatalog(context: Context, private val scope: CoroutineScope) {
                 Log.w(TAG, "Skipping profile that failed to scan", e)
             }
         }
+        val privateSpace = try {
+            scanPrivateSpace(launcherApps, userManager, found)
+        } catch (e: Exception) {
+            if (e is CancellationException) throw e
+            Log.w(TAG, "Skipping the private space, which failed to scan", e)
+            null
+        }
         infos.set(found)
-        _state.value = CatalogState(loaded = true, apps = entries, work = work)
+        _state.value = CatalogState(loaded = true, apps = entries, work = work, privateSpace = privateSpace)
     }
 
     private companion object {

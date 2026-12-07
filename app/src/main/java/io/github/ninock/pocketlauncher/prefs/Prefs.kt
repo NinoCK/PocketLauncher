@@ -361,6 +361,13 @@ object Prefs {
         HomeGesture.PINCH_IN -> PinchIn
         HomeGesture.PINCH_OUT -> PinchOut
     }
+    // L15: locked hidden apps
+
+    /**
+     * Settings › Hidden apps › "Require fingerprint or screen lock": hidden apps then show, in the drawer's Hidden apps
+     * container and in the list in Settings, only once the person has proved it's them. Off by default, as before.
+     */
+    val HiddenAppsLocked = BoolSetting("hidden_apps_locked", false)
 }
 
 class SettingsStore(private val dataStore: DataStore<Preferences>) {

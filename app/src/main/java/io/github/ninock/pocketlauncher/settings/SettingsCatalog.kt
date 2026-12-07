@@ -796,6 +796,19 @@ object SettingsCatalog {
         title = R.string.settings_section_hidden,
         summary = R.string.settings_section_hidden_summary,
         groups = listOf(
+            // L15: the lock, above the list it guards.
+            RowGroup(
+                null,
+                listOf(
+                    CustomRow(
+                        id = "hidden_apps_lock",
+                        title = R.string.settings_hidden_apps_lock,
+                        summary = R.string.settings_hidden_apps_lock_summary,
+                        cells = { hiddenAppsLockCells() },
+                        edits = listOf(Prefs.HiddenAppsLocked),
+                    ),
+                ),
+            ),
             RowGroup(
                 null,
                 listOf(

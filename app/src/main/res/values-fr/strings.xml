@@ -838,4 +838,25 @@
     <string name="pocket_cards_menu_off">Cartes désactivées dans cette application</string>
     <string name="pocket_cards_menu_unreadable">Impossible de charger les cartes</string>
     <string name="pocket_cards_menu_added">Ajoutée</string>
+    <!-- L15: locked hidden apps (Settings › Hidden apps, the drawer's Hidden apps container) and the private space -->
+    <string name="settings_hidden_apps_lock">Exiger l’empreinte digitale ou le verrouillage de l’écran</string>
+    <string name="settings_hidden_apps_lock_summary">Les applis masquées ne s’affichent qu’une fois déverrouillées avec votre empreinte, votre visage ou le verrouillage de l’écran, à la fin de l’onglet Toutes du tiroir et ici</string>
+    <string name="hidden_apps_locked">Les applis masquées sont verrouillées</string>
+    <string name="hidden_apps_locked_hint">Déverrouillez-les avec votre empreinte, votre visage ou le verrouillage de l’écran pour les voir.</string>
+    <string name="locked_place_unlock">Déverrouiller</string>
+    <string name="locked_place_lock">Verrouiller</string>
+    <string name="hidden_apps_prompt_unlock">Déverrouiller les applis masquées</string>
+    <string name="hidden_apps_prompt_on">Verrouiller les applis masquées</string>
+    <string name="hidden_apps_prompt_off">Ne plus verrouiller les applis masquées</string>
+    <string name="hidden_apps_auth_failed">Impossible de vérifier votre identité. Réessayez.</string>
+    <string name="hidden_apps_needs_screen_lock">Définissez un verrouillage de l’écran pour déverrouiller les applis masquées</string>
+    <string name="hidden_apps_no_screen_lock_title">Définissez d’abord un verrouillage de l’écran</string>
+    <string name="hidden_apps_no_screen_lock_text">Les applis masquées se verrouillent avec votre empreinte, votre visage ou le verrouillage de l’écran, et ce téléphone n’a pas de verrouillage de l’écran. Définissez un code, un schéma ou un mot de passe dans les paramètres de sécurité du système, puis réessayez.</string>
+    <string name="hidden_apps_no_screen_lock_open">Paramètres de sécurité</string>
+    <string name="private_space">Espace privé</string>
+    <string name="private_space_settings">Paramètres de l’espace privé</string>
+    <string name="private_space_install">Installer des applis</string>
+    <string name="private_space_empty">Aucune appli dans l’espace privé pour l’instant</string>
+    <string name="private_space_needs_home">Définissez PocketLauncher comme écran d’accueil pour verrouiller ou déverrouiller l’espace privé</string>
+    <string name="private_space_gone">Espace privé indisponible</string>
 </resources>

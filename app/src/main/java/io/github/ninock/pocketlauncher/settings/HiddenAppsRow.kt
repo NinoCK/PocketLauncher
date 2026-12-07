@@ -39,6 +39,8 @@ private class HiddenApp(val key: AppKey, val label: String, val work: Boolean)
  */
 @Composable
 internal fun hiddenAppCells(): List<CustomCell> {
+    // L15: with "Require fingerprint or screen lock" on, the list shows only once hidden apps are unlocked.
+    hiddenAppsGate()?.let { return it }
     val vm = LocalSettingsViewModel.current
     val graph = (LocalContext.current.applicationContext as PocketLauncherApp).graph
     val hidden = rememberStored(Prefs.HiddenApps) ?: return emptyList()

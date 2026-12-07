@@ -360,6 +360,8 @@ private fun AllTab(
         nestedScroll = closeDrag,
         modifier = Modifier.fillMaxSize(),
         headers = headers,
+        // L15: the Hidden apps and Private space containers end the All tab.
+        footer = lockedPlacesFooter(vm, columns, onLaunchFailed),
         letterBar = letterBar,
     )
 }

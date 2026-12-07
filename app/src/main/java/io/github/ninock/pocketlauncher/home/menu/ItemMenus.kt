@@ -283,7 +283,7 @@ private fun MenuScope.SwipeActionsItem(controller: HomeController, tile: HomeTil
  * home, and its panel button (when [panelable]) adds it to the left panel's shortcuts card (L14).
  */
 @Composable
-private fun MenuScope.ShortcutRow(controller: HomeController, shortcut: AppShortcut, icon: LayoutCoordinates?, pinnable: Boolean, panelable: Boolean) {
+internal fun MenuScope.ShortcutRow(controller: HomeController, shortcut: AppShortcut, icon: LayoutCoordinates?, pinnable: Boolean, panelable: Boolean) {
     MenuItem(
         label = shortcut.label,
         icon = null,

@@ -831,4 +831,25 @@
     <string name="pocket_cards_menu_off">Οι κάρτες είναι απενεργοποιημένες σε αυτή την εφαρμογή</string>
     <string name="pocket_cards_menu_unreadable">Δεν ήταν δυνατή η φόρτωση των καρτών</string>
     <string name="pocket_cards_menu_added">Προστέθηκε</string>
+    <!-- L15: locked hidden apps (Settings › Hidden apps, the drawer's Hidden apps container) and the private space -->
+    <string name="settings_hidden_apps_lock">Απαιτείται δακτυλικό αποτύπωμα ή κλείδωμα οθόνης</string>
+    <string name="settings_hidden_apps_lock_summary">Οι κρυφές εφαρμογές εμφανίζονται μόνο αφού τις ξεκλειδώσετε με το δακτυλικό σας αποτύπωμα, το πρόσωπό σας ή το κλείδωμα οθόνης, στο τέλος της καρτέλας «Όλες» του συρταριού και εδώ</string>
+    <string name="hidden_apps_locked">Οι κρυφές εφαρμογές είναι κλειδωμένες</string>
+    <string name="hidden_apps_locked_hint">Ξεκλειδώστε τες με το δακτυλικό σας αποτύπωμα, το πρόσωπό σας ή το κλείδωμα οθόνης για να τις δείτε.</string>
+    <string name="locked_place_unlock">Ξεκλείδωμα</string>
+    <string name="locked_place_lock">Κλείδωμα</string>
+    <string name="hidden_apps_prompt_unlock">Ξεκλείδωμα κρυφών εφαρμογών</string>
+    <string name="hidden_apps_prompt_on">Κλείδωμα κρυφών εφαρμογών</string>
+    <string name="hidden_apps_prompt_off">Διακοπή κλειδώματος κρυφών εφαρμογών</string>
+    <string name="hidden_apps_auth_failed">Δεν ήταν δυνατός ο έλεγχος της ταυτότητάς σας. Δοκιμάστε ξανά.</string>
+    <string name="hidden_apps_needs_screen_lock">Ορίστε κλείδωμα οθόνης για να ξεκλειδώσετε τις κρυφές εφαρμογές</string>
+    <string name="hidden_apps_no_screen_lock_title">Ορίστε πρώτα κλείδωμα οθόνης</string>
+    <string name="hidden_apps_no_screen_lock_text">Οι κρυφές εφαρμογές κλειδώνουν με το δακτυλικό σας αποτύπωμα, το πρόσωπό σας ή το κλείδωμα οθόνης, και αυτό το τηλέφωνο δεν έχει κλείδωμα οθόνης. Ορίστε PIN, μοτίβο ή κωδικό πρόσβασης στις ρυθμίσεις ασφαλείας του συστήματος και δοκιμάστε ξανά.</string>
+    <string name="hidden_apps_no_screen_lock_open">Ρυθμίσεις ασφαλείας</string>
+    <string name="private_space">Ιδιωτικός χώρος</string>
+    <string name="private_space_settings">Ρυθμίσεις ιδιωτικού χώρου</string>
+    <string name="private_space_install">Εγκατάσταση εφαρμογών</string>
+    <string name="private_space_empty">Δεν υπάρχουν ακόμη εφαρμογές στον ιδιωτικό χώρο</string>
+    <string name="private_space_needs_home">Ορίστε το PocketLauncher ως αρχική οθόνη για να κλειδώνετε ή να ξεκλειδώνετε τον ιδιωτικό χώρο</string>
+    <string name="private_space_gone">Ο ιδιωτικός χώρος δεν είναι διαθέσιμος</string>
 </resources>

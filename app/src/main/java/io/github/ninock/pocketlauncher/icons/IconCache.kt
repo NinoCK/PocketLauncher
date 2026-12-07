@@ -424,14 +424,16 @@ class IconCache(
     @WorkerThread
     private fun renderApp(key: AppKey, style: IconStyle): ImageBitmap? {
         val info = catalog.activityInfo(key) ?: return null
+        // L15: a private-space app's icon is kept in memory only, never on disk (nothing about it is stored).
+        val private = key.userSerial == catalog.state.value.privateSpace?.userSerial
         // L4: the app's custom icon, while its pack is installed and has it; otherwise the app's icon as usual.
         customIconFor(settingsNow?.customIcons.orEmpty(), key)?.let { icon ->
             val pack = packs.stampOf(icon.pack) ?: return@let
-            renderStored(key, style, customIconStamp(pack, icon.drawable)) {
+            renderStored(key, style, customIconStamp(pack, icon.drawable).takeUnless { private }) {
                 packs.drawable(pack, icon.drawable, style.densityDpi)?.let { renderer.renderPackIcon(it, style) }
             }?.let { return it }
         }
-        return renderStored(key, style, stamps.of(info.applicationInfo)) { renderOwn(key, info, style) }
+        return renderStored(key, style, stamps.of(info.applicationInfo).takeUnless { private }) { renderOwn(key, info, style) }
     }
 
     /**

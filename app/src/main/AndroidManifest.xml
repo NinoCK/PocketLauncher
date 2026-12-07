@@ -28,6 +28,13 @@
     <uses-permission android:name="android.permission.INTERNET" />
     <!-- The weather's "Use my location": approximate only, asked for from Settings › Search bar, never from home. -->
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
+    <!-- L15: Settings › Hidden apps › "Require fingerprint or screen lock": the system's own prompt (BiometricPrompt). -->
+    <uses-permission android:name="android.permission.USE_BIOMETRIC" />
+    <!--
+        L15: Android 15's private space, which the platform shows a launcher only when it is the default home app and
+        declares this (a normal permission, granted on install). Its apps are never stored or shared (spec 6.4).
+    -->
+    <uses-permission android:name="android.permission.ACCESS_HIDDEN_PROFILES" />
 
     <queries>
         <intent>
