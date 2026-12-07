@@ -5,6 +5,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
+import org.junit.Assert.fail
 import org.junit.Test
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
@@ -184,5 +185,146 @@ class IconStyleTest {
         assertEquals(50f, (wide[0] + wide[2]) / 2f, 0.001f)
         assertEquals(50f, (wide[1] + wide[3]) / 2f, 0.001f)
         assertNull("nothing visible", legacyContentRect(0, 0, 0, 0, 100, 0.7f))
+    }
+
+    @Test fun anEntryHeader_isNeverWrittenForAnImageThatCantBeOne() {
+        val stamp = IconStamp("/data/app/base.apk", 1L)
+        fun write(length: Int) = IconEntryHeader.write(DataOutputStream(ByteArrayOutputStream()), stamp, length)
+        write(1)
+        write(IconEntryHeader.MAX_IMAGE_BYTES)
+        for (bad in listOf(0, -1, IconEntryHeader.MAX_IMAGE_BYTES + 1)) {
+            try {
+                write(bad)
+                fail("an image of $bad bytes was accepted")
+            } catch (_: IllegalArgumentException) {
+                // refused
+            }
+        }
+    }
+
+    @Test fun anEntryHeader_withAForeignMagicOrAnotherVersion_isRejected() {
+        fun header(magic: Int, version: Int, length: Int): DataInputStream {
+            val bytes = ByteArrayOutputStream()
+            DataOutputStream(bytes).apply {
+                writeInt(magic)
+                writeByte(version)
+                writeUTF("/data/app/base.apk")
+                writeLong(1L)
+                writeInt(length)
+            }
+            return DataInputStream(ByteArrayInputStream(bytes.toByteArray()))
+        }
+        val magic = 0x504C4943
+        assertEquals(IconEntry(IconStamp("/data/app/base.apk", 1L), 3), IconEntryHeader.read(header(magic, 2, 3)))
+        assertNull("another magic, the right version", IconEntryHeader.read(header(magic + 1, 2, 3)))
+        assertNull("the right magic, an older version", IconEntryHeader.read(header(magic, 1, 3)))
+        assertNull("the right magic, a newer version", IconEntryHeader.read(header(magic, 3, 3)))
+    }
+
+    @Test fun anEntryHeader_withALengthNoImageHas_isRejected_beforeAnythingIsAllocatedForIt() {
+        fun header(length: Int): DataInputStream {
+            val bytes = ByteArrayOutputStream()
+            DataOutputStream(bytes).apply {
+                writeInt(0x504C4943)
+                writeByte(2)
+                writeUTF("/data/app/base.apk")
+                writeLong(1L)
+                writeInt(length)
+            }
+            return DataInputStream(ByteArrayInputStream(bytes.toByteArray()))
+        }
+        assertEquals(1, IconEntryHeader.read(header(1))!!.imageLength)
+        assertEquals(IconEntryHeader.MAX_IMAGE_BYTES, IconEntryHeader.read(header(IconEntryHeader.MAX_IMAGE_BYTES))!!.imageLength)
+        assertNull("empty", IconEntryHeader.read(header(0)))
+        assertNull("negative", IconEntryHeader.read(header(-5)))
+        assertNull("one past the largest", IconEntryHeader.read(header(IconEntryHeader.MAX_IMAGE_BYTES + 1)))
+        assertNull("a garbage header", IconEntryHeader.read(header(Int.MAX_VALUE)))
+    }
+
+    @Test fun entryNames_keepOnlyAsciiLettersDigitsAndDotDashAt() {
+        val name = iconEntryName("com.ex-ample.Main", 7)
+        assertTrue(name, name.startsWith("com.ex-ample.Main@7-"))
+        // Letters and digits beyond ASCII are no safe file name characters; the checksum still tells them apart.
+        val accented = iconEntryName("Caf\u00e9.\u0663", 0)
+        assertTrue(accented, accented.startsWith("Caf_._@0-"))
+        assertNotEquals(accented, iconEntryName("Caf\u00e8.\u0663", 0))
+        assertTrue(iconEntryName("a b/c\\d:e", 0).startsWith("a_b_c_d_e@0-"))
+    }
+
+    @Test fun aLongEntryName_keepsItsEnd_whereTheProfileSerialIs() {
+        val name = iconEntryName("a".repeat(300) + ".Main", 10)
+        // 120 characters of the name, the checksum and the extension.
+        assertEquals(120 + "-".length + 8 + ".icon".length, name.length)
+        assertTrue(name, name.startsWith("a"))
+        assertTrue(name, name.substringBefore('-').endsWith(".Main@10"))
+        assertNotEquals(name, iconEntryName("a".repeat(300) + ".Main", 11))
+        // Past the cut, names that differ only in their start are kept apart by the checksum.
+        assertNotEquals(iconEntryName("b".repeat(300) + ".Main", 10), name)
+    }
+
+    @Test fun pruning_withTwoOtherFoldersLastUsedAtTheSameTime_stillKeepsExactlyOne() {
+        val pruned = iconFoldersToPrune(linkedMapOf("v1_x" to 7L, "v1_y" to 7L, "v1_old" to 1L), current = "v1_cur")
+        assertEquals(2, pruned.size)
+        assertTrue("v1_old" in pruned)
+        assertEquals(pruned.sorted(), pruned)
+    }
+
+    @Test fun opaqueBounds_countOnlyWhatIsAboveTheThreshold() {
+        val pixels = IntArray(3 * 3)
+        pixels[1 * 3 + 1] = 0x08FFFFFF
+        assertNull("alpha 8 is not above the default threshold of 8", opaqueBounds(pixels, 3, 3))
+        pixels[1 * 3 + 1] = 0x09FFFFFF
+        assertArrayEquals(intArrayOf(1, 1, 2, 2), opaqueBounds(pixels, 3, 3)!!)
+        assertNull("a higher threshold", opaqueBounds(pixels, 3, 3, threshold = 9))
+        assertArrayEquals("a threshold of 0 takes anything", intArrayOf(1, 1, 2, 2), opaqueBounds(pixels, 3, 3, threshold = 0)!!)
+    }
+
+    @Test fun opaqueBounds_growInEveryDirection_notOnlyDownAndRight() {
+        val w = 5
+        val pixels = IntArray(w * 4)
+        // Scanned row by row: (3, 0), then a pixel to its left and one to its right on a later row.
+        pixels[0 * w + 3] = 0xFF000000.toInt()
+        pixels[1 * w + 1] = 0xFF000000.toInt()
+        pixels[2 * w + 4] = 0xFF000000.toInt()
+        assertArrayEquals(intArrayOf(1, 0, 5, 3), opaqueBounds(pixels, w, 4)!!)
+        assertNull("no pixels at all", opaqueBounds(IntArray(0), 0, 0))
+    }
+
+    @Test fun aLegacyDrawableWithoutASizeInEitherDirection_fillsTheSquare() {
+        assertArrayEquals(intArrayOf(0, 0, 100, 100), legacyBounds(0, 0, 100))
+        assertArrayEquals("no width", intArrayOf(0, 0, 100, 100), legacyBounds(0, 48, 100))
+        assertArrayEquals("no height", intArrayOf(0, 0, 100, 100), legacyBounds(48, 0, 100))
+        assertArrayEquals("a negative height", intArrayOf(0, 0, 100, 100), legacyBounds(48, -2, 100))
+    }
+
+    @Test fun aVeryThinLegacyDrawable_keepsAtLeastOnePixel() {
+        // 1 x 1000 in a 100 square: the short side would round to zero.
+        assertArrayEquals(intArrayOf(49, 0, 50, 100), legacyBounds(1, 1000, 100))
+        assertArrayEquals(intArrayOf(0, 49, 100, 50), legacyBounds(1000, 1, 100))
+    }
+
+    @Test fun legacyContent_withNoVisibleBoxOrNoPlate_isNull() {
+        assertNull("no width", legacyContentRect(10, 10, 10, 50, 100, 0.7f))
+        assertNull("no height", legacyContentRect(10, 10, 50, 10, 100, 0.7f))
+        assertNull("an inverted box", legacyContentRect(50, 10, 10, 50, 100, 0.7f))
+        assertNull("no plate", legacyContentRect(0, 0, 10, 10, 0, 0.7f))
+        assertNull("a negative plate", legacyContentRect(0, 0, 10, 10, -100, 0.7f))
+    }
+
+    @Test fun aTallLegacyContent_isScaledByItsHeight() {
+        val tall = legacyContentRect(0, 0, 20, 80, 100, 0.5f)!!
+        assertEquals(50f, tall[3] - tall[1], 0.001f)
+        assertEquals(12.5f, tall[2] - tall[0], 0.001f)
+        assertEquals(25f, tall[1], 0.001f)
+    }
+
+    @Test fun pruning_keepsTheNewestOtherFolder_wherever_itIsInTheListing() {
+        // The newest comes last, first and in the middle of what is on disk.
+        val last = linkedMapOf("v1_old" to 1L, "v1_mid" to 5L, "v1_new" to 9L)
+        assertEquals(listOf("v1_mid", "v1_old"), iconFoldersToPrune(last, current = "v1_cur"))
+        val first = linkedMapOf("v1_new" to 9L, "v1_old" to 1L, "v1_mid" to 5L)
+        assertEquals(listOf("v1_mid", "v1_old"), iconFoldersToPrune(first, current = "v1_cur"))
+        val middle = linkedMapOf("v1_old" to 1L, "v1_new" to 9L, "v1_mid" to 5L)
+        assertEquals(listOf("v1_mid", "v1_old"), iconFoldersToPrune(middle, current = "v1_cur"))
     }
 }

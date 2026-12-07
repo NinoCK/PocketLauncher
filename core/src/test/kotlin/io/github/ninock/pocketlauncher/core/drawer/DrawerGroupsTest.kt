@@ -117,4 +117,132 @@ class DrawerGroupsTest {
         assertEquals(listOf("t1", "t2"), gone.withoutPackage("p.mail", 10).tabs.map { it.id })
         assertSame(groups, groups.withoutPackage("p.other", 0))
     }
+
+    @Test fun anExistingFoldersId_addsToThatFolder_andKeepsItsName() {
+        val out = groups.withNewFolder("f1", "Renamed?", notes)
+        assertEquals(DrawerFolder("f1", "Google", listOf(mail, maps, notes)), out.folder("f1"))
+        assertEquals(1, out.folders.size)
+        // An app of another folder moves over, and that folder goes when it is left empty.
+        val two = groups.withNewFolder("f2", "Tools", notes)
+        val moved = two.withNewFolder("f1", "ignored", notes)
+        assertNull(moved.folder("f2"))
+        assertEquals(listOf(mail, maps, notes), moved.folder("f1")!!.apps)
+        // Naming it again with an app it holds already changes nothing.
+        assertSame(groups, groups.withNewFolder("f1", "ignored", mail))
+    }
+
+    @Test fun aNewFolder_isCleanedAndAddedLast_theAppLeavingItsOldFolder() {
+        val out = groups.withNewFolder("f2", "  Two\nlines  ", maps)
+        assertEquals(listOf("f1", "f2"), out.folders.map { it.id })
+        assertEquals("Two lines", out.folder("f2")!!.name)
+        assertEquals(listOf(mail), out.folder("f1")!!.apps)
+    }
+
+    @Test fun renaming_changesOnlyThatFolder_andIgnoresAnUnknownId() {
+        val two = groups.withNewFolder("f2", "Tools", notes)
+        val renamed = two.renamedFolder("f2", " Utilities ")
+        assertEquals("Google", renamed.folder("f1")!!.name)
+        assertEquals("Utilities", renamed.folder("f2")!!.name)
+        assertEquals(two, two.renamedFolder("missing", "x"))
+        assertEquals("a blank name is kept blank: the drawer shows it as Folder", "", two.renamedFolder("f2", "  ").folder("f2")!!.name)
+    }
+
+    @Test fun decode_aFolderNeedsAnIdOfItsOwn_aTabsIdDoesNotCount() {
+        val stored = """
+            {"tabs":[{"id":"x","name":"Tab","apps":[]}],
+             "folders":[
+                {"id":"","name":"No id","apps":["p.mail/p.mail.Main#0"]},
+                {"id":"  ","name":"Blank id","apps":["p.mail/p.mail.Main#0"]},
+                {"id":"x","name":"Same id as a tab","apps":["p.mail/p.mail.Main#0"]},
+                {"id":"x","name":"Repeated","apps":["p.maps/p.maps.Main#0"]},
+                {"id":"y","name":"Kept","apps":["p.maps/p.maps.Main#0"]}]}
+        """.trimIndent()
+        val decoded = DrawerGroups.decode(stored)
+        assertEquals(listOf("x"), decoded.tabs.map { it.id })
+        assertEquals(listOf(DrawerFolder("x", "Same id as a tab", listOf(mail)), DrawerFolder("y", "Kept", listOf(maps))), decoded.folders)
+    }
+
+    @Test fun decode_aRepeatedFolderId_doesNotTakeItsAppsFromLaterFolders() {
+        val stored = """{"folders":[
+            {"id":"a","name":"A","apps":["p.mail/p.mail.Main#0"]},
+            {"id":"a","name":"Again","apps":["p.maps/p.maps.Main#0"]},
+            {"id":"b","name":"B","apps":["p.maps/p.maps.Main#0"]}]}"""
+        assertEquals(listOf(DrawerFolder("a", "A", listOf(mail)), DrawerFolder("b", "B", listOf(maps))), DrawerGroups.decode(stored).folders)
+    }
+
+    @Test fun decode_cleansNamesAsTypedAndKeepsTheTabsAppsOfAnyProfile() {
+        val stored = """{"tabs":[{"id":"t","name":"  Long\nname ${"x".repeat(60)}","apps":["p.mail/p.mail.Main#10","p.mail/p.mail.Main#0"]}],
+            "folders":[{"id":"f","name":"\t","apps":["p.mail/p.mail.Main#0"]}]}"""
+        val decoded = DrawerGroups.decode(stored)
+        assertEquals(MAX_GROUP_NAME, decoded.tabs.single().name.length)
+        assertEquals("Long name " + "x".repeat(MAX_GROUP_NAME - "Long name ".length), decoded.tabs.single().name)
+        assertEquals(listOf(workMail, mail), decoded.tabs.single().apps)
+        assertEquals("", decoded.folders.single().name)
+    }
+
+    @Test fun decode_aTypeThatIsntTheStoredShape_isEmpty() {
+        for (raw in listOf("   ", "7", "\"groups\"", "null", """{"tabs":"none"}""", """{"tabs":[1]}""", """{"folders":{"id":"f"}}""")) {
+            assertEquals(raw, DrawerGroups.EMPTY, DrawerGroups.decode(raw))
+        }
+        assertEquals("unknown keys alone are fine", DrawerGroups.EMPTY, DrawerGroups.decode("""{"future":[1,2]}"""))
+    }
+
+    @Test fun codec_roundTripsNamesWithQuotesBackslashesAndUnicode_andKeysWithAwkwardActivityNames() {
+        val awkward = DrawerGroups(
+            tabs = listOf(CustomTab("t\"1", "Say \"hi\" \\ \u00e9\u03a9\uD83D\uDE00", listOf(AppKey("p.a", "p.a.Main\$Inner", 0)))),
+            folders = listOf(DrawerFolder("f/1", "100% mine", listOf(AppKey("p.b", "p.b.Main", 10)))),
+        )
+        assertEquals(awkward, DrawerGroups.decode(awkward.encode()))
+    }
+
+    @Test fun uninstalling_aPackageOnlyInATab_orOnlyInAFolder_isStillFound() {
+        val onlyTab = DrawerGroups(tabs = listOf(CustomTab("t", "T", listOf(notes, mail))))
+        assertEquals(listOf(mail), onlyTab.withoutPackage("p.notes", 0).tab("t")!!.apps)
+        val onlyFolder = DrawerGroups(folders = listOf(DrawerFolder("f", "F", listOf(notes, mail))))
+        assertEquals(listOf(mail), onlyFolder.withoutPackage("p.notes", 0).folder("f")!!.apps)
+        assertSame(onlyFolder, onlyFolder.withoutPackage("p.notes", 10))
+        assertSame(DrawerGroups.EMPTY, DrawerGroups.EMPTY.withoutPackage("p.notes", 0))
+    }
+
+    @Test fun uninstalling_takesEveryActivityOfThePackageInThatProfileOnly() {
+        val two = AppKey("p.mail", "p.mail.Other", 0)
+        val g = DrawerGroups(tabs = listOf(CustomTab("t", "T", listOf(mail, two, workMail))), folders = listOf(DrawerFolder("f", "F", listOf(mail, two))))
+        val gone = g.withoutPackage("p.mail", 0)
+        assertEquals(listOf(workMail), gone.tab("t")!!.apps)
+        assertEquals(emptyList<DrawerFolder>(), gone.folders)
+    }
+
+    @Test fun restoring_aFolderPastTheEnd_orBeforeTheStart_goesToTheNearestEnd() {
+        val a = DrawerFolder("a", "A", listOf(notes))
+        val b = DrawerFolder("b", "B", listOf(maps))
+        val base = DrawerGroups(folders = listOf(a))
+        assertEquals(listOf("a", "b"), base.restoredFolder(b, 99).folders.map { it.id })
+        assertEquals(listOf("b", "a"), base.restoredFolder(b, -4).folders.map { it.id })
+        assertEquals(listOf(b), DrawerGroups().restoredFolder(b, 3).folders)
+    }
+
+    @Test fun movingATab_byZero_orByAWholeListsLength_stopsAtTheEnds() {
+        val three = DrawerGroups(tabs = listOf(CustomTab("a", "A", emptyList()), CustomTab("b", "B", emptyList()), CustomTab("c", "C", emptyList())))
+        assertSame(three, three.movedTab("b", 0))
+        assertEquals(listOf("b", "c", "a"), three.movedTab("a", 100).tabs.map { it.id })
+        assertEquals(listOf("c", "a", "b"), three.movedTab("c", -100).tabs.map { it.id })
+        assertSame("already last", three, three.movedTab("c", 1))
+        assertEquals(listOf("a", "c", "b"), three.movedTab("b", 1).tabs.map { it.id })
+    }
+
+    @Test fun savingATab_withAnIdThatExists_keepsItsPlaceAmongTheOthers() {
+        val saved = groups.withTab(CustomTab("t2", "Play", listOf(notes, notes)))
+        assertEquals(listOf("t1", "t2"), saved.tabs.map { it.id })
+        assertEquals(CustomTab("t2", "Play", listOf(notes)), saved.tab("t2"))
+        assertEquals(groups.tab("t1"), saved.tab("t1"))
+    }
+
+    @Test fun cleanName_atTheLimit_andOneOver_andWithInnerSpacesKept() {
+        assertEquals("x".repeat(MAX_GROUP_NAME), cleanName("x".repeat(MAX_GROUP_NAME)))
+        assertEquals("x".repeat(MAX_GROUP_NAME - 1), cleanName("x".repeat(MAX_GROUP_NAME - 1) + " y"))
+        assertEquals("a  b", cleanName("a  b"))
+        assertEquals("", cleanName(""))
+        assertEquals("", cleanName(" \n\t "))
+        assertEquals("a b", cleanName("a\u0000b"))
+    }
 }

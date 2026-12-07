@@ -109,4 +109,52 @@ class HomeGestureRulesTest {
         assertNull("meta+a", typedSearchText('a'.code, ctrl = false, meta = true, repeatCount = 0))
         assertNull("a held key repeating", typedSearchText('a'.code, ctrl = false, meta = false, repeatCount = 1))
     }
+
+    @Test fun typing_aCodePointBeyondUnicode_isNotAKey() {
+        assertNull(typedSearchText(0x110000, ctrl = false, meta = false, repeatCount = 0))
+        assertNull(typedSearchText(Int.MAX_VALUE, ctrl = false, meta = false, repeatCount = 0))
+    }
+
+    @Test fun typing_unassignedAndPrivateUseCharacters_arentTyped() {
+        assertNull("unassigned", typedSearchText(0x0378, ctrl = false, meta = false, repeatCount = 0))
+        assertNull("private use", typedSearchText(0xE000, ctrl = false, meta = false, repeatCount = 0))
+        assertNull("the last code point, a noncharacter", typedSearchText(0x10FFFF, ctrl = false, meta = false, repeatCount = 0))
+        assertNull("plane 15 private use", typedSearchText(0xF0000, ctrl = false, meta = false, repeatCount = 0))
+    }
+
+    @Test fun typing_otherControlAndWhitespaceCharacters_arentTyped() {
+        assertNull("delete", typedSearchText(0x7F, ctrl = false, meta = false, repeatCount = 0))
+        assertNull("a C1 control", typedSearchText(0x85, ctrl = false, meta = false, repeatCount = 0))
+        assertNull("escape", typedSearchText(0x1B, ctrl = false, meta = false, repeatCount = 0))
+        assertNull("an em space", typedSearchText(0x2003, ctrl = false, meta = false, repeatCount = 0))
+        assertNull("the ideographic space", typedSearchText(0x3000, ctrl = false, meta = false, repeatCount = 0))
+        assertEquals("the character just past the controls", "!", typedSearchText('!'.code, ctrl = false, meta = false, repeatCount = 0))
+    }
+
+    @Test fun typing_aModifierWithARepeat_isStillNothing() {
+        assertNull(typedSearchText('a'.code, ctrl = true, meta = true, repeatCount = 3))
+        assertEquals("the first press has a repeat count of 0", "a", typedSearchText('a'.code, ctrl = false, meta = false, repeatCount = 0))
+        assertNull("a negative key code", typedSearchText(-1, ctrl = false, meta = false, repeatCount = 0))
+    }
+
+    @Test fun anIconsSwipe_doesNotFireBeforeItHasMoved_andFiresAtExactlyThreeSlops() {
+        assertFalse(iconSwipeFires(SwipeDirection.UP, 0f, touchSlop = 8f))
+        assertFalse(iconSwipeFires(SwipeDirection.DOWN, 0f, touchSlop = 8f))
+        assertTrue("exactly three slops", iconSwipeFires(SwipeDirection.UP, -24f, touchSlop = 8f))
+        assertFalse("just short", iconSwipeFires(SwipeDirection.UP, -23.9f, touchSlop = 8f))
+    }
+
+    @Test fun sidewaysSwipes_neverTakeAnIconsAction() {
+        // Even an icon with both swipes set leaves the sideways ones to the panel and the pager.
+        val icon = SwipeContext(panelAvailable = true, onFirstPage = true, icon = IconSwipes(GestureAction.Search, GestureAction.Search))
+        assertEquals(HomeSwipe.PANEL, resolveHomeSwipe(SwipeDirection.RIGHT, icon))
+        assertEquals(HomeSwipe.NONE, resolveHomeSwipe(SwipeDirection.LEFT, icon))
+    }
+
+    @Test fun swipeRight_needsThePanel_whateverElseIsTrue() {
+        val noPanel = SwipeContext(panelAvailable = false, onFirstPage = true, fromLeftEdge = true)
+        assertEquals(HomeSwipe.NONE, resolveHomeSwipe(SwipeDirection.RIGHT, noPanel))
+        assertEquals(HomeSwipe.DRAWER, resolveHomeSwipe(SwipeDirection.UP, noPanel))
+        assertEquals(HomeSwipe.SWIPE_DOWN, resolveHomeSwipe(SwipeDirection.DOWN, noPanel))
+    }
 }

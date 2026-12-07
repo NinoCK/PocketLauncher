@@ -251,4 +251,97 @@ class PocketCardsTest {
         assertEquals("no size of its own", 132 to 132, imageSize(-1, -1, fallback = 132))
         assertEquals(256 to 256, imageSize(0, 40, fallback = 400))
     }
+
+    @Test fun anImageWithOneSideMissing_orNegative_isDrawnAsTheFallbackSquare() {
+        assertEquals(132 to 132, imageSize(100, 0, fallback = 132))
+        assertEquals(132 to 132, imageSize(100, -1, fallback = 132))
+        assertEquals(132 to 132, imageSize(0, 0, fallback = 132))
+        assertEquals("a fallback past the limit is held to it", 256 to 256, imageSize(100, 0, fallback = 1000))
+        assertEquals("a fallback that is no size is one pixel", 1 to 1, imageSize(0, 100, fallback = 0))
+        assertEquals(1 to 1, imageSize(-5, -5, fallback = -20))
+    }
+
+    @Test fun imageSizes_atTheLimit_andOnePast_areScaledWithoutLosingTheShortSide() {
+        assertEquals(256 to 256, imageSize(256, 256, fallback = 10))
+        assertEquals(256 to 1, imageSize(257, 1, fallback = 10))
+        assertEquals(1 to 256, imageSize(1, 5000, fallback = 10))
+        assertEquals(255 to 256, imageSize(255, 256, fallback = 10))
+        assertEquals(256 to 255, imageSize(257, 256, fallback = 10))
+    }
+
+    @Test fun anImageOfAbsurdSize_isScaledWithoutOverflow() {
+        assertEquals(256 to 256, imageSize(Int.MAX_VALUE, Int.MAX_VALUE, fallback = 10))
+        assertEquals("the shorter side is rounded down", 256 to 127, imageSize(Int.MAX_VALUE, Int.MAX_VALUE / 2, fallback = 10))
+        assertEquals(1 to 256, imageSize(1, Int.MAX_VALUE, fallback = 10))
+    }
+
+    @Test fun availableIsTrue_unlessItIsExactlyTheBooleanFalse() {
+        fun availability(value: Any?) = parse(reply(card("a", "T", "available" to value)))!!.cards.single().available
+        assertFalse(availability(false))
+        assertTrue(availability(true))
+        assertTrue("missing", availability(null))
+        assertTrue("a zero is no false", availability(0))
+        assertTrue("the text false is no false", availability("false"))
+    }
+
+    @Test fun versions_ofAtLeastOne_areAnswered_zeroNegativeAndNonIntsAreNot() {
+        assertEquals(1, parse(reply(card("a"), version = 1))!!.version)
+        assertEquals(Int.MAX_VALUE, parse(reply(card("a"), version = Int.MAX_VALUE))!!.version)
+        assertNull(parse(reply(card("a"), version = -1)))
+        assertNull(parse(reply(card("a"), version = Int.MIN_VALUE)))
+        assertNull(parse(reply(card("a"), version = 1.0)))
+        assertNull(parse(reply(card("a"), version = null)))
+    }
+
+    @Test fun cardsThatArentAListOfBundles_areBrokenRepliesNotSwitchedOffOnes() {
+        assertNull("an array is not a list", parse(bundle("version" to 1, "cards" to arrayOf(card("a")))))
+        assertNull("a string", parse(bundle("version" to 1, "cards" to "none")))
+        assertNull("only nulls", parse(reply(null, null)))
+        assertNull("one broken card", parse(reply(card("a", ""))))
+        assertEquals("an empty list is the switch", true, parse(reply())!!.switchedOff)
+    }
+
+    @Test fun cards_atTheLimit_andPastIt_keepTheFirstFour_afterRepeatsAreDropped() {
+        val four = parse(reply(card("a"), card("b"), card("c"), card("d")))!!
+        assertEquals(listOf("a", "b", "c", "d"), four.cards.map { it.id })
+        val five = parse(reply(card("a"), card("a"), card("b"), card("c"), card("d"), card("e")))!!
+        assertEquals("the repeat doesn't use up a place", listOf("a", "b", "c", "d"), five.cards.map { it.id })
+    }
+
+    @Test fun lines_andActions_atTheLimit_keepEveryOne_onePastDropsTheLast() {
+        fun lines(n: Int) = ArrayList<Any?>((1..n).map { bundle("text" to "line $it") })
+        fun actions(n: Int) = ArrayList<Any?>((1..n).map { bundle("label" to "action $it", "intent" to FakeIntent("$it")) })
+        val exact = parse(reply(card("a", "T", "lines" to lines(5), "actions" to actions(4))))!!.cards.single()
+        assertEquals(5, exact.lines.size)
+        assertEquals(4, exact.actions.size)
+        val over = parse(reply(card("a", "T", "lines" to lines(6), "actions" to actions(5))))!!.cards.single()
+        assertEquals((1..5).map { "line $it" }, over.lines.map { it.text })
+        assertEquals((1..4).map { "action $it" }, over.actions.map { it.label })
+        val none = parse(reply(card("a", "T", "lines" to ArrayList<Any?>(), "actions" to ArrayList<Any?>())))!!.cards.single()
+        assertEquals(emptyList<PocketCardLine<FakeIcon, FakeIntent>>(), none.lines)
+        assertEquals(emptyList<PocketCardAction<FakeIcon, FakeIntent>>(), none.actions)
+    }
+
+    @Test fun anIdIsKeptAsSent_whileTextsAreTrimmed() {
+        // The panel stores the id and asks for it again: it must come back exactly as the provider wrote it.
+        val parsed = parse(reply(card(" a ", " Title ", "subtitle" to "  ")))!!.cards.single()
+        assertEquals(" a ", parsed.id)
+        assertEquals("Title", parsed.title)
+        assertNull(parsed.subtitle)
+    }
+
+    @Test fun anActionNeedsItsIntent_aLineDoesNot_andTheIconsOfBothAreOptional() {
+        val card = parse(
+            reply(
+                card(
+                    "a",
+                    "T",
+                    "lines" to arrayListOf(bundle("text" to "plain")),
+                    "actions" to arrayListOf(bundle("label" to "Tap", "intent" to FakeIntent("go"))),
+                ),
+            ),
+        )!!.cards.single()
+        assertEquals(PocketCardLine<FakeIcon, FakeIntent>("plain"), card.lines.single())
+        assertEquals(PocketCardAction<FakeIcon, FakeIntent>("Tap", intent = FakeIntent("go")), card.actions.single())
+    }
 }

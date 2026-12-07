@@ -93,4 +93,96 @@ class HiddenAppsLockTest {
         assertEquals(HiddenUnlock(), HiddenUnlock().left(now = 1_000))
         assertEquals(HiddenUnlock(), HiddenUnlock().returned(now = 1_000))
     }
+
+    @Test fun hiddenApps_aBlankOverrideKeepsTheAppsOwnLabel_anotherAppsOverrideIsNotUsed() {
+        val hidden = setOf(mail.key.flatten(), maps.key.flatten(), bank.key.flatten(), workMail.key.flatten())
+        val labels = mapOf(
+            mail.key.flatten() to "   ",
+            maps.key.flatten() to "",
+            bank.key.flatten() to "\t Vault \n",
+            "com.other/com.other.Main#0" to "Not here",
+        )
+        assertEquals(listOf(mail, maps, bank.copy(label = "Vault"), workMail), hiddenApps(apps, hidden, labels))
+    }
+
+    @Test fun hiddenApps_keepTheOrderOfTheApps_andIgnoreHiddenKeysThatAreNotInstalled() {
+        val hidden = setOf(bank.key.flatten(), mail.key.flatten(), "com.gone/com.gone.Main#0")
+        assertEquals(listOf(mail, bank), hiddenApps(apps, hidden, emptyMap()))
+        assertEquals(emptyList<AppEntry>(), hiddenApps(emptyList(), hidden, emptyMap()))
+        assertEquals("the same package in the other profile isn't hidden", listOf(mail), hiddenApps(apps, setOf(mail.key.flatten()), emptyMap()))
+    }
+
+    @Test fun unlocked_sortsByTheLabelOverride_thenByKeyForTheSameLabel() {
+        val hidden = setOf(mail.key.flatten(), maps.key.flatten(), workMail.key.flatten())
+        // "Mail" in both profiles: the personal one (serial 0) comes first; the override moves Maps to the front.
+        val labels = mapOf(maps.key.flatten() to "Atlas")
+        val place = hiddenPlace(lockOn = true, unlocked = true, apps, hidden, labels, order) as HiddenPlace.Open
+        assertEquals(listOf("Atlas", "Mail", "Mail"), place.apps.map { it.label })
+        assertEquals(listOf(0L, 10L), place.apps.filter { it.label == "Mail" }.map { it.key.userSerial })
+    }
+
+    @Test fun lockOff_isAbsent_whetherOrNotUnlocked() {
+        assertEquals(HiddenPlace.Absent, hiddenPlace(lockOn = false, unlocked = false, apps, emptySet(), emptyMap(), order))
+        assertEquals(HiddenPlace.Absent, hiddenPlace(lockOn = false, unlocked = true, apps, emptySet(), emptyMap(), order))
+    }
+
+    @Test fun byLabel_ordersByLabel_thenPackage_thenActivity_thenProfile() {
+        fun entry(label: String, pkg: String, activity: String, serial: Long) =
+            AppEntry(AppKey(pkg, activity, serial), label, ProfileKind.PERSONAL, suspended = false)
+        val sorted = listOf(
+            entry("B", "a", "x", 0),
+            entry("A", "z", "x", 0),
+            entry("A", "b", "y", 0),
+            entry("A", "b", "x", 10),
+            entry("A", "b", "x", 0),
+        ).sortedWith(byLabel(order))
+        assertEquals(
+            listOf("A/b/x/0", "A/b/x/10", "A/b/y/0", "A/z/x/0", "B/a/x/0"),
+            sorted.map { "${it.label}/${it.key.packageName}/${it.key.activityName}/${it.key.userSerial}" },
+        )
+    }
+
+    @Test fun aFreshUnlockInViewHasNoRelockTime_andOneOutOfViewHasThatMinute() {
+        assertNull(HiddenUnlock().unlocked(now = 500, inView = true).relocksAt())
+        assertEquals(500 + RELOCK_AWAY_MS, HiddenUnlock().unlocked(now = 500, inView = false).relocksAt())
+        assertEquals("a minute", 60_000L, RELOCK_AWAY_MS)
+    }
+
+    @Test fun relockingTime_isTheExactEdge_oneMillisecondBeforeIsOpen_atItIsLocked() {
+        val away = HiddenUnlock().unlocked(now = 0, inView = true).left(now = 10_000)
+        val relock = away.relocksAt()!!
+        assertTrue(away.isOpenAt(relock - 1))
+        assertFalse(away.isOpenAt(relock))
+        assertFalse(away.isOpenAt(relock + 1))
+        // Coming back at the edge finds it locked; one millisecond earlier it is still open, and counts as in view again.
+        assertEquals(HiddenUnlock(), away.returned(relock))
+        assertEquals(HiddenUnlock(open = true), away.returned(relock - 1))
+        // A clock that stepped back (now before the time it left) leaves it open rather than locking by mistake.
+        assertTrue(away.isOpenAt(5_000))
+    }
+
+    @Test fun lockingWhileAway_clearsTheTimerToo() {
+        val locked = HiddenUnlock().unlocked(now = 0, inView = true).left(now = 1_000).locked()
+        assertEquals(HiddenUnlock(), locked)
+        assertNull(locked.relocksAt())
+        assertFalse(locked.isOpenAt(1_001))
+    }
+
+    @Test fun anUnlockWhileLockedAndAway_thenReturning_restartsInView() {
+        val session = HiddenUnlock().left(now = 100).unlocked(now = 200, inView = true)
+        assertEquals(HiddenUnlock(open = true), session)
+        assertTrue(session.isOpenAt(200 + 10 * RELOCK_AWAY_MS))
+    }
+
+    @Test fun leaving_whenAlreadyAway_keepsTheFirstTime_andLeavingWhileOpenInViewStartsIt() {
+        val inView = HiddenUnlock(open = true)
+        val gone = inView.left(now = 7)
+        assertEquals(HiddenUnlock(open = true, awaySince = 7), gone)
+        assertEquals(gone, gone.left(now = 9))
+    }
+
+    @Test fun returning_toAnOpenSessionThatWasNeverAway_changesNothing() {
+        val inView = HiddenUnlock(open = true)
+        assertEquals(inView, inView.returned(now = 1_000_000))
+    }
 }

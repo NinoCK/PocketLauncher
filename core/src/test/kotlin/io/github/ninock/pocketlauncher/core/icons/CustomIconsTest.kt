@@ -97,4 +97,76 @@ class CustomIconsTest {
     )
 
     private fun layout(vararg items: LayoutItem) = Layout(listOf(Page("p1", 0)), items.toList())
+
+    @Test fun refs_areCheckedPartByPart_andAnythingPastTheFirstSlashIsTheDrawable() {
+        assertEquals(IconRef("a", "b"), IconRef.parse("a/b"))
+        assertNull("a pack with a slash in the drawer part", IconRef.parse("a/b/c"))
+        assertNull("a pack name with a space", IconRef.parse("a b/c"))
+        assertNull("a pack name starting with a dot", IconRef.parse(".a/c"))
+        assertNull("a drawable with a space", IconRef.parse("a/b c"))
+        assertNull("a drawable of only a slash", IconRef.parse("a//"))
+        assertNull("a slash alone", IconRef.parse("/"))
+        assertEquals("dots belong to drawable names", IconRef("com.a", "x.y"), IconRef.parse("com.a/x.y"))
+    }
+
+    @Test fun refs_ofTheLongestNames_areKept_andOneLongerIsNot() {
+        val pack = "a".repeat(255)
+        val drawable = "d".repeat(255)
+        assertEquals(IconRef(pack, drawable), IconRef.parse("$pack/$drawable"))
+        assertNull(IconRef.parse("${pack}a/$drawable"))
+        assertNull(IconRef.parse("$pack/${drawable}d"))
+    }
+
+    @Test fun changes_ignoreKeysThatAreNotApps_andNamePackagesOnce() {
+        val twoActivities = mapOf(mail.flatten() to chrome.encode(), mail.copy(activityName = "com.example.mail.Other").flatten() to chrome.encode())
+        assertEquals(setOf("com.example.mail"), customIconChanges(emptyMap(), twoActivities))
+        // A key that is no app's can't name a package, so nothing is drawn again for it.
+        assertEquals(emptySet<String>(), customIconChanges(emptyMap(), mapOf("broken" to chrome.encode())))
+        assertEquals(emptySet<String>(), customIconChanges(mapOf("broken" to chrome.encode()), emptyMap()))
+        assertEquals(emptySet<String>(), customIconChanges(emptyMap(), emptyMap()))
+    }
+
+    @Test fun changes_includeAnIconChangedToAnUnreadableValue_andOneRemoved() {
+        val before = mapOf(mail.flatten() to chrome.encode())
+        assertEquals(setOf("com.example.mail"), customIconChanges(before, mapOf(mail.flatten() to "nonsense")))
+        assertEquals(setOf("com.example.mail"), customIconChanges(before, emptyMap()))
+    }
+
+    @Test fun theAppsUsingAPack_skipUnreadableValues_andCountEachPackageOnce() {
+        val other = mail.copy(activityName = "com.example.mail.Other")
+        val icons = mapOf(
+            mail.flatten() to chrome.encode(),
+            other.flatten() to chrome.encode(),
+            music.flatten() to "nonsense",
+        )
+        assertEquals(setOf("com.example.mail"), packagesUsingPack(icons, "com.example.pack"))
+        assertEquals(emptySet<String>(), packagesUsingPack(emptyMap(), "com.example.pack"))
+        assertEquals(emptySet<String>(), packagesUsingPack(mapOf(music.flatten() to "nonsense"), "nonsense"))
+    }
+
+    @Test fun anAppsIcon_inTheWorkProfile_isItsOwn() {
+        val work = mail.copy(userSerial = 10)
+        val icons = setCustomIcon(setCustomIcon(emptyMap(), mail, chrome), work, IconRef("com.example.pack", "work"))
+        assertEquals(chrome, customIconFor(icons, mail))
+        assertEquals(IconRef("com.example.pack", "work"), customIconFor(icons, work))
+        assertEquals(chrome, customIconFor(setCustomIcon(icons, work, null), mail))
+        assertEquals(emptyMap<String, String>(), setCustomIcon(emptyMap(), mail, null))
+    }
+
+    @Test fun onlyFoldersAndShortcuts_haveAnIconOfTheirOwn() {
+        assertEquals(
+            setOf(ItemKind.FOLDER, ItemKind.SHORTCUT),
+            ItemKind.entries.filter { hasOwnCustomIcon(it) }.toSet(),
+        )
+    }
+
+    @Test fun settingAFolderIcon_changesOnlyThatItem() {
+        val layout = layout(item("one", ItemKind.FOLDER), item("two", ItemKind.FOLDER))
+        val out = setItemCustomIcon(layout, "two", chrome)
+        assertEquals(layout.item("one"), out.item("one"))
+        assertEquals(chrome, customIconOf(out.item("two")!!))
+        // Another icon replaces the first one.
+        val replaced = setItemCustomIcon(out, "two", IconRef("com.example.pack", "other"))
+        assertEquals(IconRef("com.example.pack", "other"), customIconOf(replaced.item("two")!!))
+    }
 }

@@ -71,4 +71,55 @@ class IconSwipesTest {
         val bad = app.copy(extras = mapOf(IconSwipes.UP_KEY to "teleport", IconSwipes.DOWN_KEY to "app:"))
         assertEquals(IconSwipes.NONE, IconSwipes.of(bad))
     }
+
+    @Test fun anIconIsNotEmpty_withEitherSwipeSetAlone() {
+        assertFalse(IconSwipes(down = GestureAction.Search).isEmpty)
+        assertFalse(IconSwipes(up = GestureAction.Search).isEmpty)
+        assertTrue(IconSwipes(GestureAction.None, GestureAction.None).isEmpty)
+    }
+
+    @Test fun sidewaysSwipes_haveNoActionOfTheirOwn_whateverIsSet() {
+        val both = IconSwipes(maps, GestureAction.Flashlight)
+        assertEquals(GestureAction.None, both.action(SwipeDirection.LEFT))
+        assertEquals(GestureAction.None, both.action(SwipeDirection.RIGHT))
+        assertEquals(maps, both.action(SwipeDirection.UP))
+        assertEquals(GestureAction.Flashlight, both.action(SwipeDirection.DOWN))
+    }
+
+    @Test fun theActionsOfAnExtrasMap_areReadEachOnItsOwn_theOtherKeysIgnored() {
+        val extras = mapOf(IconSwipes.DOWN_KEY to GestureAction.encode(maps), "dots.off" to "1")
+        assertEquals(IconSwipes(down = maps), IconSwipes.of(extras))
+        assertEquals(IconSwipes.NONE, IconSwipes.of(emptyMap()))
+        assertEquals(IconSwipes(up = maps), IconSwipes.of(mapOf(IconSwipes.UP_KEY to GestureAction.encode(maps), IconSwipes.DOWN_KEY to "")))
+    }
+
+    @Test fun anIconInTheDockOrOnAPage_canHaveSwipes_aFolderMemberOrAWidgetCant() {
+        assertTrue(IconSwipes.canHave(app))
+        assertTrue(IconSwipes.canHave(shortcut))
+        assertFalse(IconSwipes.canHave(member))
+        assertFalse(IconSwipes.canHave(folder))
+        assertFalse(IconSwipes.canHave(widget))
+        assertTrue(IconSwipes.canHave(app.copy(container = Container.Dock)))
+    }
+
+    @Test fun withAction_forSidewaysDirections_returnsTheExtrasUntouched() {
+        val extras = mapOf("a" to "b")
+        assertSame(extras, IconSwipes.withAction(extras, SwipeDirection.LEFT, maps))
+        assertSame(extras, IconSwipes.withAction(extras, SwipeDirection.RIGHT, GestureAction.None))
+    }
+
+    @Test fun withAction_storesEachDirectionUnderItsKey_andRemovesOnlyThatKey() {
+        val both = IconSwipes.withAction(IconSwipes.withAction(emptyMap(), SwipeDirection.UP, maps), SwipeDirection.DOWN, GestureAction.Flashlight)
+        assertEquals(setOf(IconSwipes.UP_KEY, IconSwipes.DOWN_KEY), both.keys)
+        assertEquals(setOf(IconSwipes.DOWN_KEY), IconSwipes.withAction(both, SwipeDirection.UP, GestureAction.None).keys)
+        assertEquals(setOf(IconSwipes.UP_KEY), IconSwipes.withAction(both, SwipeDirection.DOWN, GestureAction.None).keys)
+    }
+
+    @Test fun anotherActionReplacesTheFirst_onlyForThatItem() {
+        val first = setIconSwipe(layout, "a", SwipeDirection.UP, maps)
+        val second = setIconSwipe(first, "a", SwipeDirection.UP, GestureAction.Search)
+        assertEquals(IconSwipes(up = GestureAction.Search), IconSwipes.of(second.item("a")!!))
+        assertEquals(layout.item("s"), second.item("s"))
+        assertEquals(layout.items.size, second.items.size)
+    }
 }

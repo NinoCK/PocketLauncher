@@ -214,4 +214,174 @@ class IconPackTest {
     }
 
     private fun attributes(vararg pairs: Pair<String, String?>): (String) -> String? = pairs.toMap()::get
+
+    @Test fun packageNames_haveALengthLimit_andNullIsNone() {
+        assertFalse(isPackageName(null))
+        assertTrue(isPackageName("a".repeat(255)))
+        assertFalse(isPackageName("a".repeat(256)))
+        assertTrue(isPackageName("a"))
+        assertFalse(isPackageName(""))
+        assertFalse(isPackageName("com.example."))
+        assertFalse(isDrawableName("a".repeat(256)))
+        assertTrue(isDrawableName("a".repeat(255)))
+    }
+
+    @Test fun aPackStyledByOneKindOfPartAlone_stylesTheApps() {
+        fun styled(element: String, vararg pairs: Pair<String, String?>): IconPackIndex =
+            AppFilterReader().apply { element(element, attributes(*pairs)) }.build()
+
+        val plate = styled("iconback", "img1" to "plate")
+        assertTrue(plate.stylesUnthemed)
+        assertEquals(PackStyle("plate", null, null, 1f), plate.styleFor("a.b", "a.b.Main"))
+
+        val mask = styled("iconmask", "img1" to "mask")
+        assertTrue(mask.stylesUnthemed)
+        assertEquals(PackStyle(null, "mask", null, 1f), mask.styleFor("a.b", "a.b.Main"))
+
+        val upon = styled("iconupon", "img1" to "upon")
+        assertTrue(upon.stylesUnthemed)
+        assertEquals(PackStyle(null, null, "upon", 1f), upon.styleFor("a.b", "a.b.Main"))
+
+        val scaled = styled("scale", "factor" to "0.6")
+        assertTrue(scaled.stylesUnthemed)
+        assertEquals(PackStyle(null, null, null, 0.6f), scaled.styleFor("a.b", "a.b.Main"))
+    }
+
+    @Test fun stylingParts_withNoUsableImage_styleNothing() {
+        val index = AppFilterReader().apply {
+            element("iconback", attributes("img1" to "../escape", "img2" to " ", "other" to "plate"))
+            element("iconmask", attributes())
+            element("iconupon", attributes("img1" to null))
+        }.build()
+        assertFalse(index.stylesUnthemed)
+    }
+
+    @Test fun onlyTheFirst32Images_ofAKind_areRead() {
+        val index = AppFilterReader().apply {
+            element("iconback", attributes("img32" to "last", "img33" to "past_the_limit"))
+        }.build()
+        assertEquals(setOf("last"), (1..60).mapNotNull { index.styleFor("p$it.x", "p$it.x.Main")?.back }.toSet())
+    }
+
+    @Test fun entries_withoutAReadableDrawableOrComponent_areSkipped() {
+        val reader = AppFilterReader().apply {
+            element("item", attributes("component" to "ComponentInfo{a.b/a.b.Main}"))
+            element("item", attributes("component" to "ComponentInfo{a.b/a.b.Main}", "drawable" to " "))
+            element("item", attributes("component" to "ComponentInfo{a.b/a.b.Main}", "drawable" to "../x"))
+            element("item", attributes("drawable" to "no_component"))
+            element("item", attributes("component" to ":BROWSER", "drawable" to "browser"))
+        }
+        val index = reader.build()
+        assertEquals(0, index.size)
+        assertEquals(emptyList<String>(), index.drawables)
+        assertNull(index.drawableFor("a.b", "a.b.Main"))
+    }
+
+    @Test fun aDrawableName_isTrimmed_andSharedByTheActivitiesThatNameIt() {
+        val index = AppFilterReader().apply {
+            element("item", attributes("component" to "ComponentInfo{a.b/a.b.One}", "drawable" to "  shared "))
+            element("item", attributes("component" to "ComponentInfo{a.b/a.b.Two}", "drawable" to "shared"))
+        }.build()
+        assertEquals(2, index.size)
+        assertEquals(listOf("shared"), index.drawables)
+        assertEquals("shared", index.drawableFor("a.b", "a.b.One"))
+        assertEquals("a package whose activities agree is unambiguous", "shared", index.drawableFor("a.b", "a.b.Renamed"))
+    }
+
+    @Test fun aPackageWhoseActivitiesDisagree_staysAmbiguous_whateverComesLater() {
+        val index = AppFilterReader().apply {
+            element("item", attributes("component" to "ComponentInfo{a.b/a.b.One}", "drawable" to "one"))
+            element("item", attributes("component" to "ComponentInfo{a.b/a.b.Two}", "drawable" to "two"))
+            // A third activity drawn like the first does not make the package guessable again.
+            element("item", attributes("component" to "ComponentInfo{a.b/a.b.Three}", "drawable" to "one"))
+        }.build()
+        assertEquals("one", index.drawableFor("a.b", "a.b.One"))
+        assertEquals("two", index.drawableFor("a.b", "a.b.Two"))
+        assertEquals("one", index.drawableFor("a.b", "a.b.Three"))
+        assertNull(index.drawableFor("a.b", "a.b.Renamed"))
+    }
+
+    @Test fun anAlternativeForADrawnActivity_neverMakesItsPackageAmbiguous() {
+        val index = AppFilterReader().apply {
+            element("item", attributes("component" to "ComponentInfo{a.b/a.b.Main}", "drawable" to "main"))
+            element("item", attributes("component" to "ComponentInfo{a.b/a.b.Main}", "drawable" to "alternative"))
+        }.build()
+        assertEquals("main", index.drawableFor("a.b", "a.b.Main"))
+        assertEquals("main", index.drawableFor("a.b", "a.b.Renamed"))
+        assertEquals(listOf("main", "alternative"), index.drawables)
+    }
+
+    @Test fun elementsItDoesntKnow_areSkipped() {
+        val index = AppFilterReader().apply {
+            element("calendar", attributes("component" to "ComponentInfo{a.b/a.b.Main}", "prefix" to "cal_"))
+            element("dynamic-clock", attributes("drawable" to "clock"))
+            element("resources", attributes())
+            element("ITEM", attributes("component" to "ComponentInfo{a.b/a.b.Main}", "drawable" to "upper"))
+        }.build()
+        assertEquals(0, index.size)
+        assertEquals(emptyList<String>(), index.drawables)
+        assertFalse(index.stylesUnthemed)
+    }
+
+    @Test fun theEntryLimit_isExact_theNextOneIsNotOffered() {
+        val reader = AppFilterReader()
+        repeat(AppFilterReader.MAX_ENTRIES) {
+            reader.element("item", attributes("component" to "ComponentInfo{p$it.x/p$it.x.Main}", "drawable" to "d$it"))
+        }
+        reader.element("item", attributes("component" to "ComponentInfo{last.x/last.x.Main}", "drawable" to "last"))
+        val index = reader.build()
+        assertEquals(AppFilterReader.MAX_ENTRIES, index.size)
+        assertNull(index.drawableFor("last.x", "last.x.Main"))
+        assertFalse("last" in index.drawables)
+        assertEquals("d${AppFilterReader.MAX_ENTRIES - 1}", index.drawableFor("p${AppFilterReader.MAX_ENTRIES - 1}.x", "p${AppFilterReader.MAX_ENTRIES - 1}.x.Main"))
+    }
+
+    @Test fun aDrawableList_skipsOtherElements_andIsBounded() {
+        val reader = DrawableListReader()
+        reader.element("category", attributes("drawable" to "not_an_item", "title" to "New"))
+        reader.element("item", attributes("drawable" to "a"))
+        reader.element("item", attributes("drawable" to " a "))
+        reader.element("item", attributes())
+        reader.element("item", attributes("drawable" to "bad name"))
+        reader.element("item", attributes("drawable" to "b"))
+        assertEquals(listOf("a", "b"), reader.build())
+
+        val big = DrawableListReader()
+        repeat(AppFilterReader.MAX_ENTRIES + 5) { big.element("item", attributes("drawable" to "d$it")) }
+        val names = big.build()
+        assertEquals(AppFilterReader.MAX_ENTRIES, names.size)
+        assertEquals("d0", names.first())
+        assertEquals("d${AppFilterReader.MAX_ENTRIES - 1}", names.last())
+    }
+
+    @Test fun aDrawableRepeatedInAList_doesNotUseUpTheLimit() {
+        val reader = DrawableListReader()
+        repeat(AppFilterReader.MAX_ENTRIES * 2) { reader.element("item", attributes("drawable" to "same")) }
+        reader.element("item", attributes("drawable" to "other"))
+        assertEquals(listOf("same", "other"), reader.build())
+    }
+
+    @Test fun suggestions_withAnActivityThePackHasNoIconFor_areTheOthersOfThePackage() {
+        val index = read("appfilter.xml")
+        assertEquals(
+            listOf("contacts", "phone"),
+            index.suggestionsFor("com.google.android.dialer", "com.google.android.dialer.Unknown"),
+        )
+        assertEquals(listOf("firefox"), index.suggestionsFor("org.mozilla.firefox", "org.mozilla.fenix.HomeActivity"))
+    }
+
+    @Test fun pickerIcons_withAQueryOfOnlySeparators_isTheSameAsNoQuery() {
+        val all = listOf("b", "a", "c")
+        assertEquals(listOf("c", "b", "a"), pickerIcons(all, listOf("c"), "  _ . "))
+        assertEquals("a suggestion repeated is offered once", listOf("c", "b", "a"), pickerIcons(all, listOf("c", "c"), ""))
+    }
+
+    @Test fun pickerIcons_withSeveralWords_putTheWholePhraseFirst() {
+        val all = listOf("the_google_chrome", "google_chrome_beta", "chrome_google", "google_x_chrome", "google_maps")
+        // Every word must be in the name: the phrase at the start of the name first, then at a word start, then the rest in order.
+        assertEquals(
+            listOf("google_chrome_beta", "the_google_chrome", "chrome_google", "google_x_chrome"),
+            pickerIcons(all, emptyList(), "Google Chrome"),
+        )
+    }
 }

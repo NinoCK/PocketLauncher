@@ -58,4 +58,37 @@ class TwoFingersTest {
         assertEquals(HomeGesture.PINCH_OUT, TwoFingerMove.PINCH_OUT.gesture)
         assertNull(TwoFingerMove.OTHER.gesture)
     }
+
+    @Test fun aFingerGoingTheOtherWayByMoreThanASlop_makesTheSwipeOther_whicheverFingerItIs() {
+        // Mirror of the case where the second finger lags: here the first one goes back down while the second climbs.
+        assertEquals(TwoFingerMove.OTHER, move(0f, 15f, 0f, -100f))
+        assertEquals(TwoFingerMove.OTHER, move(0f, -100f, 0f, 15f))
+        assertEquals(TwoFingerMove.OTHER, move(0f, -15f, 0f, 100f))
+        assertEquals(TwoFingerMove.OTHER, move(0f, 100f, 0f, -15f))
+    }
+
+    @Test fun aFingerGoingTheOtherWayByExactlyASlop_stillMakesASwipe() {
+        assertEquals(TwoFingerMove.SWIPE_UP, move(0f, 10f, 0f, -100f))
+        assertEquals(TwoFingerMove.SWIPE_UP, move(0f, -100f, 0f, 10f))
+        assertEquals(TwoFingerMove.SWIPE_DOWN, move(0f, -10f, 0f, 100f))
+        assertEquals(TwoFingerMove.SWIPE_DOWN, move(0f, 100f, 0f, -10f))
+    }
+
+    @Test fun aSwipeIsStillASwipe_whenTheFingersAlsoDriftSideways_untilSidewaysWins() {
+        assertEquals(TwoFingerMove.SWIPE_UP, move(20f, -60f, 20f, -60f))
+        assertEquals("equal travel each way is sideways", TwoFingerMove.OTHER, move(60f, -60f, 60f, -60f))
+        assertEquals(TwoFingerMove.SWIPE_UP, move(59f, -60f, 59f, -60f))
+    }
+
+    @Test fun anythingBelowThreeSlops_isUndecided_whicheverWay() {
+        assertNull(move(0f, 0f, 0f, 0f))
+        assertNull(move(29f, 0f, 29f, 0f))
+        assertNull(move(0f, 29f, 0f, 29f))
+        assertNull("a pinch of 29", move(14.5f, 0f, -14.5f, 0f))
+    }
+
+    @Test fun fingersGoingOppositeWaysVertically_withTheMiddleStill_areUndecided() {
+        // One finger up 40, the other down 40: the middle stays and the gap grows by about 15, short of three slops: nothing yet.
+        assertNull(move(0f, -40f, 0f, 40f))
+    }
 }
