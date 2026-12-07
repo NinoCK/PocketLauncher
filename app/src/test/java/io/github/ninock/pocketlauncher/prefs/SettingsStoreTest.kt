@@ -6,6 +6,8 @@ import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.emptyPreferences
 import kotlinx.coroutines.flow.flowOf
 import java.io.IOException
+import io.github.ninock.pocketlauncher.core.gestures.GestureAction
+import io.github.ninock.pocketlauncher.core.gestures.HomeGesture
 import io.github.ninock.pocketlauncher.core.layout.AUTO
 import io.github.ninock.pocketlauncher.core.look.AccentColor
 import kotlinx.coroutines.flow.first
@@ -108,7 +110,7 @@ class SettingsStoreTest {
         // What a test changes afterwards, including a key that wasn't stored before.
         s.set(Prefs.SearchProvider, SearchProvider.POCKET_SEARCH)
         s.set(Prefs.HiddenApps, emptySet())
-        s.set(Prefs.DoubleTap, io.github.ninock.pocketlauncher.core.gestures.DoubleTapAction.LOCK_SCREEN)
+        s.set(Prefs.DoubleTap, GestureAction.encode(GestureAction.LockScreen))
         assertTrue(s.replaceAll(saved))
         assertEquals(SearchProvider.BUILT_IN, s.flow(Prefs.SearchProvider).first())
         assertEquals(setOf("a/b#0"), s.flow(Prefs.HiddenApps).first())
@@ -129,6 +131,20 @@ class SettingsStoreTest {
         assertTrue((back["bytes"] as ByteArray).contentEquals(byteArrayOf(1, 2)))
         assertFalse("a value of a type the store can't hold", s.replaceAll(mapOf("x" to listOf(1))))
         assertEquals("a refused replace changes nothing", all.keys + "bytes", s.readAll().keys)
+    }
+
+    @Test fun the16GestureSettings_readBackAsTheSameActions() = runBlocking {
+        // 1.6 stored an enum's name under the same keys (as an EnumSetting writes it).
+        val s = store()
+        assertTrue(s.replaceAll(mapOf("swipe_down" to "SEARCH", "double_tap" to "LOCK_SCREEN")))
+        assertEquals(GestureAction.Search, HomeGesture.SWIPE_DOWN.read(s.flow(Prefs.SwipeDown).first()))
+        assertEquals(GestureAction.LockScreen, HomeGesture.DOUBLE_TAP.read(s.flow(Prefs.DoubleTap).first()))
+        assertTrue(s.replaceAll(mapOf("swipe_down" to "NOTIFICATIONS", "double_tap" to "OFF")))
+        assertEquals(GestureAction.Notifications, HomeGesture.SWIPE_DOWN.read(s.flow(Prefs.SwipeDown).first()))
+        assertEquals(GestureAction.None, HomeGesture.DOUBLE_TAP.read(s.flow(Prefs.DoubleTap).first()))
+        // Nothing stored: each gesture's default.
+        assertTrue(s.replaceAll(emptyMap()))
+        HomeGesture.entries.forEach { assertEquals(it.default, it.read(s.flow(Prefs.gesture(it)).first())) }
     }
 
     @Test fun everySettingKey_isUnique() {

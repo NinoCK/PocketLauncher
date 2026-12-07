@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-    The launcher's accessibility service: only the lock-screen and notifications global actions, run when a home gesture
-    asks. No event types, so the service never receives events, and no window content.
+    The launcher's accessibility service: only the lock-screen, recent-apps, notifications and quick-settings global
+    actions, run when a home gesture asks. No event types, so the service never receives events, and no window content.
 -->
 <accessibility-service xmlns:android="http://schemas.android.com/apk/res/android"
     android:accessibilityFeedbackType="feedbackGeneric"

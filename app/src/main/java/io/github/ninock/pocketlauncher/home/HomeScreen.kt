@@ -47,13 +47,17 @@ import io.github.ninock.pocketlauncher.actions.ActionRunner
 import io.github.ninock.pocketlauncher.actions.HomeActionRunner
 import io.github.ninock.pocketlauncher.actions.LocalActionRunner
 import io.github.ninock.pocketlauncher.actions.SettingsSection
-import io.github.ninock.pocketlauncher.core.gestures.DoubleTapAction
+import io.github.ninock.pocketlauncher.core.gestures.GestureAction
+import io.github.ninock.pocketlauncher.core.gestures.HomeGesture
 import io.github.ninock.pocketlauncher.core.gestures.HomeSwipe
 import io.github.ninock.pocketlauncher.core.gestures.LEFT_EDGE_DP
 import io.github.ninock.pocketlauncher.core.gestures.LEFT_EDGE_EXCLUSION_DP
 import io.github.ninock.pocketlauncher.core.gestures.SwipeContext
+import io.github.ninock.pocketlauncher.core.gestures.SwipeDirection
 import io.github.ninock.pocketlauncher.core.gestures.SwipeOwner
+import io.github.ninock.pocketlauncher.core.gestures.TwoFingerMove
 import io.github.ninock.pocketlauncher.core.gestures.downSwipeFires
+import io.github.ninock.pocketlauncher.core.gestures.iconSwipeFires
 import io.github.ninock.pocketlauncher.core.gestures.resolveHomeSwipe
 import io.github.ninock.pocketlauncher.core.gestures.widgetMayKeepSwipe
 import io.github.ninock.pocketlauncher.core.home.Layer
@@ -128,8 +132,9 @@ fun HomeScreen(
     var heightPx by remember { mutableIntStateOf(1) }
     var widthPx by remember { mutableIntStateOf(1) }
     val gesture = remember { IntArray(1) }
-    // The swipe the arbiter claimed, how far down it has gone, and whether its action has run.
+    // The swipe the arbiter claimed (and its way), how far down it has gone, and whether its action has run.
     val claimed = remember { arrayOfNulls<HomeSwipe>(1) }
+    val claimedWay = remember { arrayOfNulls<SwipeDirection>(1) }
     val travel = remember { FloatArray(1) }
     val fired = remember { BooleanArray(1) }
     val touchSlop = LocalViewConfiguration.current.touchSlop
@@ -166,7 +171,7 @@ fun HomeScreen(
     val widgetTouch = viewModel.widgets.host.touch
     val leftEdgePx = with(density) { LEFT_EDGE_DP.dp.toPx() }
     val exclusionPx = with(density) { LEFT_EDGE_EXCLUSION_DP.dp.toPx() }
-    val doubleTap by viewModel.doubleTap.collectAsStateWithLifecycle()
+    val doubleTap by viewModel.gestureAction(HomeGesture.DOUBLE_TAP).collectAsStateWithLifecycle()
     val pageTransition by viewModel.pageTransition.collectAsStateWithLifecycle()
     // L1: every icon in this window reads its notification dot from here; only an icon whose dot changes recomposes.
     val notificationDots = rememberNotificationDotSource(viewModel.notificationDots.collectAsStateWithLifecycle())
@@ -235,32 +240,42 @@ fun HomeScreen(
                         }
                         val swipe = resolveHomeSwipe(
                             direction,
-                            viewModel.swipeDown.value,
                             SwipeContext(
                                 layerOpen = state.layers.top != null,
                                 dragging = controller.drag.ownsPointer,
                                 onFirstPage = controller.pager?.canScrollBackward == false,
                                 fromLeftEdge = fromLeftEdge,
                                 panelAvailable = panelAvailable,
+                                icon = controller.pressedSwipes,
                             ),
                         )
                         if (swipe == HomeSwipe.NONE) return@homeGestures false
                         claimed[0] = swipe
+                        claimedWay[0] = direction
                         gesture[0] = state.beginDrag()
                         travel[0] = 0f
                         fired[0] = false
                         true
                     },
                     onDrag = { delta ->
-                        when (val swipe = claimed[0]) {
+                        when (claimed[0]) {
                             HomeSwipe.DRAWER -> state.dragDrawerBy(-delta.y / heightPx, gesture[0])
                             // The panel follows the finger in from the left.
                             HomeSwipe.PANEL -> state.dragPanelBy(delta.x / widthPx, gesture[0])
-                            HomeSwipe.NOTIFICATIONS, HomeSwipe.SEARCH -> {
+                            HomeSwipe.SWIPE_DOWN -> {
                                 travel[0] += delta.y
                                 if (!fired[0] && downSwipeFires(travel[0], touchSlop) && state.isCurrent(gesture[0])) {
                                     fired[0] = true
-                                    actions.run(if (swipe == HomeSwipe.SEARCH) Action.OpenSearch() else Action.OpenNotifications)
+                                    controller.runGesture(viewModel.gestureAction(HomeGesture.SWIPE_DOWN).value)
+                                }
+                            }
+                            // L6: the pressed icon's own action that way.
+                            HomeSwipe.ICON -> {
+                                travel[0] += delta.y
+                                val way = claimedWay[0]
+                                if (way != null && !fired[0] && iconSwipeFires(way, travel[0], touchSlop) && state.isCurrent(gesture[0])) {
+                                    fired[0] = true
+                                    controller.runIconSwipe(way)
                                 }
                             }
                             else -> Unit
@@ -273,7 +288,20 @@ fun HomeScreen(
                             else -> Unit
                         }
                     },
-                    onStart = widgetTouch::onGestureStart,
+                    onStart = { pointer ->
+                        widgetTouch.onGestureStart()
+                        controller.onGestureStart(pointer)
+                    },
+                    // L6: two fingers on home's empty space or its icons, when a two-finger gesture has an action;
+                    // never on a widget (either finger), over anything open, or during a drag.
+                    onSecondFinger = {
+                        state.layers.top == null && !controller.drag.ownsPointer && !widgetTouch.onWidget &&
+                            TwoFingerMove.entries.mapNotNull { it.gesture }.any { viewModel.gestureAction(it).value != GestureAction.None }
+                    },
+                    onTwoFingers = { move ->
+                        val twoFingers = move.gesture
+                        if (twoFingers != null && state.layers.top == null) controller.runGesture(viewModel.gestureAction(twoFingers).value)
+                    },
                 ),
         ) {
             // Everything of home below the first-run flow; hidden from screen readers while the flow covers it.
@@ -292,7 +320,7 @@ fun HomeScreen(
                     labelStyle = labelStyle,
                     onGridArea = viewModel::onGridArea,
                     onLaunchFailed = { viewModel.say(R.string.launch_failed) },
-                    doubleTapLocks = doubleTap == DoubleTapAction.LOCK_SCREEN,
+                    doubleTap = doubleTap,
                     barPosition = bar?.position ?: SearchBarPosition.BOTTOM,
                     barItems = if (barItems.isEmpty() && !focusStatus.active) {
                         null

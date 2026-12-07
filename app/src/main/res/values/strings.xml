@@ -60,17 +60,17 @@
     <string name="search_calc_copied">Result copied</string>
 
     <!-- Gestures that need the accessibility service -->
-    <string name="gesture_needs_service_notifications">To open notifications with a swipe, turn on PocketLauncher gestures in the accessibility settings (Settings › Gestures)</string>
+    <string name="gesture_needs_service_notifications">To open notifications with a gesture, turn on PocketLauncher gestures in the accessibility settings (Settings › Gestures)</string>
     <string name="gesture_notifications_failed">The notifications couldn’t be opened</string>
     <string name="gesture_lock_failed">The screen couldn’t be locked</string>
-    <string name="gesture_needs_service_lock">To lock with a double tap, turn on PocketLauncher gestures in the accessibility settings (Settings › Gestures)</string>
-    <string name="service_hint_title_notifications">Open notifications with a swipe</string>
-    <string name="service_hint_title_lock">Lock with a double tap</string>
-    <string name="service_hint_body">This needs PocketLauncher’s accessibility service. It only locks the screen and opens the notifications when you ask, and it reads nothing on your screen.</string>
+    <string name="gesture_needs_service_lock">To lock with a gesture, turn on PocketLauncher gestures in the accessibility settings (Settings › Gestures)</string>
+    <string name="service_hint_title_notifications">Open notifications with a gesture</string>
+    <string name="service_hint_title_lock">Lock with a gesture</string>
+    <string name="service_hint_body">This needs PocketLauncher’s accessibility service. It only locks the screen, shows the recent apps and opens the notifications or quick settings when you ask, and it reads nothing on your screen.</string>
     <string name="service_hint_dismiss">Not now</string>
     <string name="service_hint_turn_on">Turn on</string>
     <string name="accessibility_service_label">PocketLauncher gestures</string>
-    <string name="accessibility_service_description">Lets PocketLauncher’s home gestures lock the screen (double tap) and open the notifications (swipe down) when the phone allows no other way. It receives no events, can’t read what is on the screen, and collects nothing.</string>
+    <string name="accessibility_service_description">Lets PocketLauncher’s home gestures lock the screen and show the recent apps, and open the notifications and quick settings when the phone allows no other way. It receives no events, can’t read what is on the screen, and collects nothing.</string>
     <string name="wallpaper_chooser_title">Choose wallpaper</string>
     <string name="launch_failed">This app can\'t be opened</string>
     <string name="setup_settings">Settings</string>
@@ -301,29 +301,17 @@
     <string name="settings_theme_dark">Dark</string>
 
     <string name="settings_section_gestures">Gestures</string>
-    <string name="settings_section_gestures_summary">Swipes and double tap</string>
-    <string name="settings_group_swipe_down">Swipe down</string>
+    <string name="settings_section_gestures_summary">Swipes, taps and pinches</string>
     <string name="settings_swipe_down">Swipe down on home</string>
-    <string name="settings_swipe_down_summary">What a swipe down on the home screen opens</string>
-    <string name="settings_swipe_down_notifications">Notifications</string>
-    <string name="settings_swipe_down_notifications_summary">Pulls down the notification shade</string>
-    <string name="settings_swipe_down_notifications_needs_service">On this phone it needs the accessibility service below, which is off</string>
-    <string name="settings_swipe_down_search">Search</string>
-    <string name="settings_swipe_down_search_summary">Opens search, as chosen in Settings › Search</string>
-    <string name="settings_group_double_tap">Double tap</string>
+    <string name="settings_swipe_down_summary">What a swipe down on the home screen does</string>
     <string name="settings_double_tap">Double tap on home</string>
     <string name="settings_double_tap_summary">What a double tap on an empty part of the home screen does</string>
-    <string name="settings_double_tap_off">Nothing</string>
-    <string name="settings_double_tap_off_summary">A double tap does nothing</string>
-    <string name="settings_double_tap_lock">Lock the screen</string>
-    <string name="settings_double_tap_lock_summary">Turns the screen off and locks the phone, like the power button</string>
-    <string name="settings_double_tap_lock_needs_service">Won’t work yet: it needs the accessibility service below, which is off</string>
     <string name="settings_service">Accessibility service</string>
-    <string name="settings_service_summary">“PocketLauncher gestures” in the accessibility settings lets gestures lock the screen and open the notifications. It reads nothing on the screen.</string>
+    <string name="settings_service_summary">“PocketLauncher gestures” in the accessibility settings lets gestures lock the screen, show the recent apps, and open the notifications and quick settings. It reads nothing on the screen.</string>
     <string name="settings_state_on">On</string>
     <string name="settings_state_off">Off</string>
-    <string name="settings_service_explain_title">Lock with a double tap</string>
-    <string name="settings_service_explain_text">Locking needs PocketLauncher’s accessibility service, which is off. The service only locks the screen, and opens the notifications, when a home gesture asks. It receives no events and can’t read what is on the screen.\n\nIn the accessibility settings, open PocketLauncher gestures and turn it on.</string>
+    <string name="settings_service_explain_title">Turn on the accessibility service</string>
+    <string name="settings_service_explain_text">This needs PocketLauncher’s accessibility service, which is off. The service only locks the screen, shows the recent apps and opens the notifications or quick settings when a home gesture asks. It receives no events and can’t read what is on the screen.\n\nIn the accessibility settings, open PocketLauncher gestures and turn it on.</string>
     <string name="settings_service_explain_confirm">Open settings</string>
 
     <string name="settings_section_hidden">Hidden apps</string>
@@ -808,4 +796,48 @@
     <string name="icon_picker_default">Default icon</string>
     <string name="icon_picker_no_match">No icons match “%1$s”</string>
     <string name="icon_picker_empty_pack">This pack has no icons to choose from</string>
+    <!-- L6: gesture actions: any action for each home gesture, two-finger gestures, and swipe actions on icons -->
+    <string name="gesture_needs_service_quick_settings">To open quick settings with a gesture, turn on PocketLauncher gestures in the accessibility settings (Settings › Gestures)</string>
+    <string name="gesture_quick_settings_failed">The quick settings couldn’t be opened</string>
+    <string name="gesture_needs_service_recents">To show recent apps with a gesture, turn on PocketLauncher gestures in the accessibility settings (Settings › Gestures)</string>
+    <string name="gesture_recents_failed">The recent apps couldn’t be shown</string>
+    <string name="service_hint_title_quick_settings">Open quick settings with a gesture</string>
+    <string name="service_hint_title_recents">Show recent apps with a gesture</string>
+    <string name="gesture_action_none">Nothing</string>
+    <string name="gesture_action_notifications">Notifications</string>
+    <string name="gesture_action_quick_settings">Quick settings</string>
+    <string name="gesture_action_search">Search</string>
+    <string name="gesture_action_drawer">App drawer</string>
+    <string name="gesture_action_panel">Panel</string>
+    <string name="gesture_action_recents">Recent apps</string>
+    <string name="gesture_action_lock">Lock screen</string>
+    <string name="gesture_action_flashlight">Flashlight</string>
+    <string name="gesture_action_edit_home">Edit home screen</string>
+    <string name="gesture_action_settings">PocketLauncher settings</string>
+    <string name="gesture_action_open_app">Open an app…</string>
+    <string name="gesture_action_open_shortcut">Open an app shortcut…</string>
+    <string name="gesture_action_shortcut" translatable="false">%1$s (%2$s)</string>
+    <string name="gesture_action_no_shortcuts">%1$s has no shortcuts</string>
+    <string name="gesture_action_no_apps">No apps to choose from</string>
+    <string name="gesture_pick_app">Choose an app</string>
+    <string name="gesture_pick_shortcut">Choose a shortcut</string>
+    <string name="gesture_pick_back">Back</string>
+    <string name="settings_group_one_finger">One finger</string>
+    <string name="settings_group_two_fingers">Two fingers</string>
+    <string name="settings_two_finger_swipe_up">Two-finger swipe up</string>
+    <string name="settings_two_finger_swipe_up_summary">What swiping up with two fingers on the home screen does</string>
+    <string name="settings_two_finger_swipe_down">Two-finger swipe down</string>
+    <string name="settings_two_finger_swipe_down_summary">What swiping down with two fingers on the home screen does</string>
+    <string name="settings_pinch_in">Pinch in</string>
+    <string name="settings_pinch_in_summary">What bringing two fingers together on the home screen does</string>
+    <string name="settings_pinch_out">Pinch out</string>
+    <string name="settings_pinch_out_summary">What spreading two fingers apart on the home screen does</string>
+    <string name="settings_gesture_needs_service">Won’t work yet: on this phone it needs the accessibility service below, which is off</string>
+    <string name="settings_icon_swipes">Swipes on icons</string>
+    <string name="settings_icon_swipes_summary">An app or shortcut on home or in the dock can open another app or a shortcut when swiped up or down</string>
+    <string name="settings_icon_swipes_value">Long-press the icon, then Swipe actions</string>
+    <string name="menu_swipe_actions">Swipe actions</string>
+    <string name="menu_swipe_up">Swipe up</string>
+    <string name="menu_swipe_down">Swipe down</string>
+    <string name="menu_swipe_as_home">Same as home</string>
 </resources>

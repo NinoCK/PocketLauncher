@@ -87,6 +87,9 @@ enum class HomeAction(val changesLayout: Boolean) {
 
     /** Change a widget card's height. */
     PANEL_RESIZE(true),
+
+    /** An icon's swipe actions, from its menu (L6). */
+    SWIPE_ACTIONS(true),
 }
 
 /** The one rule: while home is [locked], nothing that changes the layout is allowed. */

@@ -111,6 +111,12 @@ class HomeActionRunner(
             }
             true
         }
+        Action.OpenQuickSettings -> vm.openQuickSettings()
+        Action.OpenRecents -> vm.openRecents()
+        Action.EditHome -> {
+            state.enterEditMode()
+            true
+        }
     }
 
     /** The contacts app at [lookupUri]; only a contacts-provider URI is opened, whatever the card has stored. */

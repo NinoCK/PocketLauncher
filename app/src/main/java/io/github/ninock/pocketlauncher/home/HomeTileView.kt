@@ -4,6 +4,8 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
@@ -42,6 +44,8 @@ import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onPlaced
@@ -164,6 +168,19 @@ fun HomeTileView(
     val longPress: ((Offset) -> Unit)? = controller?.let { c -> { at -> icon[0]?.let { c.onTileLongPress(tile, it, at, picture) } } }
     val interactions = if (controller != null) {
         Modifier
+            // L6: an icon with swipe actions of its own tells home's arbiter a gesture began on it.
+            .then(
+                if (tile.swipes.isEmpty) {
+                    Modifier
+                } else {
+                    Modifier.pointerInput(tile.id, tile.swipes) {
+                        awaitEachGesture {
+                            val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+                            controller.onIconPressed(tile.swipes, icon[0], down.id)
+                        }
+                    }
+                },
+            )
             .itemGestures(
                 interactionSource = interaction,
                 onTap = { controller.onTileTap(tile, icon[0]) },

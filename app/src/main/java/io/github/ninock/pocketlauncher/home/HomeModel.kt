@@ -6,6 +6,7 @@ import io.github.ninock.pocketlauncher.core.apps.AppKey
 import io.github.ninock.pocketlauncher.core.apps.ProfileKind
 import io.github.ninock.pocketlauncher.core.icons.IconRef
 import io.github.ninock.pocketlauncher.core.icons.customIconOf
+import io.github.ninock.pocketlauncher.core.gestures.IconSwipes
 import io.github.ninock.pocketlauncher.core.layout.Cell
 import io.github.ninock.pocketlauncher.core.layout.Container
 import io.github.ninock.pocketlauncher.core.layout.FittedLayout
@@ -61,6 +62,8 @@ data class HomeTile(
     val folderApps: List<AppKey> = emptyList(),
     /** L4: a shortcut's or a folder's own custom icon (a small folder draws it instead of its preview); null for none. */
     val customIcon: IconRef? = null,
+    /** L6: an app's or shortcut's own swipe actions, on a page or in the dock; none anywhere else. */
+    val swipes: IconSwipes = IconSwipes.NONE,
 ) {
     /** The app icons this tile draws, so they can be warmed before home shows. */
     val iconKeys: List<AppKey> get() = listOfNotNull(app) + folderPreview
@@ -134,6 +137,7 @@ fun buildHomeModel(
                     container = item.container,
                     rank = item.rank,
                     work = entry?.profile == ProfileKind.WORK || (workSerial != null && key?.userSerial == workSerial),
+                    swipes = IconSwipes.of(item),
                 )
             }
             ItemKind.SHORTCUT -> {
@@ -154,6 +158,7 @@ fun buildHomeModel(
                     rank = item.rank,
                     work = workSerial != null && serial == workSerial,
                     customIcon = customIconOf(item),
+                    swipes = IconSwipes.of(item),
                 )
             }
             ItemKind.FOLDER -> {

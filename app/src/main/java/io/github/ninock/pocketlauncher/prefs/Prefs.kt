@@ -12,8 +12,7 @@ import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.core.stringSetPreferencesKey
 import android.util.Log
-import io.github.ninock.pocketlauncher.core.gestures.DoubleTapAction
-import io.github.ninock.pocketlauncher.core.gestures.SwipeDownAction
+import io.github.ninock.pocketlauncher.core.gestures.HomeGesture
 import io.github.ninock.pocketlauncher.core.icons.ThemedIconMode
 import io.github.ninock.pocketlauncher.core.layout.AUTO
 import io.github.ninock.pocketlauncher.core.layout.GridLimits
@@ -154,12 +153,6 @@ object Prefs {
 
     /** The drawer's label overrides, flattened `AppKey` → label; set with Edit in an app's long-press menu. */
     val AppLabels = StringMapSetting("app_labels")
-
-    /** What a swipe down on home does: the notifications (default) or search (spec §5.5). */
-    val SwipeDown = enumSetting("swipe_down", SwipeDownAction.NOTIFICATIONS)
-
-    /** What a double tap on empty home space does: nothing (default) or lock the screen (spec §5.5). */
-    val DoubleTap = enumSetting("double_tap", DoubleTapAction.OFF)
 
     /**
      * Internal: the in-tree hint offering to turn on the accessibility service (when a gesture needs it) was shown.
@@ -335,6 +328,39 @@ object Prefs {
      * custom icon is in its item's extras instead.
      */
     val AppIcons = StringMapSetting("app_icons")
+    // L6: gesture actions
+
+    /**
+     * What a swipe down on home does (spec §5.5), as core `GestureAction.encode` writes it; empty for the default (the
+     * notifications). 1.6 kept NOTIFICATIONS or SEARCH under the same key, which [HomeGesture.read] reads as the same
+     * actions.
+     */
+    val SwipeDown = StringSetting("swipe_down")
+
+    /** What a double tap on empty home space does, like [SwipeDown] (default nothing; 1.6's OFF and LOCK_SCREEN read as before). */
+    val DoubleTap = StringSetting("double_tap")
+
+    /** What two fingers swiping up together on home do, like [SwipeDown] (default nothing). */
+    val TwoFingerSwipeUp = StringSetting("two_finger_swipe_up")
+
+    /** What two fingers swiping down together on home do, like [SwipeDown] (default nothing). */
+    val TwoFingerSwipeDown = StringSetting("two_finger_swipe_down")
+
+    /** What a pinch in on home does, like [SwipeDown] (default edit mode). */
+    val PinchIn = StringSetting("pinch_in")
+
+    /** What a pinch out on home does, like [SwipeDown] (default nothing). */
+    val PinchOut = StringSetting("pinch_out")
+
+    /** The setting that keeps [gesture]'s action. */
+    fun gesture(gesture: HomeGesture): StringSetting = when (gesture) {
+        HomeGesture.SWIPE_DOWN -> SwipeDown
+        HomeGesture.DOUBLE_TAP -> DoubleTap
+        HomeGesture.TWO_FINGER_SWIPE_UP -> TwoFingerSwipeUp
+        HomeGesture.TWO_FINGER_SWIPE_DOWN -> TwoFingerSwipeDown
+        HomeGesture.PINCH_IN -> PinchIn
+        HomeGesture.PINCH_OUT -> PinchOut
+    }
 }
 
 class SettingsStore(private val dataStore: DataStore<Preferences>) {
