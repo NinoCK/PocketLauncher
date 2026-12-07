@@ -51,6 +51,16 @@ system's per-app language settings.
   Work apps outside the Work tab carry the system's work badge.
 - **Hidden apps** are left out of the drawer, its letters, the Work tab, recents and the built-in search. Settings
   lists them, each with Unhide.
+- **Locked hidden apps** (Settings › Hidden apps › Require fingerprint or screen lock): a **Hidden apps** container at
+  the very end of the All tab opens them after your fingerprint, face or screen lock, through the system's own prompt.
+  They stay open until the screen goes off, you tap Lock, or PocketLauncher has been out of view for a minute; nowhere
+  else shows them. Long-press one for its shortcuts, App info, Unhide and Uninstall.
+- **Private space** (Android 15 and later, while PocketLauncher is the home app): a **Private space** container after
+  it, locked and unlocked with a button (the system asks for the private space's own lock). Its apps show only while
+  it is unlocked, never in recents, search, suggestions or on home, and nothing about them is stored. While unlocked:
+  Install apps (the app store, inside the private space) and, from Android 16, a gear for its settings. From Android
+  16, the system's "Hide private space when it's locked" hides the container while it is locked; there is no search
+  for it, so turn that off in the system's settings to see the container again.
 - Its search field always filters the drawer in place, with the built-in search's matching, whatever search is used
   elsewhere; Enter opens the top match. With PocketSearch installed and chosen, a last row passes the text on to it.
 - Optionally (Settings › Drawer), the keyboard comes up as soon as the drawer has opened.
@@ -120,6 +130,9 @@ launcher's own accessibility service. It is explained when one of those gestures
   across all of them.
 - A live preview of home while you drag the grid, icon-size and label-size sliders, and in the icon-shape picker.
 - Reset home layout, which saves a snapshot first.
+- Hidden apps: the list, each with Unhide, and **Require fingerprint or screen lock** (off by default). With it on, the
+  list opens only after your fingerprint, face or screen lock, and turning it on or off asks for them too. Without a
+  screen lock it explains that one is needed, with a link to the system's security settings.
 - About: the version, the MIT license, and the licenses of every library in the app.
 
 ### First run
@@ -185,11 +198,13 @@ turned off for it, so its data stays on the phone.
 | `INTERNET` | The search bar's weather only, from Open-Meteo, while it is turned on |
 | `ACCESS_COARSE_LOCATION` | Optional: the weather for where you are, approximately. Asked for from Settings › Search bar, never on its own; or choose a city instead |
 | `com.pocketnews.permission.READ_FEED` | The News tab (the debug PocketNews build uses `com.pocketnews.debug.permission.READ_FEED`) |
+| `USE_BIOMETRIC` | Locked hidden apps: the system's fingerprint, face or screen-lock prompt. The launcher only hears "yes" or "no" |
+| `ACCESS_HIDDEN_PROFILES` | Android 15's private space: the platform shows it to a launcher only with this and the home role. Its apps are never stored or shared |
 | Notification listener, "PocketLauncher media card" | Turned on by you, from the media card or Settings › Panel: Android shows the playing media sessions only to an app with notification access. PocketLauncher reads no notifications |
 | Accessibility service, "PocketLauncher gestures" | Turned on by you: locking the screen with a double tap, and opening the notifications where the status bar can't be pulled down directly. It receives no events and can't read the screen |
 
 Being the home app is a role you grant through Android's own prompt. It also lets the launcher pause and resume the
-work profile and pin shortcuts.
+work profile, lock and unlock the private space, and pin shortcuts.
 
 ## Requirements
 
