@@ -2,12 +2,15 @@ package io.github.ninock.pocketlauncher.settings
 
 import io.github.ninock.pocketlauncher.R
 import io.github.ninock.pocketlauncher.actions.SettingsSection
+import io.github.ninock.pocketlauncher.core.notifications.DotMode
 import io.github.ninock.pocketlauncher.core.settings.searchSettings
+import io.github.ninock.pocketlauncher.core.weather.TemperatureChoice
 import io.github.ninock.pocketlauncher.prefs.Prefs
 import io.github.ninock.pocketlauncher.prefs.allSettings
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
@@ -147,6 +150,73 @@ class SettingsCatalogTest {
         assertEquals(catalog.sections.filter { it.isShown }.map { it.section }, sectionEntries)
         val rowIds = entries.drop(sectionEntries.size).map { it.key.rowId }
         assertEquals(catalog.sections.filter { it.isShown }.flatMap { s -> s.availableGroups().flatMap { g -> g.rows.map { it.id } } }, rowIds)
+    }
+
+    private inline fun <reified R : SettingRow> rowOf(id: String): R =
+        catalog.sections.flatMap { it.rows }.single { it.id == id } as R
+
+    @Test fun everySetting_isEditedByExactlyOneRow() {
+        // Two rows writing one setting would fight over it, and search would offer it twice.
+        val keys = catalog.sections.flatMap { it.rows }.flatMap { row ->
+            when (row) {
+                is SwitchRow -> listOf(row.setting.key)
+                is SliderRow -> listOf(row.setting.key)
+                is ChoiceRow<*> -> listOf(row.setting.key)
+                is CustomRow -> row.edits.map { it.key }
+                is NavRow, is InfoRow -> emptyList()
+            }
+        }
+        assertEquals("settings shown twice: ${keys.groupingBy { it }.eachCount().filterValues { it > 1 }.keys}", keys.size, keys.toSet().size)
+    }
+
+    @Test fun everyRow_isInExactlyOneGroupOfExactlyOneSection() {
+        val perSection = catalog.sections.map { spec -> spec.groups.sumOf { it.rows.size } to spec.rows.size }
+        perSection.forEach { (inGroups, rows) -> assertEquals(inGroups, rows) }
+        assertEquals(catalog.sections.sumOf { it.rows.size }, catalog.sections.flatMap { it.rows }.map { it.id }.toSet().size)
+    }
+
+    @Test fun anUnknownRowOrPage_isNotFound() {
+        assertNull(catalog.sectionOfRow("no_such_row"))
+        assertNull(catalog.page("no_such_page"))
+        SettingsSection.entries.forEach { assertEquals(it, catalog.section(it).section) }
+    }
+
+    @Test fun rowsThatNeedSomethingOutsideTheApp_startHidden_untilTheCheckAnswers() {
+        // An unanswered check reads as "not there", so a row never flashes in and out on the way to its real answer.
+        assertFalse(rowOf<SwitchRow>("icon_pack_style_unthemed").available())
+        // Themed icons need Android 13's monochrome layers; the unit tests run on the stubs' API level 0.
+        assertFalse(rowOf<ChoiceRow<*>>("themed_icons").available())
+        // The rows without a condition are always there.
+        assertTrue(rowOf<ChoiceRow<*>>("notification_dots").available())
+    }
+
+    @Test fun theDefaultPageShown_isTheOneHomeReallyUses() {
+        val row = rowOf<ChoiceRow<Int>>("default_page")
+        val three = List(3) { ChoiceOption(it, "Page ${it + 1}") }
+        assertEquals(1, row.shownAs(1, three))
+        assertEquals("past the last page", 2, row.shownAs(7, three))
+        assertEquals("before the first", 0, row.shownAs(-4, three))
+        assertEquals("no options at all is page 1", 0, row.shownAs(3, emptyList()))
+    }
+
+    @Test fun anIconPackThatIsGone_showsAsSystemIcons() {
+        val row = rowOf<ChoiceRow<String>>("icon_pack")
+        val options = listOf(ChoiceOption("", "System icons"), ChoiceOption("com.pack", "Pack"))
+        assertEquals("com.pack", row.shownAs("com.pack", options))
+        assertEquals("", row.shownAs("com.removed", options))
+        assertEquals("", row.shownAs("", options))
+    }
+
+    @Test fun anExplicitTemperatureUnit_isShownAsStored() {
+        val row = rowOf<ChoiceRow<TemperatureChoice>>("weather_units")
+        assertEquals(TemperatureChoice.FAHRENHEIT, row.shownAs(TemperatureChoice.FAHRENHEIT, emptyList()))
+        assertEquals(TemperatureChoice.CELSIUS, row.shownAs(TemperatureChoice.CELSIUS, emptyList()))
+    }
+
+    @Test fun choosingDots_explainsNothing_untilNotificationAccessIsKnownToBeMissing() {
+        // The access check hasn't run here (null, not false), so no dialog is raised for any choice.
+        val row = rowOf<ChoiceRow<DotMode>>("notification_dots")
+        DotMode.entries.forEach { assertNull("$it", row.onChosen(it)) }
     }
 
     /** The English text of a string resource, read from `res/values/strings.xml` by the resource's field name. */

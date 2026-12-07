@@ -2,6 +2,11 @@ package io.github.ninock.pocketlauncher.home
 
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import io.github.ninock.pocketlauncher.apps.ShortcutPinner
+import io.github.ninock.pocketlauncher.core.apps.AppKey
+import io.github.ninock.pocketlauncher.core.icons.IconRef
+import io.github.ninock.pocketlauncher.core.layout.STACK_SHOWN
+import io.github.ninock.pocketlauncher.prefs.Prefs
+import kotlinx.coroutines.flow.first
 import io.github.ninock.pocketlauncher.core.layout.Cell
 import io.github.ninock.pocketlauncher.core.layout.Container
 import io.github.ninock.pocketlauncher.core.layout.DockSpec
@@ -36,6 +41,7 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -80,8 +86,9 @@ class HomeEditorTest {
         override suspend fun quarantine(): String = error("not used")
 
         var panel: List<PanelCard> = emptyList()
+        var panelReadable = true
 
-        override suspend fun readPanelCards(): List<PanelCard> = panel
+        override suspend fun readPanelCards(): List<PanelCard> = if (panelReadable) panel else error("panel unreadable")
 
         override suspend fun writePanelCards(cards: List<PanelCard>) {
             panel = cards
@@ -108,11 +115,16 @@ class HomeEditorTest {
         pinner: ShortcutPinner,
         widgets: WidgetIdReleaser = WidgetIdReleaser.NONE,
         panel: List<PanelCard> = emptyList(),
+        snapshots: LayoutSnapshots = LayoutSnapshots(tmp.newFolder()),
+        settings: SettingsStore = SettingsStore(PreferenceDataStoreFactory.create { tmp.newFile("s.preferences_pb") }),
+        panelReadable: Boolean = true,
     ): HomeEditor {
-        val store = MemoryStore(start).also { it.panel = panel }
-        val repository = LayoutRepository(store, LayoutSnapshots(tmp.newFolder()), scope)
+        val store = MemoryStore(start).also {
+            it.panel = panel
+            it.panelReadable = panelReadable
+        }
+        val repository = LayoutRepository(store, snapshots, scope)
         repository.setGeometry(geometry)
-        val settings = SettingsStore(PreferenceDataStoreFactory.create { tmp.newFile("s.preferences_pb") })
         return HomeEditor(repository, pinner, settings, widgets = widgets)
     }
 
@@ -229,5 +241,107 @@ class HomeEditorTest {
         val result = editor.edit(syncPins = false) { layout, _ -> layout.copy(items = layout.items + shortcut("a", "compose", 0)) }
         assertTrue(result is EditResult.Saved)
         assertTrue(pinner.calls.isEmpty())
+    }
+
+    @Test fun anEditThatDeclines_syncsNoPins_andFreesNoWidgets() = runBlocking {
+        val widgets = RecordingReleaser()
+        val pinner = RecordingPinner()
+        val start = Layout(listOf(Page("p1", 0)), listOf(widget("w", 41, 0), shortcut("a", "compose", 2)))
+        val editor = editor(start, pinner, widgets)
+        assertTrue(editor.edit { _, _ -> null } is EditResult.NotPossible)
+        assertTrue("an edit that changes nothing", editor.edit { layout, _ -> layout } is EditResult.Unchanged)
+        assertTrue(pinner.calls.isEmpty())
+        assertTrue(widgets.released.isEmpty())
+        assertTrue(editor.widgetsHeldForUndo.isEmpty())
+    }
+
+    @Test fun aPanelEditThatDeclines_holdsAndFreesNothing() = runBlocking {
+        val widgets = RecordingReleaser()
+        val card = PanelCard("c", PanelCardKind.WIDGET, widgetId = 51, widgetProvider = "pkg.w/pkg.w.W")
+        val editor = editor(Layout(listOf(Page("p1", 0)), emptyList()), RecordingPinner(), widgets, panel = listOf(card))
+        assertTrue(editor.editPanel(undoable = true) { null } is PanelEditResult.NotPossible)
+        assertTrue(editor.editPanel { it } is PanelEditResult.Unchanged)
+        assertTrue(editor.widgetsHeldForUndo.isEmpty())
+        assertTrue(widgets.released.isEmpty())
+    }
+
+    @Test fun whenThePanelsCardsCantBeRead_nothingIsFreed_becauseTheyMightShowTheWidget() = runBlocking {
+        val widgets = RecordingReleaser()
+        val editor = editor(Layout(listOf(Page("p1", 0)), listOf(widget("w", 41, 0))), RecordingPinner(), widgets, panelReadable = false)
+        assertTrue(editor.edit { layout, _ -> removeItem(layout, "w") } is EditResult.Saved)
+        assertTrue("the next start's orphan sweep frees it", widgets.released.isEmpty())
+        assertTrue(editor.widgetsHeldForUndo.isEmpty())
+    }
+
+    @Test fun aRefusedReset_changesNoPinsAndFreesNoWidgets() = runBlocking {
+        val widgets = RecordingReleaser()
+        val pinner = RecordingPinner()
+        val start = Layout(listOf(Page("p1", 0)), listOf(widget("w", 41, 0), shortcut("a", "compose", 2)))
+        val editor = editor(start, pinner, widgets, snapshots = LayoutSnapshots(tmp.newFile("not-a-dir")))
+        assertFalse("the mandatory snapshot can't be written", editor.reset(Layout(listOf(Page("fresh", 0)), emptyList())))
+        assertTrue(pinner.calls.isEmpty())
+        assertTrue(widgets.released.isEmpty())
+    }
+
+    @Test fun aRefusedReplaceHome_changesNoPinsAndFreesNoWidgets() = runBlocking {
+        val widgets = RecordingReleaser()
+        val pinner = RecordingPinner()
+        val card = PanelCard("c", PanelCardKind.WIDGET, widgetId = 51, widgetProvider = "pkg.w/pkg.w.W")
+        val start = Layout(listOf(Page("p1", 0)), listOf(widget("w", 41, 0), shortcut("a", "compose", 2)))
+        val editor = editor(start, pinner, widgets, panel = listOf(card), snapshots = LayoutSnapshots(tmp.newFile("not-a-dir")))
+        assertFalse(editor.replaceHome(Layout(listOf(Page("p1", 0)), emptyList()), emptyList()))
+        assertTrue(pinner.calls.isEmpty())
+        assertTrue(widgets.released.isEmpty())
+    }
+
+    @Test fun showingAStacksWidget_isASystemEdit_thatMovesNothing() = runBlocking {
+        val inside = Container.Stack("s")
+        val start = Layout(
+            listOf(Page("p1", 0)),
+            listOf(
+                LayoutItem("s", ItemKind.STACK, Container.Page("p1"), Cell(0, 0), Span(2, 1)),
+                widget("a", 41, 0).copy(container = inside, rank = 0),
+                widget("b", 42, 0).copy(container = inside, rank = 1),
+            ),
+        )
+        val editor = editor(start, RecordingPinner())
+        val saved = editor.showInStack("s", "b") as EditResult.Saved
+        assertEquals("b", saved.layout.item("s")!!.extras[STACK_SHOWN])
+        assertEquals(start.items.filter { it.id != "s" }, saved.layout.items.filter { it.id != "s" })
+        assertTrue("showing what is already shown", editor.showInStack("s", "b") is EditResult.Unchanged)
+        assertTrue("a member the stack doesn't hold", editor.showInStack("s", "ghost") is EditResult.Unchanged)
+    }
+
+    @Test fun hidingAnApp_andShowingItAgain_goesThroughTheSettings() = runBlocking {
+        val settings = SettingsStore(PreferenceDataStoreFactory.create { tmp.newFile("hide.preferences_pb") })
+        val editor = editor(Layout(emptyList(), emptyList()), RecordingPinner(), settings = settings)
+        val key = AppKey("pkg.mail", "pkg.mail.Main", 10)
+        assertTrue(editor.setHidden(key, true))
+        assertEquals(setOf(key.flatten()), settings.flow(Prefs.HiddenApps).first())
+        assertTrue(editor.setHidden(key, false))
+        assertTrue(settings.flow(Prefs.HiddenApps).first().isEmpty())
+    }
+
+    @Test fun anAppsLabel_isSetTrimmed_andRemovedWhenBlankOrItsOwn() = runBlocking {
+        val settings = SettingsStore(PreferenceDataStoreFactory.create { tmp.newFile("label.preferences_pb") })
+        val editor = editor(Layout(emptyList(), emptyList()), RecordingPinner(), settings = settings)
+        val key = AppKey("pkg.mail", "pkg.mail.Main", 0)
+        assertTrue(editor.setAppLabel(key, "  Post  ", original = "Mail"))
+        assertEquals(mapOf(key.flatten() to "Post"), settings.flow(Prefs.AppLabels).first())
+        assertTrue(editor.setAppLabel(key, "Mail", original = "Mail"))
+        assertTrue("its own label is no override", settings.flow(Prefs.AppLabels).first().isEmpty())
+        assertTrue(editor.setAppLabel(key, "Post", original = null))
+        assertTrue(editor.setAppLabel(key, "   ", original = "Mail"))
+        assertTrue("a blank label removes it", settings.flow(Prefs.AppLabels).first().isEmpty())
+    }
+
+    @Test fun anAppsCustomIcon_isSet_andResetWithNull() = runBlocking {
+        val settings = SettingsStore(PreferenceDataStoreFactory.create { tmp.newFile("icon.preferences_pb") })
+        val editor = editor(Layout(emptyList(), emptyList()), RecordingPinner(), settings = settings)
+        val key = AppKey("pkg.mail", "pkg.mail.Main", 0)
+        assertTrue(editor.setAppIcon(key, IconRef("com.pack", "ic_mail")))
+        assertEquals(mapOf(key.flatten() to "com.pack/ic_mail"), settings.flow(Prefs.AppIcons).first())
+        assertTrue(editor.setAppIcon(key, null))
+        assertTrue(settings.flow(Prefs.AppIcons).first().isEmpty())
     }
 }

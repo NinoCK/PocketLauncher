@@ -187,4 +187,34 @@ class BackupFileTest {
         assertEquals(1, summary.apps)
         assertEquals(0, summary.widgets)
     }
+
+    @Test fun summary_namesAWidgetByItsPackage_whenNeitherItNorItsAppHasALabel_andEachNameOnlyOnce() {
+        val plan = RestorePlan(
+            Layout(listOf(Page("p1", 0)), emptyList()),
+            emptyList(),
+            listOf(
+                LeftOut(LeftOutReason.WIDGET_UNAVAILABLE, ItemKind.WIDGET, "com.zoo/com.zoo.Feed"),
+                LeftOut(LeftOutReason.WIDGET_UNAVAILABLE, ItemKind.WIDGET, "com.zoo/com.zoo.Other"),
+                LeftOut(LeftOutReason.WIDGET_UNAVAILABLE, ItemKind.WIDGET, "com.clock/com.clock.W"),
+                LeftOut(LeftOutReason.WIDGET_UNAVAILABLE, ItemKind.WIDGET, "com.clock/com.clock.W"),
+                // Left out with nothing to name: counted nowhere, listed nowhere.
+                LeftOut(LeftOutReason.NOT_INSTALLED, ItemKind.APP, ""),
+                LeftOut(LeftOutReason.WIDGET_UNAVAILABLE, ItemKind.WIDGET, ""),
+            ),
+        )
+        val summary = summaryOf(backup, plan)
+        assertEquals("two widgets of one unnamed app are one name", listOf("com.zoo", "Digital clock"), summary.widgetsLeftOut)
+        assertTrue(summary.appsLeftOut.isEmpty())
+        assertEquals(0, summary.fromMissingProfile)
+    }
+
+    @Test fun summary_listsNamesInAlphabeticalOrder_ignoringCaseAndAccents() {
+        val plan = RestorePlan(
+            Layout(emptyList(), emptyList()),
+            emptyList(),
+            listOf("com.b", "com.A", "com.é", "com.c").map { LeftOut(LeftOutReason.NOT_INSTALLED, ItemKind.APP, it) },
+        )
+        // Collator order at primary strength: case and accents don't separate letters.
+        assertEquals(listOf("com.A", "com.b", "com.c", "com.é"), summaryOf(backup, plan).appsLeftOut)
+    }
 }

@@ -2,6 +2,7 @@ package io.github.ninock.pocketlauncher.settings
 
 import io.github.ninock.pocketlauncher.R
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -53,6 +54,15 @@ class OpenSourceLicensesTest {
         // A new module of a listed group is covered by the group.
         assertNotNull(libraryOf("androidx.core:core-something-new"))
         assertNotNull(libraryOf("org.jetbrains.kotlinx:kotlinx-datetime"))
+    }
+
+    @Test fun aModuleNobodyListed_isNotListed() {
+        assertEquals(null, libraryOf("com.example:unlisted"))
+        assertFalse(isListedLibrary("com.example:unlisted"))
+        // A group is covered only by an entry for the whole group: a sibling of a single listed module is not.
+        assertTrue(isListedLibrary("org.jspecify:jspecify"))
+        assertFalse(isListedLibrary("org.jspecify:other"))
+        assertFalse(isListedLibrary("no-colon-at-all"))
     }
 
     @Test fun bundledMitLicense_isTheRepositoryLicense() {

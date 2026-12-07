@@ -10,11 +10,13 @@ import io.github.ninock.pocketlauncher.prefs.SettingsStore
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -192,5 +194,124 @@ class WeatherRepositoryTest {
         withTimeout(5_000) { second.state.first { it.shown?.fetchedAt == clock } }
         again.cancel()
         assertEquals(1, old.asked.size)
+    }
+
+    @Test fun onlyProblemsFoundOnThePhone_areLocal() {
+        val local = WeatherProblem.entries.filter { it.local }
+        assertEquals(listOf(WeatherProblem.NO_CITY, WeatherProblem.NO_PERMISSION, WeatherProblem.LOCATION_OFF, WeatherProblem.NO_LOCATION), local)
+        assertFalse(WeatherProblem.OFFLINE.local || WeatherProblem.BAD_REPLY.local || WeatherProblem.FAILED.local)
+    }
+
+    @Test fun aPhoneThatCantSayWhereItIs_isNoLocation_andNoRequestIsMade() = runBlocking {
+        val http = FakeHttp { forecast }
+        val weather = repository(http, LocationSource { LocationFix.Unknown })
+        weather.retry()
+        assertEquals(WeatherProblem.NO_LOCATION, weather.state.value.problem)
+        assertTrue(http.asked.isEmpty())
+    }
+
+    @Test fun cached_isTheKeptForecastForThePlaceSetNow_andNeverFetches() = runBlocking {
+        val http = FakeHttp { forecast }
+        assertNull("nothing kept yet", repository(http).cached())
+        repository(http).retry()
+        val asked = http.asked.size
+        assertEquals(clock, repository(http).cached()!!.fetchedAt)
+        assertEquals("reading it asks nobody", asked, http.asked.size)
+        // The phone's forecast isn't a city's.
+        check(settings.set(Prefs.WeatherLocation, WeatherLocationMode.CITY))
+        check(settings.set(Prefs.WeatherPlace, encodePlace(WeatherPlace("Athens", 37.98, 23.72))))
+        assertNull(repository(http).cached())
+    }
+
+    @Test fun aCitysForecast_isNotTheDevicesPlace() = runBlocking {
+        check(settings.set(Prefs.WeatherLocation, WeatherLocationMode.CITY))
+        check(settings.set(Prefs.WeatherPlace, encodePlace(WeatherPlace("Athens", 37.98, 23.72))))
+        repository(FakeHttp { forecast }).retry()
+        assertNotNull(repository(FakeHttp { forecast }).cached())
+        check(settings.set(Prefs.WeatherLocation, WeatherLocationMode.DEVICE))
+        assertNull(repository(FakeHttp { forecast }).cached())
+    }
+
+    @Test fun aKeptForecastThatIsGarbage_isIgnored_andReplacedByTheNextFetch() = runBlocking {
+        File(dir, "forecast.json").writeText("{ not a forecast")
+        val weather = repository(FakeHttp { forecast })
+        assertNull(weather.cached())
+        weather.retry()
+        assertNull(weather.state.value.problem)
+        assertEquals(clock, repository(FakeHttp { forecast }).cached()!!.fetchedAt)
+    }
+
+    @Test fun aNewerForecast_replacesTheKeptOne_withoutLeavingItsPartBehind() = runBlocking {
+        repository(FakeHttp { forecast }).retry()
+        val first = clock
+        clock += 45 * 60_000L
+        repository(FakeHttp { forecast }).retry()
+        assertEquals(clock, repository(FakeHttp { throw IOException("offline") }).cached()!!.fetchedAt)
+        assertTrue(first < clock)
+        assertFalse(File(dir, "forecast.json.part").exists())
+    }
+
+    @Test fun aForecastThatCantBeKept_isStillShown() = runBlocking {
+        val notADirectory = tmp.newFile("in-the-way")
+        val weather = WeatherRepository(settings, { notADirectory }, FakeHttp { forecast }, { LocationFix.At(37.98, 23.72) }) { clock }
+        weather.retry()
+        assertNull(weather.state.value.problem)
+        assertEquals(17.6, weather.state.value.shown!!.forecast.current.temperatureC, 1e-9)
+    }
+
+    @Test fun aRetryWhileARequestIsOut_waitsForNothingAndAsksNothing() = runBlocking {
+        val http = FakeHttp { forecast }
+        http.hold = CompletableDeferred()
+        val weather = repository(http)
+        coroutineScope {
+            val first = launch { weather.retry() }
+            withTimeout(5_000) { while (http.asked.isEmpty()) delay(10) }
+            withTimeout(5_000) { weather.retry() }
+            assertEquals(1, http.asked.size)
+            http.hold!!.complete(Unit)
+            first.join()
+        }
+        assertEquals(1, http.asked.size)
+        assertNull(weather.state.value.problem)
+    }
+
+    @Test fun aRequestCutShort_stopsLoading_andKeepsNoProblem() = runBlocking {
+        val http = FakeHttp { forecast }
+        http.hold = CompletableDeferred()
+        val weather = repository(http)
+        coroutineScope {
+            val job = launch(start = CoroutineStart.UNDISPATCHED) { weather.retry() }
+            withTimeout(5_000) { weather.state.first { it.loading } }
+            job.cancel()
+            job.join()
+        }
+        assertFalse(weather.state.value.loading)
+        assertNull(weather.state.value.problem)
+    }
+
+    @Test fun aProblemFoundOnThePhone_isLookedAtAgainWhenHomeComesBack_notAfterFiveMinutes() = runBlocking {
+        var fix: LocationFix = LocationFix.NoPermission
+        val weather = repository(FakeHttp { forecast }, LocationSource { fix })
+        val first = launch { weather.keepFresh() }
+        withTimeout(5_000) { weather.state.first { it.problem == WeatherProblem.NO_PERMISSION } }
+        first.cancel()
+        // The person gave access, and home came back into view: no waiting out the failed attempt's delay.
+        fix = LocationFix.At(37.98, 23.72)
+        val second = launch { weather.keepFresh() }
+        withTimeout(5_000) { weather.state.first { it.shown != null } }
+        second.cancel()
+        assertNull(weather.state.value.problem)
+    }
+
+    @Test fun aProblemFoundOnTheNetwork_isNotRetriedWhenHomeComesBack() = runBlocking {
+        val http = FakeHttp { throw IOException("offline") }
+        val weather = repository(http)
+        val first = launch { weather.keepFresh() }
+        withTimeout(5_000) { weather.state.first { it.problem == WeatherProblem.OFFLINE } }
+        first.cancel()
+        val second = launch { weather.keepFresh() }
+        delay(300)
+        second.cancel()
+        assertEquals("the failed attempt's wait still holds", 1, http.asked.size)
     }
 }

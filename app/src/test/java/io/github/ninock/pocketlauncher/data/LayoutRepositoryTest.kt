@@ -559,6 +559,107 @@ class LayoutRepositoryTest {
     }
 
     /** An in-memory [LayoutStore] that records what it was asked to write. */
+    // Refusals and edge cases of the whole-home replacements and of reopening a read-only session.
+
+    @Test fun reset_isRefusedInAReadOnlySession_andWhenTheWriteFails_leavingTheLayoutAlone() = runTest {
+        val readOnly = FakeStore(stored).apply { passingFailures = 99 }
+        val r = repo(readOnly, retryDelaysMs = emptyList())
+        r.awaitLoaded()
+        assertFalse(r.reset(Layout.EMPTY))
+        assertEquals(0, readOnly.replaced)
+
+        val failing = FakeStore(stored).apply { failReplace = true }
+        val r2 = repo(failing, LayoutSnapshots(tmp.newFolder(), clock = { testScheduler.currentTime }))
+        r2.awaitLoaded()
+        assertNull(r2.resetFrom(Layout.EMPTY))
+        assertEquals("what is shown is still what is stored", stored, r2.layout.value)
+        assertEquals(stored, failing.layout)
+    }
+
+    @Test fun resetFrom_returnsTheLayoutItReplaced() = runTest {
+        val r = repo(FakeStore(stored))
+        val fresh = Layout(listOf(Page("n", 0)), emptyList())
+        assertEquals(stored, r.resetFrom(fresh))
+        assertEquals(fresh, r.layout.value)
+    }
+
+    @Test fun replaceHome_isRefusedInAReadOnlySession_andWhenTheWriteFails_leavingBothAlone() = runTest {
+        val readOnly = FakeStore(stored).apply { passingFailures = 99 }
+        val r = repo(readOnly, retryDelaysMs = emptyList())
+        r.awaitLoaded()
+        assertNull(r.replaceHome(Layout.EMPTY, emptyList()))
+        assertEquals(0, readOnly.replaced)
+
+        val failing = FakeStore(stored).apply {
+            panel = listOf(widgetCard)
+            failReplace = true
+        }
+        val r2 = repo(failing, LayoutSnapshots(tmp.newFolder(), clock = { testScheduler.currentTime }))
+        r2.awaitLoaded()
+        assertNull(r2.replaceHome(Layout.EMPTY, emptyList()))
+        assertEquals(stored, r2.layout.value)
+        assertEquals(listOf(widgetCard), r2.panel.value)
+        assertEquals(listOf(widgetCard), failing.panel)
+    }
+
+    @Test fun snapshotNow_saysWhetherItWasWritten() = runTest {
+        val snapshots = LayoutSnapshots(tmp.newFolder(), clock = { testScheduler.currentTime })
+        val r = repo(FakeStore(stored), snapshots)
+        r.awaitLoaded()
+        assertTrue(r.snapshotNow())
+        assertEquals(stored, snapshots.newest())
+        val blocked = repo(FakeStore(stored), LayoutSnapshots(tmp.newFile("not-a-dir")))
+        blocked.awaitLoaded()
+        assertFalse(blocked.snapshotNow())
+    }
+
+    @Test fun anEmptyDatabase_withOnlyAnEmptySnapshot_isNotRestoredFromIt() = runTest {
+        val snapshots = LayoutSnapshots(tmp.newFolder(), clock = { 1_000 })
+        snapshots.write(Layout.EMPTY)
+        val store = FakeStore(Layout.EMPTY)
+        val r = repo(store, snapshots)
+        assertEquals(Layout.EMPTY, r.awaitLoaded())
+        assertEquals("nothing was worth writing back", 0, store.replaced)
+        assertFalse(r.recovered)
+        assertTrue(r.writable)
+    }
+
+    @Test fun aReadOnlyStartWithNothingToShow_showsAnEmptyHome() = runTest {
+        val r = repo(FakeStore(Layout.EMPTY).apply { passingFailures = 99 }, retryDelaysMs = emptyList())
+        assertEquals(Layout.EMPTY, r.awaitLoaded())
+        assertFalse(r.writable)
+        assertTrue(r.recovered)
+    }
+
+    @Test fun aReopenThatFailsAgain_staysReadOnly_andKeepsShowingTheLayoutItHas() = runTest {
+        val snapshots = LayoutSnapshots(tmp.newFolder(), clock = { 1_000 })
+        snapshots.write(stored)
+        val store = FakeStore(Layout.EMPTY).apply { passingFailures = 99 }
+        val r = repo(store, snapshots, retryDelaysMs = emptyList())
+        assertEquals(stored, r.awaitLoaded())
+        assertFalse(r.retryIfReadOnly())
+        assertFalse(r.writable)
+        assertEquals(stored, r.layout.value)
+        assertEquals(0, store.quarantined)
+        // And once the database opens, the next try gets in.
+        store.passingFailures = 0
+        store.layout = stored
+        assertTrue(r.retryIfReadOnly())
+        assertTrue(r.writable)
+    }
+
+    @Test fun twoReopensAtOnce_openTheDatabaseOnce() = runTest {
+        val store = FakeStore(stored).apply { passingFailures = 99 }
+        val r = repo(store, retryDelaysMs = emptyList())
+        r.awaitLoaded()
+        store.passingFailures = 0
+        val reads = store.reads
+        val both = listOf(async { r.retryIfReadOnly() }, async { r.retryIfReadOnly() })
+        runCurrent()
+        assertEquals(listOf(true, true), both.map { it.await() })
+        assertEquals("the second found it open already", reads + 1, store.reads)
+    }
+
     private class FakeStore(var layout: Layout) : LayoutStore {
         val writes = ArrayList<LayoutDiff>()
         var replaced = 0
