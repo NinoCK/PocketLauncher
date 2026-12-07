@@ -597,4 +597,13 @@
 
     <!-- K1: a large folder's last slot is always its mini grid; with no apps left over, it only opens the folder. -->
     <string name="folder_expand">Άνοιγμα φακέλου %1$s</string>
+
+    <!-- L4: icon packs and custom icons -->
+    <string name="settings_icon_pack">Πακέτο εικονιδίων</string>
+    <string name="settings_icon_pack_summary">Εικονίδια εφαρμογών από ένα εγκατεστημένο πακέτο εικονιδίων</string>
+    <string name="settings_icon_pack_system">Εικονίδια συστήματος</string>
+    <string name="settings_icon_pack_system_summary">Τα εικονίδια των ίδιων των εφαρμογών, με το σχήμα και τα εικονίδια με θέμα που ορίσατε εδώ</string>
+    <string name="settings_icon_pack_none">Δεν υπάρχουν εγκατεστημένα πακέτα εικονιδίων</string>
+    <string name="settings_icon_pack_style">Στυλ του πακέτου και στα υπόλοιπα εικονίδια</string>
+    <string name="settings_icon_pack_style_summary">Οι εφαρμογές για τις οποίες το πακέτο δεν έχει εικονίδιο παίρνουν το φόντο, τη μάσκα και την επικάλυψή του</string>
 </resources>

@@ -617,4 +617,13 @@
 
     <!-- K1: a large folder's last slot is always its mini grid; with no apps left over, it only opens the folder. -->
     <string name="folder_expand">Open folder %1$s</string>
+
+    <!-- L4: icon packs and custom icons -->
+    <string name="settings_icon_pack">Icon pack</string>
+    <string name="settings_icon_pack_summary">Draw app icons from an installed icon pack</string>
+    <string name="settings_icon_pack_system">System icons</string>
+    <string name="settings_icon_pack_system_summary">Apps’ own icons, in the shape and themed icons set here</string>
+    <string name="settings_icon_pack_none">No icon packs are installed</string>
+    <string name="settings_icon_pack_style">Style unthemed icons with the pack</string>
+    <string name="settings_icon_pack_style_summary">Apps the pack has no icon for get its background, mask and overlay</string>
 </resources>

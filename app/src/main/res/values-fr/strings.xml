@@ -602,4 +602,13 @@
 
     <!-- K1: a large folder's last slot is always its mini grid; with no apps left over, it only opens the folder. -->
     <string name="folder_expand">Ouvrir le dossier %1$s</string>
+
+    <!-- L4: icon packs and custom icons -->
+    <string name="settings_icon_pack">Pack d’icônes</string>
+    <string name="settings_icon_pack_summary">Dessiner les icônes d’applis avec un pack d’icônes installé</string>
+    <string name="settings_icon_pack_system">Icônes du système</string>
+    <string name="settings_icon_pack_system_summary">Les icônes propres aux applis, avec la forme et les icônes à thème choisies ici</string>
+    <string name="settings_icon_pack_none">Aucun pack d’icônes n’est installé</string>
+    <string name="settings_icon_pack_style">Adapter les autres icônes au pack</string>
+    <string name="settings_icon_pack_style_summary">Les applis pour lesquelles le pack n’a pas d’icône reçoivent son fond, son masque et sa surcouche</string>
 </resources>

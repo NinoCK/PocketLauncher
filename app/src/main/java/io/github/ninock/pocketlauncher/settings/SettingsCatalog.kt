@@ -36,6 +36,7 @@ import io.github.ninock.pocketlauncher.prefs.ThemeMode
 import io.github.ninock.pocketlauncher.search.PocketSearch
 import io.github.ninock.pocketlauncher.system.PocketNotificationListener
 import io.github.ninock.pocketlauncher.system.SystemActions
+import kotlinx.coroutines.flow.first
 
 /**
  * Every settings section, row and page, declared once (spec §5.7). The root list, each section's screen, the search
@@ -61,6 +62,9 @@ object SettingsCatalog {
      * and lets the launcher in.
      */
     private val pocketNews = ResumedCheck<FeedCheck?>(null) { graph -> PocketNews.check(graph.app) }
+
+    /** L4: whether the chosen icon pack can style the apps it has no icon for; false with System icons. */
+    private val packStyles = ResumedCheck(false) { graph -> graph.iconPacks.stylesUnthemed(graph.settings.flow(Prefs.IconPack).first()) }
 
     private val accessibilitySettings = SettingsTarget.External { _, _ -> SystemActions.accessibilitySettingsIntent() }
 
@@ -397,8 +401,9 @@ object SettingsCatalog {
     )
 
     /**
-     * The icons' shape and themed icons (spec §5.6), then the theme. The home preview above them follows a new shape or
-     * themed-icons choice as soon as it is picked: the icon cache renders every icon again in it.
+     * The icons' shape and themed icons (spec §5.6), and (L4) the icon pack, then the theme. The home preview above them
+     * follows a new shape, themed-icons or pack choice as soon as it is picked: the icon cache renders every icon again
+     * in it.
      */
     private val iconsAndLook = SectionSpec(
         section = SettingsSection.ICONS_AND_LOOK,
@@ -439,6 +444,23 @@ object SettingsCatalog {
                         },
                         // Monochrome icon layers exist from Android 13.
                         available = { Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU },
+                    ),
+                    // L4: an icon pack, and whether it styles the apps it has no icon for.
+                    ChoiceRow(
+                        id = "icon_pack",
+                        title = R.string.settings_icon_pack,
+                        summary = R.string.settings_icon_pack_summary,
+                        setting = Prefs.IconPack,
+                        options = { iconPackOptions(packStyles) },
+                        // A pack that is no longer installed draws nothing: System icons is what is in effect.
+                        shownAs = { stored, options -> stored.takeIf { pack -> options.any { it.value == pack } } ?: "" },
+                    ),
+                    SwitchRow(
+                        id = "icon_pack_style_unthemed",
+                        title = R.string.settings_icon_pack_style,
+                        summary = R.string.settings_icon_pack_style_summary,
+                        setting = Prefs.IconPackStyleUnthemed,
+                        available = { packStyles.value },
                     ),
                 ),
             ),
@@ -719,7 +741,7 @@ object SettingsCatalog {
      * The [ResumedCheck]s that rows' `available` reads; the settings screen refreshes each one on every resume. A row
      * whose availability depends on something outside the app (a permission, another app) declares its check here.
      */
-    val resumedChecks: List<ResumedCheck<*>> = listOf(serviceOn, shadeWorks)
+    val resumedChecks: List<ResumedCheck<*>> = listOf(serviceOn, shadeWorks, packStyles)
 
     /** Every section, in root order. Each [SettingsSection] has exactly one. */
     val sections: List<SectionSpec> = listOf(home, dock, drawer, search, searchBar, panel, iconsAndLook, gestures, hiddenApps, about)
