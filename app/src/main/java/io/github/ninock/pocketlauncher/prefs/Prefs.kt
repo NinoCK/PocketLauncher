@@ -318,6 +318,23 @@ object Prefs {
      * notifications. While it is off, the launcher keeps no notifications at all, not even in memory.
      */
     val NotificationDots = enumSetting("notification_dots", io.github.ninock.pocketlauncher.core.notifications.DotMode.OFF)
+    // L4: icon packs and custom icons
+
+    /**
+     * Settings › Icons & look › Icon pack: the package of the icon pack apps are drawn from; empty (the default) for
+     * System icons. A pack that is no longer installed draws nothing, and comes back if it is installed again.
+     */
+    val IconPack = StringSetting("icon_pack")
+
+    /** Off by default: apps the chosen pack has no icon for keep their own; on, the pack's plate, mask and overlay style them. */
+    val IconPackStyleUnthemed = BoolSetting("icon_pack_style_unthemed", false)
+
+    /**
+     * Apps' custom icons, flattened `AppKey` → a pack's drawable (core `IconRef.encode`), chosen with Edit in an app's
+     * long-press menu; shown on home, in the dock, in folders and in the drawer. A folder's or a pinned shortcut's own
+     * custom icon is in its item's extras instead.
+     */
+    val AppIcons = StringMapSetting("app_icons")
 }
 
 class SettingsStore(private val dataStore: DataStore<Preferences>) {

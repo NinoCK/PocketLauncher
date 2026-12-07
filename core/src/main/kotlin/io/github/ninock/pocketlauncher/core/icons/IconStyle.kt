@@ -18,6 +18,9 @@ enum class IconShape { SYSTEM, CIRCLE, SQUIRCLE, ROUNDED_SQUARE, COOKIE_4, COOKI
  * theme colours used (the plate behind legacy icons; the background and tint of themed ones). Colours are ARGB.
  * [maskFingerprint] is the device's adaptive-icon mask ([pathFingerprint] of it), which the [IconShape.SYSTEM] shape
  * draws in: a system icon-shape overlay changes it without any other setting changing.
+ *
+ * L4: [pack] is the icon pack apps are drawn from (its exact version), null for the apps' own icons; with
+ * [styleUnthemed], the apps the pack has no icon for are styled with its plate, mask and overlay.
  */
 data class IconStyle(
     val shape: IconShape,
@@ -29,12 +32,15 @@ data class IconStyle(
     val themedBackground: Int,
     val themedForeground: Int,
     val maskFingerprint: Int = 0,
+    val pack: IconPackStamp? = null,
+    val styleUnthemed: Boolean = false,
 ) {
     /**
      * The name of the disk cache folder for icons rendered in this style: one folder per signature, so a change of
      * any setting renders into a new folder instead of overwriting the old one. Only what the pixels depend on is in
      * it: the themed colours only while themed icons are on (and whether they cover every app), the device's mask only
-     * for the System shape. Safe as a file name.
+     * for the System shape, the icon pack's version (and whether it styles the apps it has no icon for) only while one
+     * is chosen, so a style without a pack keeps the folder name it always had. Safe as a file name.
      */
     val signature: String
         get() = buildString {
@@ -48,6 +54,10 @@ data class IconStyle(
             // Apps that support it keep the folder name themed icons always had; All apps adds its own mark.
             if (themed != ThemedIconMode.OFF) append("_t").append(hex(themedBackground)).append(hex(themedForeground))
             if (themed == ThemedIconMode.ALL) append("_all")
+            if (pack != null) {
+                append("_k").append(pack.token)
+                if (styleUnthemed) append("_u")
+            }
         }
 
     private fun hex(color: Int) = "%08x".format(color)

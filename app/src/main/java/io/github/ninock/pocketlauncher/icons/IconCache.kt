@@ -2,8 +2,10 @@ package io.github.ninock.pocketlauncher.icons
 
 import android.appwidget.AppWidgetProviderInfo
 import android.content.Context
+import android.content.pm.LauncherActivityInfo
 import android.content.pm.LauncherApps
 import android.content.pm.ShortcutInfo
+import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.drawable.Drawable
 import android.os.Process
@@ -25,10 +27,16 @@ import androidx.core.graphics.drawable.toDrawable
 import io.github.ninock.pocketlauncher.PocketLauncherApp
 import io.github.ninock.pocketlauncher.apps.AppCatalog
 import io.github.ninock.pocketlauncher.core.apps.AppKey
+import io.github.ninock.pocketlauncher.core.icons.IconRef
 import io.github.ninock.pocketlauncher.core.icons.IconShape
+import io.github.ninock.pocketlauncher.core.icons.IconStamp
 import io.github.ninock.pocketlauncher.core.icons.IconStyle
 import io.github.ninock.pocketlauncher.core.icons.ThemedIconMode
+import io.github.ninock.pocketlauncher.core.icons.customIconChanges
+import io.github.ninock.pocketlauncher.core.icons.customIconFor
+import io.github.ninock.pocketlauncher.core.icons.customIconStamp
 import io.github.ninock.pocketlauncher.core.icons.opaqueBounds
+import io.github.ninock.pocketlauncher.core.icons.packagesUsingPack
 import io.github.ninock.pocketlauncher.prefs.Prefs
 import io.github.ninock.pocketlauncher.ui.theme.ThemeSettings
 import kotlinx.coroutines.CancellationException
@@ -54,13 +62,16 @@ import java.util.concurrent.ConcurrentHashMap
 
 /**
  * The icon settings the cache follows: the shape, which apps themed icons cover, and the theme their colours come
- * from.
+ * from; L4: the icon pack apps are drawn from ([pack], null for System icons) and the apps' custom icons
+ * ([customIcons], flattened `AppKey` → core `IconRef.encode`).
  */
 @Immutable
 data class IconSettings(
     val shape: IconShape = Prefs.IconShape.default,
     val themed: ThemedIconMode = Prefs.ThemedIcons.default,
     val theme: ThemeSettings = ThemeSettings(),
+    val pack: ChosenIconPack? = null,
+    val customIcons: Map<String, String> = emptyMap(),
 )
 
 /**
@@ -73,12 +84,20 @@ data class IconSettings(
  * dispatcher, and [cached] only looks up memory. A style change (a setting, the theme, the density, a new size) drops
  * the memory cache and announces [ALL_PACKAGES], so icons on screen render again; a package change evicts that
  * package alone, in memory and on disk.
+ *
+ * L4, icon packs ([IconPacks]): the chosen pack's version is part of the style, so a pack chosen, updated or removed
+ * renders into a folder of its own. A custom icon is stored on disk against the pack's version and the drawable in
+ * place of the app's APK; setting or resetting one evicts that app's package alone, and a pack's update or removal
+ * evicts the packages whose custom icons it draws. Folders' and shortcuts' custom icons ([loadCustom]) and the
+ * picker's previews ([loadPackPreview]) are kept in memory only, the previews in a small cache of their own, rendered
+ * on a dispatcher of their own so the picker never holds back home's icons.
  */
 class IconCache(
     context: Context,
     private val catalog: AppCatalog,
     private val scope: CoroutineScope,
     settings: Flow<IconSettings>,
+    private val packs: IconPacks = IconPacks(context),
     diskRoot: () -> File = { File(context.applicationContext.cacheDir, DISK_FOLDER) },
 ) {
     private val app = context.applicationContext
@@ -103,6 +122,18 @@ class IconCache(
 
     /** Previews of other shapes for the settings' shape picker; small, and dropped with the style. */
     private val samples = LruCache<String, ImageBitmap>(SAMPLES)
+
+    /** L4: the icon picker's previews of a pack's icons, at most [PREVIEW_KB]; dropped with the style or the pack. */
+    private val previews = object : LruCache<String, ImageBitmap>(PREVIEW_KB) {
+        override fun sizeOf(key: String, value: ImageBitmap): Int =
+            (value.asAndroidBitmap().byteCount / 1024).coerceAtLeast(1)
+    }
+
+    /** The previews' own renderer and dispatcher (a renderer serves one thread). */
+    private val previewRenderer = IconRenderer()
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    private val previewDispatcher = Dispatchers.IO.limitedParallelism(1)
 
     private val lock = Any()
 
@@ -140,8 +171,11 @@ class IconCache(
                     emit(IconSettings())
                 }
                 .collect {
+                    val before = settingsNow?.customIcons
                     settingsNow = it
                     refreshStyle()
+                    // L4: an app's custom icon set, changed or reset: that app's package is drawn again, nothing else.
+                    if (before != null) customIconChanges(before, it.customIcons).forEach(::evict)
                 }
         }
     }
@@ -246,13 +280,88 @@ class IconCache(
         for (key in keys) load(key)
     }
 
+    /** L4: a folder's or a shortcut's custom icon, if it is in memory. */
+    @AnyThread
+    fun cachedCustom(icon: IconRef): ImageBitmap? = cache.get(customKey(icon))
+
+    /**
+     * L4: a folder's or a shortcut's custom icon, the pack's drawable as the pack drew it, rendered on the icon
+     * dispatcher if needed (memory only); null when its pack isn't installed or has no such drawable.
+     */
+    suspend fun loadCustom(icon: IconRef): ImageBitmap? {
+        cachedCustom(icon)?.let { return it }
+        _style.first { it != null }
+        return withContext(renderDispatcher) {
+            cachedCustom(icon) ?: renderAndCache(customKey(icon), icon.pack) { style ->
+                packs.stampOf(icon.pack)
+                    ?.let { pack -> packs.drawable(pack, icon.drawable, style.densityDpi) }
+                    ?.let { renderer.renderPackIcon(it, style).asImageBitmap() }
+            }
+        }
+    }
+
+    /** L4: loads [icons] (the custom icons of the folders and shortcuts home shows first) before home shows. */
+    suspend fun warmCustom(icons: List<IconRef>) {
+        for (icon in icons) loadCustom(icon)
+    }
+
+    /**
+     * L4: the icon picker's preview of the drawable [drawable] of the pack [pack], [PREVIEW_DP] wide, as it would be
+     * drawn; kept in a small cache of its own and rendered on the previews' own dispatcher. Null when the pack has no
+     * such drawable.
+     */
+    suspend fun loadPackPreview(pack: String, drawable: String): ImageBitmap? {
+        val key = "$pack/preview:$drawable"
+        previews.get(key)?.let { return it }
+        val style = _style.first { it != null }!!
+        return withContext(previewDispatcher) {
+            previews.get(key) ?: try {
+                val generation = synchronized(lock) { generations[pack] ?: 0 }
+                val stamp = packs.stampOf(pack) ?: return@withContext null
+                val size = (PREVIEW_DP * app.resources.displayMetrics.density).toInt().coerceAtLeast(1)
+                packs.drawable(stamp, drawable, style.densityDpi)
+                    ?.let { previewRenderer.renderPackIcon(it, style.copy(sizePx = size)).asImageBitmap() }
+                    ?.also { synchronized(lock) { if ((generations[pack] ?: 0) == generation) previews.put(key, it) } }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Log.w(TAG, "Couldn't render $drawable of $pack", e)
+                null
+            }
+        }
+    }
+
+    /** L4: an installed package's own icon (an icon pack's, for its row in settings and its chip in the picker). */
+    suspend fun loadPackageIcon(packageName: String): ImageBitmap? {
+        val key = "$packageName/package"
+        cache.get(key)?.let { return it }
+        _style.first { it != null }
+        return withContext(renderDispatcher) {
+            cache.get(key) ?: renderAndCache(key, packageName) { style ->
+                renderer.render(app.packageManager.getApplicationIcon(packageName), style).asImageBitmap()
+            }
+        }
+    }
+
+    /**
+     * Evicts [packageName]'s icons, in memory and on disk: its app was installed, updated, changed or removed. L4: when
+     * it is an icon pack, what was read of it is forgotten too, and the apps whose custom icons it draws are drawn
+     * again.
+     */
     @AnyThread
     fun evict(packageName: String) {
+        packs.forget(packageName)
+        evictPackage(packageName)
+        packagesUsingPack(settingsNow?.customIcons.orEmpty(), packageName).forEach { if (it != packageName) evictPackage(it) }
+    }
+
+    private fun evictPackage(packageName: String) {
         synchronized(lock) {
             generations.merge(packageName, 1, Int::plus)
             val prefix = "$packageName/"
             cache.snapshot().keys.filter { it.startsWith(prefix) }.forEach { cache.remove(it) }
             samples.snapshot().keys.filter { it.startsWith(prefix) }.forEach { samples.remove(it) }
+            previews.snapshot().keys.filter { it.startsWith(prefix) }.forEach { previews.remove(it) }
             stamps.forget(packageName)
         }
         scope.launch(renderDispatcher) { disk.evict(packageName) }
@@ -286,6 +395,7 @@ class IconCache(
             styleGeneration++
             cache.evictAll()
             samples.evictAll()
+            previews.evictAll()
             badges.clear()
             _style.value = style
             style
@@ -314,15 +424,48 @@ class IconCache(
     @WorkerThread
     private fun renderApp(key: AppKey, style: IconStyle): ImageBitmap? {
         val info = catalog.activityInfo(key) ?: return null
-        val stamp = stamps.of(info.applicationInfo)
+        // L4: the app's custom icon, while its pack is installed and has it; otherwise the app's icon as usual.
+        customIconFor(settingsNow?.customIcons.orEmpty(), key)?.let { icon ->
+            val pack = packs.stampOf(icon.pack) ?: return@let
+            renderStored(key, style, customIconStamp(pack, icon.drawable)) {
+                packs.drawable(pack, icon.drawable, style.densityDpi)?.let { renderer.renderPackIcon(it, style) }
+            }?.let { return it }
+        }
+        return renderStored(key, style, stamps.of(info.applicationInfo)) { renderOwn(key, info, style) }
+    }
+
+    /**
+     * [key]'s icon rendered from [stamp], read from disk, else drawn by [render] and stored (with a [stamp]; null keeps
+     * it in memory only); null when [render] draws nothing.
+     */
+    @WorkerThread
+    private inline fun renderStored(key: AppKey, style: IconStyle, stamp: IconStamp?, render: () -> Bitmap?): ImageBitmap? {
         if (stamp != null) {
             disk.read(style.signature, key.packageName, key.activityName, key.userSerial, stamp, style.sizePx)?.let { return it.asImageBitmap() }
         }
-        val bitmap = renderer.render(info.getIcon(style.densityDpi), style)
+        val bitmap = render() ?: return null
         // Stored after the renders already waiting (same one thread, so the disk cache is never used concurrently):
         // the PNG encode and the sync to disk never hold back the icons the screen is waiting for.
         if (stamp != null) scope.launch(renderDispatcher) { disk.write(style.signature, key.packageName, key.activityName, key.userSerial, stamp, bitmap) }
         return bitmap.asImageBitmap()
+    }
+
+    /**
+     * The app's icon in [style]. L4, with an icon pack: the pack's icon for its activity; else, when the pack styles the
+     * apps it has no icon for and that is on, the app's own icon on the pack's plate; otherwise the app's own icon.
+     */
+    @WorkerThread
+    private fun renderOwn(key: AppKey, info: LauncherActivityInfo, style: IconStyle): Bitmap {
+        val pack = style.pack ?: return renderer.render(info.getIcon(style.densityDpi), style)
+        val index = packs.index(pack)
+        index.drawableFor(key.packageName, key.activityName)
+            ?.let { packs.drawable(pack, it, style.densityDpi) }
+            ?.let { return renderer.renderPackIcon(it, style) }
+        val own = info.getIcon(style.densityDpi)
+        val parts = if (style.styleUnthemed) index.styleFor(key.packageName, key.activityName) else null
+        parts ?: return renderer.render(own, style)
+        val part = { name: String? -> name?.let { packs.drawable(pack, it, style.densityDpi) } }
+        return renderer.renderStyled(own, part(parts.back), part(parts.mask), part(parts.upon), parts.scale, style)
     }
 
     @WorkerThread
@@ -369,6 +512,9 @@ class IconCache(
     private fun shortcutKey(packageName: String, shortcutId: String, userSerial: Long) =
         "$packageName/shortcut:$shortcutId#$userSerial"
 
+    /** Under its pack's package, so the pack's eviction drops it. */
+    private fun customKey(icon: IconRef) = "${icon.pack}/custom:${icon.drawable}"
+
     @WorkerThread
     private fun widgetKey(info: AppWidgetProviderInfo): String {
         val serial = try {
@@ -391,6 +537,10 @@ class IconCache(
         const val DISK_FOLDER = "icons"
 
         private const val SAMPLES = 24
+
+        /** L4: how wide the icon picker's previews are drawn, and how much memory they may take (in KB). */
+        const val PREVIEW_DP = 48f
+        private const val PREVIEW_KB = 6 * 1024
 
         /** Stands for "this profile has no badge" in [badges]. */
         private val NO_BADGE = createBitmap(1, 1).asImageBitmap()
@@ -477,4 +627,57 @@ fun rememberShapeSample(key: AppKey?, shape: IconShape): ImageBitmap? {
             .collect { value = cache.sample(key, shape) }
     }
     return sample
+}
+
+/** L4: a folder's or a shortcut's custom icon as it shows: still loading, unavailable (its pack is gone), or ready. */
+@Immutable
+sealed interface CustomIcon {
+    /** Not rendered yet: nothing is drawn in its place, so the item's own icon never flashes first. */
+    data object Loading : CustomIcon
+
+    /** Its pack isn't installed, or no longer has it: the item shows its own icon. */
+    data object Unavailable : CustomIcon
+
+    /** Rendered: [bitmap] is drawn in place of the item's own icon. */
+    data class Ready(val bitmap: ImageBitmap) : CustomIcon
+}
+
+/** L4: like [rememberAppIcon], for a folder's or a shortcut's custom [icon]; reloads when its pack's icons are evicted. */
+@Composable
+fun rememberCustomIcon(icon: IconRef): CustomIcon {
+    val cache = LocalContext.current.icons
+    val shown by produceState<CustomIcon>(initialValue = cache.cachedCustom(icon)?.let(CustomIcon::Ready) ?: CustomIcon.Loading, icon) {
+        val load = suspend { cache.loadCustom(icon)?.let(CustomIcon::Ready) ?: CustomIcon.Unavailable }
+        cache.evictions
+            .onSubscription { value = load() }
+            .filter { it == icon.pack || it == IconCache.ALL_PACKAGES }
+            .collect { value = load() }
+    }
+    return shown
+}
+
+/** L4: the icon picker's preview of the drawable [drawable] of the pack [pack]; null while it loads, or if it can't. */
+@Composable
+fun rememberPackPreview(pack: String, drawable: String): ImageBitmap? {
+    val cache = LocalContext.current.icons
+    val preview by produceState<ImageBitmap?>(initialValue = null, pack, drawable) {
+        cache.evictions
+            .onSubscription { value = cache.loadPackPreview(pack, drawable) }
+            .filter { it == pack || it == IconCache.ALL_PACKAGES }
+            .collect { value = cache.loadPackPreview(pack, drawable) }
+    }
+    return preview
+}
+
+/** L4: an installed package's own icon in the icon shape (an icon pack's, in settings and the picker). */
+@Composable
+fun rememberPackageIcon(packageName: String): ImageBitmap? {
+    val cache = LocalContext.current.icons
+    val icon by produceState<ImageBitmap?>(initialValue = null, packageName) {
+        cache.evictions
+            .onSubscription { value = cache.loadPackageIcon(packageName) }
+            .filter { it == packageName || it == IconCache.ALL_PACKAGES }
+            .collect { value = cache.loadPackageIcon(packageName) }
+    }
+    return icon
 }

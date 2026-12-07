@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- A small appfilter in the shape real packs ship, with the mistakes they make. -->
+<resources>
+    <iconback img1="iconback_a" img2="iconback_b" img3="iconback_c" />
+    <iconmask img1="iconmask" />
+    <iconupon img1="iconupon" />
+    <scale factor="0.75" />
+    <calendar component="ComponentInfo{com.google.android.calendar/com.android.calendar.AllInOneActivity}" prefix="calendar_" />
+
+    <!-- Browsers -->
+    <item component="ComponentInfo{com.android.chrome/com.google.android.apps.chrome.Main}" drawable="chrome" />
+    <item component="ComponentInfo{com.android.chrome/com.google.android.apps.chrome.Main}" drawable="chrome_alt" />
+    <item component="ComponentInfo{org.mozilla.firefox/org.mozilla.fenix.HomeActivity}" drawable="firefox" />
+    <item component=" ComponentInfo{org.mozilla.firefox/org.mozilla.firefox.App} " drawable="firefox" />
+
+    <!-- A relative class name, and a missing closing brace -->
+    <item component="ComponentInfo{com.example.notes/.MainActivity}" drawable="notes" />
+    <item component="ComponentInfo{com.example.music/com.example.music.Player" drawable="music" />
+
+    <!-- One package, two activities drawn differently -->
+    <item component="ComponentInfo{com.google.android.dialer/com.google.android.dialer.extensions.GoogleDialtactsActivity}" drawable="phone" />
+    <item component="ComponentInfo{com.google.android.dialer/com.android.contacts.activities.PeopleActivity}" drawable="contacts" />
+
+    <!-- What can't be read is skipped -->
+    <item component=":BROWSER" drawable="browser" />
+    <item component="ComponentInfo{com.example.broken}" drawable="broken" />
+    <item component="ComponentInfo{com.example.bad/com.example.bad.Main}" drawable="../escape" />
+    <item component="ComponentInfo{com.example.empty/com.example.empty.Main}" drawable="" />
+    <item drawable="no_component" />
+</resources>

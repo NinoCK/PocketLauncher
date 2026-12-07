@@ -30,8 +30,8 @@ system's per-app language settings.
 
 ### Editing
 - **Long press an app** for its menu: with notification dots on, its newest notifications (up to three; tap one to
-  open it, or dismiss it), then its app shortcuts (tap to open, or pin to home), App info, Edit (rename), Hide, Remove
-  and Uninstall.
+  open it, or dismiss it), then its app shortcuts (tap to open, or pin to home), App info, Edit (rename, or tap its
+  icon to choose another), Hide, Remove and Uninstall.
 - **Drag and drop** apps, shortcuts, folders and widgets across pages and the dock. Other items move out of the way,
   holding at a screen edge flips the page, and *Remove* and *Uninstall* targets appear at the top. Removals offer Undo.
 - **Folders:** drop an app on an app to make one. A folder opens in place out of its icon; rename it, reorder its apps,
@@ -174,6 +174,14 @@ launcher's own accessibility service. It is explained when one of those gestures
   Adaptive icons are reshaped from their layers; older icons sit on a plate.
 - Themed icons on Android 13 and later: off, for the apps that provide a monochrome icon (the others keep their own),
   or for all apps, where those without one get a themed icon made from their own artwork.
+- Icon packs (Settings › Icons & look › Icon pack): System icons, or any installed pack made for ADW, Nova, Apex, GO
+  and the like. The apps it covers show its icons as the pack drew them (never themed); the others keep the shape and
+  themed icons, or, with *Style unthemed icons with the pack* (offered when the pack has them), its background, mask
+  and overlay.
+- Custom icons: Edit in an app's, a pinned shortcut's or a small folder's menu, then tap its icon to pick one from
+  any installed pack, searchable by name, with the pack's icons for that app first; *Default icon* goes back. An
+  app's custom icon shows on home, in the dock, in folders and in the drawer. A small folder with one shows it
+  instead of its apps.
 - Notification dots (Settings › Icons & look), off by default: a dot, or a dot with the count, in the theme's colour
   on the icons of apps that have notifications, on home, in the dock, in folders and in the drawer. A folder shows
   one dot for all its apps; a large folder dots each app it shows, and its last slot for the apps inside it. Ongoing

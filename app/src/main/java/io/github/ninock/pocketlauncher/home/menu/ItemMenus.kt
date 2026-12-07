@@ -1,12 +1,17 @@
 package io.github.ninock.pocketlauncher.home.menu
 
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
@@ -31,6 +36,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.vector.rememberVectorPainter
@@ -38,6 +44,9 @@ import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
@@ -48,8 +57,10 @@ import io.github.ninock.pocketlauncher.apps.AppShortcut
 import io.github.ninock.pocketlauncher.core.apps.AppKey
 import io.github.ninock.pocketlauncher.core.home.HomeAction
 import io.github.ninock.pocketlauncher.core.layout.Container
+import io.github.ninock.pocketlauncher.home.AppIcon
 import io.github.ninock.pocketlauncher.home.HomeController
 import io.github.ninock.pocketlauncher.home.HomeTile
+import io.github.ninock.pocketlauncher.home.ItemIcon
 import io.github.ninock.pocketlauncher.home.ItemPlace
 import io.github.ninock.pocketlauncher.icons.rememberShortcutIcon
 import kotlinx.coroutines.Dispatchers
@@ -122,13 +133,16 @@ fun MenuScope.AppMenu(
             stringResource(R.string.menu_edit),
             rememberVectorPainter(Icons.Rounded.Edit),
             onClick = {
+                // L4: the app's icon, tapped, changes it (for the app everywhere it shows).
+                val picture: @Composable (Modifier) -> Unit = { modifier -> if (tile != null) ItemIcon(tile, modifier) else AppIcon(key, false, modifier) }
+                val changeIcon = { controller.openIconPicker(IconTarget.App(key)) }
                 if (tile != null) {
                     // A placed item's own label; without one it shows the drawer's.
                     val original = controller.drawerLabel(key)
-                    replace { RenameField(R.string.menu_rename_app, tile.label, original) { controller.rename(tile.id, it, original) } }
+                    replace { RenameField(R.string.menu_rename_app, tile.label, original, picture, changeIcon) { controller.rename(tile.id, it, original) } }
                 } else {
                     val shown = drawerLabel ?: controller.drawerLabel(key)
-                    replace { RenameField(R.string.menu_rename_app, shown, controller.originalLabel(key)) { controller.renameApp(key, it) } }
+                    replace { RenameField(R.string.menu_rename_app, shown, controller.originalLabel(key), picture, changeIcon) { controller.renameApp(key, it) } }
                 }
             },
             modifier = Modifier.testTag(MENU_ITEM_TAG_PREFIX + "edit"),
@@ -167,14 +181,22 @@ fun MenuScope.AppMenu(
     }
 }
 
-/** A placed shortcut's menu: rename it, or remove it from home (which unpins it once no other copy shows it). */
+/**
+ * A placed shortcut's menu: rename it (L4: or change its icon), or remove it from home (which unpins it once no other
+ * copy shows it).
+ */
 @Composable
 fun MenuScope.ShortcutMenu(controller: HomeController, tile: HomeTile) {
     MenuGroup {
         MenuItem(
             stringResource(R.string.menu_edit),
             rememberVectorPainter(Icons.Rounded.Edit),
-            onClick = { replace { RenameField(R.string.menu_rename_shortcut, tile.label, null) { controller.rename(tile.id, it, null) } } },
+            onClick = {
+                val changeIcon = { controller.openIconPicker(IconTarget.Item(tile.id, tile.customIcon, tile.shortcut?.packageName)) }
+                replace {
+                    RenameField(R.string.menu_rename_shortcut, tile.label, null, { ItemIcon(tile, it) }, changeIcon) { controller.rename(tile.id, it, null) }
+                }
+            },
             modifier = Modifier.testTag(MENU_ITEM_TAG_PREFIX + "edit"),
         )
         MenuItem(
@@ -206,8 +228,8 @@ fun MenuScope.SearchShortcutMenu(onAdd: () -> Unit) {
 }
 
 /**
- * A folder's menu: Rename, and Remove folder (with its apps; Undo brings them back); on a page, also its size (Small,
- * Large · 4, Large · 9), in edit mode and out of it.
+ * A folder's menu: Rename (L4: for a small folder, also its icon), and Remove folder (with its apps; Undo brings them
+ * back); on a page, also its size (Small, Large · 4, Large · 9), in edit mode and out of it.
  */
 @Composable
 fun MenuScope.FolderMenu(controller: HomeController, tile: HomeTile) {
@@ -215,7 +237,15 @@ fun MenuScope.FolderMenu(controller: HomeController, tile: HomeTile) {
         MenuItem(
             stringResource(R.string.menu_rename_folder),
             rememberVectorPainter(Icons.Rounded.Edit),
-            onClick = { replace { RenameField(R.string.menu_rename_folder, tile.label, null) { controller.rename(tile.id, it, null) } } },
+            onClick = {
+                // A large folder is a card of its apps, never one icon: only a small one changes its icon.
+                val small = !tile.folderStyle.isLarge
+                val picture: (@Composable (Modifier) -> Unit)? = if (small) ({ modifier -> ItemIcon(tile, modifier) }) else null
+                val changeIcon = { controller.openIconPicker(IconTarget.Item(tile.id, tile.customIcon, null)) }
+                replace {
+                    RenameField(R.string.menu_rename_folder, tile.label, null, picture, changeIcon.takeIf { small }) { controller.rename(tile.id, it, null) }
+                }
+            },
             modifier = Modifier.testTag(MENU_ITEM_TAG_PREFIX + "rename"),
         )
         MenuItem(
@@ -293,9 +323,19 @@ private fun MenuScope.ShortcutRow(controller: HomeController, shortcut: AppShort
 /**
  * The menu turned into a rename field (the Edit row): [current] selected, ready to type over. Done or Save stores it
  * through [onSave]; an empty name (or [original], the name without an override) goes back to the item's own label.
+ *
+ * L4: with [picture] (the item's icon) and [onChangeIcon], the icon shows beside the field with an edit mark; a tap on
+ * it keeps a name already typed (through [onSave]) and goes on to [onChangeIcon], the icon picker.
  */
 @Composable
-fun MenuScope.RenameField(title: Int, current: String, original: String?, onSave: (String) -> Unit) {
+fun MenuScope.RenameField(
+    title: Int,
+    current: String,
+    original: String?,
+    picture: (@Composable (Modifier) -> Unit)? = null,
+    onChangeIcon: (() -> Unit)? = null,
+    onSave: (String) -> Unit,
+) {
     var value by remember { mutableStateOf(TextFieldValue(current, selection = TextRange(0, current.length))) }
     val focus = remember { FocusRequester() }
     LaunchedEffect(Unit) { focus.requestFocus() }
@@ -303,18 +343,31 @@ fun MenuScope.RenameField(title: Int, current: String, original: String?, onSave
         onSave(value.text)
         dismiss()
     }
+    val field = @Composable { modifier: Modifier ->
+        OutlinedTextField(
+            value = value,
+            onValueChange = { value = it },
+            singleLine = true,
+            placeholder = original?.let { { Text(it) } },
+            keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = ImeAction.Done),
+            keyboardActions = KeyboardActions(onDone = { save() }),
+            modifier = modifier.focusRequester(focus).testTag(RENAME_FIELD_TAG),
+        )
+    }
     MenuGroup {
         Column(Modifier.padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 4.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(stringResource(title), style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurface)
-            OutlinedTextField(
-                value = value,
-                onValueChange = { value = it },
-                singleLine = true,
-                placeholder = original?.let { { Text(it) } },
-                keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = ImeAction.Done),
-                keyboardActions = KeyboardActions(onDone = { save() }),
-                modifier = Modifier.fillMaxWidth().focusRequester(focus).testTag(RENAME_FIELD_TAG),
-            )
+            if (picture != null && onChangeIcon != null) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    ChangeIconButton(picture) {
+                        if (value.text != current) onSave(value.text)
+                        onChangeIcon()
+                    }
+                    field(Modifier.weight(1f))
+                }
+            } else {
+                field(Modifier.fillMaxWidth())
+            }
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) {
                 TextButton(onClick = { dismiss() }) { Text(stringResource(R.string.menu_cancel)) }
                 Button(onClick = save, modifier = Modifier.testTag(MENU_ITEM_TAG_PREFIX + "save")) { Text(stringResource(R.string.menu_save)) }
@@ -322,3 +375,30 @@ fun MenuScope.RenameField(title: Int, current: String, original: String?, onSave
         }
     }
 }
+
+/** L4: the item's icon beside its rename field, with an edit mark: a tap chooses another icon. */
+@Composable
+private fun ChangeIconButton(picture: @Composable (Modifier) -> Unit, onClick: () -> Unit) {
+    val scheme = MaterialTheme.colorScheme
+    val label = stringResource(R.string.menu_change_icon)
+    Box(
+        Modifier
+            .size(ChangeIconSize)
+            .clip(MaterialTheme.shapes.medium)
+            .clickable(onClickLabel = label, role = Role.Button, onClick = onClick)
+            .semantics(mergeDescendants = true) { contentDescription = label }
+            .testTag(MENU_ITEM_TAG_PREFIX + "icon")
+            .padding(4.dp),
+    ) {
+        picture(Modifier.fillMaxSize())
+        Box(
+            Modifier.align(Alignment.BottomEnd).size(20.dp).clip(CircleShape).background(scheme.primary),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(rememberVectorPainter(Icons.Rounded.Edit), contentDescription = null, tint = scheme.onPrimary, modifier = Modifier.size(12.dp))
+        }
+    }
+}
+
+/** As tall as the rename field beside it. */
+private val ChangeIconSize = 56.dp

@@ -16,7 +16,8 @@ import kotlin.math.max
  * Works out the [IconStyle] the icon settings and the current configuration call for (spec §6.5): the shape and
  * themed icons, the size (never below [IconCache.BASE_DP]) at the density read now, the theme's darkness against the
  * system's night mode, the colours the plates and themed icons take, and, for the System shape, the device's
- * adaptive-icon mask, fingerprinted once per configuration (a system icon-shape overlay changes it). Thread-safe.
+ * adaptive-icon mask, fingerprinted once per configuration (a system icon-shape overlay changes it), and (L4) the
+ * chosen icon pack's version. Thread-safe.
  */
 internal class IconStyleResolver(context: Context) {
     private val app = context.applicationContext
@@ -48,6 +49,8 @@ internal class IconStyleResolver(context: Context) {
             themedBackground = scheme.primaryContainer.toArgb(),
             themedForeground = scheme.onPrimaryContainer.toArgb(),
             maskFingerprint = if (settings.shape == IconShape.SYSTEM) mask() else 0,
+            pack = settings.pack?.stamp,
+            styleUnthemed = settings.pack?.styleUnthemed == true,
         )
     }
 

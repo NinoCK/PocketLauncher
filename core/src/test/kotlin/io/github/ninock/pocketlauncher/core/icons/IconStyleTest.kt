@@ -45,6 +45,24 @@ class IconStyleTest {
         IconShape.entries.map { base.copy(shape = it).signature }.let { assertEquals(it.size, it.toSet().size) }
     }
 
+    @Test fun anIconPack_getsFoldersOfItsOwn_perVersion_andWithoutOneNothingChanges() {
+        val pack = IconPackStamp("com.example.pack", 3, 1_700_000_000_000)
+        val packed = base.copy(pack = pack)
+        assertTrue(packed.signature, packed.signature.matches(Regex("[a-z0-9_]+")))
+        assertTrue("the style without a pack keeps its folder", packed.signature.startsWith(base.signature))
+        val variants = listOf(
+            base,
+            packed,
+            packed.copy(styleUnthemed = true),
+            base.copy(pack = pack.copy(versionCode = 4)),
+            base.copy(pack = pack.copy(lastUpdateTime = 1_700_000_000_001)),
+            base.copy(pack = pack.copy(packageName = "com.example.other")),
+        )
+        assertEquals(variants.size, variants.map { it.signature }.toSet().size)
+        // Styling the apps a pack doesn't draw means nothing without a pack.
+        assertEquals(base.signature, base.copy(styleUnthemed = true).signature)
+    }
+
     @Test fun theDevicesMask_isPartOfTheSystemShapesSignature_only() {
         // A system icon-shape overlay changes the mask: the System folder must change with it.
         val squircleMask = base.copy(maskFingerprint = 0x1234)

@@ -4,6 +4,8 @@ import androidx.compose.runtime.Immutable
 import io.github.ninock.pocketlauncher.apps.CatalogState
 import io.github.ninock.pocketlauncher.core.apps.AppKey
 import io.github.ninock.pocketlauncher.core.apps.ProfileKind
+import io.github.ninock.pocketlauncher.core.icons.IconRef
+import io.github.ninock.pocketlauncher.core.icons.customIconOf
 import io.github.ninock.pocketlauncher.core.layout.Cell
 import io.github.ninock.pocketlauncher.core.layout.Container
 import io.github.ninock.pocketlauncher.core.layout.FittedLayout
@@ -57,6 +59,8 @@ data class HomeTile(
     val folderMembers: List<HomeTile> = emptyList(),
     /** L1: for a folder, every app it holds, in rank order: a small folder's notification dot is theirs together. */
     val folderApps: List<AppKey> = emptyList(),
+    /** L4: a shortcut's or a folder's own custom icon (a small folder draws it instead of its preview); null for none. */
+    val customIcon: IconRef? = null,
 ) {
     /** The app icons this tile draws, so they can be warmed before home shows. */
     val iconKeys: List<AppKey> get() = listOfNotNull(app) + folderPreview
@@ -149,6 +153,7 @@ fun buildHomeModel(
                     container = item.container,
                     rank = item.rank,
                     work = workSerial != null && serial == workSerial,
+                    customIcon = customIconOf(item),
                 )
             }
             ItemKind.FOLDER -> {
@@ -169,6 +174,7 @@ fun buildHomeModel(
                     folderStyle = style,
                     folderMembers = if (style.isLarge) members.map(::tile) else emptyList(),
                     folderApps = members.mapNotNull { it.target.appKey },
+                    customIcon = customIconOf(item),
                 )
             }
             ItemKind.WIDGET -> {

@@ -70,6 +70,8 @@ class SettingsCatalogTest {
             Prefs.OnboardingStep.key,
             // L16: the 5-minute allowances Focus's dialog grants.
             Prefs.FocusAllowances.key,
+            // L4: apps' custom icons are chosen in place, with Edit in an app's long-press menu.
+            Prefs.AppIcons.key,
         )
         val shown = catalog.sections.flatMap { it.rows }.flatMap { row ->
             when (row) {
@@ -128,6 +130,9 @@ class SettingsCatalogTest {
         assertTrue("the weather's place", "weather_location" in rows("city"))
         assertTrue("the units", "weather_units" in rows("fahrenheit"))
         assertTrue("where the weather comes from", "weather_source" in rows("weather data"))
+        // L4: the icon pack is the Icons & look section's.
+        assertTrue("the icon pack", "icon_pack" in rows("icon pack"))
+        assertEquals("the icon pack is the Icons & look section's", "ICONS_AND_LOOK", catalog.sectionOfRow("icon_pack")?.section?.name)
     }
 
     @Test fun theSearchBarSection_isOnTheRoot_afterSearch() {

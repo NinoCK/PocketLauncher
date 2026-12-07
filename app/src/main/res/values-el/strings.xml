@@ -770,4 +770,20 @@
         <item quantity="one">%d ειδοποίηση</item>
         <item quantity="other">%d ειδοποιήσεις</item>
     </plurals>
+    <!-- L4: icon packs and custom icons -->
+    <string name="settings_icon_pack">Πακέτο εικονιδίων</string>
+    <string name="settings_icon_pack_summary">Εικονίδια εφαρμογών από ένα εγκατεστημένο πακέτο εικονιδίων</string>
+    <string name="settings_icon_pack_system">Εικονίδια συστήματος</string>
+    <string name="settings_icon_pack_system_summary">Τα εικονίδια των ίδιων των εφαρμογών, με το σχήμα και τα εικονίδια με θέμα που ορίσατε εδώ</string>
+    <string name="settings_icon_pack_none">Δεν υπάρχουν εγκατεστημένα πακέτα εικονιδίων</string>
+    <string name="settings_icon_pack_style">Στυλ του πακέτου και στα υπόλοιπα εικονίδια</string>
+    <string name="settings_icon_pack_style_summary">Οι εφαρμογές για τις οποίες το πακέτο δεν έχει εικονίδιο παίρνουν το φόντο, τη μάσκα και την επικάλυψή του</string>
+    <string name="menu_change_icon">Αλλαγή εικονιδίου</string>
+    <string name="icon_picker_title">Επιλέξτε εικονίδιο</string>
+    <string name="icon_picker_none">Δεν υπάρχουν εγκατεστημένα πακέτα εικονιδίων. Εγκαταστήστε ένα για να επιλέξετε από τα εικονίδιά του.</string>
+    <string name="icon_picker_search">Αναζήτηση εικονιδίων</string>
+    <string name="icon_picker_clear">Διαγραφή αναζήτησης</string>
+    <string name="icon_picker_default">Προεπιλεγμένο εικονίδιο</string>
+    <string name="icon_picker_no_match">Κανένα εικονίδιο δεν ταιριάζει με «%1$s»</string>
+    <string name="icon_picker_empty_pack">Αυτό το πακέτο δεν έχει εικονίδια για επιλογή</string>
 </resources>

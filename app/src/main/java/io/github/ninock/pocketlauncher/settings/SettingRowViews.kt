@@ -242,6 +242,7 @@ private fun <T> ChoiceOptions(
                 enabled = enabled,
                 modifier = Modifier.testTag("$SETTING_TAG_PREFIX${row.id}:$index"),
                 leadingContent = { RadioButton(selected = isSelected, onClick = null, enabled = enabled) },
+                trailingContent = option.icon,
                 supportingContent = supporting?.let { { Text(it) } },
                 colors = rowColors(highlighted),
             ) { Text(option.label) }

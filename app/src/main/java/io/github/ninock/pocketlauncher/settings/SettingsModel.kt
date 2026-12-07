@@ -65,7 +65,7 @@ class SliderRow(
 /**
  * One option of a [ChoiceRow]. An option that can't be chosen here is shown with [enabled] false and, in place of its
  * summary, [disabledReason] (for example "Install PocketNews"); the user can't select it, though it may still be the
- * stored value.
+ * stored value. [icon], when given, is drawn at the option's end (L4: an icon pack's own icon).
  */
 class ChoiceOption<T>(
     val value: T,
@@ -73,6 +73,7 @@ class ChoiceOption<T>(
     val summary: String? = null,
     val enabled: Boolean = true,
     val disabledReason: String? = null,
+    val icon: (@Composable () -> Unit)? = null,
 )
 
 /**
