@@ -151,4 +151,39 @@ class SettingsStoreTest {
         val keys = allSettings().map { it.key }
         assertEquals(keys.size, keys.toSet().size)
     }
+
+    @Test fun intSetting_clampsToItsRange_exceptItsAutoValue() {
+        val withAuto = IntSetting("k", default = 5, range = 2..9, auto = 0)
+        assertEquals("auto is outside the range, and kept", 0, withAuto.sanitize(0))
+        assertEquals(9, withAuto.sanitize(10))
+        assertEquals("a value below the range that isn't auto", 2, withAuto.sanitize(-1))
+        assertEquals(2, withAuto.sanitize(2))
+        assertEquals(9, withAuto.sanitize(9))
+        assertEquals(5, withAuto.sanitize(5))
+        val plain = IntSetting("k", default = 5, range = 2..9)
+        assertEquals("without an auto value nothing is exempt", 2, plain.sanitize(0))
+    }
+
+    @Test fun updateOfAStringSetting_startsFromTheDefault_thenFromWhatIsStored() = runBlocking {
+        val s = store()
+        assertEquals("", s.flow(Prefs.WeatherPlace).first())
+        assertTrue(s.update(Prefs.WeatherPlace) { assertEquals("the default when nothing is stored", "", it); "Athens" })
+        assertTrue(s.update(Prefs.WeatherPlace) { assertEquals("Athens", it); it + "!" })
+        assertEquals("Athens!", s.flow(Prefs.WeatherPlace).first())
+    }
+
+    @Test fun updateOfASetSetting_startsFromTheDefaultSet() = runBlocking {
+        val s = store()
+        assertTrue(s.update(Prefs.HiddenApps) { assertTrue("the default is the empty set", it.isEmpty()); setOf("a/b#0") })
+        assertEquals(setOf("a/b#0"), s.flow(Prefs.HiddenApps).first())
+    }
+
+    @Test fun updateOfAStringSetting_returnsFalse_whenTheWriteFails() = runBlocking {
+        val failing = object : DataStore<Preferences> {
+            override val data = flowOf(emptyPreferences())
+            override suspend fun updateData(transform: suspend (t: Preferences) -> Preferences): Preferences =
+                throw IOException("No space left on device")
+        }
+        assertFalse(SettingsStore(failing).update(Prefs.WeatherPlace) { "x" })
+    }
 }

@@ -131,4 +131,21 @@ class FocusStateTest {
         assertNull(focus.pausedAppOf("com.mail", 10))
         assertNull(focus.pausedAppOf("com.maps", 0))
     }
+
+    @Test fun aStoredAppThatIsNotAKey_isSkipped_andNeverFoundAsAShortcutsApp() {
+        configure()
+        runBlocking { store.set(Prefs.FocusApps, setOf("not a key", mail.flatten(), "")) }
+        val focus = focus()
+        focus.settled({ pausedAppOf("com.mail", 0) }, mail)
+        assertNull(focus.pausedAppOf("not a key", 0))
+        assertTrue(focus.isPaused(mail))
+    }
+
+    @Test fun withNoFocusOn_nothingIsPaused_evenForChosenApps() {
+        runBlocking { store.set(Prefs.FocusApps, setOf(mail.flatten())) }
+        val focus = focus()
+        focus.settled({ pausedAppOf("com.mail", 0) }, null)
+        assertFalse(focus.isPaused(mail))
+        assertNull("a prompt asked now has no end to name", focus.also { it.ask(mail, "Mail", Action.LaunchApp(mail)) }.prompt.value?.untilMillis)
+    }
 }

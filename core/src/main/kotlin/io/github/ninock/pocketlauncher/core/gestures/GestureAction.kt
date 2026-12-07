@@ -68,37 +68,43 @@ sealed interface GestureAction {
          * The launcher's own actions in the order a picker lists them, Nothing first; apps and shortcuts are chosen
          * from their own lists.
          */
-        val builtIn: List<GestureAction> = listOf(
-            None,
-            Notifications,
-            QuickSettings,
-            Search,
-            AppDrawer,
-            Panel,
-            RecentApps,
-            LockScreen,
-            Flashlight,
-            EditHome,
-            LauncherSettings,
-        )
+        val builtIn: List<GestureAction> by lazy {
+            listOf(
+                None,
+                Notifications,
+                QuickSettings,
+                Search,
+                AppDrawer,
+                Panel,
+                RecentApps,
+                LockScreen,
+                Flashlight,
+                EditHome,
+                LauncherSettings,
+            )
+        }
 
         private const val APP = "app:"
         private const val SHORTCUT = "shortcut:"
 
-        private val names = mapOf(
-            None to "none",
-            LockScreen to "lock",
-            Notifications to "notifications",
-            QuickSettings to "quick_settings",
-            Search to "search",
-            AppDrawer to "drawer",
-            Panel to "panel",
-            RecentApps to "recents",
-            Flashlight to "flashlight",
-            EditHome to "edit_home",
-            LauncherSettings to "settings",
-        )
-        private val byName = names.entries.associate { (action, name) -> name to action }
+        // Built on first use, not when the interface is initialised: an action object initialised before its interface
+        // would still be null in a table built then (the interface and its objects initialise each other).
+        private val names by lazy {
+            mapOf(
+                None to "none",
+                LockScreen to "lock",
+                Notifications to "notifications",
+                QuickSettings to "quick_settings",
+                Search to "search",
+                AppDrawer to "drawer",
+                Panel to "panel",
+                RecentApps to "recents",
+                Flashlight to "flashlight",
+                EditHome to "edit_home",
+                LauncherSettings to "settings",
+            )
+        }
+        private val byName by lazy { names.entries.associate { (action, name) -> name to action } }
 
         /**
          * The compact text [action] is stored as: a short name for the launcher's own actions (`lock`), `app:` and a
