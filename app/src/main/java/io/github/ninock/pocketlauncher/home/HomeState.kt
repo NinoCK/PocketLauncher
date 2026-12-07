@@ -137,6 +137,21 @@ class HomeState(
      */
     val drawerField = TextFieldState()
 
+    /**
+     * L11: the drawer folder open now, in place over the drawer's grid (its id, and its tile's bounds to grow from); null
+     * when none is. Back closes it first, and it closes with the drawer.
+     */
+    var drawerFolder: OpenFolder? by mutableStateOf(null)
+        private set
+
+    fun openDrawerFolder(open: OpenFolder) {
+        drawerFolder = open
+    }
+
+    fun closeDrawerFolder() {
+        drawerFolder = null
+    }
+
     fun closeDrawer(animate: Boolean = true) {
         if (animate) {
             animateTo(0f, 0f)
@@ -562,6 +577,10 @@ class HomeState(
     fun onBack() {
         generation++
         if (interrupt?.invoke() == true) return
+        if (layers.top == Layer.DRAWER && drawerFolder != null) {
+            closeDrawerFolder()
+            return
+        }
         // Typed in the drawer's field: Back empties it first, and closes the drawer the next time.
         if (layers.top == Layer.DRAWER && drawerField.text.isNotEmpty()) {
             drawerField.clearText()
@@ -644,6 +663,7 @@ class HomeState(
     }
 
     private fun closeLayer() {
+        drawerFolder = null
         if (Layer.DRAWER in layers.layers) layers = layers.close(Layer.DRAWER)
     }
 

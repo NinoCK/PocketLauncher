@@ -937,4 +937,40 @@
     <string name="import_replace_note">Οι σελίδες, το Dock και οι φάκελοί σας αντικαθίστανται από αυτά του αντιγράφου ασφαλείας. Πρώτα αποθηκεύεται ένα αντίγραφο της τρέχουσας διάταξης.</string>
     <string name="import_failed">Δεν ήταν δυνατή η αντικατάσταση της διάταξης αρχικής οθόνης. Δεν άλλαξε τίποτα.</string>
     <string name="import_done">Η διάταξη της αρχικής οθόνης εισήχθη</string>
+
+    <!-- L11: drawer sorting, custom tabs and drawer folders -->
+    <string name="settings_drawer_sort">Ταξινόμηση</string>
+    <string name="settings_drawer_sort_summary">Η σειρά των εφαρμογών στο συρτάρι</string>
+    <string name="settings_drawer_sort_az">Α έως Ω</string>
+    <string name="settings_drawer_sort_az_summary">Κατά όνομα, με τη γραμμή γραμμάτων</string>
+    <string name="settings_drawer_sort_used">Συχνότερες</string>
+    <string name="settings_drawer_sort_used_summary">Πρώτα όσες ανοίγετε πιο συχνά· με την πρόσβαση χρήσης μετράει και η χρήση από άλλες εφαρμογές. Χωρίς γραμμή γραμμάτων</string>
+    <string name="settings_drawer_sort_installed">Πρόσφατα εγκατεστημένες</string>
+    <string name="settings_drawer_sort_installed_summary">Πρώτα οι νεότερες εφαρμογές. Χωρίς γραμμή γραμμάτων</string>
+    <string name="settings_group_drawer_tabs">Καρτέλες</string>
+    <string name="settings_drawer_tabs">Οι καρτέλες σας</string>
+    <string name="settings_drawer_tabs_summary">Δικές σας καρτέλες μετά τις «Όλες» και «Εργασία», με τις εφαρμογές που επιλέγετε</string>
+    <plurals name="settings_drawer_tab_apps">
+        <item quantity="one">%d εφαρμογή</item>
+        <item quantity="other">%d εφαρμογές</item>
+    </plurals>
+    <string name="settings_drawer_tab_add">Προσθήκη καρτέλας</string>
+    <string name="settings_drawer_tab_add_summary">Μαζέψτε εφαρμογές σε μια δική τους καρτέλα, όπως Παιχνίδια ή Ταξίδια</string>
+    <string name="settings_drawer_tab_new">Νέα καρτέλα</string>
+    <string name="settings_drawer_tab_edit">Επεξεργασία καρτέλας</string>
+    <string name="settings_drawer_tab_name">Όνομα</string>
+    <string name="settings_drawer_tab_search">Αναζήτηση εφαρμογών</string>
+    <plurals name="settings_drawer_tab_chosen">
+        <item quantity="one">Επιλέχθηκε %d εφαρμογή</item>
+        <item quantity="other">Επιλέχθηκαν %d εφαρμογές</item>
+    </plurals>
+    <string name="settings_drawer_tab_delete">Διαγραφή καρτέλας</string>
+    <string name="settings_drawer_tab_delete_title">Διαγραφή της καρτέλας «%1$s»;</string>
+    <string name="settings_drawer_tab_delete_text">Η καρτέλα φεύγει από το συρτάρι. Οι εφαρμογές της μένουν στις «Όλες».</string>
+    <string name="drawer_tab_empty">Δεν υπάρχουν ακόμη εφαρμογές σε αυτή την καρτέλα</string>
+    <string name="drawer_tab_choose_apps">Επιλογή εφαρμογών</string>
+    <string name="drawer_folder_add">Προσθήκη σε φάκελο</string>
+    <string name="drawer_folder_new">Νέος φάκελος</string>
+    <string name="drawer_folder_take_out">Αφαίρεση από τον φάκελο</string>
+    <string name="drawer_folder_removed">Ο φάκελος αφαιρέθηκε. Οι εφαρμογές του επέστρεψαν στο συρτάρι.</string>
 </resources>

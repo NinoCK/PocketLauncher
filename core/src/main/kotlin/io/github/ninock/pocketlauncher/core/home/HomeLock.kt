@@ -82,6 +82,9 @@ enum class HomeAction(val changesLayout: Boolean) {
     /** Rename a folder. */
     FOLDER_RENAME(true),
 
+    /** L11: put a drawer app in a drawer folder, take it out, or remove a drawer folder. */
+    DRAWER_FOLDER(true),
+
     /** Reorder the panel's cards. */
     PANEL_REORDER(true),
 

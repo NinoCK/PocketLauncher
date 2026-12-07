@@ -20,11 +20,9 @@ import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.PrimaryTabRow
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -66,7 +64,9 @@ import io.github.ninock.pocketlauncher.actions.Action
 import io.github.ninock.pocketlauncher.actions.LocalActionRunner
 import io.github.ninock.pocketlauncher.apps.WorkToggleResult
 import io.github.ninock.pocketlauncher.core.apps.AppKey
+import io.github.ninock.pocketlauncher.core.drawer.DrawerItem
 import io.github.ninock.pocketlauncher.core.drawer.DrawerModel
+import io.github.ninock.pocketlauncher.core.drawer.DrawerPage
 import io.github.ninock.pocketlauncher.core.drawer.DrawerSearchPosition
 import io.github.ninock.pocketlauncher.core.drawer.DrawerTab
 import io.github.ninock.pocketlauncher.core.drawer.resolveTab
@@ -123,6 +123,9 @@ fun DrawerLayer(state: HomeState, vm: HomeViewModel) {
  * The field empties when the drawer closes, and Back empties it before closing the drawer ([HomeState.onBack]). With
  * Settings › Drawer's keyboard on, it takes focus and the keyboard comes up once the drawer has settled open
  * ([HomeState.drawerSettledOpen]); the keyboard goes as soon as the drawer starts to close.
+ *
+ * L11: the grids follow Settings › Drawer › Sort (the letter bar only in A to Z); All has the drawer's folders, which
+ * open in place ([DrawerFolderLayer]); and the user's own tabs come after All and Work ([DrawerTabRow]).
  */
 @Composable
 private fun DrawerContent(state: HomeState, vm: HomeViewModel, backdrop: DrawerBackdropSpec) {
@@ -138,6 +141,9 @@ private fun DrawerContent(state: HomeState, vm: HomeViewModel, backdrop: DrawerB
     val handOff = provider == SearchProvider.POCKET_SEARCH && pocketSearch != null
     val field = state.drawerField
     val results by vm.drawerResults.collectAsState()
+    // L11: the grids in the chosen sort, with the drawer's folders and custom tabs; the field's matches in a custom tab.
+    val pages by vm.drawerGroups.pages.collectAsState()
+    val tabResults by vm.drawerGroups.tabResults.collectAsState()
     val web by vm.webSearchAvailable.collectAsState()
     val focusManager = LocalFocusManager.current
     val focus = remember { FocusRequester() }
@@ -155,11 +161,15 @@ private fun DrawerContent(state: HomeState, vm: HomeViewModel, backdrop: DrawerB
     val copiedMessage = stringResource(R.string.search_calc_copied)
 
     var selected by rememberSaveable { mutableStateOf(DrawerTab.ALL) }
+    // The custom tab showing (its id), over the All or Work [selected] underneath; null for those.
+    var selectedCustom by rememberSaveable { mutableStateOf<String?>(null) }
     val allGrid = rememberLazyGridState()
     val workGrid = rememberLazyGridState()
+    val customGrid = rememberLazyGridState()
     var heightPx by remember { mutableIntStateOf(1) }
     val closeAll = remember(state, allGrid, keys) { CloseDragConnection(state, allGrid, keys) { heightPx } }
     val closeWork = remember(state, workGrid, keys) { CloseDragConnection(state, workGrid, keys) { heightPx } }
+    val closeCustom = remember(state, customGrid, keys) { CloseDragConnection(state, customGrid, keys) { heightPx } }
     val snackbar = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
     val launchFailedMessage = stringResource(R.string.launch_failed)
@@ -187,11 +197,17 @@ private fun DrawerContent(state: HomeState, vm: HomeViewModel, backdrop: DrawerB
     LaunchedEffect(visible) {
         if (!visible) {
             selected = DrawerTab.ALL
+            selectedCustom = null
             field.clearText()
             focusManager.clearFocus(force = true)
             allGrid.scrollToItem(0)
             workGrid.scrollToItem(0)
+            customGrid.scrollToItem(0)
         }
+    }
+    // A drawer folder opening puts the keyboard away, as the card takes the middle of the screen.
+    LaunchedEffect(state, keys) {
+        snapshotFlow { state.drawerFolder != null }.collect { open -> if (open && fieldFocused.value) keys.hide() }
     }
     LaunchedEffect(field, vm) { snapshotFlow { field.text.toString() }.collect { vm.drawerQuery.value = it } }
     // The shortcuts are indexed the first time the drawer opens.
@@ -238,11 +254,23 @@ private fun DrawerContent(state: HomeState, vm: HomeViewModel, backdrop: DrawerB
             Column(Modifier.statusBarsPadding().navigationBarsPadding().imePadding()) {
                 val tab = model?.let { resolveTab(selected, it) }
                 LaunchedEffect(tab) { vm.drawerTab.value = tab ?: DrawerTab.ALL }
+                // A custom tab that was deleted meanwhile falls back to the tab under it.
+                val custom = pages?.tabs?.firstOrNull { it.id == selectedCustom }
+                LaunchedEffect(custom?.id) {
+                    vm.drawerGroups.customTab.value = custom?.id
+                    customGrid.scrollToItem(0)
+                }
+                // Only A to Z has letters to jump to: in the other sorts the grids take the whole width (L11).
+                val shownLetterBar = letterBar && pages?.sort?.hasSections != false
                 // The filter's results arrive a moment behind the field and the tabs. While typing in one tab, the
                 // tiles for the keystroke before stay until this one's land (the grid isn't torn down and rebuilt on
                 // each key); another tab, or a cleared field, shows no stale tiles.
                 val lastShown = remember { arrayOfNulls<SearchResults<AppEntry>>(1) }
-                val current = results.forTyping(field.text.toString(), tab ?: DrawerTab.ALL, lastShown[0])
+                val current = if (custom != null) {
+                    tabResults.forTyping(field.text.toString(), custom.id, lastShown[0])
+                } else {
+                    results.forTyping(field.text.toString(), tab ?: DrawerTab.ALL, lastShown[0])
+                }
                 lastShown[0] = current
                 // The search field, and the settings button at the end: the top row, or the bottom one (Settings ›
                 // Drawer), which has the same room above and below it, so it sits in the middle of its band.
@@ -260,7 +288,9 @@ private fun DrawerContent(state: HomeState, vm: HomeViewModel, backdrop: DrawerB
                             state = field,
                             placeholder = stringResource(R.string.drawer_search_hint),
                             onSearch = {
-                                when (val action = vm.enterFor(field.text.toString(), tab ?: DrawerTab.ALL)) {
+                                val text = field.text.toString()
+                                val enter = if (custom != null) vm.drawerGroups.enterFor(text, custom.id, web) else vm.enterFor(text, tab ?: DrawerTab.ALL)
+                                when (val action = enter) {
                                     is EnterAction.Launch -> if (!runner.run(Action.LaunchApp(action.item.key))) onLaunchFailed()
                                     // With PocketSearch the results end in its row, not the web's, so Enter only launches.
                                     is EnterAction.Web -> if (!handOff) onSearchWeb(action.query)
@@ -284,22 +314,24 @@ private fun DrawerContent(state: HomeState, vm: HomeViewModel, backdrop: DrawerB
                     }
                 }
                 if (!fromBottom) searchRow()
-                // The All | Work tabs when there is a work profile; the filter searches the tab that is showing.
-                if (model?.work != null && tab != null) {
-                    PrimaryTabRow(selectedTabIndex = tab.ordinal, containerColor = Color.Transparent, modifier = Modifier.padding(horizontal = 16.dp)) {
-                        Tab(
-                            selected = tab == DrawerTab.ALL,
-                            onClick = { selected = DrawerTab.ALL },
-                            text = { Text(stringResource(R.string.drawer_tab_all)) },
-                        )
-                        Tab(
-                            selected = tab == DrawerTab.WORK,
-                            onClick = { selected = DrawerTab.WORK },
-                            text = { Text(stringResource(R.string.drawer_tab_work)) },
-                        )
-                    }
+                // The All | Work tabs when there is a work profile, and the custom tabs after them (L11); the filter
+                // searches the tab that is showing.
+                val customTabs = pages?.tabs.orEmpty()
+                if ((model?.work != null || customTabs.isNotEmpty()) && tab != null) {
+                    DrawerTabRow(
+                        work = model?.work != null,
+                        tabs = customTabs,
+                        selected = tab,
+                        custom = custom?.id,
+                        onSelect = {
+                            selected = it
+                            selectedCustom = null
+                        },
+                        onSelectCustom = { selectedCustom = it },
+                    )
                 }
                 model?.let { m ->
+                    val shown = pages
                     Box(Modifier.weight(1f)) {
                         when {
                             searching && current == null -> Unit
@@ -316,11 +348,15 @@ private fun DrawerContent(state: HomeState, vm: HomeViewModel, backdrop: DrawerB
                                 onCopied = { scope.launch { snackbar.showSnackbar(copiedMessage) } },
                                 onLaunchFailed = onLaunchFailed,
                                 closeDrag = closeResults,
-                                letterBar = letterBar,
+                                letterBar = shownLetterBar,
                                 fromBottom = fromBottom,
                             )
-                            (tab ?: DrawerTab.ALL) == DrawerTab.ALL -> AllTab(m, columns, recentKeys, showHint, allGrid, vm, onLaunchFailed, closeAll, letterBar)
-                            else -> WorkTab(m, columns, workGrid, vm, onLaunchFailed, onWorkToggled, closeWork, Modifier.fillMaxSize(), letterBar)
+                            shown == null -> Unit
+                            custom != null -> CustomTabGrid(custom, m.workPaused, columns, customGrid, vm, onLaunchFailed, closeCustom, shownLetterBar)
+                            (tab ?: DrawerTab.ALL) == DrawerTab.ALL -> AllTab(m, shown.all, columns, recentKeys, showHint, allGrid, vm, onLaunchFailed, closeAll, shownLetterBar)
+                            else -> shown.work?.let { work ->
+                                WorkTab(m, work, columns, workGrid, vm, onLaunchFailed, onWorkToggled, closeWork, Modifier.fillMaxSize(), shownLetterBar)
+                            }
                         }
                         SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter))
                     }
@@ -331,6 +367,8 @@ private fun DrawerContent(state: HomeState, vm: HomeViewModel, backdrop: DrawerB
                     searchRow()
                 }
             }
+            // L11: a drawer folder opens in place, over the grid.
+            DrawerFolderLayer(state, pages?.all, vm.newApps.collectAsState().value, onLaunchFailed)
         }
     }
 }
@@ -338,6 +376,7 @@ private fun DrawerContent(state: HomeState, vm: HomeViewModel, backdrop: DrawerB
 @Composable
 private fun AllTab(
     model: DrawerModel,
+    page: DrawerPage,
     columns: Int,
     recentKeys: List<AppKey>,
     showHint: Boolean,
@@ -351,9 +390,9 @@ private fun AllTab(
     val recents = remember(recentKeys, byKey) { recentKeys.mapNotNull { byKey[it] } }
     val headers = remember(recents, showHint) { GridHeaders(recents = recents, showUsageHint = showHint) }
     AppGrid(
-        apps = model.all,
+        items = page.items,
         columns = columns,
-        sections = model.allSections,
+        sections = page.sections,
         gridState = gridState,
         vm = vm,
         onLaunchFailed = onLaunchFailed,
@@ -389,7 +428,7 @@ private fun FilteredTab(
     letterBar: Boolean,
     fromBottom: Boolean,
 ) {
-    val apps = remember(results) { results.apps.map { it.item } }
+    val apps = remember(results) { results.apps.map { DrawerItem.App(it.item) } }
     // The list starts again at the top for every new query.
     LaunchedEffect(results.query) { gridState.scrollToItem(0) }
     val calculation = results.calculation
@@ -427,7 +466,7 @@ private fun FilteredTab(
         }
     }
     AppGrid(
-        apps = apps,
+        items = apps,
         columns = columns,
         sections = emptyList(),
         gridState = gridState,

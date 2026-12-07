@@ -949,4 +949,42 @@
     <string name="import_replace_note">Vos pages, votre Dock et vos dossiers sont remplacés par ceux de la sauvegarde. Une copie de la disposition actuelle est d’abord enregistrée.</string>
     <string name="import_failed">Impossible de remplacer l’écran d’accueil. Rien n’a été modifié.</string>
     <string name="import_done">Écran d’accueil importé</string>
+
+    <!-- L11: drawer sorting, custom tabs and drawer folders -->
+    <string name="settings_drawer_sort">Tri</string>
+    <string name="settings_drawer_sort_summary">L’ordre des applis dans le tiroir</string>
+    <string name="settings_drawer_sort_az">De A à Z</string>
+    <string name="settings_drawer_sort_az_summary">Par nom, avec la barre des lettres</string>
+    <string name="settings_drawer_sort_used">Les plus utilisées</string>
+    <string name="settings_drawer_sort_used_summary">Celles que vous ouvrez le plus d’abord, en comptant l’usage des autres applis avec l’accès aux données d’utilisation. Sans barre des lettres</string>
+    <string name="settings_drawer_sort_installed">Installées récemment</string>
+    <string name="settings_drawer_sort_installed_summary">Les applis les plus récentes d’abord. Sans barre des lettres</string>
+    <string name="settings_group_drawer_tabs">Onglets</string>
+    <string name="settings_drawer_tabs">Vos onglets</string>
+    <string name="settings_drawer_tabs_summary">Des onglets à vous après Toutes et Professionnel, avec les applis de votre choix</string>
+    <plurals name="settings_drawer_tab_apps">
+        <item quantity="one">%d appli</item>
+        <item quantity="many">%d applis</item>
+        <item quantity="other">%d applis</item>
+    </plurals>
+    <string name="settings_drawer_tab_add">Ajouter un onglet</string>
+    <string name="settings_drawer_tab_add_summary">Rassemblez des applis dans un onglet à part, comme Jeux ou Voyages</string>
+    <string name="settings_drawer_tab_new">Nouvel onglet</string>
+    <string name="settings_drawer_tab_edit">Modifier l’onglet</string>
+    <string name="settings_drawer_tab_name">Nom</string>
+    <string name="settings_drawer_tab_search">Rechercher des applis</string>
+    <plurals name="settings_drawer_tab_chosen">
+        <item quantity="one">%d appli choisie</item>
+        <item quantity="many">%d applis choisies</item>
+        <item quantity="other">%d applis choisies</item>
+    </plurals>
+    <string name="settings_drawer_tab_delete">Supprimer l’onglet</string>
+    <string name="settings_drawer_tab_delete_title">Supprimer « %1$s » ?</string>
+    <string name="settings_drawer_tab_delete_text">L’onglet quitte le tiroir. Ses applis restent dans Toutes.</string>
+    <string name="drawer_tab_empty">Aucune appli dans cet onglet pour l’instant</string>
+    <string name="drawer_tab_choose_apps">Choisir des applis</string>
+    <string name="drawer_folder_add">Ajouter à un dossier</string>
+    <string name="drawer_folder_new">Nouveau dossier</string>
+    <string name="drawer_folder_take_out">Retirer du dossier</string>
+    <string name="drawer_folder_removed">Dossier retiré. Ses applis sont de retour dans le tiroir.</string>
 </resources>

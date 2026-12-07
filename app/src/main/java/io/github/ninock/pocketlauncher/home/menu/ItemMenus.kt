@@ -57,6 +57,7 @@ import io.github.ninock.pocketlauncher.apps.AppShortcut
 import io.github.ninock.pocketlauncher.core.apps.AppKey
 import io.github.ninock.pocketlauncher.core.home.HomeAction
 import io.github.ninock.pocketlauncher.core.layout.Container
+import io.github.ninock.pocketlauncher.drawer.DrawerFolderItems
 import io.github.ninock.pocketlauncher.home.AppIcon
 import io.github.ninock.pocketlauncher.home.HomeController
 import io.github.ninock.pocketlauncher.home.HomeTile
@@ -81,7 +82,8 @@ const val RENAME_FIELD_TAG = "rename_field"
  * - its shortcuts (`LauncherApps.getShortcuts`, dynamic and manifest), loaded off the main thread: tap one to open it,
  *   or its pin button to place it on home;
  * - App info; Edit (rename, in place); Hide; Remove (placed items); Uninstall (apps that can be).
- * In the drawer it also offers Add to home. [tile] is the placed item, null in the drawer.
+ * In the drawer it also offers Add to home, and Add to folder or Remove from folder (L11). [tile] is the placed item,
+ * null in the drawer.
  *
  * While home is locked (I4) the entries that change the layout (Add to home, the shortcuts' pin buttons, Edit, Hide,
  * Remove) are left out: the shortcuts, App info and Uninstall stay. L6: a placed app also has Swipe actions.
@@ -120,6 +122,8 @@ fun MenuScope.AppMenu(
                 modifier = Modifier.testTag(MENU_ITEM_TAG_PREFIX + "add"),
             )
         }
+        // L11: Add to folder, or Remove from folder, for the drawer's folders.
+        if (place == ItemPlace.DRAWER) DrawerFolderItems(controller.drawerFolders, key)
         MenuItem(
             stringResource(R.string.menu_app_info),
             rememberVectorPainter(Icons.Rounded.Info),

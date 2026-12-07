@@ -375,9 +375,9 @@ fun Modifier.workBadge(badge: ImageBitmap, colorFilter: ColorFilter? = null): Mo
     )
 }
 
-/** A 2×2 preview of the folder's first apps on a rounded plate. */
+/** A 2×2 preview of the folder's first apps on a rounded plate; a drawer folder's tile shows one too (L11). */
 @Composable
-private fun FolderIcon(preview: List<AppKey>, modifier: Modifier) {
+internal fun FolderIcon(preview: List<AppKey>, modifier: Modifier) {
     Box(
         modifier
             .clip(MaterialTheme.shapes.large)

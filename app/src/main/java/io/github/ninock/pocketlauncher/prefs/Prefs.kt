@@ -376,6 +376,13 @@ object Prefs {
      * shortcuts through the launcher (`search/LauncherStateProvider`).
      */
     val ShareWithPocketSearch = BoolSetting("share_with_pocketsearch", true)
+    // L11: drawer sorting, custom tabs and drawer folders
+
+    /** How the drawer orders its apps: A to Z (the default, with the letter bar), most used, or recently installed. */
+    val DrawerSort = enumSetting("drawer_sort", io.github.ninock.pocketlauncher.core.drawer.DrawerSort.ALPHABETICAL)
+
+    /** The drawer's custom tabs and folders, as core `DrawerGroups.encode` writes them; empty for none. */
+    val DrawerGroups = StringSetting("drawer_groups")
 }
 
 class SettingsStore(private val dataStore: DataStore<Preferences>) {

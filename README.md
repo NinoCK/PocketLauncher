@@ -114,6 +114,16 @@ system's per-app language settings.
   wallpaper dimmed, or the wallpaper as it is. Over the wallpaper the names, the search field and the status bar's
   icons switch to light or dark text, whichever is legible; where the phone can't blur across windows, Blur is a
   heavier dim.
+- **Sort** (Settings › Drawer): A to Z (the default), **Most used** (launches from the launcher, plus other apps' use
+  with usage access, over the last week) or **Recently installed**. The letter bar and fast scroller come with A to Z
+  only; the other sorts use the whole width.
+- **Your own tabs** after All and Work (Settings › Drawer › Tabs): add, rename, reorder and delete them, and choose
+  their apps from a searchable list. A tab mixes personal and work apps, work ones with the work badge; the search
+  field searches the tab that shows.
+- **Folders in the drawer:** an app's long-press menu › Add to folder puts it in a folder (or a new one) in the All
+  grid; the folder opens in place like home's, and sits among the apps by its name. Its apps aren't loose in All, but
+  search still finds them. Remove from folder takes an app out; the last one out removes the folder. Hidden and
+  uninstalled apps drop out of tabs and folders by themselves.
 
 ### Search
 - Every way into search on home (the search bar, a swipe down when set to search, and typing on a hardware keyboard)

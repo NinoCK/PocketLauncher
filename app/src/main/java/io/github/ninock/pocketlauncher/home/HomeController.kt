@@ -74,6 +74,7 @@ import io.github.ninock.pocketlauncher.core.widgets.setWidgetPadding as paddedOr
 import io.github.ninock.pocketlauncher.core.widgets.stackSpans
 import io.github.ninock.pocketlauncher.core.widgets.widgetMenuRows
 import io.github.ninock.pocketlauncher.data.EditResult
+import io.github.ninock.pocketlauncher.drawer.DrawerFolderActions
 import io.github.ninock.pocketlauncher.home.drag.DragController
 import io.github.ninock.pocketlauncher.home.drag.DragHost
 import io.github.ninock.pocketlauncher.home.drag.PickUp
@@ -127,6 +128,9 @@ class HomeController(
 
     /** The home pager, set by the workspace; null before it is composed. */
     var pager: PagerState? = null
+
+    /** L11: the drawer's folders: opening one, its menu, and putting apps in and out. */
+    val drawerFolders: DrawerFolderActions = DrawerFolderActions(this, vm, scope)
 
     /** Pages added with the add-page slot in this edit-mode session: kept, even while empty, until edit mode closes. */
     private var addedPages: Set<String> by mutableStateOf(emptySet())
