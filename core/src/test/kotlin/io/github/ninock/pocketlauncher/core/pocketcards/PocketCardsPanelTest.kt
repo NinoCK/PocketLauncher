@@ -81,4 +81,57 @@ class PocketCardsPanelTest {
         assertEquals(listOf("Title saved", "Title later"), choices.map { it.card.title })
         assertEquals("the same id from another provider", listOf(false), pocketCardChoices(connect, cards("saved"), listOf(pocket)).map { it.added })
     }
+
+    @Test fun aPocketCard_withABlankCardIdOrAuthority_orEitherMissing_isNoLongerAvailable() {
+        assertNull("blank card id", pocketCardRef(pocket.copy(extras = mapOf("pocket.authority" to news, "pocket.card" to "  "))))
+        assertNull("empty card id", pocketCardRef(pocket.copy(extras = mapOf("pocket.authority" to news, "pocket.card" to ""))))
+        assertNull("empty authority", pocketCardRef(pocket.copy(extras = mapOf("pocket.authority" to "", "pocket.card" to "saved"))))
+        assertNull("no extras", pocketCardRef(pocket.copy(extras = emptyMap())))
+        assertEquals(saved, pocketCardRef(pocket.copy(extras = pocket.extras + ("unknown.future" to "x"))))
+    }
+
+    @Test fun aRefIsKeptAsStored_withoutTrimming() {
+        val padded = pocket.copy(extras = mapOf("pocket.authority" to " $news", "pocket.card" to "saved "))
+        assertEquals(PocketCardRef(" $news", "saved "), pocketCardRef(padded))
+    }
+
+    @Test fun addingACard_toAnEmptyPanel_makesItTheFirst() {
+        val added = addPocketCard(emptyList(), saved) { "only" }!!
+        assertEquals(listOf("only"), added.map { it.id })
+        assertEquals(listOf(0), added.map { it.position })
+    }
+
+    @Test fun addingACard_thatAnotherProviderAlsoOffers_isAllowed_onlyTheSameRefIsRefused() {
+        val withNews = listOf(media, pocket)
+        assertNull(addPocketCard(withNews, saved) { "x" })
+        assertEquals(3, addPocketCard(withNews, PocketCardRef(connect, "saved")) { "x" }!!.size)
+        assertEquals(3, addPocketCard(withNews, PocketCardRef(news, "Saved")) { "x" }!!.size)
+    }
+
+    @Test fun theIdGenerator_isAskedOnlyWhenACardIsActuallyAdded() {
+        var asked = 0
+        addPocketCard(listOf(media, pocket), saved) { asked++; "x" }
+        assertEquals(0, asked)
+        addPocketCard(listOf(media), saved) { asked++; "x" }
+        assertEquals(1, asked)
+    }
+
+    @Test fun aProviderAmongTheFoundOnes_withNoCardsAsked_isLoading_andANullRefIsGoneWhateverElse() {
+        val found = setOf(news)
+        assertEquals(PocketCardStatus.Loading, pocketCardStatus<FakeIcon, FakeIntent>(saved, found, null))
+        assertEquals(PocketCardStatus.Gone, pocketCardStatus<FakeIcon, FakeIntent>(null, null, null))
+        assertEquals("providers not looked for outrank a gone one", PocketCardStatus.Loading, pocketCardStatus<FakeIcon, FakeIntent>(saved, null, ProviderCards.Unreadable))
+        assertEquals("the provider is gone before its answer matters", PocketCardStatus.Gone, pocketCardStatus(saved, emptySet(), ProviderCards.Answered(cards("saved"))))
+    }
+
+    @Test fun aCardOfferedTwice_showsTheFirst() {
+        val twice = ProviderCards.Answered(listOf(PocketCard<FakeIcon, FakeIntent>("saved", "First"), PocketCard<FakeIcon, FakeIntent>("saved", "Second")))
+        assertEquals("First", (pocketCardStatus(saved, setOf(news), twice) as PocketCardStatus.Shown<*, *>).card.title)
+    }
+
+    @Test fun addCard_withNothingOffered_listsNothing_andACardIsMarkedPerAuthority() {
+        assertEquals(emptyList<PocketCardChoice<FakeIcon, FakeIntent>>(), pocketCardChoices(news, emptyList<PocketCard<FakeIcon, FakeIntent>>(), listOf(pocket)))
+        assertEquals(listOf(false), pocketCardChoices(news, cards("saved"), emptyList()).map { it.added })
+        assertEquals(listOf(false), pocketCardChoices(news, cards("saved"), listOf(media)).map { it.added })
+    }
 }

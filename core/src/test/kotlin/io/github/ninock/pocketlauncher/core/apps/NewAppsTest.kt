@@ -11,6 +11,7 @@ import io.github.ninock.pocketlauncher.core.layout.PackageUser
 import io.github.ninock.pocketlauncher.core.layout.Cell
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -206,5 +207,129 @@ class NewAppsTest {
         val a = PackageUser("pkg.a", 0)
         val previous = KnownPackages(setOf(a), now - day, mapOf(a to now - 5 * day))
         assertTrue(scanForNewApps(previous, listOf(installed("a", now - 30 * day)), now).known.fresh.isEmpty())
+    }
+
+    // The edges of the rules.
+
+    @Test fun anInstallExactlyAtTheLastScansSlackEdge_isNotNew_oneMillisecondLaterIs() {
+        val scannedAt = now - day
+        val edge = scannedAt - INSTALL_SLACK_MILLIS
+        val previous = known("a", at = scannedAt)
+        assertTrue(scanForNewApps(previous, listOf(installed("b", edge)), now).arrivals.isEmpty())
+        assertEquals(listOf(key("b")), scanForNewApps(previous, listOf(installed("b", edge + 1)), now).arrivals.map { it.key })
+    }
+
+    @Test fun aScanWithNothingSeenAtAll_takesEverythingAsKnown() {
+        val previous = KnownPackages(emptySet(), now - day)
+        val scan = scanForNewApps(previous, listOf(installed("a", now - 1), installed("b", null)), now)
+        assertTrue(scan.arrivals.isEmpty())
+        assertEquals(setOf(PackageUser("pkg.a", 0), PackageUser("pkg.b", 0)), scan.known.seen)
+    }
+
+    @Test fun aScan_recordsWhenItRan_andKeepsEverythingSeenBefore() {
+        val scan = scanForNewApps(known("a", "gone", at = now - day), listOf(installed("a", now - 30 * day)), now)
+        assertEquals(now, scan.known.scannedAtMillis)
+        assertEquals(setOf(PackageUser("pkg.a", 0), PackageUser("pkg.gone", 0)), scan.known.seen)
+    }
+
+    @Test fun anEmptyListing_changesNothingButTheTime() {
+        val previous = KnownPackages(setOf(PackageUser("pkg.a", 0)), now - day, mapOf(PackageUser("pkg.a", 0) to now - 1000))
+        val scan = scanForNewApps(previous, emptyList(), now)
+        assertTrue(scan.arrivals.isEmpty())
+        assertEquals(previous.copy(scannedAtMillis = now), scan.known)
+    }
+
+    @Test fun marksStillInsideTheirDays_survive_theOnesPastThemDrop_atTheExactEdge() {
+        val a = PackageUser("pkg.a", 0)
+        val b = PackageUser("pkg.b", 0)
+        val previous = KnownPackages(setOf(a, b), now - day, mapOf(a to now - NEW_MARK_DAYS * day, b to now - NEW_MARK_DAYS * day - 1))
+        val scan = scanForNewApps(previous, emptyList(), now)
+        assertEquals(setOf(a), scan.known.fresh.keys)
+    }
+
+    @Test fun anArrivalAndAnEarlierMark_areBothKept() {
+        val a = PackageUser("pkg.a", 0)
+        val previous = KnownPackages(setOf(a), now - day, mapOf(a to now - 1000))
+        val scan = scanForNewApps(previous, listOf(installed("b", now - 500)), now)
+        assertEquals(mapOf(a to now - 1000, PackageUser("pkg.b", 0) to now - 500), scan.known.fresh)
+    }
+
+    @Test fun anArrivalWhoseInstallIsAlreadyPastTheMark_isNewButNotMarked() {
+        // Installed four days ago, launcher last ran five days ago: it counts as an arrival, but its mark is already over.
+        val previous = known("a", at = now - 5 * day)
+        val scan = scanForNewApps(previous, listOf(installed("b", now - 4 * day)), now)
+        assertEquals(listOf(key("b")), scan.arrivals.map { it.key })
+        assertTrue(scan.known.fresh.isEmpty())
+    }
+
+    @Test fun theMark_shows_fromTheMomentOfArrival_toTheExactEndOfItsDays() {
+        val a = PackageUser("pkg.a", 0)
+        assertEquals(setOf(a), newMarked(mapOf(a to now), now))
+        assertEquals(setOf(a), newMarked(mapOf(a to now - NEW_MARK_DAYS * day), now))
+        assertTrue(newMarked(mapOf(a to now - NEW_MARK_DAYS * day - 1), now).isEmpty())
+        assertTrue(newMarked(mapOf(a to now + 1), now).isEmpty())
+        assertTrue(newMarked(emptyMap(), now).isEmpty())
+    }
+
+    @Test fun forgettingAPackage_dropsItsMarkToo_andAnUnknownOneChangesNothing() {
+        val a = PackageUser("pkg.a", 0)
+        val known = KnownPackages(setOf(a, PackageUser("pkg.b", 0)), now, mapOf(a to now - 1))
+        val forgotten = known.forgetting(a)
+        assertEquals(setOf(PackageUser("pkg.b", 0)), forgotten.seen)
+        assertTrue(forgotten.fresh.isEmpty())
+        assertEquals(known, known.forgetting(PackageUser("pkg.zzz", 0)))
+    }
+
+    @Test fun openingAnAppWithoutAMark_returnsTheSameKnownPackages() {
+        val known = KnownPackages(setOf(PackageUser("pkg.a", 0)), now, mapOf(PackageUser("pkg.a", 0) to now - 1))
+        assertSame(known, known.opened(PackageUser("pkg.other", 0)))
+        assertSame("the work copy has no mark", known, known.opened(PackageUser("pkg.a", 10)))
+    }
+
+    @Test fun anInstalledApp_isIdentifiedByItsPackageAndProfile() {
+        assertEquals(PackageUser("pkg.a", 10), installed("a", null, serial = 10, activity = "Other").pkg)
+    }
+
+    @Test fun anAppOnHomeInOneProfile_doesNotStopTheOtherProfilesCopy() {
+        val arrivals = listOf(installed("a", 1, serial = 10))
+        val layout = homeWith(appItem("i1", key("a", 0)))
+        assertEquals(listOf(key("a", 10)), appsToAddToHome(arrivals, emptySet(), layout))
+    }
+
+    @Test fun anAppInAFolder_isOnHomeAlready() {
+        val layout = Layout(
+            listOf(Page("p1", 0)),
+            listOf(LayoutItem("f", ItemKind.FOLDER, Container.Page("p1")), appItem("i1", key("a"), Container.Folder("f"))),
+        )
+        assertTrue(appsToAddToHome(listOf(installed("a", 1)), emptySet(), layout).isEmpty())
+    }
+
+    @Test fun otherItemsOnHome_neverStopAnAppFromBeingAdded() {
+        val layout = homeWith(
+            LayoutItem("f", ItemKind.FOLDER, Container.Page("p1"), Cell(0, 0)),
+            LayoutItem("w", ItemKind.WIDGET, Container.Page("p1"), Cell(1, 0)),
+            LayoutItem("s", ItemKind.SHORTCUT, Container.Page("p1"), Cell(0, 1), target = ItemTarget.shortcut("pkg.a", "compose", 0)),
+        )
+        assertEquals(listOf(key("a")), appsToAddToHome(listOf(installed("a", 1)), emptySet(), layout))
+    }
+
+    @Test fun noArrivals_noAppsToAdd_andTheOrderOfArrivalsIsKept() {
+        assertTrue(appsToAddToHome(emptyList(), emptySet(), homeWith()).isEmpty())
+        val arrivals = listOf(installed("c", 1), installed("a", 1), installed("b", 1))
+        assertEquals(listOf(key("c"), key("a"), key("b")), appsToAddToHome(arrivals, emptySet(), homeWith(appItem("x", key("x")))))
+    }
+
+    @Test fun aNegativeDefaultPage_isClampedToTheFirst() {
+        val layout = Layout(listOf(Page("p1", 0), Page("p2", 1)), listOf(appItem("x", key("x"))))
+        val out = addNewApps(layout, listOf(key("a")), -3, grid, Ids())!!
+        assertEquals(Container.Page("p1"), out.items.single { it.target.appKey == key("a") }.container)
+    }
+
+    @Test fun anAddedIcon_isAnAppOnThePage_withItsOwnIdFromTheGenerator() {
+        val out = addNewApps(homeWith(appItem("x", key("x"))), listOf(key("a"), key("b")), 0, grid, Ids())!!
+        val added = out.items.filter { it.id != "x" }
+        assertEquals(listOf("n0", "n1"), added.map { it.id })
+        assertTrue(added.all { it.kind == ItemKind.APP })
+        assertEquals(setOf(key("a"), key("b")), added.map { it.target.appKey }.toSet())
     }
 }

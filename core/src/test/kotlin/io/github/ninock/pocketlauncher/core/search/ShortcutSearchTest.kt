@@ -99,4 +99,91 @@ class ShortcutSearchTest {
         val results = searchApps("scan", AppIndex(listOf("Scanner"), { it }))
         assertTrue(results.shortcuts.isEmpty())
     }
+
+    @Test
+    fun aBlankShortLabelIsNeverMatched_theLongLabelStillIs() {
+        val only = ShortcutIndex(listOf(shortcut("a", "  ", "Compose a letter"), shortcut("b", "", "Compose a note")))
+        // Equal matches rank the shorter label first.
+        assertEquals(listOf("b", "a"), only.search("compose").map { it.item.entry.id })
+        assertEquals(listOf("Compose a note", "Compose a letter"), only.search("compose").map { it.item.text })
+    }
+
+    @Test
+    fun aBlankLongLabelAddsNothing() {
+        val blank = ShortcutIndex(listOf(shortcut("a", "Scan", "   "), shortcut("b", "Other", null)))
+        assertEquals(listOf("a"), blank.search("scan").map { it.item.entry.id })
+        assertEquals(emptyList<String>(), blank.search("   ").map { it.item.entry.id })
+    }
+
+    @Test
+    fun aShortcutWithNoUsableLabelCannotBeFound() {
+        val none = ShortcutIndex(listOf(shortcut("a", "", ""), shortcut("b", " ", " ")))
+        assertTrue(none.search("a").isEmpty())
+        assertTrue(none.search("b").isEmpty())
+    }
+
+    @Test
+    fun aLongLabelThatRepeatsTheShortOne_isTheSameHitNotASecondOne() {
+        val same = ShortcutIndex(listOf(shortcut("a", "Scan code", "Scan code")))
+        assertEquals(listOf("Scan code"), same.search("scan").map { it.item.text })
+    }
+
+    @Test
+    fun twoLabelsOfOneShortcut_useUpOnlyOneOfTheLimit() {
+        val both = ShortcutIndex(
+            listOf(
+                shortcut("a", "Scan one", "Scan the first one"),
+                shortcut("b", "Scan two", "Scan the second one"),
+                shortcut("c", "Scan three"),
+            ),
+        )
+        assertEquals(listOf("a", "b"), both.search("scan", limit = 2).map { it.item.entry.id })
+        assertEquals(listOf("a", "b", "c"), both.search("scan").map { it.item.entry.id })
+    }
+
+    @Test
+    fun shortcutsOfTheSameAppAndProfile_butAnotherId_areDifferentShortcuts() {
+        val two = ShortcutIndex(listOf(shortcut("one", "Scan"), shortcut("two", "Scan")))
+        assertEquals(setOf("one", "two"), two.search("scan").map { it.item.entry.id }.toSet())
+    }
+
+    @Test
+    fun theSameIdInAnotherProfile_isAnotherShortcut() {
+        val personal = shortcut("scan", "Scan")
+        val work = personal.copy(userSerial = 10, app = personal.app.copy(userSerial = 10), profile = ProfileKind.WORK)
+        val hits = ShortcutIndex(listOf(personal, work)).search("scan")
+        assertEquals(listOf(0L, 10L), hits.map { it.item.entry.userSerial }.sorted())
+    }
+
+    @Test
+    fun anEmptyIndexFindsNothing() {
+        assertTrue(ShortcutIndex(emptyList()).search("anything").isEmpty())
+    }
+
+    @Test
+    fun withoutAnIndex_orWithoutAMatch_thereAreNoShortcutsToList() {
+        assertTrue(matchShortcuts("scan", null, emptyList()).isEmpty())
+        assertTrue(matchShortcuts("zzz", index, emptyList()).isEmpty())
+    }
+
+    @Test
+    fun withNoAppMatching_aTypoShortcutIsKept() {
+        assertEquals(listOf("qr"), matchShortcuts("scna", index, emptyList()).map { it.item.entry.id })
+    }
+
+    @Test
+    fun aShortcutMatchedWell_isKeptWhetherTheAppsMatchedWellOrOnlyByATypo() {
+        val betterApp = AppIndex(listOf("Scanner"), { it }).search("scan", 5)
+        val typoApp = AppIndex(listOf("Sacn"), { it }).search("scan", 5)
+        assertEquals(listOf(MatchKind.TYPO), typoApp.map { it.kind })
+        assertEquals(listOf("qr"), matchShortcuts("scan", index, betterApp).map { it.item.entry.id })
+        assertEquals(listOf("qr"), matchShortcuts("scan", index, typoApp).map { it.item.entry.id })
+    }
+
+    @Test
+    fun theLimitOfMatchShortcuts_isTheIndexLimit() {
+        val many = ShortcutIndex((1..10).map { shortcut("s$it", "Scan $it") })
+        assertEquals(SHORTCUT_RESULTS, matchShortcuts("scan", many, emptyList()).size)
+        assertEquals(3, matchShortcuts("scan", many, emptyList(), limit = 3).size)
+    }
 }
