@@ -305,6 +305,398 @@ class ImportPlanTest {
         assertNull(FavoriteRow.of(mapOf("_id" to 1L, "container" to -100L, "itemType" to 0L, "title" to "   "))!!.title)
     }
 
+    @Test fun counts_andHasItems() {
+        val p = plan(
+            appRow(1, "a"),
+            row(2, type = Favorites.TYPE_FOLDER, x = 1),
+            appRow(3, "b", container = 2),
+            appRow(4, "c", container = 2, rank = 1),
+            appRow(5, "d", screen = 1),
+        )
+        assertTrue(p.hasItems)
+        assertEquals(2, p.pages)
+        assertEquals(4, p.apps)
+        assertEquals(1, p.folders)
+    }
+
+    @Test fun theSourceAndMetadata_comeThroughToThePlan() {
+        val metadata = BackupMetadata(SourceGrid(columns = 4, rows = 6), dockSlots = 4)
+        val p = planImport(LauncherBackup(SourceLauncher.NOVA, metadata, listOf(appRow(1, "a"))), targets(), geometry, Ids())
+        assertEquals(SourceLauncher.NOVA, p.source)
+        assertEquals(metadata, p.metadata)
+    }
+
+    @Test fun pages_rankedScreensFirst_thenTheRestByScreenId() {
+        val p = plan(
+            appRow(1, "a", screen = 5),
+            appRow(2, "b", screen = 9),
+            appRow(3, "c", screen = 3),
+            appRow(4, "d", screen = 7),
+            appRow(5, "e", screen = 2),
+            ranks = mapOf(9L to 1, 3L to 1, 7L to 0),
+        )
+        // Rank 0, then the rank 1 pair by screen id, then the unranked by screen id.
+        assertEquals(listOf("d", "c", "b", "e", "a"), p.layout.pages.map { page -> p.layout.itemsOnPage(page.id).single().pkgLetter() })
+    }
+
+    @Test fun pages_screensWithoutANumber_areScreenZero_andNegativeOnesComeFirst() {
+        val p = plan(
+            FavoriteRow(1, Favorites.CONTAINER_DESKTOP, Favorites.TYPE_APPLICATION, screen = null, cellX = 1.0, cellY = 0.0, intent = app("a")),
+            appRow(2, "b", screen = 0),
+            appRow(3, "c", screen = -1),
+            appRow(4, "d", screen = 1),
+        )
+        assertEquals(listOf("c", "d"), listOf(p.layout.pages[0], p.layout.pages[2]).map { page -> p.layout.itemsOnPage(page.id).single().pkgLetter() })
+        assertEquals(3, p.pages)
+        // A and b share the page of screen 0.
+        assertEquals(setOf("a", "b"), p.layout.itemsOnPage(p.layout.pages[1].id).map { it.pkgLetter() }.toSet())
+    }
+
+    @Test fun positions_withoutACell_areTheOrigin_andTheLowestIdKeepsACollidedCell() {
+        val p = plan(
+            FavoriteRow(5, Favorites.CONTAINER_DESKTOP, Favorites.TYPE_APPLICATION, intent = app("a")),
+            FavoriteRow(3, Favorites.CONTAINER_DESKTOP, Favorites.TYPE_APPLICATION, cellX = 0.0, cellY = 0.0, intent = app("b")),
+            // A half cell reads as the origin too, but sorts after the exact one whatever its id.
+            FavoriteRow(1, Favorites.CONTAINER_DESKTOP, Favorites.TYPE_APPLICATION, cellX = 0.5, cellY = 0.5, intent = app("c")),
+        )
+        assertEquals(Cell(0, 0), p.layout.items.single { it.pkgLetter() == "b" }.cell)
+        assertEquals(3, p.layout.items.map { it.cell }.toSet().size)
+        assertTrue(p.layout.items.single { it.pkgLetter() == "a" }.cell in setOf(Cell(1, 0), Cell(0, 1)))
+    }
+
+    @Test fun cellsAreFlooredAndClamped_beforeTheFit() {
+        // -0.5 floors to -1 and is clamped to 0; 99.9 and a huge value both clamp to 99, far past the grid.
+        val p = plan(
+            row(1, type = Favorites.TYPE_APPLICATION, intent = app("a"), x = -0.5, y = 2.99),
+            row(2, type = Favorites.TYPE_APPLICATION, intent = app("b"), x = 99.9, y = 0),
+            row(3, type = Favorites.TYPE_APPLICATION, intent = app("c"), x = 1e300, y = 0),
+        )
+        assertEquals(Cell(0, 2), p.layout.items.single { it.pkgLetter() == "a" }.cell)
+        // The two far-out apps are brought back to the nearest free cells of row 0.
+        assertEquals(setOf(Cell(4, 0), Cell(3, 0)), setOf(p.layout.items.single { it.pkgLetter() == "b" }.cell, p.layout.items.single { it.pkgLetter() == "c" }.cell))
+        p.layout.assertValidOn(geometry.grid)
+    }
+
+    @Test fun aSmallerGrid_pushesWhatPokesOutOntoANewPage() {
+        val tiny = HomeGeometry(Grid(2, 2), DockSpec(1))
+        val p = planImport(
+            LauncherBackup(
+                SourceLauncher.LAWNCHAIR,
+                BackupMetadata(),
+                listOf(
+                    appRow(1, "a"), appRow(2, "b", x = 1), appRow(3, "c", y = 1), appRow(4, "d", x = 1, y = 1), appRow(5, "e", x = 3),
+                    appRow(6, "f", container = Favorites.CONTAINER_HOTSEAT, screen = 0), appRow(7, "a", container = Favorites.CONTAINER_HOTSEAT, screen = 1),
+                ),
+            ),
+            targets(),
+            tiny,
+            Ids(),
+        )
+        assertEquals(1, p.layout.dockItems().size)
+        assertEquals("f", p.layout.dockItems().single().pkgLetter())
+        assertEquals(7, p.apps)
+        p.layout.assertValidOn(tiny.grid)
+        // The first page holds the four cells; e and the second dock app (past the one slot) follow on the next.
+        assertEquals(4, p.layout.itemsOnPage(p.layout.pages[0].id).size)
+        assertEquals(setOf("e", "a"), p.layout.itemsOnPage(p.layout.pages[1].id).map { it.pkgLetter() }.toSet())
+    }
+
+    @Test fun dock_aBackupAppNotInstalled_leavesItsSlotFree_andIsListed() {
+        val p = plan(
+            appRow(1, "zz", container = Favorites.CONTAINER_HOTSEAT, screen = 0, x = 0),
+            appRow(2, "a", container = Favorites.CONTAINER_HOTSEAT, screen = 1, x = 1),
+            source = SourceLauncher.NOVA,
+        )
+        assertEquals(listOf("a" to 1), p.layout.dockItems().map { it.pkgLetter() to it.cell.x })
+        assertEquals(listOf("ZZ"), p.notInstalled)
+    }
+
+    @Test fun dock_novaWithoutAScreen_isDockPageZero_andHalfSlotsRoundDown() {
+        val p = plan(
+            FavoriteRow(1, Favorites.CONTAINER_HOTSEAT, Favorites.TYPE_APPLICATION, screen = null, cellX = 2.5, intent = app("a")),
+            FavoriteRow(2, Favorites.CONTAINER_HOTSEAT, Favorites.TYPE_APPLICATION, screen = 0, cellX = 2.0, intent = app("b")),
+            FavoriteRow(3, Favorites.CONTAINER_HOTSEAT, Favorites.TYPE_APPLICATION, screen = null, cellX = null, intent = app("c")),
+            source = SourceLauncher.NOVA,
+        )
+        // a and b both want slot 2 on dock page 0: the lower row id (a) keeps it, c wants slot 0.
+        val dock = p.layout.dockItems().associate { it.pkgLetter() to it.cell.x }
+        assertEquals(0, dock["c"])
+        assertEquals(2, dock["a"])
+        assertTrue(dock["b"] in setOf(1, 3))
+        assertEquals(3, dock.size)
+    }
+
+    @Test fun dock_lawnchairWithoutAScreen_usesCellX_andScreenIsClamped() {
+        val p = plan(
+            FavoriteRow(1, Favorites.CONTAINER_HOTSEAT, Favorites.TYPE_APPLICATION, screen = null, cellX = 3.0, intent = app("a")),
+            FavoriteRow(2, Favorites.CONTAINER_HOTSEAT, Favorites.TYPE_APPLICATION, screen = -7, cellX = 4.0, intent = app("b")),
+            FavoriteRow(3, Favorites.CONTAINER_HOTSEAT, Favorites.TYPE_APPLICATION, screen = 5_000, cellX = 0.0, intent = app("c")),
+            FavoriteRow(4, Favorites.CONTAINER_HOTSEAT, Favorites.TYPE_APPLICATION, screen = null, cellX = null, intent = app("d")),
+        )
+        val dock = p.layout.dockItems().associate { it.pkgLetter() to it.cell.x }
+        // b (screen -7) is clamped to slot 0; d has neither, so also asks for 0 and moves to the nearest free slot.
+        assertEquals(3, dock["a"])
+        assertEquals(0, dock["b"])
+        assertEquals(4, dock["c"])
+        assertEquals(1, dock["d"])
+    }
+
+    @Test fun apps_anIntentWithNoPackageOrNoIntent_isLeftOut_byTitleWhenItHasOne() {
+        val p = plan(
+            row(1, type = Favorites.TYPE_APPLICATION, title = "No intent"),
+            row(2, type = Favorites.TYPE_APPLICATION, title = "No package", intent = "#Intent;action=android.intent.action.MAIN;end", x = 1),
+            row(3, type = Favorites.TYPE_APPLICATION, title = "A link", intent = "tel:123", x = 2),
+            row(4, type = Favorites.TYPE_APPLICATION, title = "Blank", intent = "   ", x = 3),
+            row(5, type = Favorites.TYPE_APPLICATION, intent = "#Intent;end", x = 4),
+            row(6, type = Favorites.TYPE_APPLICATION, x = 0, y = 1),
+        )
+        assertEquals(listOf("No intent", "No package", "A link", "Blank"), p.leftOut)
+        assertTrue(p.notInstalled.isEmpty())
+        assertFalse(p.hasItems)
+    }
+
+    @Test fun apps_aTypeZeroRow_isNotHeldToTheLauncherIconShape_butAShortcutIs() {
+        // Launcher3 stores plain apps with MAIN intents; an odd action on a type 0 row still names its package, so it comes over.
+        val view = "#Intent;action=android.intent.action.VIEW;package=pkg.a;end"
+        val p = plan(
+            row(1, type = Favorites.TYPE_APPLICATION, intent = view),
+            row(2, type = Favorites.TYPE_SHORTCUT, title = "Web", intent = view, x = 1),
+            row(3, type = Favorites.TYPE_SHORTCUT, intent = "#Intent;action=android.intent.action.VIEW;package=pkg.web;end", x = 2),
+        )
+        assertEquals(listOf(appKey("a")), p.layout.items.mapNotNull { it.target.appKey })
+        // A left-out shortcut is named by its title, else by its package.
+        assertEquals(listOf("Web", "pkg.web"), p.leftOut)
+    }
+
+    @Test fun apps_aShortcutWithNoActionButAPackage_opensThatApp() {
+        val p = plan(row(1, type = Favorites.TYPE_SHORTCUT, intent = "#Intent;package=pkg.c;end"))
+        assertEquals(listOf(appKey("c")), p.layout.items.mapNotNull { it.target.appKey })
+    }
+
+    @Test fun apps_theComponentsPackageDecides_overThePackageAttribute() {
+        val p = plan(row(1, type = Favorites.TYPE_APPLICATION, intent = "#Intent;package=pkg.d;component=pkg.a/.Main;end"))
+        assertEquals(listOf(appKey("a")), p.layout.items.mapNotNull { it.target.appKey })
+    }
+
+    @Test fun apps_theComponentIsLookedForInTheItemsProfile() {
+        val p = plan(
+            appRow(1, "a", profile = work),
+            // pkg.w exists only in the work profile: asked for in the personal one it is not installed.
+            appRow(2, "w", profile = 0, x = 1),
+            appRow(3, "w", profile = work, x = 2),
+        )
+        assertEquals(listOf(appKey("a", work), appKey("w", work)), p.layout.items.mapNotNull { it.target.appKey })
+        assertEquals(listOf("W"), p.notInstalled)
+    }
+
+    @Test fun apps_aPackageOnlyIntent_takesTheCatalogsFirstActivity() {
+        val reversed = ImportTargets(
+            apps = listOf(AppKey("pkg.b", "pkg.b.Second", 0), appKey("b")),
+            personalSerial = 0,
+            profiles = setOf(0),
+        )
+        val p = plan(
+            row(1, type = Favorites.TYPE_APPLICATION, intent = "#Intent;package=pkg.b;end"),
+            // A component that is gone falls back to the same first activity.
+            row(2, type = Favorites.TYPE_APPLICATION, intent = "#Intent;component=pkg.b/.Gone;end", x = 1),
+            targets = reversed,
+        )
+        assertEquals(listOf(AppKey("pkg.b", "pkg.b.Second", 0), AppKey("pkg.b", "pkg.b.Second", 0)), p.layout.items.mapNotNull { it.target.appKey })
+    }
+
+    @Test fun profiles_theUnknownOnesFallToThePersonalSerial_whateverItIs() {
+        val other = ImportTargets(apps = listOf(AppKey("pkg.a", "pkg.a.Main", 7)), personalSerial = 7, profiles = setOf(7))
+        val p = plan(appRow(1, "a", profile = 0), appRow(2, "a", profile = 7, x = 1), appRow(3, "a", profile = null, x = 2), targets = other)
+        assertEquals(listOf(7L, 7L, 7L), p.layout.items.mapNotNull { it.target.userSerial })
+    }
+
+    @Test fun deepShortcuts_aMissingIntentOrAMissingId_isLeftOut() {
+        val p = plan(
+            row(1, type = Favorites.TYPE_DEEP_SHORTCUT, title = "No intent"),
+            row(2, type = Favorites.TYPE_DEEP_SHORTCUT, title = "Not an intent", intent = "mailto:x@y", x = 1),
+            row(3, type = Favorites.TYPE_DEEP_SHORTCUT, intent = "#Intent;package=pkg.a;S.shortcut_id=;end", x = 2),
+            row(4, type = Favorites.TYPE_DEEP_SHORTCUT, intent = "#Intent;S.shortcut_id=abc;end", x = 3),
+            row(5, type = Favorites.TYPE_DEEP_SHORTCUT, x = 4),
+            targets = targets(shortcuts = mapOf(("pkg.a" to "abc") to "Abc")),
+        )
+        // Left out by title, else by the package when the intent has one; nothing to name when it has neither.
+        assertEquals(listOf("No intent", "Not an intent", "pkg.a"), p.leftOut)
+        assertFalse(p.hasItems)
+    }
+
+    @Test fun deepShortcuts_aBlankLabelAndNoTitle_isNoLabel_andTheProfileIsAskedFor() {
+        val asked = ArrayList<Triple<String, String, Long>>()
+        val targets = ImportTargets(
+            apps = installed,
+            personalSerial = 0,
+            profiles = setOf(0, work),
+            shortcutLabel = { pkg, id, serial ->
+                asked += Triple(pkg, id, serial)
+                "  "
+            },
+        )
+        val p = plan(
+            row(1, type = Favorites.TYPE_DEEP_SHORTCUT, intent = deep("pkg.a", "x")),
+            FavoriteRow(2, Favorites.CONTAINER_DESKTOP, Favorites.TYPE_DEEP_SHORTCUT, cellX = 1.0, cellY = 0.0, profileId = work, intent = deep("pkg.a", "y"), title = "Titled"),
+            targets = targets,
+        )
+        assertEquals(listOf(Triple("pkg.a", "x", 0L), Triple("pkg.a", "y", work)), asked)
+        // A label of only blanks is no label: the backup's title stands in, and with no title the item has none.
+        assertEquals(listOf(null, "Titled"), p.layout.items.map { it.label })
+        assertEquals(listOf(ItemTarget.shortcut("pkg.a", "x", 0), ItemTarget.shortcut("pkg.a", "y", work)), p.layout.items.map { it.target })
+    }
+
+    @Test fun deepShortcuts_inTheDockAndInAFolder() {
+        val p = plan(
+            row(1, type = Favorites.TYPE_DEEP_SHORTCUT, container = Favorites.CONTAINER_HOTSEAT, screen = 2, x = 2, intent = deep("pkg.a", "d")),
+            row(10, type = Favorites.TYPE_FOLDER, x = 1),
+            row(11, type = Favorites.TYPE_DEEP_SHORTCUT, container = 10, intent = deep("pkg.a", "f")),
+            appRow(12, "b", container = 10, rank = 1),
+            targets = targets(shortcuts = mapOf(("pkg.a" to "d") to "Dock one", ("pkg.a" to "f") to "Folder one")),
+        )
+        assertEquals(listOf(ItemKind.SHORTCUT), p.layout.dockItems().map { it.kind })
+        assertEquals(2, p.layout.dockItems().single().cell.x)
+        val folder = p.layout.items.single { it.kind == ItemKind.FOLDER }
+        assertEquals(listOf(ItemKind.SHORTCUT, ItemKind.APP), p.layout.folderMembers(folder.id).map { it.kind })
+        assertEquals(listOf(0, 1), p.layout.folderMembers(folder.id).map { it.rank })
+    }
+
+    @Test fun widgets_withoutAUsableProvider_areLeftOutByTitleOnly() {
+        val p = plan(
+            row(1, type = Favorites.TYPE_APPWIDGET, title = "No provider"),
+            row(2, type = Favorites.TYPE_APPWIDGET, title = "Garbled", provider = "no slash here"),
+            row(3, type = Favorites.TYPE_APPWIDGET, provider = "garbled too"),
+            row(4, type = Favorites.TYPE_CUSTOM_APPWIDGET),
+            row(5, type = Favorites.TYPE_APPWIDGET, provider = "pkg.x/.W"),
+        )
+        // The last has a provider, so it is named by its package; the garbled and untitled ones have no name to give.
+        assertEquals(listOf("No provider", "Garbled", "pkg.x"), p.leftOut)
+        assertTrue(p.widgets.isEmpty())
+    }
+
+    @Test fun widgets_areAskedForByFlattenedProviderAndProfile_inTheDockAndFoldersToo() {
+        val asked = ArrayList<Pair<String, Long>>()
+        val targets = ImportTargets(
+            apps = installed,
+            personalSerial = 0,
+            profiles = setOf(0, work),
+            widgetLabel = { provider, serial ->
+                asked += provider to serial
+                provider.substringAfterLast('.')
+            },
+        )
+        val p = plan(
+            FavoriteRow(1, Favorites.CONTAINER_DESKTOP, Favorites.TYPE_APPWIDGET, widgetProvider = "pkg.c/.Clock", profileId = work),
+            FavoriteRow(2, Favorites.CONTAINER_HOTSEAT, Favorites.TYPE_APPWIDGET, widgetProvider = "pkg.c/pkg.c.Weather", profileId = 55),
+            FavoriteRow(3, Favorites.CONTAINER_DESKTOP, Favorites.TYPE_FOLDER, cellX = 1.0),
+            FavoriteRow(4, 3, Favorites.TYPE_APPWIDGET, widgetProvider = "pkg.c/pkg.c.Notes"),
+            targets = targets,
+        )
+        assertEquals(listOf("pkg.c/pkg.c.Clock" to work, "pkg.c/pkg.c.Weather" to 0L, "pkg.c/pkg.c.Notes" to 0L), asked)
+        assertEquals(listOf("Clock", "Weather", "Notes"), p.widgets)
+        assertFalse(p.hasItems)
+    }
+
+    @Test fun appPairsAndOtherUnknownTypes_areLeftOut_butNonActionableRowsAreSilent() {
+        val p = plan(
+            row(1, type = 10, title = "Pair"),
+            row(2, type = 3, x = 1),
+            row(3, type = Favorites.TYPE_NON_ACTIONABLE, title = "Divider", x = 2),
+            row(4, type = Favorites.TYPE_NON_ACTIONABLE, container = Favorites.CONTAINER_HOTSEAT),
+            row(5, type = 99, title = "In dock", container = Favorites.CONTAINER_HOTSEAT),
+        )
+        assertEquals(listOf("Pair", "In dock"), p.leftOut)
+    }
+
+    @Test fun folders_ranksAreContiguous_andRowsThatDontComeOverTakeNone() {
+        val p = plan(
+            row(10, type = Favorites.TYPE_FOLDER, title = "Mixed"),
+            appRow(11, "zz", container = 10, rank = 0),
+            row(12, type = Favorites.TYPE_NON_ACTIONABLE, container = 10, rank = 1),
+            row(13, type = Favorites.TYPE_APPWIDGET, container = 10, rank = 2, provider = "pkg.c/.W"),
+            appRow(14, "a", container = 10, rank = 3),
+            appRow(15, "b", container = 10, rank = 9),
+            targets = targets(widgets = mapOf("pkg.c/pkg.c.W" to "Widget")),
+        )
+        val folder = p.layout.items.single { it.kind == ItemKind.FOLDER }
+        assertEquals(listOf("a", "b"), p.layout.folderMembers(folder.id).map { it.pkgLetter() })
+        assertEquals(listOf(0, 1), p.layout.folderMembers(folder.id).map { it.rank })
+        assertEquals(listOf("ZZ"), p.notInstalled)
+        assertEquals(listOf("Widget"), p.widgets)
+    }
+
+    @Test fun folders_memberOrder_rankThenScreenThenPlaceThenId_aMissingNumberCountsAsZero() {
+        val none = FavoriteRow(15, 10, Favorites.TYPE_APPLICATION, intent = app("a"))
+        val p = plan(
+            row(10, type = Favorites.TYPE_FOLDER),
+            none,
+            appRow(13, "b", container = 10, rank = 0),
+            appRow(14, "c", container = 10, screen = 1),
+            appRow(16, "d", container = 10, rank = 1),
+            appRow(17, "e", container = 10, rank = 0, screen = 0, y = 1),
+            appRow(18, "f", container = 10, rank = 0, screen = 0, x = 1),
+        )
+        val folder = p.layout.items.single { it.kind == ItemKind.FOLDER }
+        // b (id 13) and a (id 15, nothing set) are equal but for the id; f is a column on, e a row on, c a screen on, d a rank on.
+        assertEquals(listOf("b", "a", "f", "e", "c", "d"), p.layout.folderMembers(folder.id).map { it.pkgLetter() })
+    }
+
+    @Test fun folders_aNestedFolderWithNoTitle_isLeftOutWithoutAName() {
+        val p = plan(
+            row(10, type = Favorites.TYPE_FOLDER),
+            appRow(11, "a", container = 10),
+            appRow(12, "b", container = 10, rank = 1),
+            row(13, type = Favorites.TYPE_FOLDER, container = 10, rank = 2),
+            appRow(14, "c", container = 13),
+        )
+        assertTrue(p.leftOut.isEmpty())
+        assertEquals(2, p.apps)
+    }
+
+    @Test fun folders_membersOfFoldersNotOnHome_areIgnored() {
+        val p = plan(
+            appRow(1, "a"),
+            // A folder in Nova's drawer groups, one that isn't there, and a member pointing at an app row.
+            row(20, type = Favorites.TYPE_FOLDER, container = -200, title = "Drawer group"),
+            appRow(21, "b", container = 20),
+            appRow(22, "c", container = 404),
+            appRow(23, "d", container = 1),
+        )
+        assertEquals(listOf("a"), p.layout.items.map { it.pkgLetter() })
+        assertTrue(p.leftOut.isEmpty())
+        assertTrue(p.notInstalled.isEmpty())
+    }
+
+    @Test fun folders_aRepeatedId_isTheFirstRow_soAFolderSharingAnAppsIdIsDropped() {
+        val p = plan(
+            appRow(10, "a"),
+            row(10, type = Favorites.TYPE_FOLDER, title = "Shadowed", x = 1),
+            appRow(11, "b", container = 10),
+        )
+        assertEquals(listOf("a"), p.layout.items.map { it.pkgLetter() })
+        assertEquals(0, p.folders)
+    }
+
+    @Test fun previewLists_followThePlacesOfTheBackup_desktopThenDockThenFolders() {
+        val p = plan(
+            row(10, type = Favorites.TYPE_FOLDER, x = 4),
+            appRow(11, "f1", container = 10),
+            appRow(11, "ignored", container = 10),
+            appRow(12, "f2", container = 10, rank = 1),
+            appRow(13, "d1", container = Favorites.CONTAINER_HOTSEAT, screen = 1),
+            appRow(14, "m2", x = 2, y = 1, screen = 1),
+            appRow(15, "m1", x = 1, y = 1),
+            appRow(16, "a1", x = 0, y = 0, screen = 1),
+            row(17, type = Favorites.TYPE_APPWIDGET, title = "Late widget", x = 3),
+            row(18, type = Favorites.TYPE_APPWIDGET, title = "Early widget", provider = "q/.W"),
+            targets = targets(widgets = mapOf("q/q.W" to "First widget")),
+        )
+        // Screen 0 first (row by row, then column), then screen 1, then the dock, then the folder's members.
+        assertEquals(listOf("M1", "A1", "M2", "D1", "F1", "F2"), p.notInstalled)
+        assertEquals(listOf("Late widget"), p.leftOut)
+        assertEquals(listOf("First widget"), p.widgets)
+    }
+
     private fun appKey(letter: String, serial: Long = 0) = AppKey("pkg.$letter", "pkg.$letter.Main", serial)
 
     private fun app(letter: String) = "#Intent;action=android.intent.action.MAIN;category=android.intent.category.LAUNCHER;component=pkg.$letter/.Main;end"
