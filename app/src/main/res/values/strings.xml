@@ -617,4 +617,46 @@
 
     <!-- K1: a large folder's last slot is always its mini grid; with no apps left over, it only opens the folder. -->
     <string name="folder_expand">Open folder %1$s</string>
+
+    <!-- L2: backup and restore -->
+    <string name="settings_section_backup">Backup &amp; restore</string>
+    <string name="settings_section_backup_summary">Save home and settings to a file, or bring them back</string>
+    <string name="backup_create">Back up</string>
+    <string name="backup_create_summary">Save home, the panel’s cards and your settings to a file</string>
+    <string name="backup_restore">Restore</string>
+    <string name="backup_restore_summary">Replace home, the panel’s cards and your settings with a backup</string>
+    <string name="backup_saved">Backup saved</string>
+    <string name="backup_save_failed">Couldn’t save the backup</string>
+    <string name="backup_unreadable">Couldn’t read that file</string>
+    <string name="backup_not_a_backup">That file isn’t a PocketLauncher backup</string>
+    <string name="backup_too_new">This backup was made by a newer PocketLauncher. Update the app, then try again.</string>
+    <string name="backup_damaged">This backup is damaged and can’t be restored</string>
+    <string name="backup_restore_title">Restore this backup?</string>
+    <string name="backup_restore_made">Backed up on %1$s with PocketLauncher %2$s.</string>
+    <string name="backup_restore_counts">It brings back %1$s, %2$s and %3$s.</string>
+    <plurals name="backup_pages">
+        <item quantity="one">%d page</item>
+        <item quantity="other">%d pages</item>
+    </plurals>
+    <plurals name="backup_apps">
+        <item quantity="one">%d app</item>
+        <item quantity="other">%d apps</item>
+    </plurals>
+    <plurals name="backup_widgets">
+        <item quantity="one">%d widget</item>
+        <item quantity="other">%d widgets</item>
+    </plurals>
+    <string name="backup_restore_widgets_note">Widgets come back as placeholders: tap each one, on home or in the panel, to add it again.</string>
+    <string name="backup_restore_apps_left_out">Not installed on this phone, so left out: %1$s.</string>
+    <string name="backup_restore_widgets_left_out">Widgets whose app isn’t on this phone, left out: %1$s.</string>
+    <plurals name="backup_restore_no_work_profile">
+        <item quantity="one">%d item from a work profile is left out: this phone has none.</item>
+        <item quantity="other">%d items from a work profile are left out: this phone has none.</item>
+    </plurals>
+    <string name="backup_restore_replaces">Your home screen, the panel’s cards and your settings are replaced. A snapshot of the current layout is saved first.</string>
+    <string name="backup_restore_confirm">Restore</string>
+    <string name="backup_restored">Backup restored</string>
+    <string name="backup_restore_failed">Couldn’t restore the backup. Nothing was changed.</string>
+    <string name="backup_restore_settings_failed">Home was restored, but the settings couldn’t be saved</string>
+    <string name="backup_widget_tap_to_add">Tap to add %1$s</string>
 </resources>

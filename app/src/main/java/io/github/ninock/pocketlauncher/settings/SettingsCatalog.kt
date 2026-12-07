@@ -572,6 +572,26 @@ object SettingsCatalog {
         ),
     )
 
+    // L2: backup and restore to a file. The rows run the system's file pickers; they edit no setting of their own.
+    private val backup = SectionSpec(
+        section = SettingsSection.BACKUP,
+        title = R.string.settings_section_backup,
+        summary = R.string.settings_section_backup_summary,
+        groups = listOf(
+            RowGroup(
+                null,
+                listOf(
+                    CustomRow.single(BACKUP_ROW, R.string.backup_create, R.string.backup_create_summary) { shapes, highlighted ->
+                        BackUpCell(shapes, highlighted)
+                    },
+                    CustomRow.single(RESTORE_ROW, R.string.backup_restore, R.string.backup_restore_summary) { shapes, highlighted ->
+                        RestoreCell(shapes, highlighted)
+                    },
+                ),
+            ),
+        ),
+    )
+
     private val about = SectionSpec(
         section = SettingsSection.ABOUT,
         title = R.string.settings_section_about,
@@ -722,7 +742,7 @@ object SettingsCatalog {
     val resumedChecks: List<ResumedCheck<*>> = listOf(serviceOn, shadeWorks)
 
     /** Every section, in root order. Each [SettingsSection] has exactly one. */
-    val sections: List<SectionSpec> = listOf(home, dock, drawer, search, searchBar, panel, iconsAndLook, gestures, hiddenApps, about)
+    val sections: List<SectionSpec> = listOf(home, dock, drawer, search, searchBar, panel, iconsAndLook, gestures, hiddenApps, backup, about)
 
     /** How the root groups its sections; a section shows once it has rows. */
     val rootGroups: List<List<SettingsSection>> = listOf(
@@ -734,7 +754,7 @@ object SettingsCatalog {
             SettingsSection.SEARCH_BAR,
             SettingsSection.PANEL,
         ),
-        listOf(SettingsSection.ICONS_AND_LOOK, SettingsSection.GESTURES, SettingsSection.HIDDEN_APPS),
+        listOf(SettingsSection.ICONS_AND_LOOK, SettingsSection.GESTURES, SettingsSection.HIDDEN_APPS, SettingsSection.BACKUP),
         listOf(SettingsSection.ABOUT),
     )
 

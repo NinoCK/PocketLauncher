@@ -602,4 +602,50 @@
 
     <!-- K1: a large folder's last slot is always its mini grid; with no apps left over, it only opens the folder. -->
     <string name="folder_expand">Ouvrir le dossier %1$s</string>
+
+    <!-- L2: backup and restore -->
+    <string name="settings_section_backup">Sauvegarde et restauration</string>
+    <string name="settings_section_backup_summary">Enregistrer l’écran d’accueil et les paramètres dans un fichier, ou les rétablir</string>
+    <string name="backup_create">Sauvegarder</string>
+    <string name="backup_create_summary">Enregistrer l’écran d’accueil, les cartes du panneau et vos paramètres dans un fichier</string>
+    <string name="backup_restore">Restaurer</string>
+    <string name="backup_restore_summary">Remplacer l’écran d’accueil, les cartes du panneau et vos paramètres par une sauvegarde</string>
+    <string name="backup_saved">Sauvegarde enregistrée</string>
+    <string name="backup_save_failed">Impossible d’enregistrer la sauvegarde</string>
+    <string name="backup_unreadable">Impossible de lire ce fichier</string>
+    <string name="backup_not_a_backup">Ce fichier n’est pas une sauvegarde de PocketLauncher</string>
+    <string name="backup_too_new">Cette sauvegarde vient d’une version plus récente de PocketLauncher. Mettez l’appli à jour, puis réessayez.</string>
+    <string name="backup_damaged">Cette sauvegarde est endommagée et ne peut pas être restaurée</string>
+    <string name="backup_restore_title">Restaurer cette sauvegarde ?</string>
+    <string name="backup_restore_made">Sauvegarde du %1$s, faite avec PocketLauncher %2$s.</string>
+    <string name="backup_restore_counts">Elle rétablit %1$s, %2$s et %3$s.</string>
+    <plurals name="backup_pages">
+        <item quantity="one">%d page</item>
+        <item quantity="many">%d pages</item>
+        <item quantity="other">%d pages</item>
+    </plurals>
+    <plurals name="backup_apps">
+        <item quantity="one">%d appli</item>
+        <item quantity="many">%d applis</item>
+        <item quantity="other">%d applis</item>
+    </plurals>
+    <plurals name="backup_widgets">
+        <item quantity="one">%d widget</item>
+        <item quantity="many">%d widgets</item>
+        <item quantity="other">%d widgets</item>
+    </plurals>
+    <string name="backup_restore_widgets_note">Les widgets reviennent sous forme d’emplacements : appuyez sur chacun d’eux, sur l’écran d’accueil ou dans le panneau, pour l’ajouter à nouveau.</string>
+    <string name="backup_restore_apps_left_out">Non installées sur ce téléphone, donc omises : %1$s.</string>
+    <string name="backup_restore_widgets_left_out">Widgets dont l’appli manque sur ce téléphone, omis : %1$s.</string>
+    <plurals name="backup_restore_no_work_profile">
+        <item quantity="one">%d élément d’un profil professionnel est omis : ce téléphone n’en a pas.</item>
+        <item quantity="many">%d éléments d’un profil professionnel sont omis : ce téléphone n’en a pas.</item>
+        <item quantity="other">%d éléments d’un profil professionnel sont omis : ce téléphone n’en a pas.</item>
+    </plurals>
+    <string name="backup_restore_replaces">Votre écran d’accueil, les cartes du panneau et vos paramètres sont remplacés. Une copie de la disposition actuelle est d’abord enregistrée.</string>
+    <string name="backup_restore_confirm">Restaurer</string>
+    <string name="backup_restored">Sauvegarde restaurée</string>
+    <string name="backup_restore_failed">Impossible de restaurer la sauvegarde. Rien n’a été modifié.</string>
+    <string name="backup_restore_settings_failed">L’écran d’accueil a été restauré, mais les paramètres n’ont pas pu être enregistrés</string>
+    <string name="backup_widget_tap_to_add">Appuyez pour ajouter %1$s</string>
 </resources>
