@@ -5,6 +5,7 @@ import android.content.Intent
 import android.util.Log
 import androidx.datastore.preferences.preferencesDataStore
 import io.github.ninock.pocketlauncher.apps.AppCatalog
+import io.github.ninock.pocketlauncher.apps.HiddenAppsSession
 import io.github.ninock.pocketlauncher.apps.PackageRemoval
 import io.github.ninock.pocketlauncher.apps.Shortcuts
 import io.github.ninock.pocketlauncher.core.layout.PackageUser
@@ -164,6 +165,12 @@ class AppGraph(val app: Application) {
     val weather: WeatherRepository by lazy {
         WeatherRepository(settings, { File(app.filesDir, "weather") }, OpenMeteoHttp(), DeviceLocation(app))
     }
+
+    /**
+     * L15: whether locked hidden apps are unlocked now. Made with the graph, in the app's onCreate before any activity
+     * starts, so it sees every PocketLauncher window come and go.
+     */
+    val hiddenAppsSession: HiddenAppsSession = HiddenAppsSession(app)
 
     private val seeding = AtomicBoolean(false)
 

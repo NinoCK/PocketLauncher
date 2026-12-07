@@ -38,6 +38,9 @@ class ManifestPermissionsTest {
         "com.pocketnews.debug.permission.READ_FEED",
         "android.permission.INTERNET",
         "android.permission.ACCESS_COARSE_LOCATION",
+        // L15: the hidden apps' lock (the system's prompt), and the private space (only as the default home app).
+        "android.permission.USE_BIOMETRIC",
+        "android.permission.ACCESS_HIDDEN_PROFILES",
         // Never granted on install (signature|privileged): only over adb, by the owner.
         "android.permission.WRITE_SECURE_SETTINGS",
     )
