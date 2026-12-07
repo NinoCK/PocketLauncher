@@ -7,6 +7,7 @@ import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.PorterDuff
 import android.graphics.PorterDuffColorFilter
+import android.graphics.PorterDuffXfermode
 import android.graphics.Rect
 import android.graphics.RectF
 import android.graphics.Shader
@@ -41,6 +42,8 @@ import io.github.ninock.pocketlauncher.core.icons.tinted
  *   layer's artwork. Artwork with no usable contrast is drawn as a [duotone] in the same two colours instead.
  * - A legacy icon (not adaptive) is otherwise scaled onto a plate of the shape in the theme's surface-container-highest
  *   colour: its visible part fills [LEGACY_FRACTION] of the plate, centred.
+ * - L4: an icon pack's icons are drawn as the pack drew them ([renderPackIcon]), and the apps a pack has no icon for
+ *   may be styled with its plate, mask and overlay ([renderStyled]); neither is ever themed.
  *
  * Not thread-safe; the icon cache calls it on its one icon dispatcher only.
  */
@@ -48,6 +51,7 @@ class IconRenderer {
     private val shapePaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
     private val platePaint = Paint(Paint.ANTI_ALIAS_FLAG)
     private val bitmapPaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
+    private val partPaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
 
     /** The outline every icon of a style shares, and what it was made for (shape, size, the device's mask). */
     private var outlineKey: Triple<IconShape, Int, Int>? = null
@@ -83,6 +87,53 @@ class IconRenderer {
             }
         }
         return out
+    }
+
+    /**
+     * L4: an icon pack's drawable (a covered app's, or a custom icon), as the pack drew it: an adaptive one in the
+     * style's shape, any other fitted into the square at its own aspect, with no plate and nothing trimmed. Never
+     * themed: a pack's icons are its own look.
+     */
+    @WorkerThread
+    fun renderPackIcon(drawable: Drawable, style: IconStyle): Bitmap {
+        if (drawable is AdaptiveIconDrawable) return render(drawable, style.copy(themed = ThemedIconMode.OFF))
+        val size = style.sizePx
+        val out = createBitmap(size, size)
+        val (left, top, right, bottom) = legacyBounds(drawable.intrinsicWidth, drawable.intrinsicHeight, size)
+        drawable.setBounds(left, top, right, bottom)
+        drawable.draw(Canvas(out))
+        return out
+    }
+
+    /**
+     * L4: an app the pack has no icon for, styled with the pack's parts (core `PackStyle`), as ADW and Nova draw it: the
+     * app's own [icon] (in the style's shape, never themed) [scale] times the icon's size, centred; then [mask]'s
+     * opaque pixels cut away from it, [back] drawn behind it and [upon] over everything, each over the whole square.
+     */
+    @WorkerThread
+    fun renderStyled(icon: Drawable, back: Drawable?, mask: Drawable?, upon: Drawable?, scale: Float, style: IconStyle): Bitmap {
+        val size = style.sizePx
+        val own = render(icon, style.copy(themed = ThemedIconMode.OFF))
+        val out = createBitmap(size, size)
+        val canvas = Canvas(out)
+        val inset = size * (1f - scale) / 2f
+        canvas.drawBitmap(own, null, RectF(inset, inset, size - inset, size - inset), bitmapPaint)
+        own.recycle()
+        mask?.let { drawPart(canvas, it, size, PorterDuff.Mode.DST_OUT) }
+        back?.let { drawPart(canvas, it, size, PorterDuff.Mode.DST_OVER) }
+        upon?.let { drawPart(canvas, it, size, null) }
+        return out
+    }
+
+    /** One of a pack's parts over the whole square, composited with [mode] (plain drawing for null). */
+    private fun drawPart(canvas: Canvas, part: Drawable, size: Int, mode: PorterDuff.Mode?) {
+        val layer = createBitmap(size, size)
+        part.setBounds(0, 0, size, size)
+        part.draw(Canvas(layer))
+        partPaint.xfermode = mode?.let(::PorterDuffXfermode)
+        canvas.drawBitmap(layer, 0f, 0f, partPaint)
+        partPaint.xfermode = null
+        layer.recycle()
     }
 
     /** [layers] (a square the icon's size) drawn through the shape's [outline], antialiased; [layers] is recycled. */

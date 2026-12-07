@@ -23,6 +23,7 @@ import io.github.ninock.pocketlauncher.home.GridArea
 import io.github.ninock.pocketlauncher.home.HomeEditor
 import io.github.ninock.pocketlauncher.home.PageSidePadding
 import io.github.ninock.pocketlauncher.icons.IconCache
+import io.github.ninock.pocketlauncher.icons.IconPacks
 import io.github.ninock.pocketlauncher.icons.IconSettings
 import io.github.ninock.pocketlauncher.onboarding.OnboardingStepStore
 import io.github.ninock.pocketlauncher.prefs.Prefs
@@ -72,13 +73,24 @@ class AppGraph(val app: Application) {
         }
     }
     private val iconsHolder = lazy {
-        // The shape and themed icons, and the theme their colours come from (spec §5.6).
-        val iconSettings = combine(settings.flow(Prefs.IconShape), settings.flow(Prefs.ThemedIcons), theme.filterNotNull(), ::IconSettings)
-        IconCache(app, catalog, scope, iconSettings).also { cache ->
+        // The shape and themed icons, and the theme their colours come from (spec §5.6); L4: the icon pack and the
+        // apps' custom icons.
+        val iconSettings = combine(
+            settings.flow(Prefs.IconShape),
+            settings.flow(Prefs.ThemedIcons),
+            theme.filterNotNull(),
+            iconPacks.chosen(settings, catalog.packageChanges),
+            settings.flow(Prefs.AppIcons),
+            ::IconSettings,
+        )
+        IconCache(app, catalog, scope, iconSettings, iconPacks).also { cache ->
             scope.launch { catalog.packageChanges.collect { cache.evict(it) } }
         }
     }
     val icons: IconCache by iconsHolder
+
+    /** L4: the installed icon packs, and what the icon cache and the icon picker read from them. */
+    val iconPacks: IconPacks by lazy { IconPacks(app) }
     val settings: SettingsStore by lazy { SettingsStore(app.settingsDataStore) }
 
     /** The first-run flow's step, the one place home's layer and the setup screen both read and write. */
