@@ -852,4 +852,7 @@
     <string name="private_space_empty">Δεν υπάρχουν ακόμη εφαρμογές στον ιδιωτικό χώρο</string>
     <string name="private_space_needs_home">Ορίστε το PocketLauncher ως αρχική οθόνη για να κλειδώνετε ή να ξεκλειδώνετε τον ιδιωτικό χώρο</string>
     <string name="private_space_gone">Ο ιδιωτικός χώρος δεν είναι διαθέσιμος</string>
+    <!-- L5: sharing hidden apps, renamed labels and app shortcuts with PocketSearch (Settings › Search) -->
+    <string name="settings_share_with_pocketsearch">Κοινή χρήση με το PocketSearch</string>
+    <string name="settings_share_with_pocketsearch_summary">Το PocketSearch παραλείπει τις κρυφές εφαρμογές, δείχνει τα ονόματα που δώσατε στις εφαρμογές και βρίσκει τις συντομεύσεις τους</string>
 </resources>

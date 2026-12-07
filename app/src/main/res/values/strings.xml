@@ -875,4 +875,7 @@
     <string name="private_space_empty">No apps in the private space yet</string>
     <string name="private_space_needs_home">Set PocketLauncher as your home app to lock or unlock the private space</string>
     <string name="private_space_gone">Private space not available</string>
+    <!-- L5: sharing hidden apps, renamed labels and app shortcuts with PocketSearch (Settings › Search) -->
+    <string name="settings_share_with_pocketsearch">Share with PocketSearch</string>
+    <string name="settings_share_with_pocketsearch_summary">PocketSearch leaves out hidden apps, shows the names you gave apps and finds their shortcuts</string>
 </resources>
