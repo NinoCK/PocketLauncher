@@ -294,7 +294,7 @@ filled in. The launcher finds it through the `com.fastsearch.action.SEARCH` inte
 back, so installing or removing PocketSearch takes effect straight away. Settings › Search shows whether it is installed
 and can switch to the built-in search even when it is.
 
-While PocketLauncher is the home app, it shares with PocketSearch (releases after 1.7.1) what PocketSearch needs for its app
+While PocketLauncher is the home app, it shares with PocketSearch (1.8.0 or later) what PocketSearch needs for its app
 results to match the drawer:
 - the **hidden apps**, which PocketSearch leaves out of its results and suggestions;
 - the **renamed apps**, which PocketSearch shows by the name given here and still finds by their own;
