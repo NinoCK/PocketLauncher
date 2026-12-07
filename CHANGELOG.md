@@ -1,0 +1,121 @@
+# Changelog
+
+What changed in each PocketLauncher release, newest first. The reasons behind each choice are in
+[docs/notes/release-1-decisions.md](docs/notes/release-1-decisions.md).
+
+## 2.0.0 (versionCode 11) — 2026-12-07
+
+### Home
+- **Widget stacks:** several widgets in one spot, one shown at a time. Hold a dragged widget over the middle of
+  another widget for a moment to stack them, or use *Add to stack* in a widget's menu. Swipe up or down on a stack to
+  change the widget. A stack's menu resizes, pads, reorders, edits and removes the whole stack.
+- **At a glance:** the launcher's own widget, in the widget list and usable as a panel card. It shows today's date, the
+  next calendar event within 24 hours, the next alarm and, when the search bar's Weather item is on, the last forecast.
+- **Page transitions:** Slide (the default), Fade, Depth, Cube or Stack, in Settings › Home › Page transition. With the
+  system's animations off it is always Slide.
+- **New apps on home:** Settings › Home › Add new apps to home puts a newly installed app on the default page, or the
+  next page with room. Off by default, and nothing is added while home is locked.
+
+### Gestures
+- **Any action for any gesture:** Nothing, Lock screen, Notifications, Quick settings, Search, App drawer, Panel,
+  Recent apps, Flashlight, Edit home screen, PocketLauncher settings, an app or an app shortcut.
+- **New gestures:** two-finger swipe up, two-finger swipe down, pinch in and pinch out. Pinch in opens edit mode by
+  default; the others start as Nothing.
+- **Icon swipe actions:** an app or shortcut on a home page or in the dock can run its own action when swiped up or
+  down (*Swipe actions* in its menu).
+
+### Icons and look
+- **Notification dots:** a dot or a count on app icons, on home, in the dock, in folders and in the drawer
+  (Settings › Icons & look, off by default; needs notification access). An app's long-press menu lists its three newest
+  notifications, opens them with a tap and closes the clearable ones.
+- **Icon packs:** any installed icon pack made for Nova, ADW, Go and similar launchers, from Settings › Icons & look.
+  Any app on home can also get a custom icon from any pack: tap its icon in the *Edit* dialog.
+- **Accent colour:** the wallpaper's colours (Android 12 and later, the default) or one of eight colours.
+- **Font:** System default, Sans serif, Serif, Monospace or Condensed.
+- **Drawer background:** Theme (the default), Blur, Dim or Transparent.
+
+### Drawer and search
+- **Top row:** Recent (the default), Suggested or Off, in Settings › Drawer › Top row. Suggested predicts apps on the
+  phone from the time of day and the kind of day (weekday or weekend), using the launcher's own launches and, with usage access, the
+  system's record of the last week. The search lists the same apps when nothing is typed.
+- **Sort:** A to Z (the default), Most used or Recently installed. The letter bar shows with A to Z only.
+- **Custom tabs:** tabs of chosen apps, personal and work mixed, made in Settings › Drawer.
+- **Drawer folders:** *Add to folder* in an app's drawer menu groups personal apps into named folders in the All tab.
+- **New apps marked:** an app installed since the drawer last looked shows a "new" mark until it is opened or three
+  days pass.
+- **App shortcuts in search:** the built-in search and the drawer's field list matching app shortcuts below the apps
+  (Settings › Search › App shortcuts in search, on by default).
+
+### Left panel
+- **People card:** up to 8 contacts, picked with the system's contact picker, so the launcher needs no contacts
+  permission. A tap offers Call, Message and Contact.
+- **Shortcuts card:** up to 12 apps or app shortcuts. An app shortcut's row in a long-press menu has *Add to panel*
+  beside the pin.
+- **Screen time card:** today's total screen time and the five apps with the most (needs usage access).
+- **Pocket cards:** small cards from the other Pocket apps, drawn in the panel's style. They come from PocketNews
+  (saved stories), PocketConnect (a paired computer: ring it, play or pause its media, send it the clipboard),
+  PocketRemote (a remote's buttons) and PocketSearch (reminders, parking and routines). Added from *Add card*.
+- *Add card* now always opens a menu, so adding a widget card takes two taps.
+
+### Focus
+- **Focus schedules:** a name, days and a time span; while one is on, the chosen apps are paused (shown greyed).
+  Opening a paused app from the launcher asks first and offers *Open for 5 minutes*.
+- **Focus now:** 30 minutes, 1 hour, 2 hours or until turned off, from Settings › Focus.
+
+### Privacy
+- **Locked hidden apps:** Settings › Hidden apps › Require fingerprint or screen lock. Hidden apps then show only in a
+  Hidden apps container at the end of the drawer, and lock again when the screen goes off or after a minute away.
+- **Private space** (Android 15 and later, while PocketLauncher is the home app): a Private space container in the
+  drawer, locked and unlocked with a button. Its apps are never stored or shared.
+
+### Backup and import
+- **Back up and restore:** Settings › Backup & restore saves home, the panel's cards and the settings to a
+  `.plbackup` file where you choose, and restores one after a confirmation that lists what comes back and what is left
+  out. Widgets come back as *Tap to add* placeholders. Nothing is backed up automatically.
+- **Import from another launcher:** Settings › Home › Import from another launcher brings over a home screen from a
+  Nova Launcher backup (`.novabackup`) or a Lawnchair backup (`.lawnchairbackup`, or Lawnchair 2's `.shed`). A
+  preview comes first; widgets are listed by name to add again.
+
+### PocketSearch
+- PocketSearch 1.8.0 and later can read the launcher's hidden apps, renamed labels and app shortcuts, so its results
+  match the launcher's. Only the signed PocketSearch app is let in.
+
+### Other changes
+- The notification access entry is now called "PocketLauncher notification dots and media card", and it reads
+  notifications only while dots are on, in memory only.
+- The layout database moves to version 4 by itself on the first start.
+
+## 1.6.2 (versionCode 10) — 2026-12-06
+- A folder's blur starts at the tap.
+
+## 1.6.1 (versionCode 9) — 2026-12-06
+- A folder's blur shows on the first open after the screen comes on.
+
+## 1.6.0 (versionCode 8) — 2026-12-06
+- Background styles for the full-screen folder, and the bottom bar centred.
+
+## 1.5.0 (versionCode 7) — 2026-12-06
+- A folder backdrop of the wallpaper alone, and the drawer's search field at the bottom.
+
+## 1.4.0 (versionCode 6) — 2026-12-05
+- Order the News topics, kept in step with PocketNews or set on their own.
+- The panel's long-press edit mode, covered by the home screen lock.
+- Faster start-up and scrolling (the performance audit's top ten fixes); News headlines open in the default browser.
+
+## 1.3.0 (versionCode 5) — 2026-11-29
+- A large folder's last slot is always a mini grid, and a compact folder size.
+- Widget corners follow the widget's own background.
+- The Pocket apps' new outlined-pocket icon and splash.
+
+## 1.2.0 (versionCode 4) — 2026-11-29
+- The full-screen folder sits within thumb reach over a blurred home; a tap on empty space closes it.
+- The News tab shows PocketNews's own tabs.
+- Fixes to widget padding and sizes, the home screen lock and the weather refresh.
+
+## 1.1.0 (versionCode 3) — 2026-11-29
+- The search bar at the top or the bottom, with its own items, including Open-Meteo weather.
+- Large folders' overflow slot and full-screen view, a letter bar option, and calmer motion.
+- Home columns down to 4, widget padding, resize and reconfigure on home and the panel, and the home screen lock.
+
+## 1.0.0 (versionCode 2) — 2026-11-28
+- The first release: home pages and dock, folders, widgets, the app drawer, search and the left panel.
