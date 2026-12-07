@@ -13,6 +13,7 @@ import io.github.ninock.pocketlauncher.BuildConfig
 import io.github.ninock.pocketlauncher.R
 import io.github.ninock.pocketlauncher.actions.SettingsSection
 import io.github.ninock.pocketlauncher.core.drawer.DrawerSearchPosition
+import io.github.ninock.pocketlauncher.core.drawer.DrawerSort
 import io.github.ninock.pocketlauncher.core.gestures.DoubleTapAction
 import io.github.ninock.pocketlauncher.core.home.FolderBackground
 import io.github.ninock.pocketlauncher.core.gestures.SwipeDownAction
@@ -253,6 +254,32 @@ object SettingsCatalog {
                         summary = R.string.settings_drawer_letter_bar_summary,
                         setting = Prefs.DrawerLetterBar,
                     ),
+                    // L11: the drawer's order; only A to Z has the letter bar.
+                    ChoiceRow(
+                        id = "drawer_sort",
+                        title = R.string.settings_drawer_sort,
+                        summary = R.string.settings_drawer_sort_summary,
+                        setting = Prefs.DrawerSort,
+                        options = {
+                            listOf(
+                                ChoiceOption(
+                                    DrawerSort.ALPHABETICAL,
+                                    stringResource(R.string.settings_drawer_sort_az),
+                                    stringResource(R.string.settings_drawer_sort_az_summary),
+                                ),
+                                ChoiceOption(
+                                    DrawerSort.MOST_USED,
+                                    stringResource(R.string.settings_drawer_sort_used),
+                                    stringResource(R.string.settings_drawer_sort_used_summary),
+                                ),
+                                ChoiceOption(
+                                    DrawerSort.RECENTLY_INSTALLED,
+                                    stringResource(R.string.settings_drawer_sort_installed),
+                                    stringResource(R.string.settings_drawer_sort_installed_summary),
+                                ),
+                            )
+                        },
+                    ),
                     ChoiceRow(
                         id = "drawer_search_position",
                         title = R.string.settings_drawer_search_position,
@@ -272,6 +299,19 @@ object SettingsCatalog {
                                 ),
                             )
                         },
+                    ),
+                ),
+            ),
+            // L11: the drawer's own tabs, after All (and Work).
+            RowGroup(
+                R.string.settings_group_drawer_tabs,
+                listOf(
+                    CustomRow(
+                        id = "drawer_tabs",
+                        title = R.string.settings_drawer_tabs,
+                        summary = R.string.settings_drawer_tabs_summary,
+                        cells = { drawerTabCells() },
+                        edits = listOf(Prefs.DrawerGroups),
                     ),
                 ),
             ),
