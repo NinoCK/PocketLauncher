@@ -385,4 +385,16 @@ class StacksTest {
         assertEquals(Cell.ORIGIN, out.cellOf("a"))
         assertEquals("rank and span were right already", l.item("a")!!.copy(cell = Cell.ORIGIN), out.item("a"))
     }
+
+    @Test fun undo_aWidgetWhoseStackIsGone_goesToAPageAtItsSpan() {
+        val before = threeStack()
+        val after = removeFromStack(before, "s", "c")
+        val current = removeItem(after, "s").let { it.copy(items = it.items + app("y", x = 0, y = 3)) }
+        val out = undoRemoval(before, after, current, G4x4, dock, Ids())!!
+        assertEquals(Container.Page("p1"), out.item("c")!!.container)
+        assertEquals(Span(2, 2), out.item("c")!!.span)
+        assertEquals(Cell(0, 0), out.cellOf("c"))
+        assertNull(out.item("s"))
+        out.assertValidOn(G4x4)
+    }
 }

@@ -198,4 +198,92 @@ class UndoAndMovesTest {
         assertNull(renameItem(l, "f", null).item("f")!!.label)
         assertEquals("Mail", renameItem(l, "a", "Mail", original = "Messages").item("a")!!.label)
     }
+
+    // Undo: the rarer paths.
+
+    @Test fun undo_whenNothingWasRemoved_isNull() {
+        val l = layout(app("a"))
+        assertNull(undoRemoval(l, l, l, G4x4, dock, Ids()))
+    }
+
+    @Test fun undo_aFolderThatDissolved_isNotMadeAgainAroundAnAppRemovedSince() {
+        val before = layout(folder("f", x = 1), member("x", "f", 0), member("m", "f", 1), app("b"))
+        val after = removeItem(before, "x")
+        // The app the folder dissolved into was deleted afterwards, and something else came.
+        val current = after.copy(items = after.items.filter { it.id != "m" } + app("c", x = 3))
+        val out = undoRemoval(before, after, current, G4x4, dock, Ids())!!
+        assertNull("one app is no folder", out.items.firstOrNull { it.kind == ItemKind.FOLDER })
+        assertNull("what the user deleted stays deleted", out.item("m"))
+        assertEquals(Cell(1, 0), out.cellOf("x"))
+        assertEquals(setOf("x", "b", "c"), out.items.map { it.id }.toSet())
+        out.assertValidOn(G4x4)
+    }
+
+    @Test fun undo_aRemovedItemThatNoLongerFitsAnyPage_isNotPutBack() {
+        // A widget stored for a larger grid, wider than this one and unable to shrink.
+        val before = layout(app("a"), widget("big", y = 1, w = 5, h = 1))
+        val after = removeItem(before, "big")
+        val current = after.copy(items = after.items + app("c", x = 1))
+        assertNull(undoRemoval(before, after, current, G4x4, dock, Ids()))
+    }
+
+    @Test fun undo_aMemberWhoseFolderIsGone_goesToTheFirstFreeCellOfAPage() {
+        val before = layout(folder("f", x = 1), member("m1", "f", 0), member("m2", "f", 1), member("m3", "f", 2), app("a"))
+        val after = removeFromFolder(before, "f", "m2")
+        val current = removeItem(after, "f").let { it.copy(items = it.items + app("c", x = 2)) }
+        val out = undoRemoval(before, after, current, G4x4, dock, Ids())!!
+        assertEquals(Container.Page("p1"), out.item("m2")!!.container)
+        assertEquals(Cell(1, 0), out.cellOf("m2"))
+        assertNull(out.item("f"))
+        out.assertValidOn(G4x4)
+    }
+
+    @Test fun undo_anItemWhosePageWasDeleted_goesToANewPage() {
+        val before = layout(app("a", page = "p2"), app("b"), pageIds = listOf("p1", "p2"))
+        val after = removeItem(before, "a")
+        val current = removePage(after, "p2").let { it.copy(items = it.items + app("c", x = 2)) }
+        val out = undoRemoval(before, after, current, G4x4, dock, Ids())!!
+        assertEquals(listOf("p1", "n0"), out.pages.map { it.id })
+        assertEquals("n0", out.pageOf("a"))
+        assertEquals(Cell(0, 0), out.cellOf("a"))
+    }
+
+    @Test fun undo_aDockItemWhoseSlotIsPastTheDockNow_takesTheFirstFreeSlot() {
+        val before = Layout(pages("p1"), listOf(docked("d", 5), app("a")))
+        val after = removeItem(before, "d")
+        val current = after.copy(items = after.items + docked("x", 0))
+        val out = undoRemoval(before, after, current, G4x4, dock, Ids())!!
+        assertEquals(Container.Dock, out.item("d")!!.container)
+        assertEquals(1, out.cellOf("d").x)
+        assertEquals("x kept its slot", 0, out.cellOf("x").x)
+    }
+
+    @Test fun undo_aDockItemWhenTheDockIsFullNow_goesToThePageInstead() {
+        val before = layout(docked("d0", 0), docked("d1", 1), docked("d2", 2), docked("d3", 3), app("a"))
+        val after = removeItem(before, "d2")
+        val current = after.copy(items = after.items + docked("x", 2))
+        val out = undoRemoval(before, after, current, G4x4, dock, Ids())!!
+        assertEquals(Container.Page("p1"), out.item("d2")!!.container)
+        assertEquals(Cell(1, 0), out.cellOf("d2"))
+        assertEquals("the dock is as full as it was", 4, out.dockItems().size)
+        out.assertValidOn(G4x4)
+    }
+
+    @Test fun undo_aDockItem_takesItsOwnSlotWhenFree() {
+        val before = layout(docked("d0", 0), docked("d2", 2), app("a"))
+        val after = removeItem(before, "d2")
+        val current = after.copy(items = after.items + app("c", x = 1))
+        val out = undoRemoval(before, after, current, G4x4, dock, Ids())!!
+        assertEquals(2, out.cellOf("d2").x)
+        assertEquals(Container.Dock, out.item("d2")!!.container)
+    }
+
+    @Test fun undo_aDockItemWithANegativeSlot_takesTheFirstFreeSlot() {
+        val before = Layout(pages("p1"), listOf(docked("d", -1), app("a")))
+        val after = removeItem(before, "d")
+        val current = after.copy(items = after.items + app("c", x = 1))
+        val out = undoRemoval(before, after, current, G4x4, dock, Ids())!!
+        assertEquals(Container.Dock, out.item("d")!!.container)
+        assertEquals(0, out.cellOf("d").x)
+    }
 }
