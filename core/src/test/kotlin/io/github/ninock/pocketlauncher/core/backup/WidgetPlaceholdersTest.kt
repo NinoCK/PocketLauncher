@@ -1,5 +1,6 @@
 package io.github.ninock.pocketlauncher.core.backup
 
+import io.github.ninock.pocketlauncher.core.apps.AppKey
 import io.github.ninock.pocketlauncher.core.layout.Cell
 import io.github.ninock.pocketlauncher.core.layout.Container
 import io.github.ninock.pocketlauncher.core.layout.ItemKind
@@ -58,5 +59,61 @@ class WidgetPlaceholdersTest {
         assertEquals(cards[0], filled[0])
         assertNull(fillPanelPlaceholder(filled, "w", 9))
         assertNull(fillPanelPlaceholder(cards, "m", 9))
+    }
+
+    @Test fun pendingWidgetSerial_readsOnlyAWholeNumber() {
+        assertEquals(0L, pendingWidgetSerial(mapOf(PENDING_WIDGET_KEY to "0")))
+        assertEquals(-1L, pendingWidgetSerial(mapOf(PENDING_WIDGET_KEY to "-1")))
+        assertNull(pendingWidgetSerial(mapOf(PENDING_WIDGET_KEY to "")))
+        assertNull(pendingWidgetSerial(mapOf(PENDING_WIDGET_KEY to " 14")))
+        assertNull(pendingWidgetSerial(mapOf(PENDING_WIDGET_KEY to "1.5")))
+        assertNull(pendingWidgetSerial(mapOf(PENDING_WIDGET_KEY to "99999999999999999999")))
+        assertNull(pendingWidgetSerial(mapOf("other" to "14")))
+    }
+
+    @Test fun fillWidgetPlaceholder_onlyTouchesTheItemItIsGiven() {
+        val other = LayoutItem("o", ItemKind.APP, Container.Page("p1"), Cell(0, 0), target = ItemTarget.app(AppKey("com.a", "com.a.Main", 0)))
+        val twin = placeholder.copy(id = "w2", cell = Cell(0, 4))
+        val two = layout.copy(items = listOf(other, placeholder, twin))
+        val filled = fillWidgetPlaceholder(two, "w", 31)!!
+        assertEquals(listOf("o", "w", "w2"), filled.items.map { it.id })
+        assertEquals(other, filled.item("o"))
+        assertEquals(31, filled.item("w")!!.target.widgetId)
+        assertEquals(twin, filled.item("w2"))
+        assertEquals(two.pages, filled.pages)
+    }
+
+    @Test fun fillWidgetPlaceholder_refusesAnythingButAWidget_evenWithTheMark() {
+        val marked = placeholder.copy(kind = ItemKind.APP)
+        assertNull(fillWidgetPlaceholder(layout.copy(items = listOf(marked)), "w", 31))
+    }
+
+    @Test fun fillWidgetPlaceholder_refusesAWidgetThatAlreadyHasAnId_evenWithTheMark() {
+        val filled = placeholder.copy(target = placeholder.target.copy(widgetId = 5))
+        assertNull(fillWidgetPlaceholder(layout.copy(items = listOf(filled)), "w", 31))
+    }
+
+    @Test fun fillWidgetPlaceholder_refusesAMarkWithoutAProfile() {
+        val bad = placeholder.copy(extras = mapOf(PENDING_WIDGET_KEY to "later"))
+        assertNull(fillWidgetPlaceholder(layout.copy(items = listOf(bad)), "w", 31))
+    }
+
+    @Test fun fillPanelPlaceholder_refusesAnythingButAnUnfilledMarkedWidgetCard() {
+        val mark = mapOf(PENDING_WIDGET_KEY to "14")
+        val media = PanelCard("a", PanelCardKind.MEDIA, extras = mark)
+        val filled = PanelCard("b", PanelCardKind.WIDGET, 4, "com.cal/com.cal.W", extras = mark)
+        val unmarked = PanelCard("c", PanelCardKind.WIDGET, null, "com.cal/com.cal.W")
+        val badMark = PanelCard("d", PanelCardKind.WIDGET, null, "com.cal/com.cal.W", extras = mapOf(PENDING_WIDGET_KEY to "x"))
+        val cards = listOf(media, filled, unmarked, badMark)
+        for (id in listOf("a", "b", "c", "d", "missing")) assertNull(id, fillPanelPlaceholder(cards, id, 9))
+        assertNull(fillPanelPlaceholder(emptyList(), "a", 9))
+    }
+
+    @Test fun fillPanelPlaceholder_keepsOtherCardsAndOtherExtras() {
+        val before = PanelCard("w", PanelCardKind.WIDGET, null, "com.cal/com.cal.W", extras = mapOf(PENDING_WIDGET_KEY to "14", "k" to "v"))
+        val first = PanelCard("a", PanelCardKind.MEDIA)
+        val last = PanelCard("z", PanelCardKind.CALENDAR, position = 2)
+        val filled = fillPanelPlaceholder(listOf(first, before, last), "w", 8)!!
+        assertEquals(listOf(first, before.copy(widgetId = 8, extras = mapOf("k" to "v")), last), filled)
     }
 }
