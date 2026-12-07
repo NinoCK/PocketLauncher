@@ -10,6 +10,8 @@ import androidx.compose.ui.unit.IntRect
 import io.github.ninock.pocketlauncher.R
 import io.github.ninock.pocketlauncher.actions.Action
 import io.github.ninock.pocketlauncher.actions.ActionRunner
+import io.github.ninock.pocketlauncher.apps.AppShortcut
+import io.github.ninock.pocketlauncher.apps.CatalogState
 import io.github.ninock.pocketlauncher.core.apps.AppKey
 import io.github.ninock.pocketlauncher.core.apps.ProfileKind
 import io.github.ninock.pocketlauncher.core.home.HomeAction
@@ -38,9 +40,6 @@ import io.github.ninock.pocketlauncher.home.HomeState
 import io.github.ninock.pocketlauncher.home.HomeViewModel
 import io.github.ninock.pocketlauncher.home.PickerTarget
 import io.github.ninock.pocketlauncher.home.menu.MenuRequest
-import io.github.ninock.pocketlauncher.apps.AppShortcut
-import io.github.ninock.pocketlauncher.apps.CatalogState
-import io.github.ninock.pocketlauncher.core.apps.AppKey
 import io.github.ninock.pocketlauncher.news.NewsSource
 import io.github.ninock.pocketlauncher.news.RefreshAsked
 import io.github.ninock.pocketlauncher.widgets.WidgetController
