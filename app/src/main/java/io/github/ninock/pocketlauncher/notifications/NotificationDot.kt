@@ -91,8 +91,8 @@ fun rememberNotificationDot(apps: List<AppKey>): NotificationDot? {
  * Draws [dot] over the icon this modifies, at its top end corner, scaled to the icon (spec §6.5: an overlay, never
  * baked into the cached icon); a screen reader hears it after the icon's name. Null draws nothing.
  *
- * A plain dot is a fifth of the icon wide; a count is a pill a third of the icon high, as wide as its number needs,
- * its end edge kept within the icon's. The count's text follows the icon's size, not the font scale, so it always
+ * A plain dot is about a fifth of the icon wide; a count is a pill nearly a third of the icon high, as wide as its
+ * number needs, its end edge kept within the icon's. The count's text follows the icon's size, not the font scale, so it always
  * fits its pill.
  */
 fun Modifier.notificationDot(dot: NotificationDot?): Modifier {

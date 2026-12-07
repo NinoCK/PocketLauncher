@@ -25,8 +25,9 @@ system's per-app language settings.
 - A first-run layout: phone, messages, browser and camera in the dock, and a few common apps on the first page.
 
 ### Editing
-- **Long press an app** for its menu: its app shortcuts (tap to open, or pin to home), App info, Edit (rename),
-  Hide, Remove and Uninstall.
+- **Long press an app** for its menu: with notification dots on, its newest notifications (up to three; tap one to
+  open it, or dismiss it), then its app shortcuts (tap to open, or pin to home), App info, Edit (rename), Hide, Remove
+  and Uninstall.
 - **Drag and drop** apps, shortcuts, folders and widgets across pages and the dock. Other items move out of the way,
   holding at a screen edge flips the page, and *Remove* and *Uninstall* targets appear at the top. Removals offer Undo.
 - **Folders:** drop an app on an app to make one. A folder opens in place out of its icon; rename it, reorder its apps,
@@ -112,6 +113,11 @@ launcher's own accessibility service. It is explained when one of those gestures
   Adaptive icons are reshaped from their layers; older icons sit on a plate.
 - Themed icons on Android 13 and later: off, for the apps that provide a monochrome icon (the others keep their own),
   or for all apps, where those without one get a themed icon made from their own artwork.
+- Notification dots (Settings › Icons & look), off by default: a dot, or a dot with the count, in the theme's colour
+  on the icons of apps that have notifications, on home, in the dock, in folders and in the drawer. A folder shows
+  one dot for all its apps; a large folder dots each app it shows, and its last slot for the apps inside it. Ongoing
+  notifications (players, downloads, calls) and those whose channel has dots turned off don't count. Dots need
+  notification access, and turning them on leads you to it.
 
 ### Settings
 - Its own screen, opened by a long press on the search bar, from the drawer, from edit mode, from the search bar's
@@ -176,6 +182,10 @@ is the search bar's weather**, which is off until you turn it on:
 It doesn't ask for `QUERY_ALL_PACKAGES`, contacts, phone or precise-location permissions, and Android's backup is
 turned off for it, so its data stays on the phone.
 
+With **notification dots** on (they are off by default), it reads which apps have notifications, and their titles
+and texts only to list them in each app's menu. It keeps them in memory only, never stores or sends them, and keeps
+none while dots are off.
+
 | Permission or service | What it's for |
 |---|---|
 | `PACKAGE_USAGE_STATS` (usage access) | Optional, granted in the system settings: recent apps include launches from anywhere |
@@ -185,7 +195,7 @@ turned off for it, so its data stays on the phone.
 | `INTERNET` | The search bar's weather only, from Open-Meteo, while it is turned on |
 | `ACCESS_COARSE_LOCATION` | Optional: the weather for where you are, approximately. Asked for from Settings › Search bar, never on its own; or choose a city instead |
 | `com.pocketnews.permission.READ_FEED` | The News tab (the debug PocketNews build uses `com.pocketnews.debug.permission.READ_FEED`) |
-| Notification listener, "PocketLauncher media card" | Turned on by you, from the media card or Settings › Panel: Android shows the playing media sessions only to an app with notification access. PocketLauncher reads no notifications |
+| Notification listener, "PocketLauncher notification dots and media card" | Turned on by you, from the media card, Settings › Panel or the Notification dots setting: Android shows the playing media sessions only to an app with notification access. While notification dots are on, it also reads which apps have notifications, and their titles and texts for the apps' menus, in memory only, never stored or sent |
 | Accessibility service, "PocketLauncher gestures" | Turned on by you: locking the screen with a double tap, and opening the notifications where the status bar can't be pulled down directly. It receives no events and can't read the screen |
 
 Being the home app is a role you grant through Android's own prompt. It also lets the launcher pause and resume the
