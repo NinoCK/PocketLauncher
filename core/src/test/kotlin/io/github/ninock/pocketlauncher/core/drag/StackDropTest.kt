@@ -87,4 +87,25 @@ class StackDropTest {
         val stack = withStack.items.single { it.kind == ItemKind.STACK }
         assertNull(stackCandidate(withStack, stack, page, middle(Cell(2, 2))))
     }
+
+    @Test fun aPointJustOutsideAWidget_onAnySide_isNoCandidate_itsMiddleIs() {
+        val side = layout(widget("t", 1, 1, 2, 2), widget("d", 3, 3, 1, 1))
+        val d = side.item("d")!!
+        fun centreOf(cell: Cell) = Point(cell.x * 100f + 50f, 100f + cell.y * 100f + 50f)
+        assertNull("left of it", stackCandidate(side, d, page, centreOf(Cell(0, 1))))
+        assertNull("right of it", stackCandidate(side, d, page, centreOf(Cell(3, 1))))
+        assertNull("above it", stackCandidate(side, d, page, centreOf(Cell(1, 0))))
+        assertNull("below it", stackCandidate(side, d, page, centreOf(Cell(1, 3))))
+        assertEquals("t", stackCandidate(side, d, page, Point(200f, 300f)))
+    }
+
+    @Test fun aWidgetDraggedOverItself_isNoCandidate() {
+        val alone = layout(widget("d", 0, 0, 2, 2))
+        assertNull(stackCandidate(alone, alone.item("d")!!, page, middle(Cell(0, 0))))
+    }
+
+    @Test fun whereWidgetsOverlap_theOneDrawnOnTopIsTheCandidate() {
+        val overlapping = layout(widget("under", 0, 0, 2, 2), widget("top", 0, 0, 2, 2).copy(z = 5), widget("d", 2, 2, 2, 2))
+        assertEquals("top", stackCandidate(overlapping, overlapping.item("d")!!, page, middle(Cell(0, 0))))
+    }
 }

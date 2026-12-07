@@ -68,4 +68,52 @@ class OccupancyTest {
         assertEquals(Cell(2, 0), nearestFreeCell(occ, Cell(1, 0), Span(2, 2)))
         assertNull(nearestFreeCell(Occupancy.of(Layout(pages("p1"), fullPage(G4x4)), "p1", G4x4), Cell(0, 0)))
     }
+
+    @Test fun ownerAt_outsideTheGrid_isNobody() {
+        val occ = Occupancy.of(layout(app("a")), "p1", G4x4)
+        assertNull(occ.ownerAt(Cell(-1, 0)))
+        assertNull(occ.ownerAt(Cell(0, -1)))
+        assertNull(occ.ownerAt(Cell(4, 0)))
+        assertNull(occ.ownerAt(Cell(0, 4)))
+        assertEquals("a", occ.ownerAt(Cell(0, 0)))
+    }
+
+    @Test fun mark_onlyKeepsTheCellsInsideTheGrid_onEverySide() {
+        val occ = Occupancy(G4x4)
+        occ.mark("w", Cell(-1, -1), Span(2, 2))
+        assertEquals(15, occ.freeCells)
+        assertEquals("w", occ.ownerAt(Cell(0, 0)))
+        occ.mark("v", Cell(3, 3), Span(3, 3))
+        assertEquals(14, occ.freeCells)
+        assertEquals("v", occ.ownerAt(Cell(3, 3)))
+    }
+
+    @Test fun isFree_aSpanThatPokesOutOnAnyEdge_isNotFree() {
+        val occ = Occupancy(G4x4)
+        assertFalse(occ.isFree(Cell(-1, 0)))
+        assertFalse(occ.isFree(Cell(0, -1)))
+        assertFalse(occ.isFree(Cell(3, 0), Span(2, 1)))
+        assertFalse(occ.isFree(Cell(0, 3), Span(1, 2)))
+        assertTrue(occ.isFree(Cell(2, 2), Span(2, 2)))
+    }
+
+    @Test fun aSpanLargerThanTheGrid_fitsNowhere() {
+        val occ = Occupancy(G4x4)
+        assertNull(firstFreeCell(occ, Span(5, 1)))
+        assertNull(firstFreeCell(occ, Span(1, 5)))
+        assertNull(nearestFreeCell(occ, Cell(0, 0), Span(5, 1)))
+        assertNull(nearestFreeCell(occ, Cell(0, 0), Span(1, 5)))
+        assertEquals("exactly the grid fits", Cell(0, 0), firstFreeCell(occ, Span(4, 4)))
+    }
+
+    @Test fun nearestFreeCell_onAFullGrid_isNull() {
+        val occ = Occupancy.of(layout(*fullPage(G4x4).toTypedArray()), "p1", G4x4)
+        assertNull(nearestFreeCell(occ, Cell(2, 2)))
+    }
+
+    @Test fun nearestFreeCell_aTargetOutsideTheGrid_findsTheNearestInsideCell() {
+        val occ = Occupancy(G4x4)
+        assertEquals(Cell(3, 0), nearestFreeCell(occ, Cell(9, -4)))
+        assertEquals(Cell(0, 3), nearestFreeCell(occ, Cell(-9, 12)))
+    }
 }

@@ -254,4 +254,147 @@ class StacksTest {
         assertEquals(Cell(2, 0), out.cellOf("m"))
         assertEquals(0, out.item("m")!!.rank)
     }
+
+    // Branches of the stack rules.
+
+    @Test fun canStack_refusesAMinimumThatIsTooTallEvenWhenItsWidthFits() {
+        assertFalse(canStack(widget("t", w = 2, h = 2), widget("w", w = 2, h = 3, min = Span(2, 3))))
+        assertTrue("exactly the stack's height fits", canStack(widget("t", w = 2, h = 2), widget("w", w = 2, h = 3, min = Span(2, 2))))
+    }
+
+    @Test fun canStack_refusesAWidgetOnItself_aStackOnAStackMember_andAWidgetAlreadyInThatStack() {
+        val l = threeStack()
+        assertFalse("a widget on itself", canStack(widget("t", w = 2, h = 2), widget("t", w = 2, h = 2)))
+        assertFalse("its own member", canStack(l.item("s")!!, l.item("a")!!))
+        assertFalse("a stack never joins another", canStack(l.item("s")!!, stack("s2")))
+        assertFalse("the target must sit on a page", canStack(l.item("a")!!, widget("w", w = 2, h = 2)))
+    }
+
+    @Test fun removeFromStack_aWidgetThatIsNotShown_keepsTheShownOne() {
+        val out = removeFromStack(threeStack(), "s", "c")
+        assertEquals(listOf("a", "b"), out.stackMembers("s").map { it.id })
+        assertEquals("b", shownMember(out, "s")!!.id)
+        assertEquals("b", out.item("s")!!.extras[STACK_SHOWN])
+    }
+
+    @Test fun removeFromStack_theOnlyWidgetLeft_takesTheStackWithIt() {
+        val l = layout(stack("s"), stacked("a", "s", 0))
+        val out = removeFromStack(l, "s", "a")
+        assertEquals(emptyList<LayoutItem>(), out.items)
+    }
+
+    @Test fun removeFromStack_aMissingStackOrMember_isTheLayoutItself() {
+        val l = threeStack()
+        assertEquals(l, removeFromStack(l, "nope", "a"))
+        assertEquals(l, removeFromStack(l, "s", "x"))
+    }
+
+    @Test fun reorderInStack_aMemberThatIsNotInTheStack_isTheLayoutItself() {
+        val l = threeStack()
+        assertEquals(l, reorderInStack(l, "s", "x", 0))
+        assertEquals(l, reorderInStack(l, "nope", "a", 0))
+    }
+
+    @Test fun reorderInStack_clampsTheRankBothWays() {
+        val l = threeStack()
+        assertEquals(listOf("b", "c", "a"), reorderInStack(l, "s", "a", 99).stackMembers("s").map { it.id })
+        assertEquals(listOf("c", "a", "b"), reorderInStack(l, "s", "c", -5).stackMembers("s").map { it.id })
+        assertEquals("already there", l, reorderInStack(l, "s", "b", 1))
+    }
+
+    @Test fun showInStack_onlyForARealStackAndOneOfItsMembers() {
+        val l = threeStack()
+        assertEquals("not a stack", l, showInStack(l, "x", "a"))
+        assertEquals("missing stack", l, showInStack(l, "nope", "a"))
+        assertEquals("not a member", l, showInStack(l, "s", "x"))
+        assertEquals("already shown", l, showInStack(l, "s", "b"))
+        assertEquals("c", showInStack(l, "s", "c").item("s")!!.extras[STACK_SHOWN])
+    }
+
+    @Test fun showInStack_aMemberOfAnotherStack_isRefused() {
+        val l = layout(
+            stack("s1"), stacked("a", "s1", 0), stacked("b", "s1", 1),
+            stack("s2", x = 2, y = 2), stacked("c", "s2", 0), stacked("d", "s2", 1),
+        )
+        assertEquals(l, showInStack(l, "s1", "c"))
+    }
+
+    @Test fun shownMember_aNameThatIsNoMemberAnymore_fallsBackToTheFirst_andNoStackHasNone() {
+        val l = layout(stack("s", shown = "gone"), stacked("a", "s", 0), stacked("b", "s", 1))
+        assertEquals("a", shownMember(l, "s")!!.id)
+        assertNull(shownMember(l, "nope"))
+        assertNull("a stack without members", shownMember(layout(stack("s")), "s"))
+    }
+
+    @Test fun normalizeStacks_theMinimumIsTheLargestPerAxis_andNoneWhenItIsTheSpan() {
+        val l = layout(
+            stack("s", w = 3, h = 3),
+            stacked("a", "s", 0, w = 3, h = 3, min = Span(2, 1)),
+            stacked("b", "s", 1, w = 3, h = 3, min = Span(1, 3)),
+            stacked("c", "s", 2, w = 3, h = 3, min = null),
+        )
+        assertNull("a member without a minimum counts as its span", normalizeStacks(l).item("s")!!.target.minSpan)
+        val shrinkable = layout(
+            stack("s", w = 3, h = 3),
+            stacked("a", "s", 0, w = 3, h = 3, min = Span(2, 1)),
+            stacked("b", "s", 1, w = 3, h = 3, min = Span(1, 3)),
+        )
+        assertEquals(Span(2, 3), normalizeStacks(shrinkable).item("s")!!.target.minSpan)
+    }
+
+    @Test fun normalizeStacks_aMemberMinimumLargerThanTheStack_isCappedAtTheStacksSpan() {
+        val l = layout(
+            stack("s", w = 2, h = 2),
+            stacked("a", "s", 0, w = 2, h = 2, min = Span(1, 1)),
+            stacked("b", "s", 1, w = 2, h = 2, min = Span(4, 4)),
+        )
+        assertNull(normalizeStacks(l).item("s")!!.target.minSpan)
+    }
+
+    @Test fun normalizeStacks_putsEveryMemberAtTheStacksSpanAndRank_andLeavesASoundStackAlone() {
+        val sound = layout(stack("s"), stacked("a", "s", 0), stacked("b", "s", 1))
+        assertEquals(sound, normalizeStacks(sound))
+        val crooked = layout(
+            stack("s"),
+            stacked("a", "s", 5, w = 1, h = 1).copy(cell = Cell(3, 3)),
+            stacked("b", "s", 9),
+            app("x", x = 3, y = 3),
+        )
+        val out = normalizeStacks(crooked)
+        assertEquals(listOf("a", "b"), out.stackMembers("s").map { it.id })
+        assertEquals(listOf(0, 1), out.stackMembers("s").map { it.rank })
+        assertEquals(listOf(Span(2, 2), Span(2, 2)), out.stackMembers("s").map { it.span })
+        assertEquals(Cell.ORIGIN, out.cellOf("a"))
+        assertEquals("others stay as they are", crooked.item("x"), out.item("x"))
+    }
+
+    @Test fun normalizeStack_ofAMissingIdOrOfSomethingThatIsNoStack_isTheLayoutItself() {
+        val l = threeStack()
+        assertEquals(l, normalizeStack(l, "nope"))
+        assertEquals(l, normalizeStack(l, "x"))
+    }
+
+    @Test fun showInStack_aMemberIdThatIsNoItemAtAll_isTheLayoutItself() {
+        val l = threeStack()
+        assertEquals(l, showInStack(l, "s", "nope"))
+    }
+
+    @Test fun normalizeStacks_aMemberThatOnlyHasTheWrongCell_isMovedBackToTheOrigin() {
+        val l = layout(stack("s"), stacked("a", "s", 0).copy(cell = Cell(1, 1)), stacked("b", "s", 1))
+        val out = normalizeStacks(l)
+        assertEquals(Cell.ORIGIN, out.cellOf("a"))
+        assertEquals("rank and span were right already", l.item("a")!!.copy(cell = Cell.ORIGIN), out.item("a"))
+    }
+
+    @Test fun undo_aWidgetWhoseStackIsGone_goesToAPageAtItsSpan() {
+        val before = threeStack()
+        val after = removeFromStack(before, "s", "c")
+        val current = removeItem(after, "s").let { it.copy(items = it.items + app("y", x = 0, y = 3)) }
+        val out = undoRemoval(before, after, current, G4x4, dock, Ids())!!
+        assertEquals(Container.Page("p1"), out.item("c")!!.container)
+        assertEquals(Span(2, 2), out.item("c")!!.span)
+        assertEquals(Cell(0, 0), out.cellOf("c"))
+        assertNull(out.item("s"))
+        out.assertValidOn(G4x4)
+    }
 }

@@ -334,4 +334,78 @@ class DropTest {
         assertEquals(8, folderSlotAt(grid, 9, Point(250f, 260f)))
         assertEquals("clamped", 4, folderSlotAt(grid, 5, Point(250f, 260f)))
     }
+
+    // Branches of the drop decision.
+
+    @Test fun openFolder_aWidgetOrAFolderThatIsntThere_hasNowhere() {
+        val l = layout(folder("f", 0, 0), member("m1", "f", 0), member("m2", "f", 1), widget("w", 2, 2, 1, 1))
+        val card = TargetArea(DropTarget.FolderGrid("f", 2, 100f, 100f, 100f, 200f), Box(100f, 200f, 300f, 400f))
+        assertEquals("a widget never goes into a folder", Drop.Nowhere, resolveDrop(l, l.item("w")!!, card, Point(150f, 250f)))
+        val gone = TargetArea(DropTarget.FolderGrid("gone", 2, 100f, 100f, 100f, 200f), Box(100f, 200f, 300f, 400f))
+        assertEquals(Drop.Nowhere, resolveDrop(l, app("a", 3, 3), gone, Point(150f, 250f)))
+    }
+
+    @Test fun openFolder_anOutsideApp_countsAsOneMoreSlot_soItCanGoLast() {
+        val l = layout(folder("f", 0, 0), member("m1", "f", 0), member("m2", "f", 1), member("m3", "f", 2), app("a", 3, 3))
+        val card = TargetArea(DropTarget.FolderGrid("f", 2, 100f, 100f, 100f, 200f), Box(100f, 200f, 300f, 400f))
+        assertEquals("slot 3 exists for a newcomer", Drop.InFolder("f", 3), resolveDrop(l, l.item("a")!!, card, Point(250f, 350f)))
+        assertEquals("a member has only its own three", Drop.InFolder("f", 2), resolveDrop(l, l.item("m1")!!, card, Point(250f, 350f)))
+    }
+
+    @Test fun dock_anItemOverItsOwnSlot_doesntMergeWithItself() {
+        val l = layout(docked("d0", 0), docked("d1", 1), app("a", 0, 0))
+        assertEquals(Drop.InDock(1), resolveDrop(l, l.item("d1")!!, dock, Point(150f, 550f)))
+    }
+
+    @Test fun aPageThatIsGone_hasNowhere() {
+        val l = layout(app("a"))
+        val gone = TargetArea(DropTarget.Page("gone", grid), pageBox)
+        assertEquals(Drop.Nowhere, resolveDrop(l, l.item("a")!!, gone, at(Cell(1, 1))))
+    }
+
+    @Test fun anIconOverAOneByOneWidgetsCentre_pushesItAside_insteadOfMerging() {
+        val l = layout(widget("w", 1, 1, 1, 1), app("a", 3, 3))
+        assertEquals(Drop.OnPage("p1", Cell(1, 1)), resolveDrop(l, l.item("a")!!, page, at(Cell(1, 1))))
+    }
+
+    @Test fun theNewPage_refusesAnItemBiggerThanTheGrid_butTakesOneThatFillsIt() {
+        val l = layout(app("a"))
+        val ghost = TargetArea(DropTarget.NewPage(grid), Box(400f, 100f, 800f, 500f))
+        assertEquals("too wide", Drop.Nowhere, resolveDrop(l, widget("w", 0, 0, 5, 1), ghost, Point(600f, 300f)))
+        assertEquals("too tall", Drop.Nowhere, resolveDrop(l, widget("w", 0, 0, 1, 5), ghost, Point(600f, 300f)))
+        assertEquals(Drop.OnNewPage(Cell(0, 0)), resolveDrop(l, widget("w", 0, 0, 4, 4), ghost, Point(600f, 300f)))
+    }
+
+    @Test fun aRemoveDropOfANewItem_writesNothing() {
+        val l = layout(app("a"))
+        assertNull(applyDrop(l, app("new"), Drop.Remove, geometry, newId, isNew = true))
+    }
+
+    @Test fun aJoinPreview_highlightsTheFolder_andMovesNothing() {
+        val l = layout(folder("f", 0, 0), member("m1", "f", 0), member("m2", "f", 1), app("a", 3, 3))
+        assertEquals(DropPreview(emptyMap(), emptyMap(), "f"), previewDrop(l, l.item("a")!!, Drop.Join("f"), geometry))
+    }
+
+    @Test fun draggingAnAppOutOfATwoAppFolder_theLeftBehindAppIsNotPreviewedAsMoving() {
+        // It changes container (folder to page) as the folder dissolves, so there is no cell to animate it to.
+        val l = layout(folder("f", 0, 0), member("m1", "f", 0), member("m2", "f", 1), app("a", 3, 3))
+        assertEquals(DropPreview.NONE, previewDrop(l, l.item("m1")!!, Drop.OnPage("p1", Cell(2, 2)), geometry))
+    }
+
+    @Test fun folderSlotAt_withNoRoomToChoose_orNoSlotSize_isTheFirstSlot() {
+        val card = DropTarget.FolderGrid("f", 2, 100f, 100f, 0f, 0f)
+        assertEquals("one slot", 0, folderSlotAt(card, 1, Point(190f, 190f)))
+        assertEquals("no slots", 0, folderSlotAt(card, 0, Point(190f, 190f)))
+        assertEquals("no slot width", 0, folderSlotAt(card.copy(slotWidth = 0f), 4, Point(190f, 190f)))
+        assertEquals("no slot height", 0, folderSlotAt(card.copy(slotHeight = 0f), 4, Point(190f, 190f)))
+        assertEquals(3, folderSlotAt(card, 4, Point(190f, 190f)))
+    }
+
+    @Test fun folderSlotAt_aPointLeftOfOrAboveTheGrid_isTheFirstColumnAndRow() {
+        val card = DropTarget.FolderGrid("f", 2, 100f, 100f, 100f, 100f)
+        assertEquals(0, folderSlotAt(card, 4, Point(10f, 10f)))
+        assertEquals("left of the grid, second row", 2, folderSlotAt(card, 4, Point(10f, 250f)))
+        assertEquals("above the grid, second column", 1, folderSlotAt(card, 4, Point(250f, 10f)))
+        assertEquals("right of the grid, clamped to the last column", 1, folderSlotAt(card, 4, Point(900f, 10f)))
+    }
 }

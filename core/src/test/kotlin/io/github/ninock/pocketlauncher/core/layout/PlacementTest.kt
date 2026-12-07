@@ -90,4 +90,36 @@ class PlacementTest {
         assertNotNull(out)
         assertEquals(listOf(Page("first", 0)), out!!.pages)
     }
+
+    @Test fun placeFirstFree_aTooBigIcon_isRefused_whateverItsKind() {
+        val wide = app("a").copy(span = Span(5, 1))
+        assertNull(placeFirstFree(layout(app("b")), wide, G4x4, newPageId = Ids()))
+    }
+
+    @Test fun placeFirstFree_aWidgetTooTallButNotTooWide_shrinksOnlyTheHeight() {
+        val tall = widget("w", w = 2, h = 6, min = Span(2, 3))
+        val out = placeFirstFree(Layout(pages("p1"), emptyList()), tall, G4x4, newPageId = Ids())!!
+        assertEquals(Span(2, 4), out.item("w")!!.span)
+    }
+
+    @Test fun placeFirstFree_aWidgetWhoseMinimumIsTallerThanTheGrid_isRefusedOnTheOtherAxisToo() {
+        val tall = widget("w", w = 2, h = 6, min = Span(2, 5))
+        assertNull(placeFirstFree(Layout(pages("p1"), emptyList()), tall, G4x4, newPageId = Ids()))
+        val wide = widget("v", w = 6, h = 2, min = Span(5, 2))
+        assertNull(placeFirstFree(Layout(pages("p1"), emptyList()), wide, G4x4, newPageId = Ids()))
+    }
+
+    @Test fun placeFirstFree_aFromPagePastTheEnd_andANegativeOne() {
+        val l = layout(app("a"), pageIds = listOf("p1", "p2"))
+        assertEquals("a new page when none is left to search", "n0", placeFirstFree(l, app("b", page = ""), G4x4, 5, Ids())!!.pageOf("b"))
+        assertEquals("p1", placeFirstFree(l, app("b", page = ""), G4x4, -2, Ids())!!.pageOf("b"))
+    }
+
+    @Test fun placeAt_aWidgetPokingOutOfTheGrid_isRefused_andOneThatJustFitsIsPlaced() {
+        val l = layout(app("a", x = 0, y = 0))
+        val w = widget("w", w = 2, h = 2)
+        assertNull(placeAt(l, w, "p1", Cell(3, 2), G4x4))
+        assertNull(placeAt(l, w, "p1", Cell(2, 3), G4x4))
+        assertEquals(Cell(2, 2), placeAt(l, w, "p1", Cell(2, 2), G4x4)!!.cellOf("w"))
+    }
 }

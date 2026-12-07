@@ -201,4 +201,97 @@ class FitTest {
         // The first edit stores the fitted positions; from then on 4 columns are exact.
         assertTrue(fit(commitFitted(l, fitted), four, DockSpec(4)).isExact)
     }
+
+    // Dock items that don't sit in a slot of their own.
+
+    private val dock4 = DockSpec(4)
+
+    private fun Layout.dockSlots() = dockItems().associate { it.id to it.cell.x }
+
+    @Test fun aDockItemBeyondTheSlots_takesTheLastFreeSlot() {
+        val out = fit(Layout(pages("p1"), listOf(docked("a", 9))), G4x4, dock4).layout
+        assertEquals(mapOf("a" to 3), out.dockSlots())
+    }
+
+    @Test fun aDockItemWithANegativeSlot_takesTheFirstFreeSlot() {
+        val out = fit(Layout(pages("p1"), listOf(docked("a", -2))), G4x4, dock4).layout
+        assertEquals(mapOf("a" to 0), out.dockSlots())
+    }
+
+    @Test fun twoDockItemsInOneSlot_theLaterTakesTheNearestFreeOne_rightBeforeLeft() {
+        val atLeftEdge = Layout(pages("p1"), listOf(docked("a", 0), docked("b", 0), docked("c", 1)))
+        assertEquals(mapOf("a" to 0, "c" to 1, "b" to 2), fit(atLeftEdge, G4x4, dock4).layout.dockSlots())
+        val atRightEdge = Layout(pages("p1"), listOf(docked("a", 3), docked("b", 3)))
+        assertEquals(mapOf("b" to 2, "a" to 3), fit(atRightEdge, G4x4, dock4).layout.dockSlots())
+        val inTheMiddle = Layout(pages("p1"), listOf(docked("a", 1), docked("b", 1)))
+        assertEquals("a tie goes right", mapOf("a" to 1, "b" to 2), fit(inTheMiddle, G4x4, dock4).layout.dockSlots())
+    }
+
+    @Test fun aDockItemWithARowOrASpan_isPutBackInItsSlotAsOneByOne() {
+        val skewed = docked("a", 1).copy(cell = Cell(1, 2))
+        val big = docked("b", 3).copy(span = Span(2, 1))
+        val out = fit(Layout(pages("p1"), listOf(skewed, big)), G4x4, dock4).layout
+        assertEquals(mapOf("a" to 1, "b" to 3), out.dockSlots())
+        assertEquals(listOf(Cell(1, 0), Cell(3, 0)), out.dockItems().map { it.cell })
+        assertEquals(listOf(Span.ONE, Span.ONE), out.dockItems().map { it.span })
+    }
+
+    @Test fun aWidgetInTheDock_goesToANewPage_insideTheGrid() {
+        val inDock = widget("w", w = 2, h = 1).copy(container = Container.Dock, cell = Cell(0, 0))
+        val out = fit(Layout(pages("p1"), listOf(inDock)), G4x4, dock4).layout
+        assertEquals(2, out.pages.size)
+        assertEquals(out.pages.last().id, out.pageOf("w"))
+        assertEquals(Span(2, 1), out.item("w")!!.span)
+    }
+
+    // Containers that can't be owners.
+
+    @Test fun aFolderInsideAFolder_isNoOwner_soItsMembersFlowOntoANewPage() {
+        val nested = folder("g").copy(container = Container.Folder("f"), rank = 2)
+        val l = layout(folder("f"), member("m1", "f", 0), member("m2", "f", 1), nested, member("x", "g", 0))
+        val out = fit(l, G4x4, dock4).layout
+        assertEquals("the nested folder stays in its folder", Container.Folder("f"), out.item("g")!!.container)
+        assertEquals(2, out.pages.size)
+        assertEquals(out.pages.last().id, out.pageOf("x"))
+    }
+
+    @Test fun aStackInsideAStack_isNoOwner_soItsWidgetsFlowOntoANewPage() {
+        val outer = LayoutItem("s", ItemKind.STACK, Container.Page("p1"), span = Span(2, 2))
+        val inner = LayoutItem("s2", ItemKind.STACK, Container.Stack("s"), span = Span(2, 2))
+        val inside = widget("w", w = 2, h = 2).copy(container = Container.Stack("s2"))
+        val out = fit(layout(outer, inner, inside), G4x4, dock4).layout
+        assertEquals(Container.Stack("s"), out.item("s2")!!.container)
+        assertEquals(out.pages.last().id, out.pageOf("w"))
+        assertEquals(2, out.pages.size)
+    }
+
+    @Test fun aStackWhoseWidgetsAlreadyHaveItsSpan_isExact() {
+        val l = layout(
+            LayoutItem("s", ItemKind.STACK, Container.Page("p1"), Cell(1, 1), Span(2, 2)),
+            widget("a", w = 2, h = 2).copy(container = Container.Stack("s"), cell = Cell.ORIGIN, rank = 0),
+            widget("b", w = 2, h = 2).copy(container = Container.Stack("s"), cell = Cell.ORIGIN, rank = 1),
+        )
+        assertTrue(fit(l, G4x4, dock4).isExact)
+    }
+
+    // New page ids.
+
+    @Test fun aLayoutWithoutPages_putsItsOrphansOnOneNewPage() {
+        val out = fit(Layout(emptyList(), listOf(app("a", page = "gone"), app("b", page = "gone", x = 1))), G4x4, dock4).layout
+        assertEquals(1, out.pages.size)
+        assertEquals(0, out.pages.single().position)
+        assertEquals(out.pages.single().id, out.pageOf("a"))
+        assertEquals(Cell(0, 0), out.cellOf("a"))
+        assertEquals(Cell(1, 0), out.cellOf("b"))
+    }
+
+    @Test fun aNewPageIdThatAlreadyExists_isSteppedOverNotReused() {
+        // The first id fit would pick for a layout ending in page "last" is already a page of the layout.
+        val taken = java.util.UUID.nameUUIDFromBytes("pocketlauncher-fit:last:0".toByteArray()).toString()
+        val l = layout(app("a", page = "gone"), pageIds = listOf(taken, "last"))
+        val out = fit(l, G4x4, dock4).layout
+        assertEquals(3, out.pages.size)
+        assertEquals(out.pages.size, out.pages.map { it.id }.toSet().size)
+        assertEquals(java.util.UUID.nameUUIDFromBytes("pocketlauncher-fit:last:1000".toByteArray()).toString(), out.pageOf("a"))
+    }
 }

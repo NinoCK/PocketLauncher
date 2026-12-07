@@ -2,12 +2,13 @@ package io.github.ninock.pocketlauncher.core.widgets
 
 import io.github.ninock.pocketlauncher.core.layout.Grid
 import io.github.ninock.pocketlauncher.core.layout.Span
+import io.github.ninock.pocketlauncher.core.layout.widget
+import kotlin.math.roundToInt
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import kotlin.math.roundToInt
 
 class WidgetSizingTest {
     // A 5×6 grid on a 393 dp wide phone: (393 - 16) / 5 = 75.4 dp wide cells; 540 dp of grid height, 90 dp rows.
@@ -183,5 +184,88 @@ class WidgetSizingTest {
         assertEquals("no maximum: the panel's", 76..720, panelCardHeights(spec.copy(maxResizeHeightDp = 0f), insetDp = 8f))
         assertEquals("never past the panel's own limits", 72..720, panelCardHeights(spec.copy(minResizeHeightDp = 10f, maxResizeHeightDp = 5000f), insetDp = 0f))
         assertNull("not resizable vertically: the card keeps its height", panelCardHeights(spec.copy(resizeVertically = false), insetDp = 8f))
+    }
+
+    // Branches of the span and size maths.
+
+    @Test fun cellsFor_andCellsWithin_withNoCellOrNoSize_areOneCell() {
+        assertEquals(1, cellsFor(100f, 0f))
+        assertEquals(1, cellsFor(100f, -5f))
+        assertEquals(1, cellsFor(-5f, 75.4f))
+        assertEquals(1, cellsWithin(100f, 0f))
+        assertEquals(1, cellsWithin(100f, -5f))
+        assertEquals(1, cellsWithin(0f, 75.4f))
+        assertEquals(1, cellsWithin(-5f, 75.4f))
+    }
+
+    @Test fun anUndeclaredSize_isOneCell_whateverTheInset() {
+        // The inset is only added to a size that was declared: nothing declared stays one cell, even on tiny cells.
+        val tiny = CellSize(10f, 10f)
+        assertEquals(Span(1, 1), widgetSpans(WidgetSizeSpec(minWidthDp = 0f, minHeightDp = 0f), tiny, grid, insetDp = 8f).span)
+    }
+
+    @Test fun aNegativeInset_countsAsNone() {
+        val spec = WidgetSizeSpec(minWidthDp = 150f, minHeightDp = 80f)
+        assertEquals(widgetSpans(spec, cell, grid, insetDp = 0f), widgetSpans(spec, cell, grid, insetDp = -8f))
+    }
+
+    @Test fun aMinimumResizeSize_withNoMinimumSize_isTheMinimumResizeSizeItself() {
+        val spec = WidgetSizeSpec(minWidthDp = 0f, minHeightDp = 40f, minResizeWidthDp = 100f, targetColumns = 3, resizeHorizontally = true)
+        assertEquals("100 dp is two cells of 75.4", 2, widgetSpans(spec, cell, grid).minSpan.w)
+    }
+
+    @Test fun aResizableAxisWithNoMinimumResizeSize_keepsTheMinimumSize() {
+        val spec = WidgetSizeSpec(minWidthDp = 250f, minHeightDp = 40f, resizeHorizontally = true)
+        val spans = widgetSpans(spec, cell, grid)
+        assertEquals("the 4 cells its minimum size needs", 4, spans.minSpan.w)
+        assertEquals(spans.span.w, spans.minSpan.w)
+    }
+
+    @Test fun smallestSize_pickTheRightDeclaration() {
+        assertEquals("minimum resize alone", 100f to 0f, smallestSizeDp(WidgetSizeSpec(minWidthDp = 0f, minHeightDp = 0f, minResizeWidthDp = 100f, resizeHorizontally = true)))
+        assertEquals("resizable but none declared", 250f to 0f, smallestSizeDp(WidgetSizeSpec(minWidthDp = 250f, minHeightDp = 0f, resizeHorizontally = true)))
+        assertEquals("not resizable: the minimum size", 250f to 40f, smallestSizeDp(WidgetSizeSpec(minWidthDp = 250f, minHeightDp = 40f, minResizeWidthDp = 100f, minResizeHeightDp = 10f)))
+        assertEquals("never below zero", 0f to 0f, smallestSizeDp(WidgetSizeSpec(minWidthDp = -5f, minHeightDp = -1f)))
+    }
+
+    @Test fun drawsPadded_needsBothAxesToHoldTheProvidersSmallestSize() {
+        // 250 × 100 dp at the least; the inset takes 16 dp on each axis: 4 cells wide are 285.6 dp, 2 rows 164 dp.
+        val spec = WidgetSizeSpec(minWidthDp = 250f, minHeightDp = 100f)
+        assertTrue(drawsPadded(spec, Span(4, 2), cell, padding = true))
+        assertFalse("too narrow: 3 cells are 210 dp inset", drawsPadded(spec, Span(3, 2), cell, padding = true))
+        assertFalse("too short: one row is 74 dp inset", drawsPadded(spec, Span(4, 1), cell, padding = true))
+        assertFalse("Padding off", drawsPadded(spec, Span(4, 2), cell, padding = false))
+        assertTrue("a provider that declares no size is held to none", drawsPadded(WidgetSizeSpec(minWidthDp = 0f, minHeightDp = 0f), Span(1, 1), cell, padding = true))
+    }
+
+    @Test fun anInsetInPixels_atNoDensity_isWorkedOutAtOne() {
+        assertEquals(widgetInsetPx(500, 500, Span(2, 2), 1f, padding = true, spec = null), widgetInsetPx(500, 500, Span(2, 2), 0f, padding = true, spec = null))
+        assertEquals(8, widgetInsetPx(500, 500, Span(2, 2), 0f, padding = true, spec = null))
+    }
+
+    @Test fun aPanelWidgetsReport_atNoDensity_isWorkedOutAtOne() {
+        assertEquals(panelWidgetReportDp(300, 100, 1f, padded = true), panelWidgetReportDp(300, 100, 0f, padded = true))
+        assertEquals("without padding no inset", 300 to 100, panelWidgetReportDp(300, 100, 0f, padded = false))
+        assertEquals(284 to 84, panelWidgetReportDp(300, 100, 1f, padded = true))
+    }
+
+    @Test fun aPanelCard_isDrawnPaddedOnlyWhenBothAxesHoldTheMinimumInset() {
+        val spec = WidgetSizeSpec(minWidthDp = 200f, minHeightDp = 110f)
+        assertFalse("too narrow", panelDrawsPadded(spec, widthDp = 200f, heightDp = 200f, padding = true))
+        assertTrue("exactly the minimum plus the inset", panelDrawsPadded(spec, widthDp = 216f, heightDp = 126f, padding = true))
+        assertTrue("no width needed", panelDrawsPadded(spec.copy(minWidthDp = 0f), widthDp = 1f, heightDp = 126f, padding = true))
+        assertTrue("no height needed", panelDrawsPadded(spec.copy(minHeightDp = 0f), widthDp = 216f, heightDp = 1f, padding = true))
+    }
+
+    @Test fun panelCardHeights_startAtTheMinimumResizeHeight_orTheMinimumHeight_whicheverIsDeclared() {
+        val noMinimum = WidgetSizeSpec(minWidthDp = 100f, minHeightDp = 0f, minResizeHeightDp = 100f, resizeVertically = true)
+        assertEquals(100..720, panelCardHeights(noMinimum, insetDp = 0f))
+        val noMinResize = WidgetSizeSpec(minWidthDp = 100f, minHeightDp = 110f, resizeVertically = true)
+        assertEquals(110..720, panelCardHeights(noMinResize, insetDp = 0f))
+    }
+
+    @Test fun aPaddedMinimum_isNotRaisedPastWhatTheSpanHolds_orWhenNoneIsStored() {
+        assertNull("taller than the span", paddedMinSpan(widget("w", w = 3, h = 2, min = Span(2, 2)), Span(2, 3)))
+        assertNull("no stored minimum counts as the span, already as high", paddedMinSpan(widget("w", w = 3, h = 2), Span(2, 1)))
     }
 }

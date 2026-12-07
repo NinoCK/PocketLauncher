@@ -3,6 +3,7 @@ package io.github.ninock.pocketlauncher.core.layout
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertSame
+import org.junit.Assert.assertThrows
 import org.junit.Test
 
 class PagesAndRemovalTest {
@@ -74,5 +75,68 @@ class PagesAndRemovalTest {
     @Test fun removePackage_nothingToRemoveIsSameInstance() {
         val l = layout(app("a"))
         assertSame(l, removePackage(l, "pkg.other", 0))
+    }
+
+    @Test fun addPage_aPageThatAlreadyExists_isRefused() {
+        assertThrows(IllegalArgumentException::class.java) { addPage(Layout(pages("a"), emptyList()), "a") }
+    }
+
+    @Test fun addPage_clampsAnIndexOutsideTheList() {
+        val l = Layout(pages("a", "b"), emptyList())
+        assertEquals(listOf("z", "a", "b"), addPage(l, "z", index = -7).pages.map { it.id })
+        assertEquals(listOf("a", "b", "z"), addPage(l, "z", index = 40).pages.map { it.id })
+        assertEquals(listOf(Page("z", 0)), addPage(Layout.EMPTY, "z").pages)
+    }
+
+    @Test fun removeEmptyPages_aLayoutWithoutPages_isTheLayoutItself() {
+        assertSame(Layout.EMPTY, removeEmptyPages(Layout.EMPTY))
+    }
+
+    @Test fun removeEmptyPages_whenEveryPageIsEmpty_keepsTheFirst_unlessAKeptOneExists() {
+        val l = Layout(pages("a", "b", "c"), emptyList())
+        assertEquals(listOf(Page("a", 0)), removeEmptyPages(l).pages)
+        assertEquals(listOf(Page("b", 0)), removeEmptyPages(l, keep = setOf("b")).pages)
+    }
+
+    @Test fun removeEmptyPages_renumbersWhatIsLeft() {
+        val l = layout(app("x", page = "c"), pageIds = listOf("a", "b", "c"))
+        assertEquals(listOf(Page("c", 0)), removeEmptyPages(l).pages)
+    }
+
+    @Test fun removePage_aPageThatDoesNotExist_isTheLayoutItself() {
+        val l = layout(app("a"), pageIds = listOf("p1", "p2"))
+        assertSame(l, removePage(l, "nope"))
+    }
+
+    @Test fun removePage_theFirstOfSeveral_renumbersTheRest_andKeepsOtherPagesAndDockItems() {
+        val l = layout(app("a", page = "p1"), app("b", page = "p2"), docked("d", 0), pageIds = listOf("p1", "p2"))
+        val out = removePage(l, "p1")
+        assertEquals(listOf(Page("p2", 0)), out.pages)
+        assertEquals(setOf("b", "d"), out.items.map { it.id }.toSet())
+    }
+
+    @Test fun removePackage_neverRemovesAFolder_whateverItsTarget() {
+        val odd = folder("f").copy(target = ItemTarget(packageName = "pkg.a", userSerial = 0))
+        val l = layout(odd, app("a", x = 1))
+        assertEquals(listOf("f"), removePackage(l, "pkg.a", 0).items.map { it.id })
+    }
+
+    @Test fun removePackage_aWidgetMatchesByItsProvider_butOnlyInItsOwnProfile() {
+        val w = widget("w", w = 2, h = 2)
+        assertEquals(emptyList<LayoutItem>(), removePackage(layout(w), "pkg.w", 0).items)
+        assertEquals(listOf("w"), removePackage(layout(w), "pkg.w", 5).items.map { it.id })
+    }
+
+    @Test fun removePackage_anItemWithoutAUserSerial_isNeverRemoved() {
+        val unowned = app("a").copy(target = ItemTarget(packageName = "pkg.a", className = "pkg.a.Main"))
+        assertEquals(listOf("a"), removePackage(layout(unowned), "pkg.a", 0).items.map { it.id })
+    }
+
+    @Test fun removePackage_everyMemberOfAFolder_removesTheFolderToo() {
+        val l = layout(folder("f"), member("m1", "f", 0), member("m2", "f", 1), app("b", x = 2))
+        val out = removePackage(l, "pkg.m1", 0)
+        // m1 is gone and m2, left alone in the folder, takes the folder's place.
+        assertEquals(listOf("b", "m2"), out.items.map { it.id }.sorted())
+        assertEquals(Cell(0, 0), out.cellOf("m2"))
     }
 }

@@ -261,4 +261,36 @@ class FolderStyleTest {
         val small = before.item("f")!!.copy(span = Span.ONE, folderStyle = FolderStyle.SMALL)
         assertEquals(Container.Dock, dockPlace(before, small, 0, DockSpec(4))!!.item("f")!!.container)
     }
+
+    // Resizing: refusals and repairs.
+
+    @Test fun aFolderInsideAnotherContainer_isRefused() {
+        val inFolder = folder("g").copy(container = Container.Folder("f"))
+        assertNull(resizeFolder(layout(folder("f"), inFolder), "g", FolderStyle.LARGE_4, G4x4))
+        val inStack = folder("h").copy(container = Container.Stack("s"))
+        assertNull(resizeFolder(layout(inStack), "h", FolderStyle.LARGE_4, G4x4))
+    }
+
+    @Test fun aGridWithTooFewRowsOrColumns_refusesALargeFolder() {
+        val l = layout(folder("f"), *membersOf("f", "m1", "m2"))
+        assertNull("one row", resizeFolder(l, "f", FolderStyle.LARGE_4, Grid(4, 1)))
+        assertNull("one column", resizeFolder(l, "f", FolderStyle.LARGE_4, Grid(1, 4)))
+        assertTrue("exactly 2×2 fits", resizeFolder(l, "f", FolderStyle.LARGE_4, Grid(2, 2)) != null)
+    }
+
+    @Test fun aLargeStyleStoredWithTheWrongSpan_isRepairedByAskingForItAgain() {
+        val short = folder("f", x = 1).copy(folderStyle = FolderStyle.LARGE_4, span = Span(2, 1))
+        val narrow = folder("g", x = 1).copy(folderStyle = FolderStyle.LARGE_4, span = Span(1, 2))
+        for (broken in listOf(short, narrow)) {
+            val out = requireNotNull(resizeFolder(layout(broken), broken.id, FolderStyle.LARGE_4, G4x4))
+            assertEquals(Span(2, 2), out.item(broken.id)!!.span)
+            out.assertValidOn(G4x4)
+        }
+    }
+
+    @Test fun aMissingFolder_orAnItemThatIsNoFolder_isRefused() {
+        val l = layout(app("a"))
+        assertNull(resizeFolder(l, "nope", FolderStyle.LARGE_4, G4x4))
+        assertNull(resizeFolder(l, "a", FolderStyle.LARGE_4, G4x4))
+    }
 }

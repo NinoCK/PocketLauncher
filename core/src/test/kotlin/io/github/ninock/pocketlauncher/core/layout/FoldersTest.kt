@@ -117,4 +117,46 @@ class FoldersTest {
         assertEquals(Cell(2, 2), out.cellOf("f"))
         assertEquals(listOf("a", "b"), out.folderMembers("f").map { it.id })
     }
+
+    @Test fun addToFolder_refusesAStackOrAnAppAsTheTarget_andAWidgetAsTheItem() {
+        val l = layout(app("a"), app("b", x = 1), LayoutItem("s", ItemKind.STACK, Container.Page("p1"), Cell(2, 0), Span(2, 2)))
+        assertNull("an app is no folder", addToFolder(l, "a", app("n", x = 3)))
+        assertNull("a stack is no folder", addToFolder(l, "s", app("n", x = 3)))
+        val f = layout(folder("f"), member("m", "f", 0))
+        assertNull("a widget never joins a folder", addToFolder(f, "f", widget("w", y = 1, w = 1, h = 1)))
+    }
+
+    @Test fun addToFolder_aMemberAlreadyThere_isReorderedToTheEndOrToTheRank() {
+        val l = layout(folder("f"), member("m1", "f", 0), member("m2", "f", 1), member("m3", "f", 2))
+        assertEquals(listOf("m2", "m3", "m1"), addToFolder(l, "f", l.item("m1")!!)!!.folderMembers("f").map { it.id })
+        assertEquals(listOf("m3", "m1", "m2"), addToFolder(l, "f", l.item("m3")!!, 0)!!.folderMembers("f").map { it.id })
+    }
+
+    @Test fun addToFolder_aRankPastTheEndOrBelowZero_isClamped() {
+        val l = layout(folder("f"), member("m1", "f", 0), member("m2", "f", 1), app("n", x = 2))
+        assertEquals(listOf("m1", "m2", "n"), addToFolder(l, "f", l.item("n")!!, 50)!!.folderMembers("f").map { it.id })
+        assertEquals(listOf("n", "m1", "m2"), addToFolder(l, "f", l.item("n")!!, -3)!!.folderMembers("f").map { it.id })
+    }
+
+    @Test fun removeFromFolder_aMissingItem_isTheLayoutItself() {
+        val l = layout(folder("f"), member("m1", "f", 0), member("m2", "f", 1))
+        assertEquals(l, removeFromFolder(l, "f", "nope"))
+    }
+
+    @Test fun normalizeFolders_leavesAnItemThatIsNoFolder_andAMissingId_alone() {
+        val l = layout(app("a"), folder("f", x = 1), member("m1", "f", 0), member("m2", "f", 1))
+        assertEquals(l, normalizeFolder(l, "a"))
+        assertEquals(l, normalizeFolder(l, "nope"))
+        assertEquals(l, normalizeFolders(l))
+    }
+
+    @Test fun aDissolvedFolder_hands_theMemberItsCell_itsStackingOrder_andItsContainer() {
+        val l = layout(folder("f", x = 2, y = 1).copy(z = 4), member("m1", "f", 0), member("m2", "f", 1))
+        val out = removeFromFolder(l, "f", "m2")
+        assertEquals(Cell(2, 1), out.cellOf("m1"))
+        assertEquals(4, out.item("m1")!!.z)
+        assertEquals(0, out.item("m1")!!.rank)
+        val inDock = layout(folder("f").copy(container = Container.Dock, cell = Cell(2, 0)), member("m1", "f", 0), member("m2", "f", 1))
+        assertEquals(Container.Dock, removeFromFolder(inDock, "f", "m2").item("m1")!!.container)
+    }
 }
