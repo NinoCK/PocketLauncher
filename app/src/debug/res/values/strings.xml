@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- L13: the debug-only sample Pocket card (lab/SampleCards.kt). -->
+    <string name="lab_sample_title">Sample card</string>
+    <string name="lab_sample_subtitle">Debug builds only</string>
+    <string name="lab_sample_empty">Lines cleared for 10 seconds</string>
+    <string name="lab_sample_count">Count</string>
+    <string name="lab_sample_clear">Clear</string>
+    <string name="lab_sample_slow">Slow</string>
+    <string name="lab_sample_off">Off</string>
+    <string name="lab_sample_never_shown">Never shown</string>
+    <string name="lab_sample_count_line">Count: %1$d</string>
+    <string name="lab_sample_count_hint">Count adds one</string>
+    <string name="lab_sample_available">Buttons on</string>
+    <string name="lab_sample_unavailable">Buttons dimmed</string>
+    <string name="lab_sample_dim_hint">Tap to switch</string>
+    <string name="lab_sample_image">A picture</string>
+    <string name="lab_sample_image_hint">512 × 256, drawn at 256 × 128</string>
+    <string name="lab_sample_settings">Opens Settings › Panel</string>
+    <string name="lab_sample_plain">Only text, no tap</string>
+</resources>

@@ -1,5 +1,14 @@
 <?xml version="1.0" encoding="utf-8"?>
-<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+
+    <!-- L13: the sample Pocket card answers only the default home app, which it resolves (as the contract asks). -->
+    <queries>
+        <intent>
+            <action android:name="android.intent.action.MAIN" />
+            <category android:name="android.intent.category.HOME" />
+        </intent>
+    </queries>
 
     <application>
         <!-- Debug-only throwaway spike (see docs/notes/2026-11-28-gesture-lab.md). Not in release builds. -->
@@ -16,5 +25,23 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+
+        <!--
+            L13: a sample Pocket cards provider (lab/SampleCards.kt), to try the panel's Pocket cards without the other
+            Pocket apps. Exported with no permission, as docs/contracts/pocket-cards.md asks: each call checks that the
+            caller is the default home app. Debug builds only, never in release or preview.
+        -->
+        <provider
+            android:name=".lab.SampleCardsProvider"
+            android:authorities="${applicationId}.pocketcards"
+            android:exported="true"
+            tools:ignore="ExportedContentProvider">
+            <intent-filter>
+                <action android:name="io.github.ninock.pocket.action.POCKET_CARDS" />
+            </intent-filter>
+        </provider>
+        <receiver
+            android:name=".lab.SampleCardsReceiver"
+            android:exported="false" />
     </application>
 </manifest>
