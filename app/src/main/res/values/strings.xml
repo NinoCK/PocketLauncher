@@ -617,4 +617,8 @@
 
     <!-- K1: a large folder's last slot is always its mini grid; with no apps left over, it only opens the folder. -->
     <string name="folder_expand">Open folder %1$s</string>
+
+    <!-- L5: sharing hidden apps, renamed labels and app shortcuts with PocketSearch (Settings › Search) -->
+    <string name="settings_share_with_pocketsearch">Share with PocketSearch</string>
+    <string name="settings_share_with_pocketsearch_summary">PocketSearch leaves out hidden apps, shows the names you gave apps and finds their shortcuts</string>
 </resources>

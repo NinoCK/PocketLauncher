@@ -82,6 +82,29 @@ class ManifestPermissionsTest {
         }
     }
 
+    /**
+     * L5: the launcher-state provider is exported with no permission (PocketSearch is signed with another key; the
+     * provider checks its caller's package and certificate itself), and the shortcut trampoline is not exported.
+     */
+    @Test fun launcherState_providerExported_trampolineNot() {
+        for (manifest in listOf(source, merged)) {
+            val provider = manifest.named("provider", "LauncherStateProvider")
+            assertEquals("true", provider.getAttributeNS(ANDROID, "exported"))
+            assertEquals("", provider.getAttributeNS(ANDROID, "permission"))
+            assertEquals("", provider.getAttributeNS(ANDROID, "grantUriPermissions"))
+            assertEquals("false", manifest.named("activity", "ShortcutTrampolineActivity").getAttributeNS(ANDROID, "exported"))
+        }
+        assertEquals("\${applicationId}.launcherstate", source.named("provider", "LauncherStateProvider").getAttributeNS(ANDROID, "authorities"))
+        assertEquals(
+            "${merged.getAttribute("package")}.launcherstate",
+            merged.named("provider", "LauncherStateProvider").getAttributeNS(ANDROID, "authorities"),
+        )
+    }
+
+    /** The one [tag] whose class name ends with [simpleName]. */
+    private fun Element.named(tag: String, simpleName: String): Element =
+        elements(tag).single { it.getAttributeNS(ANDROID, "name").endsWith(".$simpleName") }
+
     /** Every permission [manifest] asks for, the API 23+ only form included. */
     private fun permissionsOf(manifest: Element): Set<String> =
         (manifest.elements("uses-permission") + manifest.elements("uses-permission-sdk-23"))

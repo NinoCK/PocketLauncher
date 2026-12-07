@@ -265,6 +265,15 @@ object Prefs {
 
     /** °C or °F; by default the region's (°F in the US). */
     val WeatherUnits = enumSetting("weather_units", io.github.ninock.pocketlauncher.core.weather.TemperatureChoice.BY_REGION)
+
+    // L5: sharing hidden apps, renamed labels and app shortcuts with PocketSearch
+
+    /**
+     * Settings › Search › Share with PocketSearch (on by default): while on, and while the launcher is the home app,
+     * PocketSearch may read the hidden apps, the renamed labels and the shared apps' shortcuts, and open those
+     * shortcuts through the launcher (`search/LauncherStateProvider`).
+     */
+    val ShareWithPocketSearch = BoolSetting("share_with_pocketsearch", true)
 }
 
 class SettingsStore(private val dataStore: DataStore<Preferences>) {

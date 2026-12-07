@@ -328,6 +328,12 @@ object SettingsCatalog {
                         summary = R.string.settings_search_state_summary,
                         value = { searchState() },
                     ),
+                    SwitchRow(
+                        id = "share_with_pocketsearch",
+                        title = R.string.settings_share_with_pocketsearch,
+                        summary = R.string.settings_share_with_pocketsearch_summary,
+                        setting = Prefs.ShareWithPocketSearch,
+                    ),
                 ),
             ),
         ),

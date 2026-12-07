@@ -28,6 +28,7 @@ import io.github.ninock.pocketlauncher.onboarding.OnboardingStepStore
 import io.github.ninock.pocketlauncher.prefs.Prefs
 import io.github.ninock.pocketlauncher.prefs.SettingsMigrations
 import io.github.ninock.pocketlauncher.prefs.SettingsStore
+import io.github.ninock.pocketlauncher.search.LauncherStateSharing
 import io.github.ninock.pocketlauncher.search.PocketSearch
 import io.github.ninock.pocketlauncher.system.SystemActions
 import io.github.ninock.pocketlauncher.ui.theme.ThemeSettings
@@ -164,6 +165,9 @@ class AppGraph(val app: Application) {
     val weather: WeatherRepository by lazy {
         WeatherRepository(settings, { File(app.filesDir, "weather") }, OpenMeteoHttp(), DeviceLocation(app))
     }
+
+    /** L5: the hidden apps, labels and shortcuts shared with PocketSearch, for its provider and shortcut trampoline. */
+    val launcherState: LauncherStateSharing by lazy { LauncherStateSharing(app, settings, catalog, scope) }
 
     private val seeding = AtomicBoolean(false)
 

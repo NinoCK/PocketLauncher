@@ -37,4 +37,9 @@
 
     <!-- SettingsActivity: the same opaque window as setup; Compose draws everything on top. -->
     <style name="Theme.PocketLauncher.Settings" parent="Theme.PocketLauncher.Setup" />
+
+    <!-- L5: ShortcutTrampolineActivity: an empty see-through window that opens a shortcut for PocketSearch and goes. -->
+    <style name="Theme.PocketLauncher.Trampoline" parent="@android:style/Theme.Translucent.NoTitleBar">
+        <item name="android:windowAnimationStyle">@null</item>
+    </style>
 </resources>

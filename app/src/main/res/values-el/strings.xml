@@ -597,4 +597,8 @@
 
     <!-- K1: a large folder's last slot is always its mini grid; with no apps left over, it only opens the folder. -->
     <string name="folder_expand">Άνοιγμα φακέλου %1$s</string>
+
+    <!-- L5: sharing hidden apps, renamed labels and app shortcuts with PocketSearch (Settings › Search) -->
+    <string name="settings_share_with_pocketsearch">Κοινή χρήση με το PocketSearch</string>
+    <string name="settings_share_with_pocketsearch_summary">Το PocketSearch παραλείπει τις κρυφές εφαρμογές, δείχνει τα ονόματα που δώσατε στις εφαρμογές και βρίσκει τις συντομεύσεις τους</string>
 </resources>

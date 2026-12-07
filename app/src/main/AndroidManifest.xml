@@ -237,5 +237,26 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+
+        <!--
+            L5: what PocketSearch reads so its app results match the drawer: the hidden apps, the renamed labels and
+            the shown apps' shortcuts (docs/contracts/pocketsearch-launcher-state.md). Read-only; it answers only
+            PocketSearch, checked by package and signing certificate, and nothing while Share with PocketSearch is off.
+            No permission guards it: PocketSearch is signed with another key, so the provider checks its caller itself.
+        -->
+        <provider
+            android:name=".search.LauncherStateProvider"
+            android:authorities="${applicationId}.launcherstate"
+            android:exported="true"
+            tools:ignore="ExportedContentProvider" />
+
+        <!-- L5: opens a shortcut for PocketSearch, through the PendingIntent the provider gives it; never in recents. -->
+        <activity
+            android:name=".search.ShortcutTrampolineActivity"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:autoRemoveFromRecents="true"
+            android:taskAffinity=""
+            android:theme="@style/Theme.PocketLauncher.Trampoline" />
     </application>
 </manifest>
