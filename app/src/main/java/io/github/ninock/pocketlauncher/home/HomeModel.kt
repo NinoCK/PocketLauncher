@@ -4,6 +4,7 @@ import androidx.compose.runtime.Immutable
 import io.github.ninock.pocketlauncher.apps.CatalogState
 import io.github.ninock.pocketlauncher.core.apps.AppKey
 import io.github.ninock.pocketlauncher.core.apps.ProfileKind
+import io.github.ninock.pocketlauncher.core.backup.pendingWidgetSerial
 import io.github.ninock.pocketlauncher.core.layout.Cell
 import io.github.ninock.pocketlauncher.core.layout.Container
 import io.github.ninock.pocketlauncher.core.layout.FittedLayout
@@ -24,6 +25,13 @@ data class ShortcutRef(val packageName: String, val shortcutId: String, val user
  */
 @Immutable
 data class WidgetRef(val widgetId: Int, val provider: String, val userSerial: Long, val padding: Boolean = true)
+
+/**
+ * A restored widget's placeholder on home (L2): no widget yet, only its [provider] (a flattened `ComponentName`) and
+ * the profile to add it in, [userSerial]. Tapping it runs the add flow for that provider.
+ */
+@Immutable
+data class PendingWidgetRef(val provider: String, val userSerial: Long)
 
 /**
  * One thing drawn on a home page, in the dock or inside a folder: an app, shortcut, folder or widget, at its fitted
@@ -55,6 +63,8 @@ data class HomeTile(
     val folderStyle: FolderStyle = FolderStyle.SMALL,
     /** For a large folder: its members' tiles in rank order, which its grid shows (`largeFolderSlots`). */
     val folderMembers: List<HomeTile> = emptyList(),
+    /** For a restored widget not added again yet (L2): what its placeholder adds when tapped. */
+    val pendingWidget: PendingWidgetRef? = null,
 ) {
     /** The app icons this tile draws, so they can be warmed before home shows. */
     val iconKeys: List<AppKey> get() = listOfNotNull(app) + folderPreview
@@ -175,6 +185,11 @@ fun buildHomeModel(fitted: FittedLayout, catalog: CatalogState, labels: Map<Stri
                     container = item.container,
                     z = item.z,
                     greyed = serial != null && serial == pausedSerial,
+                    pendingWidget = if (target.widgetId == null && provider != null) {
+                        pendingWidgetSerial(item.extras)?.let { PendingWidgetRef(provider, it) }
+                    } else {
+                        null
+                    },
                 )
             }
         }

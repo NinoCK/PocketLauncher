@@ -5,6 +5,8 @@ import android.util.Log
 import androidx.annotation.MainThread
 import androidx.lifecycle.SavedStateHandle
 import io.github.ninock.pocketlauncher.R
+import io.github.ninock.pocketlauncher.core.backup.fillPanelPlaceholder
+import io.github.ninock.pocketlauncher.core.backup.fillWidgetPlaceholder
 import io.github.ninock.pocketlauncher.core.layout.Container
 import io.github.ninock.pocketlauncher.core.layout.ItemKind
 import io.github.ninock.pocketlauncher.core.layout.Span
@@ -83,6 +85,8 @@ class WidgetController(
         override suspend fun place(add: PendingWidgetAdd): PlaceResult {
             val target = add.target
             if (target is WidgetTarget.PanelCard) return placeOnPanel(add, target)
+            if (target is WidgetTarget.HomePlaceholder) return fillOnHome(add, target)
+            if (target is WidgetTarget.PanelPlaceholder) return fillOnPanel(add, target)
             val spot = target.homeSpot() ?: return PlaceResult.NoRoom
             val item = newWidgetItem(add.itemId, add.widgetId, add.provider, add.userSerial, add.span, add.minSpan)
             return when (val result = editor.edit { l, geometry -> placeWidget(l, item, spot, geometry.grid, ::newId) }) {
@@ -132,6 +136,22 @@ class WidgetController(
         scope.launch {
             report(flow.start(provider.choice.provider, provider.choice.userSerial, spans.span, spans.minSpan, target, provider.size))
         }
+    }
+
+    /**
+     * Fills the restored widget placeholder [itemId] on home (L2): runs the add flow (bind, configure) for its
+     * [provider] in profile [userSerial], and the bound widget takes the placeholder's spot, span and settings. Allowed
+     * while home is locked, like the widget's own taps: nothing on home moves.
+     */
+    @MainThread
+    fun addToPlaceholder(itemId: String, provider: String, userSerial: Long, span: Span) {
+        scope.launch { report(flow.start(provider, userSerial, span, span, WidgetTarget.HomePlaceholder(itemId))) }
+    }
+
+    /** Like [addToPlaceholder], for the restored placeholder card [cardId] in the left panel. */
+    @MainThread
+    fun addToPanelPlaceholder(cardId: String, provider: String, userSerial: Long) {
+        scope.launch { report(flow.start(provider, userSerial, Span.ONE, Span.ONE, WidgetTarget.PanelPlaceholder(cardId))) }
     }
 
     /** The bind screen answered: [allowed] is its RESULT_OK. */
@@ -186,6 +206,21 @@ class WidgetController(
             is PanelEditResult.NotPossible, is PanelEditResult.Unchanged -> PlaceResult.NoRoom
         }
     }
+
+    /** Puts the bound widget into its home placeholder: a system edit of the stored item, so nothing else moves. */
+    private suspend fun fillOnHome(add: PendingWidgetAdd, target: WidgetTarget.HomePlaceholder): PlaceResult =
+        when (layout.editStored { l -> fillWidgetPlaceholder(l, target.itemId, add.widgetId) }) {
+            is EditResult.Saved -> PlaceResult.Placed(null)
+            is EditResult.Refused -> PlaceResult.Refused
+            is EditResult.NotPossible, is EditResult.Unchanged -> PlaceResult.NoRoom
+        }
+
+    private suspend fun fillOnPanel(add: PendingWidgetAdd, target: WidgetTarget.PanelPlaceholder): PlaceResult =
+        when (layout.editPanel { cards -> fillPanelPlaceholder(cards, target.cardId, add.widgetId) }) {
+            is PanelEditResult.Saved -> PlaceResult.Placed(null)
+            is PanelEditResult.Refused -> PlaceResult.Refused
+            is PanelEditResult.NotPossible, is PanelEditResult.Unchanged -> PlaceResult.NoRoom
+        }
 
     private fun report(outcome: AddOutcome?) {
         when (outcome) {

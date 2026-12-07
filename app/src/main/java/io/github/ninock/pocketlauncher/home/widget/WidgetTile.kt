@@ -62,15 +62,22 @@ private sealed interface InfoState {
  *
  * A long press (reported by the view, through its content) opens the widget's menu and arms a drag; in edit mode a tap
  * leaves edit mode instead of reaching the widget. A widget whose id isn't bound any more (its app was removed, say)
- * shows a placeholder that can still be long-pressed and removed. Outside the home window (the settings preview) the
- * placeholder stands in for the widget.
+ * shows a placeholder that can still be long-pressed and removed, and a restored widget not added again yet (L2) its
+ * "Tap to add" placeholder ([PendingWidgetTile]). Outside the home window (the settings preview) the placeholder
+ * stands in for the widget.
  */
 @Composable
 fun WidgetTileView(tile: HomeTile, modifier: Modifier = Modifier) {
     val controller = LocalHomeController.current
     val ref = tile.widget
+    // L2: a restored widget not added again yet is its placeholder, which adds it when tapped.
+    val pending = tile.pendingWidget
+    if (controller != null && pending != null) {
+        PendingWidgetTile(controller, tile, pending, modifier)
+        return
+    }
     if (controller == null || ref == null) {
-        WidgetPlaceholder(tile.label, unavailable = ref == null, modifier = modifier)
+        WidgetPlaceholder(tile.label, unavailable = ref == null && pending == null, modifier = modifier)
         return
     }
     val host = controller.widgets.host

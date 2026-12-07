@@ -39,14 +39,24 @@ sealed interface WidgetTarget {
     @Serializable
     @SerialName("panel_card")
     data class PanelCard(val position: Int? = null, val heightDp: Int? = null) : WidgetTarget
+
+    /** The restored widget placeholder [itemId] on home (L2): the bound widget fills it, at its spot and span. */
+    @Serializable
+    @SerialName("home_placeholder")
+    data class HomePlaceholder(val itemId: String) : WidgetTarget
+
+    /** The restored widget placeholder card [cardId] in the left panel (L2): the bound widget fills it. */
+    @Serializable
+    @SerialName("panel_placeholder")
+    data class PanelPlaceholder(val cardId: String) : WidgetTarget
 }
 
-/** The home spot of a home target; null for a panel card. */
+/** The home spot of a home target; null for a panel card, and for a placeholder, which has its spot already. */
 fun WidgetTarget.homeSpot(): HomeSpot? = when (this) {
     is WidgetTarget.HomePage -> HomeSpot.OnPage(pageIndex)
     is WidgetTarget.HomeCell -> HomeSpot.AtCell(pageId, Cell(x, y))
     is WidgetTarget.HomeNewPage -> HomeSpot.OnNewPage(pageId, Cell(x, y))
-    is WidgetTarget.PanelCard -> null
+    is WidgetTarget.PanelCard, is WidgetTarget.HomePlaceholder, is WidgetTarget.PanelPlaceholder -> null
 }
 
 /** Which step an add waits on. */
