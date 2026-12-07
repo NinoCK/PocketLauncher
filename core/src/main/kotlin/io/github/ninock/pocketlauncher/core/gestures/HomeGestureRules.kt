@@ -6,8 +6,9 @@ enum class HomeSwipe {
     DRAWER,
 
     /**
-     * Down: the swipe-down gesture's action ([HomeGesture.SWIPE_DOWN]), once the finger has gone [DOWN_TRIGGER_SLOPS]
-     * slops. Claimed even when that is Nothing, so the swipe never taps an icon.
+     * Down: the swipe-down gesture's action ([HomeGesture.SWIPE_DOWN], or [HomeGesture.SWIPE_DOWN_RIGHT] from the right
+     * half: [swipeDownGesture]), once the finger has gone [DOWN_TRIGGER_SLOPS] slops. Claimed even when that is Nothing,
+     * so the swipe never taps an icon.
      */
     SWIPE_DOWN,
 
@@ -61,6 +62,14 @@ fun resolveHomeSwipe(direction: SwipeDirection, context: SwipeContext): HomeSwip
  * it fires mid-swipe.
  */
 const val DOWN_TRIGGER_SLOPS = 3f
+
+/**
+ * L18: the gesture a swipe down that began [startX] px from the left of a home [width] px wide runs: the right half's
+ * ([HomeGesture.SWIPE_DOWN_RIGHT]) from the middle on, else [HomeGesture.SWIPE_DOWN]. The halves are the screen's own
+ * left and right, whatever the language's direction, as the status bar's are.
+ */
+fun swipeDownGesture(startX: Float, width: Float): HomeGesture =
+    if (width > 0f && startX >= width / 2f) HomeGesture.SWIPE_DOWN_RIGHT else HomeGesture.SWIPE_DOWN
 
 /** True once a claimed swipe down, now [dy] px below its start, should run its action. */
 fun downSwipeFires(dy: Float, touchSlop: Float): Boolean = dy >= DOWN_TRIGGER_SLOPS * touchSlop

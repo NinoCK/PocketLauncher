@@ -302,8 +302,10 @@
 
     <string name="settings_section_gestures">Χειρονομίες</string>
     <string name="settings_section_gestures_summary">Σύρσιμο, πατήματα και δύο δάχτυλα</string>
-    <string name="settings_swipe_down">Σύρσιμο προς τα κάτω στην αρχική οθόνη</string>
-    <string name="settings_swipe_down_summary">Τι κάνει το σύρσιμο προς τα κάτω στην αρχική οθόνη</string>
+    <string name="settings_swipe_down">Σύρσιμο προς τα κάτω αριστερά</string>
+    <string name="settings_swipe_down_summary">Τι κάνει το σύρσιμο προς τα κάτω στο αριστερό μισό της αρχικής οθόνης, και στο δεξί μέχρι να έχει δική του ενέργεια</string>
+    <string name="settings_swipe_down_right">Σύρσιμο προς τα κάτω δεξιά</string>
+    <string name="settings_swipe_down_right_summary">Τι κάνει το σύρσιμο προς τα κάτω στο δεξί μισό της αρχικής οθόνης, π.χ. οι γρήγορες ρυθμίσεις. Μέχρι να επιλέξετε, ό,τι και στο αριστερό</string>
     <string name="settings_double_tap">Διπλό πάτημα στην αρχική οθόνη</string>
     <string name="settings_double_tap_summary">Τι κάνει ένα διπλό πάτημα σε κενό σημείο της αρχικής οθόνης</string>
     <string name="settings_service">Υπηρεσία προσβασιμότητας</string>

@@ -548,11 +548,18 @@ class HomeViewModel(private val graph: AppGraph, savedState: SavedStateHandle) :
     // Gestures (spec §5.5).
 
     private val gestureActions: Map<HomeGesture, StateFlow<GestureAction>> = HomeGesture.entries.associateWith { gesture ->
-        graph.settings.flow(Prefs.gesture(gesture)).map(gesture::read)
-            .stateIn(viewModelScope, SharingStarted.Eagerly, gesture.default)
+        val own = graph.settings.flow(Prefs.gesture(gesture))
+        val action = when (val followed = gesture.follows) {
+            null -> own.map { gesture.read(it) }
+            // L18: until it is chosen, it does what the gesture it follows does now.
+            else -> combine(own, graph.settings.flow(Prefs.gesture(followed))) { stored, theirs ->
+                gesture.read(stored, followed.read(theirs))
+            }
+        }
+        action.stateIn(viewModelScope, SharingStarted.Eagerly, gesture.default)
     }
 
-    /** What [gesture] does (Settings › Gestures, L6); its default until the store has answered. */
+    /** What [gesture] does (Settings › Gestures, L6; L18: the right half's swipe down); its default until the store has answered. */
     fun gestureAction(gesture: HomeGesture): StateFlow<GestureAction> = gestureActions.getValue(gesture)
 
     // Taken as shown until it has loaded, so the hint can never show twice.

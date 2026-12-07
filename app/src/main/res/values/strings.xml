@@ -302,8 +302,10 @@
 
     <string name="settings_section_gestures">Gestures</string>
     <string name="settings_section_gestures_summary">Swipes, taps and pinches</string>
-    <string name="settings_swipe_down">Swipe down on home</string>
-    <string name="settings_swipe_down_summary">What a swipe down on the home screen does</string>
+    <string name="settings_swipe_down">Swipe down on the left</string>
+    <string name="settings_swipe_down_summary">What a swipe down on the left half of the home screen does, and on the right half too until that has its own</string>
+    <string name="settings_swipe_down_right">Swipe down on the right</string>
+    <string name="settings_swipe_down_right_summary">What a swipe down on the right half of the home screen does: quick settings, say. Until you choose, the same as on the left</string>
     <string name="settings_double_tap">Double tap on home</string>
     <string name="settings_double_tap_summary">What a double tap on an empty part of the home screen does</string>
     <string name="settings_service">Accessibility service</string>

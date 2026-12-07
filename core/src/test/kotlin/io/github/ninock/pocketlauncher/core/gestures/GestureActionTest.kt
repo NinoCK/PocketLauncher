@@ -92,5 +92,26 @@ class GestureActionTest {
         assertEquals(GestureAction.None, HomeGesture.PINCH_OUT.default)
         assertEquals(GestureAction.None, HomeGesture.TWO_FINGER_SWIPE_UP.default)
         assertEquals(GestureAction.None, HomeGesture.TWO_FINGER_SWIPE_DOWN.default)
+        assertEquals(GestureAction.Notifications, HomeGesture.SWIPE_DOWN_RIGHT.default)
+    }
+
+    @Test fun theRightHalfsSwipeDown_doesWhatTheLeftDoes_untilItsOwnIsChosen() {
+        // L18: unchosen (missing, empty, unreadable) it follows swipe down; chosen, even as Nothing, it is its own.
+        val right = HomeGesture.SWIPE_DOWN_RIGHT
+        assertEquals(HomeGesture.SWIPE_DOWN, right.follows)
+        assertEquals(GestureAction.Search, right.read(null, followed = GestureAction.Search))
+        assertEquals(GestureAction.Search, right.read("", followed = GestureAction.Search))
+        assertEquals(GestureAction.Search, right.read("from a newer version", followed = GestureAction.Search))
+        assertEquals(GestureAction.QuickSettings, right.read(GestureAction.encode(GestureAction.QuickSettings), GestureAction.Search))
+        assertEquals(GestureAction.None, right.read("none", followed = GestureAction.Search))
+        // 1.6's values were only ever stored under swipe down's own key.
+        assertEquals(GestureAction.Notifications, right.read("SEARCH", followed = GestureAction.Notifications))
+    }
+
+    @Test fun onlyTheRightHalfsSwipeDown_followsAnotherGesture_andAFollowedActionMeansNothingToTheRest() {
+        assertEquals(listOf(HomeGesture.SWIPE_DOWN_RIGHT), HomeGesture.entries.filter { it.follows != null })
+        HomeGesture.entries.filter { it.follows == null }.forEach { gesture ->
+            assertEquals(gesture.default, gesture.read(null, followed = camera))
+        }
     }
 }
