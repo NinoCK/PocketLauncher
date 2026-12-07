@@ -60,6 +60,8 @@ fun ServiceHintCard(need: ServiceNeed, onTurnOn: () -> Unit, onDismiss: () -> Un
                         when (need) {
                             ServiceNeed.NOTIFICATIONS -> R.string.service_hint_title_notifications
                             ServiceNeed.LOCK -> R.string.service_hint_title_lock
+                            ServiceNeed.QUICK_SETTINGS -> R.string.service_hint_title_quick_settings
+                            ServiceNeed.RECENTS -> R.string.service_hint_title_recents
                         },
                     ),
                     style = MaterialTheme.typography.titleMedium,

@@ -15,6 +15,7 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.input.pointer.PointerId
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.findRootCoordinates
 import androidx.compose.ui.semantics.CustomAccessibilityAction
@@ -24,9 +25,14 @@ import io.github.ninock.pocketlauncher.R
 import io.github.ninock.pocketlauncher.actions.Action
 import io.github.ninock.pocketlauncher.actions.ActionRunner
 import io.github.ninock.pocketlauncher.actions.SettingsSection
+import io.github.ninock.pocketlauncher.actions.toAction
 import io.github.ninock.pocketlauncher.apps.AppShortcut
 import io.github.ninock.pocketlauncher.core.apps.AppEntry
 import io.github.ninock.pocketlauncher.core.apps.AppKey
+import io.github.ninock.pocketlauncher.core.gestures.GestureAction
+import io.github.ninock.pocketlauncher.core.gestures.IconSwipes
+import io.github.ninock.pocketlauncher.core.gestures.SwipeDirection
+import io.github.ninock.pocketlauncher.core.gestures.setIconSwipe as withIconSwipe
 import io.github.ninock.pocketlauncher.core.home.opensFullScreen
 import io.github.ninock.pocketlauncher.core.home.HomeAction
 import io.github.ninock.pocketlauncher.core.layout.Container
@@ -687,6 +693,63 @@ class HomeController(
             }
         }
     }
+
+    // L6: gesture actions.
+
+    /** The first pointer of the gesture under way, and the icon with swipe actions of its own it went down on. */
+    private var firstPointer: PointerId? = null
+    private var pressedIcon: IconPress? = null
+
+    /** A new gesture began at home's root with [pointer]: no icon is pressed yet. */
+    fun onGestureStart(pointer: PointerId) {
+        firstPointer = pointer
+        pressedIcon = null
+    }
+
+    /**
+     * [pointer] went down on an icon with [swipes] of its own, drawn at [icon]. Only the gesture's first pointer counts:
+     * a second finger landing on an icon doesn't give the first one's swipe to it.
+     */
+    fun onIconPressed(swipes: IconSwipes, icon: LayoutCoordinates?, pointer: PointerId) {
+        if (pointer == firstPointer) pressedIcon = IconPress(swipes, icon)
+    }
+
+    /** The swipe actions of the icon the gesture under way began on; none when it began anywhere else. */
+    val pressedSwipes: IconSwipes get() = pressedIcon?.swipes ?: IconSwipes.NONE
+
+    /** Runs the pressed icon's action for its swipe in [direction]; an app or a shortcut opens out of the icon. */
+    fun runIconSwipe(direction: SwipeDirection) {
+        val press = pressedIcon ?: return
+        runGesture(press.swipes.action(direction), boundsOf(press.icon))
+    }
+
+    /**
+     * Runs a gesture's [action] (Nothing does nothing), an app or a shortcut scaling up from [bounds] when given. One
+     * that couldn't open says so; the system actions say why themselves (the service's hint or message).
+     */
+    fun runGesture(action: GestureAction, bounds: IntRect? = null) {
+        val run = action.toAction(bounds) ?: return
+        if (runner.run(run)) return
+        when (run) {
+            is Action.LaunchApp, is Action.LaunchShortcut -> vm.say(R.string.launch_failed)
+            is Action.OpenSettings -> vm.say(R.string.settings_no_app)
+            else -> Unit
+        }
+    }
+
+    /** Sets the action of a swipe in [direction] on item [id]'s icon (its menu's Swipe actions); Nothing removes it. */
+    fun setIconSwipe(id: String, direction: SwipeDirection, action: GestureAction) {
+        if (!allowed(HomeAction.SWIPE_ACTIONS)) return
+        scope.launch { report(vm.editor.edit { layout, _ -> withIconSwipe(layout, id, direction, action) }) {} }
+    }
+
+    /** The apps a gesture can be set to open, as the drawer lists them (hidden apps left out). */
+    fun pickableApps(): List<AppEntry> = vm.drawer.value?.let { it.all + it.work.orEmpty() }.orEmpty()
+
+    /** Every app, hidden ones too, with the label the drawer gives it: what names the app or shortcut a gesture opens. */
+    fun namedApps(): List<AppEntry> = vm.catalog.state.value.apps.map { app -> vm.appLabel(app.key)?.let { app.copy(label = it) } ?: app }
+
+    private class IconPress(val swipes: IconSwipes, val icon: LayoutCoordinates?)
 
     // Helpers.
 

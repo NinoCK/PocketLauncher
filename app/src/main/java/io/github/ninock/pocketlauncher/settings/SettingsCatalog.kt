@@ -13,9 +13,10 @@ import io.github.ninock.pocketlauncher.BuildConfig
 import io.github.ninock.pocketlauncher.R
 import io.github.ninock.pocketlauncher.actions.SettingsSection
 import io.github.ninock.pocketlauncher.core.drawer.DrawerSearchPosition
-import io.github.ninock.pocketlauncher.core.gestures.DoubleTapAction
+import io.github.ninock.pocketlauncher.core.gestures.GestureAction
+import io.github.ninock.pocketlauncher.core.gestures.HomeGesture
+import io.github.ninock.pocketlauncher.core.gestures.ServiceUse
 import io.github.ninock.pocketlauncher.core.home.FolderBackground
-import io.github.ninock.pocketlauncher.core.gestures.SwipeDownAction
 import io.github.ninock.pocketlauncher.core.icons.ThemedIconMode
 import io.github.ninock.pocketlauncher.core.layout.GridLimits
 import io.github.ninock.pocketlauncher.core.news.FeedContract
@@ -54,6 +55,9 @@ object SettingsCatalog {
      */
     private val shadeWorks = ResumedCheck(true) { graph -> graph.system.shadeUsable }
 
+    /** L6: the same for the quick settings, with the status bar's settings expand. */
+    private val quickSettingsWork = ResumedCheck(true) { graph -> graph.system.quickSettingsUsable }
+
     /**
      * PocketNews as Settings › Panel shows it (null until the first check): one check per resume for both its rows,
      * and only while they are composed (the Panel section, or anywhere else its rows show), so the other settings
@@ -64,7 +68,7 @@ object SettingsCatalog {
 
     private val accessibilitySettings = SettingsTarget.External { _, _ -> SystemActions.accessibilitySettingsIntent() }
 
-    /** What Lock screen needs, shown when it is chosen while the service is off; going on opens its settings. */
+    /** What an action that needs the service is told, when it is chosen while the service is off; going on opens its settings. */
     private val explainService = SettingsTarget.Explain(
         Confirmation(R.string.settings_service_explain_title, R.string.settings_service_explain_text, R.string.settings_service_explain_confirm),
         accessibilitySettings,
@@ -471,9 +475,10 @@ object SettingsCatalog {
     )
 
     /**
-     * Swipe down and double tap (spec §5.5), and the accessibility service they may need. Swipe up (the drawer) and
-     * swipe right (the panel) aren't settings. An option whose gesture needs the service while it is off stays
-     * selectable, and says so; choosing Lock screen then explains the service and offers its settings.
+     * The home gestures (spec §5.5; L6: any action for each, and two-finger gestures), the swipes on icons, and the
+     * accessibility service the actions may need. Swipe up (the drawer) and swipe right (the panel) aren't settings. An
+     * action that needs the service while it is off stays selectable, and says so; choosing one then explains the
+     * service and offers its settings.
      */
     private val gestures = SectionSpec(
         section = SettingsSection.GESTURES,
@@ -481,64 +486,44 @@ object SettingsCatalog {
         summary = R.string.settings_section_gestures_summary,
         groups = listOf(
             RowGroup(
-                R.string.settings_group_swipe_down,
+                R.string.settings_group_one_finger,
                 listOf(
-                    ChoiceRow(
-                        id = "swipe_down",
-                        title = R.string.settings_swipe_down,
-                        summary = R.string.settings_swipe_down_summary,
-                        setting = Prefs.SwipeDown,
-                        options = {
-                            val needsService = !shadeWorks.value && serviceOn.value == false
-                            listOf(
-                                ChoiceOption(
-                                    SwipeDownAction.NOTIFICATIONS,
-                                    stringResource(R.string.settings_swipe_down_notifications),
-                                    stringResource(
-                                        if (needsService) R.string.settings_swipe_down_notifications_needs_service else R.string.settings_swipe_down_notifications_summary,
-                                    ),
-                                ),
-                                ChoiceOption(
-                                    SwipeDownAction.SEARCH,
-                                    stringResource(R.string.settings_swipe_down_search),
-                                    stringResource(R.string.settings_swipe_down_search_summary),
-                                ),
-                            )
-                        },
-                    ),
+                    gestureRow(HomeGesture.SWIPE_DOWN, "swipe_down", R.string.settings_swipe_down, R.string.settings_swipe_down_summary, ::needsService, ::explainIfNeeded),
+                    gestureRow(HomeGesture.DOUBLE_TAP, "double_tap", R.string.settings_double_tap, R.string.settings_double_tap_summary, ::needsService, ::explainIfNeeded),
                 ),
             ),
             RowGroup(
-                R.string.settings_group_double_tap,
+                R.string.settings_group_two_fingers,
                 listOf(
-                    ChoiceRow(
-                        id = "double_tap",
-                        title = R.string.settings_double_tap,
-                        summary = R.string.settings_double_tap_summary,
-                        setting = Prefs.DoubleTap,
-                        options = {
-                            listOf(
-                                ChoiceOption(
-                                    DoubleTapAction.OFF,
-                                    stringResource(R.string.settings_double_tap_off),
-                                    stringResource(R.string.settings_double_tap_off_summary),
-                                ),
-                                ChoiceOption(
-                                    DoubleTapAction.LOCK_SCREEN,
-                                    stringResource(R.string.settings_double_tap_lock),
-                                    stringResource(
-                                        if (serviceOn.value == false) R.string.settings_double_tap_lock_needs_service else R.string.settings_double_tap_lock_summary,
-                                    ),
-                                ),
-                            )
-                        },
-                        onChosen = { choice -> if (choice == DoubleTapAction.LOCK_SCREEN && serviceOn.value == false) explainService else null },
+                    gestureRow(
+                        HomeGesture.TWO_FINGER_SWIPE_UP,
+                        "two_finger_swipe_up",
+                        R.string.settings_two_finger_swipe_up,
+                        R.string.settings_two_finger_swipe_up_summary,
+                        ::needsService,
+                        ::explainIfNeeded,
                     ),
+                    gestureRow(
+                        HomeGesture.TWO_FINGER_SWIPE_DOWN,
+                        "two_finger_swipe_down",
+                        R.string.settings_two_finger_swipe_down,
+                        R.string.settings_two_finger_swipe_down_summary,
+                        ::needsService,
+                        ::explainIfNeeded,
+                    ),
+                    gestureRow(HomeGesture.PINCH_IN, "pinch_in", R.string.settings_pinch_in, R.string.settings_pinch_in_summary, ::needsService, ::explainIfNeeded),
+                    gestureRow(HomeGesture.PINCH_OUT, "pinch_out", R.string.settings_pinch_out, R.string.settings_pinch_out_summary, ::needsService, ::explainIfNeeded),
                 ),
             ),
             RowGroup(
                 null,
                 listOf(
+                    InfoRow(
+                        id = "icon_swipes",
+                        title = R.string.settings_icon_swipes,
+                        summary = R.string.settings_icon_swipes_summary,
+                        value = { stringResource(R.string.settings_icon_swipes_value) },
+                    ),
                     NavRow(
                         id = "accessibility_service",
                         title = R.string.settings_service,
@@ -550,6 +535,22 @@ object SettingsCatalog {
             ),
         ),
     )
+
+    /**
+     * Whether [action] can't work as things stand: it needs the accessibility service ([ServiceUse.ALWAYS], or the
+     * status bar's own expand no longer works for it) and the service is off.
+     */
+    private fun needsService(action: GestureAction): Boolean {
+        if (serviceOn.value != false) return false
+        return when (action.serviceUse) {
+            ServiceUse.ALWAYS -> true
+            ServiceUse.FALLBACK -> if (action == GestureAction.QuickSettings) !quickSettingsWork.value else !shadeWorks.value
+            ServiceUse.NONE -> false
+        }
+    }
+
+    /** What choosing [action] opens: the service's explanation when it can't work without it. */
+    private fun explainIfNeeded(action: GestureAction): SettingsTarget? = if (needsService(action)) explainService else null
 
     /** The apps hidden from the drawer (hidden from an app's long-press menu), each with Unhide. */
     private val hiddenApps = SectionSpec(
@@ -719,7 +720,7 @@ object SettingsCatalog {
      * The [ResumedCheck]s that rows' `available` reads; the settings screen refreshes each one on every resume. A row
      * whose availability depends on something outside the app (a permission, another app) declares its check here.
      */
-    val resumedChecks: List<ResumedCheck<*>> = listOf(serviceOn, shadeWorks)
+    val resumedChecks: List<ResumedCheck<*>> = listOf(serviceOn, shadeWorks, quickSettingsWork)
 
     /** Every section, in root order. Each [SettingsSection] has exactly one. */
     val sections: List<SectionSpec> = listOf(home, dock, drawer, search, searchBar, panel, iconsAndLook, gestures, hiddenApps, about)

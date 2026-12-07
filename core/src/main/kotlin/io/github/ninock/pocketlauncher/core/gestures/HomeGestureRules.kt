@@ -1,21 +1,18 @@
 package io.github.ninock.pocketlauncher.core.gestures
 
-/** What a swipe down on home does (spec §5.5; Settings › Gestures). */
-enum class SwipeDownAction { NOTIFICATIONS, SEARCH }
-
-/** What a double tap on empty home space does (spec §5.5; Settings › Gestures). */
-enum class DoubleTapAction { OFF, LOCK_SCREEN }
-
 /** Where a swipe on home leads, once the root's arbiter has classified it. */
 enum class HomeSwipe {
     /** Up: the drawer follows the finger. */
     DRAWER,
 
-    /** Down, set to notifications: the shade, once the finger has gone [DOWN_TRIGGER_SLOPS] slops. */
-    NOTIFICATIONS,
+    /**
+     * Down: the swipe-down gesture's action ([HomeGesture.SWIPE_DOWN]), once the finger has gone [DOWN_TRIGGER_SLOPS]
+     * slops. Claimed even when that is Nothing, so the swipe never taps an icon.
+     */
+    SWIPE_DOWN,
 
-    /** Down, set to search: search, once the finger has gone [DOWN_TRIGGER_SLOPS] slops. */
-    SEARCH,
+    /** Up or down from an icon with a swipe action of its own that way ([IconSwipes]): that action, as [SWIPE_DOWN]. */
+    ICON,
 
     /** Right on the first page, or from the left edge of any page: the left panel. */
     PANEL,
@@ -27,8 +24,8 @@ enum class HomeSwipe {
 /**
  * What home looks like when a swipe is classified: [layerOpen] (anything above the pages: the drawer, a menu, a
  * folder, edit mode, search…), [dragging] (B's drag controller owns the stream), [onFirstPage] (the pager can't go back
- * any further), [fromLeftEdge] (the gesture began in the left edge strip) and [panelAvailable] (this build can open the
- * panel).
+ * any further), [fromLeftEdge] (the gesture began in the left edge strip), [panelAvailable] (this build can open the
+ * panel) and [icon] (the swipe actions of the icon the gesture began on, none elsewhere).
  */
 data class SwipeContext(
     val layerOpen: Boolean = false,
@@ -36,22 +33,22 @@ data class SwipeContext(
     val onFirstPage: Boolean = false,
     val fromLeftEdge: Boolean = false,
     val panelAvailable: Boolean = false,
+    val icon: IconSwipes = IconSwipes.NONE,
 )
 
 /**
- * The root arbiter's decision for a swipe in [direction] (spec §5.5, §6.2): up opens the drawer; down follows the
- * [swipeDown] setting; right on the first page or from the left edge opens the panel; anything else stays with the
- * pager. Nothing is claimed while a layer is open or a drag owns the stream. A widget that scrolls the swipe's way is
- * decided before this (`swipeOwnerOverWidget`) and keeps it.
+ * The root arbiter's decision for a swipe in [direction] (spec §5.5, §6.2): up or down from an icon with a swipe
+ * action of its own that way runs it; otherwise up opens the drawer and down runs the swipe-down gesture's action;
+ * right on the first page or from the left edge opens the panel; anything else stays with the pager. Nothing is claimed
+ * while a layer is open or a drag owns the stream. A widget that scrolls the swipe's way is decided before this
+ * (`swipeOwnerOverWidget`) and keeps it.
  */
-fun resolveHomeSwipe(direction: SwipeDirection, swipeDown: SwipeDownAction, context: SwipeContext): HomeSwipe {
+fun resolveHomeSwipe(direction: SwipeDirection, context: SwipeContext): HomeSwipe {
     if (context.layerOpen || context.dragging) return HomeSwipe.NONE
+    if (context.icon.action(direction) != GestureAction.None) return HomeSwipe.ICON
     return when (direction) {
         SwipeDirection.UP -> HomeSwipe.DRAWER
-        SwipeDirection.DOWN -> when (swipeDown) {
-            SwipeDownAction.NOTIFICATIONS -> HomeSwipe.NOTIFICATIONS
-            SwipeDownAction.SEARCH -> HomeSwipe.SEARCH
-        }
+        SwipeDirection.DOWN -> HomeSwipe.SWIPE_DOWN
         SwipeDirection.RIGHT ->
             if (context.panelAvailable && (context.onFirstPage || context.fromLeftEdge)) HomeSwipe.PANEL else HomeSwipe.NONE
         SwipeDirection.LEFT -> HomeSwipe.NONE
@@ -59,13 +56,18 @@ fun resolveHomeSwipe(direction: SwipeDirection, swipeDown: SwipeDownAction, cont
 }
 
 /**
- * A claimed swipe down runs its action once the finger has travelled this many touch slops down from where it went
- * down: far enough that a wobble at the slop never pulls the shade, near enough that it fires mid-swipe.
+ * A claimed swipe down (or an icon's swipe up or down) runs its action once the finger has travelled this many touch
+ * slops that way from where it went down: far enough that a wobble at the slop never pulls the shade, near enough that
+ * it fires mid-swipe.
  */
 const val DOWN_TRIGGER_SLOPS = 3f
 
 /** True once a claimed swipe down, now [dy] px below its start, should run its action. */
 fun downSwipeFires(dy: Float, touchSlop: Float): Boolean = dy >= DOWN_TRIGGER_SLOPS * touchSlop
+
+/** True once an icon's claimed swipe in [direction] (up or down), now [dy] px below its start, should run its action. */
+fun iconSwipeFires(direction: SwipeDirection, dy: Float, touchSlop: Float): Boolean =
+    downSwipeFires(if (direction == SwipeDirection.UP) -dy else dy, touchSlop)
 
 /** The width of the left edge strip, in dp, from which a swipe right opens the panel on any page. */
 const val LEFT_EDGE_DP = 20f
@@ -104,16 +106,19 @@ enum class SystemRoute {
 }
 
 /**
- * The next way to try opening the notifications (spec §5.5): the platform's expand while it is [platformUsable] (it
- * turns itself off after its first failure, and the caller asks again), then the accessibility service when it is
- * [serviceOn], then the hint once, then a message.
+ * The next way to try opening the notifications (spec §5.5), or the quick settings: the platform's expand while it is
+ * [platformUsable] (it turns itself off after its first failure, and the caller asks again), then the accessibility
+ * service when it is [serviceOn], then the hint once, then a message.
  */
 fun notificationsRoute(platformUsable: Boolean, serviceOn: Boolean, hintShown: Boolean): SystemRoute = when {
     platformUsable -> SystemRoute.PLATFORM
     else -> serviceRoute(serviceOn, hintShown)
 }
 
-/** Locking has no platform call a normal app may make: the accessibility service, else the hint once, else a message. */
+/**
+ * Locking (and showing the recent apps) has no platform call a normal app may make: the accessibility service, else the
+ * hint once, else a message.
+ */
 fun lockRoute(serviceOn: Boolean, hintShown: Boolean): SystemRoute = serviceRoute(serviceOn, hintShown)
 
 private fun serviceRoute(serviceOn: Boolean, hintShown: Boolean): SystemRoute = when {
@@ -122,9 +127,8 @@ private fun serviceRoute(serviceOn: Boolean, hintShown: Boolean): SystemRoute = 
     else -> SystemRoute.MESSAGE
 }
 
-/** Whether a double tap on empty home space runs anything: only when set, and with nothing open above the pages. */
-fun doubleTapLocks(setting: DoubleTapAction, layerOpen: Boolean): Boolean =
-    setting == DoubleTapAction.LOCK_SCREEN && !layerOpen
+/** Whether a double tap on empty home space runs its [action]: only when it has one, and with nothing open above the pages. */
+fun doubleTapRuns(action: GestureAction, layerOpen: Boolean): Boolean = action != GestureAction.None && !layerOpen
 
 /**
  * The text a hardware key typed on home starts search with (spec §5.3), or null when the key doesn't type: [char] is

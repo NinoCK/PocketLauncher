@@ -9,31 +9,39 @@ import org.junit.Test
 class HomeGestureRulesTest {
     private val home = SwipeContext(panelAvailable = true)
 
-    @Test fun swipeDown_followsTheSetting() {
-        assertEquals(HomeSwipe.NOTIFICATIONS, resolveHomeSwipe(SwipeDirection.DOWN, SwipeDownAction.NOTIFICATIONS, home))
-        assertEquals(HomeSwipe.SEARCH, resolveHomeSwipe(SwipeDirection.DOWN, SwipeDownAction.SEARCH, home))
-    }
-
-    @Test fun swipeUp_opensTheDrawer_whateverSwipeDownDoes() {
-        SwipeDownAction.entries.forEach { assertEquals(HomeSwipe.DRAWER, resolveHomeSwipe(SwipeDirection.UP, it, home)) }
+    @Test fun swipeDown_runsTheSwipeDownAction_andSwipeUp_opensTheDrawer() {
+        assertEquals(HomeSwipe.SWIPE_DOWN, resolveHomeSwipe(SwipeDirection.DOWN, home))
+        assertEquals(HomeSwipe.DRAWER, resolveHomeSwipe(SwipeDirection.UP, home))
     }
 
     @Test fun nothingIsClaimed_whileALayerIsOpen_orADragOwnsTheStream() {
+        val icon = SwipeContext(panelAvailable = true, icon = IconSwipes(GestureAction.Search, GestureAction.Flashlight))
         SwipeDirection.entries.forEach { direction ->
-            assertEquals(HomeSwipe.NONE, resolveHomeSwipe(direction, SwipeDownAction.SEARCH, home.copy(layerOpen = true)))
-            assertEquals(HomeSwipe.NONE, resolveHomeSwipe(direction, SwipeDownAction.NOTIFICATIONS, home.copy(dragging = true)))
+            assertEquals(HomeSwipe.NONE, resolveHomeSwipe(direction, icon.copy(layerOpen = true)))
+            assertEquals(HomeSwipe.NONE, resolveHomeSwipe(direction, icon.copy(dragging = true)))
         }
     }
 
     @Test fun swipeRight_opensThePanel_onTheFirstPage_orFromTheLeftEdge() {
-        val down = SwipeDownAction.NOTIFICATIONS
-        assertEquals(HomeSwipe.PANEL, resolveHomeSwipe(SwipeDirection.RIGHT, down, home.copy(onFirstPage = true)))
-        assertEquals(HomeSwipe.PANEL, resolveHomeSwipe(SwipeDirection.RIGHT, down, home.copy(fromLeftEdge = true)))
+        assertEquals(HomeSwipe.PANEL, resolveHomeSwipe(SwipeDirection.RIGHT, home.copy(onFirstPage = true)))
+        assertEquals(HomeSwipe.PANEL, resolveHomeSwipe(SwipeDirection.RIGHT, home.copy(fromLeftEdge = true)))
         // Mid-pager the pager pages back; sideways left always pages.
-        assertEquals(HomeSwipe.NONE, resolveHomeSwipe(SwipeDirection.RIGHT, down, home))
-        assertEquals(HomeSwipe.NONE, resolveHomeSwipe(SwipeDirection.LEFT, down, home.copy(onFirstPage = true, fromLeftEdge = true)))
+        assertEquals(HomeSwipe.NONE, resolveHomeSwipe(SwipeDirection.RIGHT, home))
+        assertEquals(HomeSwipe.NONE, resolveHomeSwipe(SwipeDirection.LEFT, home.copy(onFirstPage = true, fromLeftEdge = true)))
         // A build without the panel leaves the swipe to the pager.
-        assertEquals(HomeSwipe.NONE, resolveHomeSwipe(SwipeDirection.RIGHT, down, SwipeContext(onFirstPage = true, fromLeftEdge = true)))
+        assertEquals(HomeSwipe.NONE, resolveHomeSwipe(SwipeDirection.RIGHT, SwipeContext(onFirstPage = true, fromLeftEdge = true)))
+    }
+
+    @Test fun anIconsOwnSwipeAction_winsThatWay_only() {
+        val upOnly = home.copy(onFirstPage = true, icon = IconSwipes(up = GestureAction.Search))
+        assertEquals(HomeSwipe.ICON, resolveHomeSwipe(SwipeDirection.UP, upOnly))
+        // Without one down, the icon swipes down as home does; sideways always pages or opens the panel.
+        assertEquals(HomeSwipe.SWIPE_DOWN, resolveHomeSwipe(SwipeDirection.DOWN, upOnly))
+        assertEquals(HomeSwipe.PANEL, resolveHomeSwipe(SwipeDirection.RIGHT, upOnly))
+        assertEquals(HomeSwipe.NONE, resolveHomeSwipe(SwipeDirection.LEFT, upOnly))
+        val downOnly = home.copy(icon = IconSwipes(down = GestureAction.QuickSettings))
+        assertEquals(HomeSwipe.ICON, resolveHomeSwipe(SwipeDirection.DOWN, downOnly))
+        assertEquals(HomeSwipe.DRAWER, resolveHomeSwipe(SwipeDirection.UP, downOnly))
     }
 
     @Test fun theLeftEdgeSwipeRight_isAlwaysThePanels_evenOverAWidget() {
@@ -58,6 +66,14 @@ class HomeGestureRulesTest {
         assertFalse("upwards never fires", downSwipeFires(-30f, touchSlop = 8f))
     }
 
+    @Test fun anIconsSwipe_firesAfterThreeSlops_itsOwnWay() {
+        assertFalse(iconSwipeFires(SwipeDirection.UP, -20f, touchSlop = 8f))
+        assertTrue(iconSwipeFires(SwipeDirection.UP, -24f, touchSlop = 8f))
+        assertFalse(iconSwipeFires(SwipeDirection.UP, 30f, touchSlop = 8f))
+        assertTrue(iconSwipeFires(SwipeDirection.DOWN, 24f, touchSlop = 8f))
+        assertFalse(iconSwipeFires(SwipeDirection.DOWN, -30f, touchSlop = 8f))
+    }
+
     @Test fun notifications_tryThePlatform_thenTheService_thenHintOnce_thenAMessage() {
         assertEquals(SystemRoute.PLATFORM, notificationsRoute(platformUsable = true, serviceOn = false, hintShown = false))
         assertEquals(SystemRoute.SERVICE, notificationsRoute(platformUsable = false, serviceOn = true, hintShown = true))
@@ -71,10 +87,11 @@ class HomeGestureRulesTest {
         assertEquals(SystemRoute.MESSAGE, lockRoute(serviceOn = false, hintShown = true))
     }
 
-    @Test fun doubleTap_locksOnlyWhenSet_andWithNothingOpen() {
-        assertTrue(doubleTapLocks(DoubleTapAction.LOCK_SCREEN, layerOpen = false))
-        assertFalse(doubleTapLocks(DoubleTapAction.LOCK_SCREEN, layerOpen = true))
-        assertFalse(doubleTapLocks(DoubleTapAction.OFF, layerOpen = false))
+    @Test fun doubleTap_runsOnlyWhenSet_andWithNothingOpen() {
+        assertTrue(doubleTapRuns(GestureAction.LockScreen, layerOpen = false))
+        assertTrue(doubleTapRuns(GestureAction.EditHome, layerOpen = false))
+        assertFalse(doubleTapRuns(GestureAction.LockScreen, layerOpen = true))
+        assertFalse(doubleTapRuns(GestureAction.None, layerOpen = false))
     }
 
     @Test fun typing_startsSearchWithPrintableCharactersOnly() {

@@ -108,6 +108,17 @@ sealed interface Action {
 
     /** Turns the flashlight on, or off. */
     data object ToggleFlashlight : Action
+
+    // L6: gesture actions
+
+    /** The quick settings: the status bar's expand, else the accessibility service, else the hint to turn it on. */
+    data object OpenQuickSettings : Action
+
+    /** The recent apps, through the accessibility service, else the hint to turn it on. */
+    data object OpenRecents : Action
+
+    /** Edit mode, as a long press on empty space opens it; while home is locked, the lock's message instead. */
+    data object EditHome : Action
 }
 
 /** The sections of the settings screen (spec §5.7), for [Action.OpenSettings]. */

@@ -21,8 +21,8 @@ import io.github.ninock.pocketlauncher.core.drawer.DrawerSearchPosition
 import io.github.ninock.pocketlauncher.core.home.FolderBackgroundChoice
 import io.github.ninock.pocketlauncher.core.drawer.DrawerTab
 import io.github.ninock.pocketlauncher.core.drawer.drawerModel
-import io.github.ninock.pocketlauncher.core.gestures.DoubleTapAction
-import io.github.ninock.pocketlauncher.core.gestures.SwipeDownAction
+import io.github.ninock.pocketlauncher.core.gestures.GestureAction
+import io.github.ninock.pocketlauncher.core.gestures.HomeGesture
 import io.github.ninock.pocketlauncher.core.gestures.SystemRoute
 import io.github.ninock.pocketlauncher.core.gestures.lockRoute
 import io.github.ninock.pocketlauncher.core.gestures.notificationsRoute
@@ -88,6 +88,8 @@ data class HomeMessage(val text: Int, val args: List<Any> = emptyList())
 enum class ServiceNeed(val message: Int, val failed: Int) {
     NOTIFICATIONS(R.string.gesture_needs_service_notifications, R.string.gesture_notifications_failed),
     LOCK(R.string.gesture_needs_service_lock, R.string.gesture_lock_failed),
+    QUICK_SETTINGS(R.string.gesture_needs_service_quick_settings, R.string.gesture_quick_settings_failed),
+    RECENTS(R.string.gesture_needs_service_recents, R.string.gesture_recents_failed),
 }
 
 /**
@@ -442,11 +444,13 @@ class HomeViewModel(private val graph: AppGraph, savedState: SavedStateHandle) :
 
     // Gestures (spec §5.5).
 
-    val swipeDown: StateFlow<SwipeDownAction> = graph.settings.flow(Prefs.SwipeDown)
-        .stateIn(viewModelScope, SharingStarted.Eagerly, Prefs.SwipeDown.default)
+    private val gestureActions: Map<HomeGesture, StateFlow<GestureAction>> = HomeGesture.entries.associateWith { gesture ->
+        graph.settings.flow(Prefs.gesture(gesture)).map(gesture::read)
+            .stateIn(viewModelScope, SharingStarted.Eagerly, gesture.default)
+    }
 
-    val doubleTap: StateFlow<DoubleTapAction> = graph.settings.flow(Prefs.DoubleTap)
-        .stateIn(viewModelScope, SharingStarted.Eagerly, Prefs.DoubleTap.default)
+    /** What [gesture] does (Settings › Gestures, L6); its default until the store has answered. */
+    fun gestureAction(gesture: HomeGesture): StateFlow<GestureAction> = gestureActions.getValue(gesture)
 
     // Taken as shown until it has loaded, so the hint can never show twice.
     private val serviceHintShown: StateFlow<Boolean> = graph.settings.flow(Prefs.ServiceHintShown)
@@ -475,6 +479,23 @@ class HomeViewModel(private val graph: AppGraph, savedState: SavedStateHandle) :
     fun lockScreen(): Boolean {
         val system = graph.system
         return carryOut(lockRoute(system.serviceConnected, serviceHintShown.value), ServiceNeed.LOCK, system::lockWithService)
+    }
+
+    /** Opens the quick settings as [openNotifications] opens the notifications, with the status bar's settings expand. */
+    fun openQuickSettings(): Boolean {
+        val system = graph.system
+        var route = notificationsRoute(system.quickSettingsUsable, system.serviceConnected, serviceHintShown.value)
+        if (route == SystemRoute.PLATFORM) {
+            if (system.expandQuickSettings()) return true
+            route = notificationsRoute(platformUsable = false, serviceOn = system.serviceConnected, hintShown = serviceHintShown.value)
+        }
+        return carryOut(route, ServiceNeed.QUICK_SETTINGS, system::openQuickSettingsWithService)
+    }
+
+    /** Shows the recent apps as [lockScreen] locks: through the accessibility service only. */
+    fun openRecents(): Boolean {
+        val system = graph.system
+        return carryOut(lockRoute(system.serviceConnected, serviceHintShown.value), ServiceNeed.RECENTS, system::openRecentsWithService)
     }
 
     private fun carryOut(route: SystemRoute, need: ServiceNeed, withService: () -> Boolean): Boolean = when (route) {

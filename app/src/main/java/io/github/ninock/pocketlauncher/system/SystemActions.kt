@@ -14,13 +14,16 @@ import androidx.annotation.WorkerThread
 import java.lang.reflect.Method
 
 /**
- * The system actions home's gestures run (spec §5.5): opening the notification shade and locking the screen.
+ * The system actions home's gestures run (spec §5.5, L6): opening the notification shade or the quick settings,
+ * locking the screen, and showing the recent apps.
  *
  * - **Notifications** first use the platform's status-bar expand, a non-SDK call behind `EXPAND_STATUS_BAR`. It is
  *   feature-detected (the method must exist and the permission be granted) and turns itself off for the rest of the
  *   process after its first failure. Then the accessibility service's `GLOBAL_ACTION_NOTIFICATIONS`.
- * - **Lock** has no platform call a normal app may make, so only the accessibility service's
- *   `GLOBAL_ACTION_LOCK_SCREEN`.
+ * - **Quick settings** the same way, with the status bar's settings expand (off on its own after its first failure)
+ *   and then `GLOBAL_ACTION_QUICK_SETTINGS`.
+ * - **Lock** and **recent apps** have no platform call a normal app may make, so only the accessibility service's
+ *   `GLOBAL_ACTION_LOCK_SCREEN` and `GLOBAL_ACTION_RECENTS`.
  *
  * Which way is tried in what order is `:core`'s `notificationsRoute` and `lockRoute`; this class only carries each out.
  * Safe from any thread.
@@ -41,6 +44,21 @@ class SystemActions(private val context: Context) {
         }
     }
 
+    @Volatile
+    private var settingsPanelFailed = false
+
+    private val settingsPanelMethod: Method? by lazy {
+        try {
+            Class.forName("android.app.StatusBarManager").getMethod("expandSettingsPanel")
+        } catch (e: ReflectiveOperationException) {
+            Log.i(TAG, "No status-bar settings expand on this build; quick settings use the accessibility service", e)
+            null
+        } catch (e: LinkageError) {
+            Log.i(TAG, "No status-bar settings expand on this build", e)
+            null
+        }
+    }
+
     /** Whether the platform's shade expand is worth trying: present, permitted, and it hasn't failed yet. */
     val shadeUsable: Boolean
         get() = !shadeFailed &&
@@ -48,20 +66,34 @@ class SystemActions(private val context: Context) {
             expandMethod != null
 
     /** Expands the notification shade through the status bar; false, and off from now on, when that fails. */
-    @SuppressLint("WrongConstant") // The status bar service has no public name constant.
     fun expandShade(): Boolean {
         if (!shadeUsable) return false
         val method = expandMethod ?: return false
-        return try {
-            val manager = context.getSystemService(STATUS_BAR_SERVICE) ?: throw IllegalStateException("no status bar service")
-            method.invoke(manager)
-            true
-        } catch (e: Exception) {
-            // InvocationTargetException (a SecurityException inside), IllegalAccessException (blocked), and the rest.
-            Log.w(TAG, "The status-bar expand failed; it stays off for this process", e)
-            shadeFailed = true
-            false
-        }
+        return invokeStatusBar(method).also { if (!it) shadeFailed = true }
+    }
+
+    @SuppressLint("WrongConstant") // The status bar service has no public name constant.
+    private fun invokeStatusBar(method: Method): Boolean = try {
+        val manager = context.getSystemService(STATUS_BAR_SERVICE) ?: throw IllegalStateException("no status bar service")
+        method.invoke(manager)
+        true
+    } catch (e: Exception) {
+        // InvocationTargetException (a SecurityException inside), IllegalAccessException (blocked), and the rest.
+        Log.w(TAG, "The status-bar ${method.name} failed; it stays off for this process", e)
+        false
+    }
+
+    /** Whether the platform's quick settings expand is worth trying, as [shadeUsable] for the shade. */
+    val quickSettingsUsable: Boolean
+        get() = !settingsPanelFailed &&
+            context.checkSelfPermission(EXPAND_STATUS_BAR) == PackageManager.PERMISSION_GRANTED &&
+            settingsPanelMethod != null
+
+    /** Expands the quick settings through the status bar; false, and off from now on, when that fails. */
+    fun expandQuickSettings(): Boolean {
+        if (!quickSettingsUsable) return false
+        val method = settingsPanelMethod ?: return false
+        return invokeStatusBar(method).also { if (!it) settingsPanelFailed = true }
     }
 
     /** True while the launcher's accessibility service is on and connected. */
@@ -70,6 +102,10 @@ class SystemActions(private val context: Context) {
     fun openNotificationsWithService(): Boolean = PocketAccessibilityService.perform(AccessibilityService.GLOBAL_ACTION_NOTIFICATIONS)
 
     fun lockWithService(): Boolean = PocketAccessibilityService.perform(AccessibilityService.GLOBAL_ACTION_LOCK_SCREEN)
+
+    fun openQuickSettingsWithService(): Boolean = PocketAccessibilityService.perform(AccessibilityService.GLOBAL_ACTION_QUICK_SETTINGS)
+
+    fun openRecentsWithService(): Boolean = PocketAccessibilityService.perform(AccessibilityService.GLOBAL_ACTION_RECENTS)
 
     /**
      * Whether the user has turned the launcher's accessibility service on, as the system's settings list it (it may

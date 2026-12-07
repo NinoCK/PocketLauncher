@@ -72,7 +72,7 @@ const val RENAME_FIELD_TAG = "rename_field"
  * In the drawer it also offers Add to home. [tile] is the placed item, null in the drawer.
  *
  * While home is locked (I4) the entries that change the layout (Add to home, the shortcuts' pin buttons, Edit, Hide,
- * Remove) are left out: the shortcuts, App info and Uninstall stay.
+ * Remove) are left out: the shortcuts, App info and Uninstall stay. L6: a placed app also has Swipe actions.
  */
 @Composable
 fun MenuScope.AppMenu(
@@ -129,6 +129,7 @@ fun MenuScope.AppMenu(
             },
             modifier = Modifier.testTag(MENU_ITEM_TAG_PREFIX + "edit"),
         )
+        if (tile != null) SwipeActionsItem(controller, tile)
         if (state.allows(HomeAction.HIDE)) MenuItem(
             stringResource(R.string.menu_hide),
             painterResource(R.drawable.ic_visibility_off),
@@ -163,7 +164,10 @@ fun MenuScope.AppMenu(
     }
 }
 
-/** A placed shortcut's menu: rename it, or remove it from home (which unpins it once no other copy shows it). */
+/**
+ * A placed shortcut's menu: rename it, set its swipe actions (L6), or remove it from home (which unpins it once no
+ * other copy shows it).
+ */
 @Composable
 fun MenuScope.ShortcutMenu(controller: HomeController, tile: HomeTile) {
     MenuGroup {
@@ -173,6 +177,7 @@ fun MenuScope.ShortcutMenu(controller: HomeController, tile: HomeTile) {
             onClick = { replace { RenameField(R.string.menu_rename_shortcut, tile.label, null) { controller.rename(tile.id, it, null) } } },
             modifier = Modifier.testTag(MENU_ITEM_TAG_PREFIX + "edit"),
         )
+        SwipeActionsItem(controller, tile)
         MenuItem(
             stringResource(R.string.menu_remove),
             rememberVectorPainter(Icons.Rounded.Close),
@@ -209,6 +214,21 @@ fun MenuScope.FolderMenu(controller: HomeController, tile: HomeTile) {
         )
     }
     if (tile.container is Container.Page) FolderSizeGroup(tile.folderStyle) { controller.setFolderStyle(tile.id, it) }
+}
+
+/**
+ * L6: Swipe actions, for an app or shortcut on a page or in the dock (a folder's members swipe their folder), while
+ * home isn't locked: what a swipe up and a swipe down on the icon run ([SwipeActionsMenu]).
+ */
+@Composable
+private fun MenuScope.SwipeActionsItem(controller: HomeController, tile: HomeTile) {
+    if (tile.container is Container.Folder || !controller.state.allows(HomeAction.SWIPE_ACTIONS)) return
+    MenuItem(
+        stringResource(R.string.menu_swipe_actions),
+        painterResource(R.drawable.ic_gesture),
+        onClick = { replace { SwipeActionsMenu(controller, tile) } },
+        modifier = Modifier.testTag(MENU_ITEM_TAG_PREFIX + "swipe_actions"),
+    )
 }
 
 /** A shortcut of an app's menu: tap to open it; its pin button (when [pinnable]: not while home is locked) places it. */

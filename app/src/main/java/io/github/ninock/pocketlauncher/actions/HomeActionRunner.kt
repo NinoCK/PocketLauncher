@@ -90,6 +90,12 @@ class HomeActionRunner(
             vm.searchBar.torch.toggle { vm.say(R.string.search_bar_flashlight_failed) }
             true
         }
+        Action.OpenQuickSettings -> vm.openQuickSettings()
+        Action.OpenRecents -> vm.openRecents()
+        Action.EditHome -> {
+            state.enterEditMode()
+            true
+        }
     }
 
     /** The system's share sheet for [action]'s text (a chooser, so the user picks the app every time). */

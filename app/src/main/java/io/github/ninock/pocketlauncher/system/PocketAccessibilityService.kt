@@ -6,9 +6,9 @@ import android.view.accessibility.AccessibilityEvent
 
 /**
  * The launcher's accessibility service (spec §6.10): the user turns it on, in the system's accessibility settings, to
- * let home's gestures lock the screen (double tap) and open the notifications where the platform's own call doesn't
- * work. It does nothing else: it asks for no events and can't read window content (`res/xml/accessibility_service.xml`),
- * and it acts only when a gesture asks it to, through [perform].
+ * let home's gestures lock the screen and show the recent apps (L6), and open the notifications and the quick settings
+ * where the platform's own call doesn't work. It does nothing else: it asks for no events and can't read window content
+ * (`res/xml/accessibility_service.xml`), and it acts only when a gesture asks it to, through [perform].
  */
 class PocketAccessibilityService : AccessibilityService() {
     override fun onServiceConnected() {

@@ -4,6 +4,7 @@ import androidx.compose.runtime.Immutable
 import io.github.ninock.pocketlauncher.apps.CatalogState
 import io.github.ninock.pocketlauncher.core.apps.AppKey
 import io.github.ninock.pocketlauncher.core.apps.ProfileKind
+import io.github.ninock.pocketlauncher.core.gestures.IconSwipes
 import io.github.ninock.pocketlauncher.core.layout.Cell
 import io.github.ninock.pocketlauncher.core.layout.Container
 import io.github.ninock.pocketlauncher.core.layout.FittedLayout
@@ -55,6 +56,8 @@ data class HomeTile(
     val folderStyle: FolderStyle = FolderStyle.SMALL,
     /** For a large folder: its members' tiles in rank order, which its grid shows (`largeFolderSlots`). */
     val folderMembers: List<HomeTile> = emptyList(),
+    /** L6: an app's or shortcut's own swipe actions, on a page or in the dock; none anywhere else. */
+    val swipes: IconSwipes = IconSwipes.NONE,
 ) {
     /** The app icons this tile draws, so they can be warmed before home shows. */
     val iconKeys: List<AppKey> get() = listOfNotNull(app) + folderPreview
@@ -121,6 +124,7 @@ fun buildHomeModel(fitted: FittedLayout, catalog: CatalogState, labels: Map<Stri
                     container = item.container,
                     rank = item.rank,
                     work = entry?.profile == ProfileKind.WORK || (workSerial != null && key?.userSerial == workSerial),
+                    swipes = IconSwipes.of(item),
                 )
             }
             ItemKind.SHORTCUT -> {
@@ -139,6 +143,7 @@ fun buildHomeModel(fitted: FittedLayout, catalog: CatalogState, labels: Map<Stri
                     container = item.container,
                     rank = item.rank,
                     work = workSerial != null && serial == workSerial,
+                    swipes = IconSwipes.of(item),
                 )
             }
             ItemKind.FOLDER -> {

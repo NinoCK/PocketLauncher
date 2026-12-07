@@ -58,8 +58,8 @@ import io.github.ninock.pocketlauncher.actions.Action
 import io.github.ninock.pocketlauncher.actions.LocalActionRunner
 import io.github.ninock.pocketlauncher.core.drag.DropTarget
 import io.github.ninock.pocketlauncher.core.drag.pageScale
-import io.github.ninock.pocketlauncher.core.gestures.DoubleTapAction
-import io.github.ninock.pocketlauncher.core.gestures.doubleTapLocks as locksOnDoubleTap
+import io.github.ninock.pocketlauncher.core.gestures.GestureAction
+import io.github.ninock.pocketlauncher.core.gestures.doubleTapRuns
 import io.github.ninock.pocketlauncher.core.home.EDIT_DIM
 import io.github.ninock.pocketlauncher.core.home.Layer
 import io.github.ninock.pocketlauncher.core.home.PagePoint
@@ -141,8 +141,8 @@ private const val NEW_PAGE_KEY = "\u0000new-page"
  * Inside the home window (a [LocalHomeController] is provided) it also takes part in dragging and edit mode: each
  * page, the dock and the page after the last register as drop targets; a long press on empty space enters edit mode,
  * where the pages shrink, an add-page slot follows the last page, and the search pill gives way to the edit bar.
- * With [doubleTapLocks], a double tap on empty space locks the screen (spec §5.5). Only empty space listens for it,
- * so a tap on an icon is never held back waiting for a second one.
+ * A double tap on empty space runs [doubleTap] (spec §5.5; L6: any action) unless it is Nothing. Only empty space
+ * listens for it, and only while it has an action, so a tap on an icon is never held back waiting for a second one.
  *
  * The search pill sits at [barPosition] (batch I): below the dock, or under the status bar above the pages, in a slot
  * of the same height either way, so the grid is the same wherever it is. Edit mode's bar takes its place. [barItems]
@@ -157,7 +157,7 @@ fun HomeWorkspace(
     onGridArea: (GridArea) -> Unit,
     onLaunchFailed: () -> Unit,
     modifier: Modifier = Modifier,
-    doubleTapLocks: Boolean = false,
+    doubleTap: GestureAction = GestureAction.None,
     barPosition: SearchBarPosition = SearchBarPosition.BOTTOM,
     barItems: (@Composable RowScope.(bar: () -> Rect) -> Unit)? = null,
 ) {
@@ -252,15 +252,16 @@ fun HomeWorkspace(
                 .fillMaxSize()
                 .windowInsetsPadding(insets)
                 // Empty space: a long press enters edit mode; in edit mode, a tap on a page leaves it; a double tap
-                // locks when set. Tiles, widgets and the pill take their own presses first, so none of this sees them.
+                // runs its action when set. Tiles, widgets and the pill take their own presses first, so none of this
+                // sees them.
                 .then(
                     if (controller == null) {
                         Modifier
                     } else {
-                        Modifier.pointerInput(controller, doubleTapLocks) {
+                        Modifier.pointerInput(controller, doubleTap) {
                             detectTapGestures(
-                                onDoubleTap = if (doubleTapLocks) {
-                                    { if (locksOnDoubleTap(DoubleTapAction.LOCK_SCREEN, layerOpen = state.layers.top != null)) runner.run(Action.LockScreen) }
+                                onDoubleTap = if (doubleTap != GestureAction.None) {
+                                    { if (doubleTapRuns(doubleTap, layerOpen = state.layers.top != null)) controller.runGesture(doubleTap) }
                                 } else {
                                     null
                                 },
