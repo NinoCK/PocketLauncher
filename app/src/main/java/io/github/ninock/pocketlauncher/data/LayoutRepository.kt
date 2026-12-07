@@ -59,6 +59,12 @@ sealed interface EditResult {
     data class Refused(override val layout: Layout, val reason: Refusal) : EditResult
 }
 
+/**
+ * What [LayoutRepository.replaceHome] replaced: the [layout] and the left panel's [panelCards] stored before it, for the
+ * caller to unpin the shortcuts and free the widget ids that left with them.
+ */
+data class ReplacedHome(val layout: Layout, val panelCards: List<PanelCard>)
+
 /** The outcome of an edit of the left panel's cards ([LayoutRepository.editPanel]); [cards] are the stored cards after. */
 sealed interface PanelEditResult {
     val cards: List<PanelCard>
@@ -225,6 +231,33 @@ class LayoutRepository(
             }
             _layout.value = layout
             current
+        }
+    }
+
+    /**
+     * Replaces the whole home at once, the layout with [layout] and the left panel's cards with [panelCards]: the entry
+     * point for bringing in a home made elsewhere (L2's restore from a backup file; an importer of another launcher's
+     * layout should come through here too). As [reset] does, it first writes a snapshot of the current layout and
+     * cards, so the replaced home can be brought back the same way; then both are stored together, and the layout and
+     * the cards flows show the new ones. Returns what was replaced, or null, changing nothing, when the session is
+     * read-only, the current cards can't be read (the snapshot would miss them), the snapshot fails or the write fails.
+     *
+     * Pins and widget ids are the caller's: `HomeEditor.replaceHome` syncs and frees them for what left.
+     */
+    suspend fun replaceHome(layout: Layout, panelCards: List<PanelCard>): ReplacedHome? = writer.withLock {
+        withContext(io + NonCancellable) {
+            val current = ensureLoaded()
+            val cards = ensurePanelLoaded()
+            if (!writable || cards == null || !takeSnapshot(current)) return@withContext null
+            try {
+                store.replaceAll(layout, panelCards)
+            } catch (e: Exception) {
+                Log.e(TAG, "Replacing home failed; the layout and the panel's cards are unchanged", e)
+                return@withContext null
+            }
+            _layout.value = layout
+            _panel.value = panelCards
+            ReplacedHome(current, cards)
         }
     }
 

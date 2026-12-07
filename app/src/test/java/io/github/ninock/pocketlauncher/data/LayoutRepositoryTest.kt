@@ -430,6 +430,35 @@ class LayoutRepositoryTest {
         assertEquals(stored, store.layout)
     }
 
+    @Test fun replaceHome_snapshotsFirst_thenReplacesTheLayoutAndTheCards() = runTest {
+        val snapshots = LayoutSnapshots(tmp.newFolder(), clock = { testScheduler.currentTime })
+        val store = FakeStore(stored).apply { panel = listOf(widgetCard) }
+        val r = repo(store, snapshots)
+        r.awaitLoaded()
+        val fresh = Layout(listOf(Page("n", 0)), listOf(app("z", 1, page = "n")))
+        val cards = listOf(PanelCard("m", PanelCardKind.MEDIA))
+        assertEquals(ReplacedHome(stored, listOf(widgetCard)), r.replaceHome(fresh, cards))
+        assertEquals(LayoutSnapshot(stored, listOf(widgetCard)), snapshots.newestSnapshot())
+        assertEquals(fresh, store.layout)
+        assertEquals(cards, store.panel)
+        assertEquals(fresh, r.layout.value)
+        assertEquals(cards, r.panel.value)
+    }
+
+    @Test fun replaceHome_refusesWhenTheSnapshotFailsOrTheCardsCantBeRead() = runTest {
+        val store = FakeStore(stored)
+        val r = repo(store, LayoutSnapshots(tmp.newFile("not-a-dir")))
+        r.awaitLoaded()
+        assertNull(r.replaceHome(Layout.EMPTY, emptyList()))
+        assertEquals(stored, store.layout)
+
+        val unreadable = FakeStore(stored).apply { failPanelRead = true }
+        val r2 = repo(unreadable)
+        r2.awaitLoaded()
+        assertNull("a snapshot would miss the cards", r2.replaceHome(Layout.EMPTY, emptyList()))
+        assertEquals(stored, unreadable.layout)
+    }
+
     @Test fun firstEditOnAnotherGrid_snapshotsTheOriginalBeforeSaving() = runTest {
         val snapshots = LayoutSnapshots(tmp.newFolder(), clock = { testScheduler.currentTime })
         val store = FakeStore(stored)
