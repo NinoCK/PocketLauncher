@@ -34,6 +34,7 @@ class MotionTest {
         "drag highlight" to (Motion.dragHighlight<Float>() to spring()),
         "drag vanish" to (Motion.dragVanish<Float>() to spring()),
         "press" to (Motion.press<Float>() to expressive.fastSpatialSpec()),
+        "stack settle" to (Motion.stackSettle<Float>() to expressive.defaultSpatialSpec()),
     )
 
     private fun FiniteAnimationSpec<Float>.response(): SpringResponse {

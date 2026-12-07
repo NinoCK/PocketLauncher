@@ -77,13 +77,12 @@ fun WidgetResizeLayer(controller: HomeController, model: HomeModel?) {
     }
     val grid = model.geometry.grid
     val page = controller.drag.targetBounds("page:${request.pageId}") ?: return
-    val host = controller.widgets.host
-    val widgetId = item.target.widgetId
-    val info by produceState(widgetId?.let { host.cachedInfo(it) }, widgetId) {
-        if (widgetId != null) value = withContext(Dispatchers.IO) { host.info(widgetId) }
+    // Its Padding's inset counts against the provider's sizes, as when it was added; a stack's (L7) are what all its
+    // widgets' providers allow.
+    val tile = model.tile(request.itemId)
+    val limits by produceState(tile?.let { controller.resizeLimits(it, cachedOnly = true) }, tile) {
+        if (tile != null) value = withContext(Dispatchers.IO) { controller.resizeLimits(tile) }
     }
-    // Its Padding's inset counts against the provider's sizes, as when it was added.
-    val limits = info?.let { controller.widgets.spansFor(host.sizeSpecOf(it), item.widgetPadding) }
     val current = CellBounds(item.cell, item.span)
     // One state for the whole session (the handles' gestures write to it); a saved resize moves it to the new bounds.
     val previewState = remember(request) { mutableStateOf(current) }

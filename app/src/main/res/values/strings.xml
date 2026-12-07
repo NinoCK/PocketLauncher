@@ -617,4 +617,12 @@
 
     <!-- K1: a large folder's last slot is always its mini grid; with no apps left over, it only opens the folder. -->
     <string name="folder_expand">Open folder %1$s</string>
+
+    <!-- L7: widget stacks -->
+    <string name="menu_widget_add_to_stack">Add to stack</string>
+    <string name="menu_widget_edit_stack">Edit stack</string>
+    <string name="a11y_stack_next">Next widget</string>
+    <string name="a11y_stack_previous">Previous widget</string>
+    <string name="a11y_stack_position">Widget %1$d of %2$d</string>
+    <string name="a11y_stack_remove_widget">Remove %1$s from the stack</string>
 </resources>

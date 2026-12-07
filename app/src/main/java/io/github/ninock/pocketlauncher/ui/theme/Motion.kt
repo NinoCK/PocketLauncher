@@ -87,6 +87,9 @@ object Motion {
     /** A pressed tile, button or plate shrinking a little, and growing back. */
     fun <T> press(): FiniteAnimationSpec<T> = fastSpatial()
 
+    /** A widget stack settling on its next, previous or same widget after a swipe (L7). */
+    fun <T> stackSettle(): FiniteAnimationSpec<T> = spatial()
+
     /** Edit mode's leave: H2's 1.6 times Expressive's default stiffness (380), as in 1.0. */
     const val EDIT_LEAVE_STIFFNESS = 608f
 }

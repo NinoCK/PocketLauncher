@@ -55,6 +55,7 @@ import io.github.ninock.pocketlauncher.core.gestures.SwipeOwner
 import io.github.ninock.pocketlauncher.core.gestures.downSwipeFires
 import io.github.ninock.pocketlauncher.core.gestures.resolveHomeSwipe
 import io.github.ninock.pocketlauncher.core.gestures.widgetMayKeepSwipe
+import io.github.ninock.pocketlauncher.core.home.HomeAction
 import io.github.ninock.pocketlauncher.core.home.Layer
 import io.github.ninock.pocketlauncher.core.searchbar.SearchBarPosition
 import io.github.ninock.pocketlauncher.drawer.DrawerLayer
@@ -212,6 +213,13 @@ fun HomeScreen(
                 .dragInput(controller.drag)
                 .homeGestures(
                     onClaim = { direction, start ->
+                        // L7: a vertical swipe that starts on a widget stack shows its next or previous widget, over
+                        // home's own swipe and its widgets' scrolling.
+                        val nothingOver = state.layers.top == null && !controller.drag.ownsPointer
+                        if (nothingOver && state.allows(HomeAction.STACK_SWIPE) && controller.stacks.claim(direction, start)) {
+                            claimed[0] = HomeSwipe.NONE
+                            return@homeGestures true
+                        }
                         val fromLeftEdge = start.x <= leftEdgePx
                         val panelAvailable = actions.supports(Action.OpenPanel)
                         // A widget that scrolls that way keeps the gesture; not the left edge's swipe right (the panel's).
@@ -238,6 +246,7 @@ fun HomeScreen(
                         true
                     },
                     onDrag = { delta ->
+                        if (controller.stacks.claimed) controller.stacks.drag(delta.y)
                         when (val swipe = claimed[0]) {
                             HomeSwipe.DRAWER -> state.dragDrawerBy(-delta.y / heightPx, gesture[0])
                             // The panel follows the finger in from the left.
@@ -253,6 +262,7 @@ fun HomeScreen(
                         }
                     },
                     onRelease = {
+                        if (controller.stacks.claimed) controller.stacks.release(it.y)
                         when (claimed[0]) {
                             HomeSwipe.DRAWER -> state.settleDrawer(-it.y / heightPx, gesture[0])
                             HomeSwipe.PANEL -> state.settlePanel(it.x / widthPx, gesture[0])

@@ -64,9 +64,12 @@ private sealed interface InfoState {
  * leaves edit mode instead of reaching the widget. A widget whose id isn't bound any more (its app was removed, say)
  * shows a placeholder that can still be long-pressed and removed. Outside the home window (the settings preview) the
  * placeholder stands in for the widget.
+ *
+ * Inside a widget [stack] (L7) the long press is the stack's (its menu, and a drag moves the whole stack), and the
+ * stack carries the tag, the drag's tracking and the accessibility actions instead of each of its widgets.
  */
 @Composable
-fun WidgetTileView(tile: HomeTile, modifier: Modifier = Modifier) {
+fun WidgetTileView(tile: HomeTile, modifier: Modifier = Modifier, stack: HomeTile? = null) {
     val controller = LocalHomeController.current
     val ref = tile.widget
     if (controller == null || ref == null) {
@@ -79,17 +82,18 @@ fun WidgetTileView(tile: HomeTile, modifier: Modifier = Modifier) {
     }
     when (val current = state) {
         InfoState.Loading -> Box(modifier.testTag(HOME_TILE_TAG_PREFIX + tile.id))
-        InfoState.Missing -> MissingWidget(controller, tile, modifier)
-        is InfoState.Ready -> key(ref.widgetId) { HostedWidget(controller, tile, ref.widgetId, current.info, modifier) }
+        InfoState.Missing -> MissingWidget(controller, tile, modifier, stack)
+        is InfoState.Ready -> key(ref.widgetId) { HostedWidget(controller, tile, ref.widgetId, current.info, modifier, stack) }
     }
 }
 
 @Composable
-private fun HostedWidget(controller: HomeController, tile: HomeTile, widgetId: Int, info: AppWidgetProviderInfo, modifier: Modifier) {
+private fun HostedWidget(controller: HomeController, tile: HomeTile, widgetId: Int, info: AppWidgetProviderInfo, modifier: Modifier, stack: HomeTile?) {
     val host = controller.widgets.host
     val spec = remember(info) { host.sizeSpecOf(info) }
     val coordinates = remember { arrayOfNulls<LayoutCoordinates>(1) }
-    val latest by rememberUpdatedState(tile)
+    // What a long press opens and drags: the widget, or the stack it is in.
+    val latest by rememberUpdatedState(stack ?: tile)
     val editMode = controller.state.editMode
     val listener = remember(controller) {
         object : LauncherWidgetHostView.Listener {
@@ -119,18 +123,25 @@ private fun HostedWidget(controller: HomeController, tile: HomeTile, widgetId: I
             // I4: inset in its cells unless its Padding is off, or its cells can't hold its provider's size inset (I fix
             // wave); the view (and so its reported size) is the inset size.
             .widgetInset(tile.span, tile.widget?.padding ?: true, spec)
-            .testTag(HOME_TILE_TAG_PREFIX + tile.id)
             .onPlaced { coordinates[0] = it }
-            .dragIcon(controller.drag, tile.id)
-            .semantics {
-                // The widget's own content stays readable; its menu (Remove, Resize…) is one action away.
-                customActions = listOf(
-                    CustomAccessibilityAction(optionsLabel) {
-                        coordinates[0]?.takeIf { it.isAttached }?.let { controller.showWidgetMenu(latest, it) }
-                        true
-                    },
-                ) + controller.tileActions(latest) { coordinates[0] }
-            },
+            .then(
+                if (stack != null) {
+                    Modifier
+                } else {
+                    Modifier
+                        .testTag(HOME_TILE_TAG_PREFIX + tile.id)
+                        .dragIcon(controller.drag, tile.id)
+                        .semantics {
+                            // The widget's own content stays readable; its menu (Remove, Resize…) is one action away.
+                            customActions = listOf(
+                                CustomAccessibilityAction(optionsLabel) {
+                                    coordinates[0]?.takeIf { it.isAttached }?.let { controller.showWidgetMenu(latest, it) }
+                                    true
+                                },
+                            ) + controller.tileActions(latest) { coordinates[0] }
+                        }
+                },
+            ),
         onRelease = { view -> view.listener = null },
         update = { view ->
             view.listener = listener
@@ -169,17 +180,16 @@ fun <V : View> RegisteredView(
     )
 }
 
-/** A widget whose id isn't bound any more: a placeholder, long-pressed for its menu (Remove). */
+/** A widget whose id isn't bound any more: a placeholder, long-pressed for its (or its [stack]'s) menu (Remove). */
 @Composable
-private fun MissingWidget(controller: HomeController, tile: HomeTile, modifier: Modifier) {
+private fun MissingWidget(controller: HomeController, tile: HomeTile, modifier: Modifier, stack: HomeTile?) {
     val coordinates = remember { arrayOfNulls<LayoutCoordinates>(1) }
-    val latest by rememberUpdatedState(tile)
+    val latest by rememberUpdatedState(stack ?: tile)
     Box(
         modifier
             .fillMaxSize()
-            .testTag(HOME_TILE_TAG_PREFIX + tile.id)
             .onPlaced { coordinates[0] = it }
-            .dragIcon(controller.drag, tile.id)
+            .then(if (stack != null) Modifier else Modifier.testTag(HOME_TILE_TAG_PREFIX + tile.id).dragIcon(controller.drag, tile.id))
             .itemGestures(
                 interactionSource = null,
                 onTap = { if (controller.state.editMode) controller.state.exitEditMode() },

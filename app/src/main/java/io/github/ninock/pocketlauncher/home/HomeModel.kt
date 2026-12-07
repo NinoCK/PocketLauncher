@@ -13,6 +13,7 @@ import io.github.ninock.pocketlauncher.core.layout.ItemKind
 import io.github.ninock.pocketlauncher.core.layout.Layout
 import io.github.ninock.pocketlauncher.core.layout.LayoutItem
 import io.github.ninock.pocketlauncher.core.layout.Span
+import io.github.ninock.pocketlauncher.core.layout.shownMember
 
 /** A shortcut placed on home, as [io.github.ninock.pocketlauncher.actions.Action.LaunchShortcut] needs it. */
 @Immutable
@@ -26,10 +27,10 @@ data class ShortcutRef(val packageName: String, val shortcutId: String, val user
 data class WidgetRef(val widgetId: Int, val provider: String, val userSerial: Long, val padding: Boolean = true)
 
 /**
- * One thing drawn on a home page, in the dock or inside a folder: an app, shortcut, folder or widget, at its fitted
- * [cell] and [span] ([cell] is unused inside a folder, where [rank] orders the members). [greyed] marks apps that are
- * suspended, archived, disabled, missing, or in a paused work profile; they stay put. [container] is where it lives.
- * [z] orders overlapping items on a page (higher draws on top).
+ * One thing drawn on a home page, in the dock or inside a folder: an app, shortcut, folder, widget or widget stack, at
+ * its fitted [cell] and [span] ([cell] is unused inside a folder, where [rank] orders the members). [greyed] marks apps
+ * that are suspended, archived, disabled, missing, or in a paused work profile; they stay put. [container] is where it
+ * lives. [z] orders overlapping items on a page (higher draws on top).
  */
 @Immutable
 data class HomeTile(
@@ -55,6 +56,13 @@ data class HomeTile(
     val folderStyle: FolderStyle = FolderStyle.SMALL,
     /** For a large folder: its members' tiles in rank order, which its grid shows (`largeFolderSlots`). */
     val folderMembers: List<HomeTile> = emptyList(),
+    /**
+     * For a widget stack (L7): its widgets' tiles in rank order, each with the stack's span and Padding. The stack's
+     * own [widget] is the one it shows, the one at [stackShown].
+     */
+    val stackMembers: List<HomeTile> = emptyList(),
+    /** For a widget stack: the index in [stackMembers] of the widget it shows. */
+    val stackShown: Int = 0,
 ) {
     /** The app icons this tile draws, so they can be warmed before home shows. */
     val iconKeys: List<AppKey> get() = listOfNotNull(app) + folderPreview
@@ -175,6 +183,26 @@ fun buildHomeModel(fitted: FittedLayout, catalog: CatalogState, labels: Map<Stri
                     container = item.container,
                     z = item.z,
                     greyed = serial != null && serial == pausedSerial,
+                )
+            }
+            ItemKind.STACK -> {
+                // Each widget at the stack's span and with its Padding; the stack reads as the widget it shows.
+                val members = layout.stackMembers(item.id).map { member ->
+                    tile(member).let { it.copy(span = item.span, widget = it.widget?.copy(padding = item.widgetPadding)) }
+                }
+                val shownId = shownMember(layout, item.id)?.id
+                val shown = members.indexOfFirst { it.id == shownId }.coerceAtLeast(0)
+                HomeTile(
+                    id = item.id,
+                    kind = item.kind,
+                    cell = item.cell,
+                    span = item.span,
+                    label = members.getOrNull(shown)?.label.orEmpty(),
+                    widget = members.getOrNull(shown)?.widget,
+                    container = item.container,
+                    z = item.z,
+                    stackMembers = members,
+                    stackShown = shown,
                 )
             }
         }

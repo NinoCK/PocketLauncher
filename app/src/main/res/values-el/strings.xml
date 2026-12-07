@@ -597,4 +597,12 @@
 
     <!-- K1: a large folder's last slot is always its mini grid; with no apps left over, it only opens the folder. -->
     <string name="folder_expand">Άνοιγμα φακέλου %1$s</string>
+
+    <!-- L7: widget stacks -->
+    <string name="menu_widget_add_to_stack">Προσθήκη σε στοίβα</string>
+    <string name="menu_widget_edit_stack">Επεξεργασία στοίβας</string>
+    <string name="a11y_stack_next">Επόμενο γραφικό στοιχείο</string>
+    <string name="a11y_stack_previous">Προηγούμενο γραφικό στοιχείο</string>
+    <string name="a11y_stack_position">Γραφικό στοιχείο %1$d από %2$d</string>
+    <string name="a11y_stack_remove_widget">Αφαίρεση του %1$s από τη στοίβα</string>
 </resources>

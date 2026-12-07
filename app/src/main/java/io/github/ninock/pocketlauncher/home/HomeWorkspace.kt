@@ -234,7 +234,7 @@ fun HomeWorkspace(
                 ItemKind.SHORTCUT -> tile.shortcut?.let {
                     runner.run(Action.LaunchShortcut(it.packageName, it.shortcutId, it.userSerial, rect))
                 } ?: false
-                ItemKind.FOLDER, ItemKind.WIDGET -> true
+                ItemKind.FOLDER, ItemKind.WIDGET, ItemKind.STACK -> true
             }
             if (!started) onLaunchFailed()
         }

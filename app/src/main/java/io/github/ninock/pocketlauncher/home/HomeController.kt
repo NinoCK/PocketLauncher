@@ -41,7 +41,9 @@ import io.github.ninock.pocketlauncher.core.layout.moveToDock
 import io.github.ninock.pocketlauncher.core.layout.moveToPage
 import io.github.ninock.pocketlauncher.core.layout.placeOnPage
 import io.github.ninock.pocketlauncher.core.layout.removeEmptyPages
+import io.github.ninock.pocketlauncher.core.layout.removeFromStack as withoutStackWidget
 import io.github.ninock.pocketlauncher.core.layout.removeItem
+import io.github.ninock.pocketlauncher.core.layout.reorderInStack
 import io.github.ninock.pocketlauncher.core.layout.renameItem
 import io.github.ninock.pocketlauncher.core.layout.resizeFolder
 import io.github.ninock.pocketlauncher.core.layout.undoRemoval
@@ -54,7 +56,10 @@ import io.github.ninock.pocketlauncher.core.widgets.resizeEdges
 import io.github.ninock.pocketlauncher.core.widgets.resizeWidget
 import io.github.ninock.pocketlauncher.core.widgets.sendToBack as loweredBelow
 import io.github.ninock.pocketlauncher.core.widgets.WidgetMenuFacts
+import io.github.ninock.pocketlauncher.core.widgets.WidgetSpans
+import io.github.ninock.pocketlauncher.core.widgets.joinsStack
 import io.github.ninock.pocketlauncher.core.widgets.setWidgetPadding as paddedOrNot
+import io.github.ninock.pocketlauncher.core.widgets.stackSpans
 import io.github.ninock.pocketlauncher.core.widgets.widgetMenuRows
 import io.github.ninock.pocketlauncher.data.EditResult
 import io.github.ninock.pocketlauncher.home.drag.DragController
@@ -65,6 +70,7 @@ import io.github.ninock.pocketlauncher.home.menu.AppMenu
 import io.github.ninock.pocketlauncher.home.menu.FolderMenu
 import io.github.ninock.pocketlauncher.home.menu.FolderMenuMaxWidth
 import io.github.ninock.pocketlauncher.home.menu.ShortcutMenu
+import io.github.ninock.pocketlauncher.home.widget.StackSwipes
 import io.github.ninock.pocketlauncher.home.widget.WidgetMenu
 import io.github.ninock.pocketlauncher.widgets.WidgetController
 import io.github.ninock.pocketlauncher.widgets.WidgetProvider
@@ -181,7 +187,7 @@ class HomeController(
             ItemKind.APP -> tile.app?.let { launch(Action.LaunchApp(it, bounds?.roundToIntRect())) }
             ItemKind.SHORTCUT -> tile.shortcut?.let { launch(Action.LaunchShortcut(it.packageName, it.shortcutId, it.userSerial, bounds?.roundToIntRect())) }
             ItemKind.FOLDER -> if (bounds != null) state.openFolder(OpenFolder(tile.id, bounds, fullScreen = opensFullScreen(tile.folderStyle)))
-            ItemKind.WIDGET -> Unit
+            ItemKind.WIDGET, ItemKind.STACK -> Unit
         }
     }
 
@@ -240,7 +246,7 @@ class HomeController(
             ItemKind.SHORTCUT -> if (state.locked) null else MenuRequest(anchor) { ShortcutMenu(this@HomeController, tile) }
             // K1: a folder's menu may grow wide enough for its size group's longest label on one line.
             ItemKind.FOLDER -> if (state.locked) null else MenuRequest(anchor, maxWidth = FolderMenuMaxWidth) { FolderMenu(this@HomeController, tile) }
-            ItemKind.WIDGET -> null
+            ItemKind.WIDGET, ItemKind.STACK -> null
         }
     }
 
@@ -436,20 +442,34 @@ class HomeController(
     }
 
     /** True when [tile]'s widget can be resized here: its provider (loaded already: the tile shows it) allows it. */
-    private fun hasResizeHandles(tile: HomeTile): Boolean {
-        val id = tile.widget?.widgetId ?: return false
-        val info = widgets.host.cachedInfo(id) ?: return false
-        return canResize(tile, info)
+    private fun hasResizeHandles(tile: HomeTile): Boolean = canResize(tile, cachedOnly = true)
+
+    /**
+     * True when [tile]'s widget can take another size on home: its provider's sizes and resize modes (with its
+     * Padding's inset counted; for a stack, what all its widgets allow) leave room to change along some axis. See
+     * [resizeLimits].
+     */
+    fun canResize(tile: HomeTile, cachedOnly: Boolean = false): Boolean {
+        if (tile.container !is Container.Page) return false
+        val limits = resizeLimits(tile, cachedOnly) ?: return false
+        return resizeEdges(limits.minSpan, limits.maxSpan).isNotEmpty()
     }
 
     /**
-     * True when [tile]'s widget, whose provider is [info], can take another size on home: its provider's sizes and
-     * resize modes (with its Padding's inset counted) leave room to change along some axis.
+     * The spans [tile] may be resized to: its provider's, its Padding's inset counted; for a widget stack (L7), what
+     * every one of its widgets' providers allows (`:core`'s stackSpans). Null while none is known. With [cachedOnly]
+     * only providers known already count (no binder call); otherwise the others are asked, so call it off the main
+     * thread.
      */
-    fun canResize(tile: HomeTile, info: AppWidgetProviderInfo): Boolean {
-        if (tile.container !is Container.Page) return false
-        val limits = widgets.spansFor(widgets.host.sizeSpecOf(info), tile.widget?.padding ?: true)
-        return resizeEdges(limits.minSpan, limits.maxSpan).isNotEmpty()
+    fun resizeLimits(tile: HomeTile, cachedOnly: Boolean = false): WidgetSpans? {
+        val padding = tile.widget?.padding ?: true
+        val members = if (tile.kind == ItemKind.STACK) tile.stackMembers else listOf(tile)
+        val spans = members.mapNotNull { member ->
+            val id = member.widget?.widgetId ?: return@mapNotNull null
+            val info: AppWidgetProviderInfo? = if (cachedOnly) widgets.host.cachedInfo(id) else widgets.host.info(id)
+            info?.let { widgets.spansFor(widgets.host.sizeSpecOf(it), padding) }
+        }
+        return if (tile.kind == ItemKind.STACK) stackSpans(tile.span, spans) else spans.singleOrNull()
     }
 
     /** Opens a widget's menu without arming a drag (an accessibility action). */
@@ -536,10 +556,13 @@ class HomeController(
         val target = when (val t = state.pickerTarget) {
             PickerTarget.Home -> WidgetTarget.HomePage(currentRealPage())
             is PickerTarget.PanelCard -> WidgetTarget.PanelCard(t.position)
+            is PickerTarget.Stack -> WidgetTarget.Stack(t.itemId)
         }
         state.closeWidgetPicker()
         if (!allowed(if (target is WidgetTarget.PanelCard) HomeAction.PANEL_ADD else HomeAction.ADD_WIDGET)) return
-        vm.widgets.add(provider, target)
+        // A widget joining a stack is drawn with the stack's Padding, so its sizes count that.
+        val padding = (target as? WidgetTarget.Stack)?.let { vm.home.value?.layout?.item(it.itemId)?.widgetPadding } ?: true
+        vm.widgets.add(provider, target, padding)
     }
 
     /**
@@ -584,6 +607,57 @@ class HomeController(
         return Size(bounds.width / grid.columns, bounds.height / grid.rows)
     }
 
+    // L7: widget stacks.
+
+    /** Home's widget stacks, for the swipe that shows another of a stack's widgets. */
+    val stacks = StackSwipes()
+
+    /** A widget's or a stack's Add to stack: the picker, listing only the widgets that fit [tile]'s span. */
+    fun addToStack(tile: HomeTile) {
+        if (!allowed(HomeAction.ADD_WIDGET)) return
+        state.stopResize()
+        state.openWidgetPicker(PickerTarget.Stack(tile.id))
+    }
+
+    /**
+     * Whether the picker lists [provider] now: always, except when it adds to a stack, which takes only a widget whose
+     * smallest size (with the stack's Padding) fits its span (`:core`'s joinsStack).
+     */
+    fun pickerLists(provider: WidgetProvider): Boolean {
+        val target = state.pickerTarget as? PickerTarget.Stack ?: return true
+        val item = vm.home.value?.layout?.item(target.itemId) ?: return false
+        return joinsStack(widgets.spansFor(provider.size, item.widgetPadding), item.span)
+    }
+
+    /**
+     * Stack [stackId] showing its widget [memberId], its swipe having settled there: stored as just that, lock or not
+     * (HomeAction.STACK_SWIPE moves nothing). Returns once home shows it, or a moment later.
+     */
+    suspend fun showInStack(stackId: String, memberId: String) {
+        val result = vm.editor.showInStack(stackId, memberId)
+        if (result is EditResult.Saved) awaitShown(result.layout) else report(result) {}
+    }
+
+    /** Edit stack's new order: stack [stackId]'s widgets as [ids], first to last. */
+    fun reorderStack(stackId: String, ids: List<String>) {
+        if (!allowed(HomeAction.STACK_EDIT)) return
+        scope.launch {
+            report(vm.editor.edit { layout, _ -> ids.foldIndexed(layout) { rank, acc, id -> reorderInStack(acc, stackId, id, rank) } }) {}
+        }
+    }
+
+    /**
+     * Edit stack's remove: the widget [memberId] taken out of stack [stackId], offering Undo (its id is freed once the
+     * offer lapses). A stack left with one widget turns back into it.
+     */
+    fun removeFromStack(stackId: String, memberId: String) {
+        if (!allowed(HomeAction.STACK_EDIT)) return
+        scope.launch {
+            val result = vm.editor.edit(undoable = true) { layout, _ -> withoutStackWidget(layout, stackId, memberId) }
+            report(result) { offerUndo(R.string.home_removed, it.before, it.layout) }
+        }
+    }
+
     // Accessibility: a simple alternative to dragging.
 
     /** The custom accessibility actions of a placed tile: moves, Remove, App info and Hide. */
@@ -599,7 +673,7 @@ class HomeController(
             if (pageIndex != null) actions += action(R.string.a11y_move_next_page) { move(tile.id, pageIndex + 1) }
             if (item.container == Container.Dock) {
                 actions += action(R.string.a11y_move_to_page) { move(tile.id, currentRealPage()) }
-            } else if (item.kind != ItemKind.WIDGET && !item.folderStyle.isLarge) {
+            } else if (!item.showsWidget && !item.folderStyle.isLarge) {
                 actions += action(R.string.a11y_move_to_dock) { moveToDock(tile.id) }
             }
         } else if (moves) {
@@ -737,6 +811,7 @@ class HomeController(
         is Container.Page -> ItemPlace.HOME
         Container.Dock -> ItemPlace.DOCK
         is Container.Folder -> ItemPlace.FOLDER
+        is Container.Stack -> ItemPlace.HOME
     }
 
     private fun newAppItem(key: AppKey) = LayoutItem(

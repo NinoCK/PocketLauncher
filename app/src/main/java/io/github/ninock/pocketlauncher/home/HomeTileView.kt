@@ -70,6 +70,7 @@ import io.github.ninock.pocketlauncher.core.layout.ItemKind
 import io.github.ninock.pocketlauncher.home.drag.dragIcon
 import io.github.ninock.pocketlauncher.home.drag.itemGestures
 import io.github.ninock.pocketlauncher.home.folder.LargeFolderCard
+import io.github.ninock.pocketlauncher.home.widget.StackTileView
 import io.github.ninock.pocketlauncher.home.widget.WidgetPlaceholder
 import io.github.ninock.pocketlauncher.home.widget.WidgetTileView
 import io.github.ninock.pocketlauncher.icons.rememberAppIcon
@@ -137,6 +138,10 @@ fun HomeTileView(
 ) {
     if (tile.kind == ItemKind.WIDGET) {
         WidgetTileView(tile, modifier)
+        return
+    }
+    if (tile.kind == ItemKind.STACK) {
+        StackTileView(tile, modifier)
         return
     }
     val controller = LocalHomeController.current
@@ -269,7 +274,7 @@ fun ItemIcon(tile: HomeTile, modifier: Modifier) {
             tile.shortcut?.userSerial?.takeIf { tile.work },
         )
         ItemKind.FOLDER -> if (tile.folderStyle.isLarge) LargeFolderCard(tile, modifier) else FolderIcon(tile.folderPreview, modifier)
-        ItemKind.WIDGET -> WidgetPlaceholder(tile.label, unavailable = false, modifier = modifier)
+        ItemKind.WIDGET, ItemKind.STACK -> WidgetPlaceholder(tile.label, unavailable = false, modifier = modifier)
     }
 }
 
