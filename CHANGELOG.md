@@ -3,6 +3,12 @@
 What changed in each PocketLauncher release, newest first. The reasons behind each choice are in
 [docs/notes/release-1-decisions.md](docs/notes/release-1-decisions.md).
 
+## 2.1.0 (versionCode 13) — 2026-12-07
+- **Split swipe down:** a swipe down on the right half of the home screen can do something other than one on the left
+  half, such as the notifications on the left and quick settings on the right. Settings › Gestures › Swipe down on the
+  right; until you choose, it does what a swipe down on the left does, so nothing changes until then. The existing
+  setting is now called Swipe down on the left.
+
 ## 2.0.1 (versionCode 12) — 2026-12-07
 - Fixed: choosing or saving a gesture's action could fail when the first action the app touched was one of its own
   (Nothing, say, as a setting's default), because the list of actions was built before that action existed.
