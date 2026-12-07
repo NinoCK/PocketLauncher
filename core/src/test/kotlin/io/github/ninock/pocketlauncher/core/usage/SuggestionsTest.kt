@@ -103,4 +103,116 @@ class SuggestionsTest {
         assertEquals(emptyList<AppKey>(), suggest(emptyList(), at(10)))
         assertEquals(emptyList<AppKey>(), suggest(listOf(launch("mail", at(10), 1, 10)), at(10), limit = 0))
     }
+
+
+    @Test fun aLaunchOnASaturdayOrSunday_countsMoreOnAWeekendDay_thanAnEarlierWeekdayOne() {
+        // Sunday 2026-12-06, 10:00: last Saturday (8 days, same kind) scores 2.0 against Tuesday's 1.7 (5 days, other kind).
+        val sunday = ZonedDateTime.of(2026, 12, 6, 10, 0, 0, 0, zone)
+        assertEquals(
+            listOf(key("mail"), key("news")),
+            suggest(listOf(launch("news", sunday, 5, 10), launch("mail", sunday, 8, 10)), sunday, limit = 2),
+        )
+        // Saturday 2026-12-05, 10:00: last Sunday (6 days, same kind) scores 2.8 against Tuesday's 2.0 (4 days, other kind).
+        val saturday = ZonedDateTime.of(2026, 12, 5, 10, 0, 0, 0, zone)
+        assertEquals(
+            listOf(key("mail"), key("news")),
+            suggest(listOf(launch("news", saturday, 4, 10), launch("mail", saturday, 6, 10)), saturday, limit = 2),
+        )
+    }
+
+    @Test fun launchesInTheFuture_areIgnored() {
+        val now = at(10)
+        val own = listOf(launch("mail", now, 1, 10), LaunchRecord(key("news"), now.plusMinutes(1).toInstant().toEpochMilli()))
+        assertEquals(listOf(key("mail")), suggest(own, now, limit = 5, system = listOf(UsageEvent("maps", now.plusHours(2).toInstant().toEpochMilli()))))
+    }
+
+    @Test fun aLaunchAtThisVeryMillisecond_isTheOneJustLeft() {
+        val now = at(10)
+        val own = listOf(launch("mail", now, 1, 10), LaunchRecord(key("news"), now.toInstant().toEpochMilli()))
+        assertEquals(listOf(key("mail")), suggest(own, now, limit = 5))
+    }
+
+    @Test fun theAppJustLeft_isOnlyThatOneUntilFifteenMinutesHavePassed() {
+        val now = at(10)
+        val daily = (1L..3).map { launch("mail", now, it, 10) }
+        val edge = now.minusMinutes(15).toInstant().toEpochMilli()
+        // Exactly fifteen minutes ago still counts as just left; a millisecond older does not.
+        assertEquals(listOf(key("mail")), suggest(daily + LaunchRecord(key("news"), edge), now, limit = 5))
+        assertEquals(
+            setOf(key("mail"), key("news")),
+            suggest(daily + LaunchRecord(key("news"), edge - 1), now, limit = 5).toSet(),
+        )
+    }
+
+    @Test fun onlyTheNewestLaunchSaysWhichAppWasJustLeft_anOlderRecentOneStaysIn() {
+        val now = at(10)
+        val own = listOf(
+            LaunchRecord(key("news"), now.minusMinutes(10).toInstant().toEpochMilli()),
+            LaunchRecord(key("mail"), now.minusMinutes(2).toInstant().toEpochMilli()),
+        )
+        assertEquals(listOf(key("news")), suggest(own, now, limit = 5))
+    }
+
+    @Test fun theAppJustLeft_isWorkedOutAmongTheAppsThatCanBeSuggested() {
+        // Mail (excluded) was opened last, but it is not a launch at all, so news, opened before it, is the one just left.
+        val now = at(10)
+        val own = listOf(
+            LaunchRecord(key("news"), now.minusMinutes(10).toInstant().toEpochMilli()),
+            LaunchRecord(key("mail"), now.minusMinutes(2).toInstant().toEpochMilli()),
+            launch("maps", now, 1, 10),
+        )
+        assertEquals(listOf(key("maps")), suggest(own, now, limit = 5, excluded = setOf("mail")))
+    }
+
+    @Test fun aLaunchLosesHalfItsWeightEveryFourDays_soTwoOldOnesEqualOneNewer() {
+        // Tuesday 2026-12-08, 10:00, all on weekdays at the same minute: one launch 4 days ago is worth
+        // 0.5 x 4 x 2, and two launches 8 days ago 2 x 0.25 x 4 x 2: exactly the same score.
+        val now = ZonedDateTime.of(2026, 12, 8, 10, 0, 0, 0, zone)
+        val newer = launch("news", now, 4, 10)
+        val older = launch("mail", now, 8, 10)
+        // The tie goes to the app launched last, whichever way round the apps' names would put them.
+        assertEquals(listOf(key("news"), key("mail")), suggest(listOf(older, older, newer), now, limit = 2))
+        val newerMail = launch("mail", now, 4, 10)
+        val olderNews = launch("news", now, 8, 10)
+        assertEquals(listOf(key("mail"), key("news")), suggest(listOf(olderNews, olderNews, newerMail), now, limit = 2))
+        // One launch fewer 8 days ago and the newer one clearly leads; one more and the older pair does.
+        assertEquals(listOf(key("news"), key("mail")), suggest(listOf(older, newer), now, limit = 2))
+        assertEquals(listOf(key("mail"), key("news")), suggest(listOf(older, older, older, newer), now, limit = 2))
+    }
+
+    @Test fun aSystemEventCountsAsOurOwnLaunch_untilFifteenSecondsAfterIt_orTwoBefore() {
+        val now = at(10)
+        val mailLaunch = launch("mail", now, 1, 10)
+        val newsLaunch = launch("news", now, 1, 10)
+        // Mail and news each launched once at the same instant; news also has a system event that is, or is not, that launch again.
+        fun leader(newsEvent: Long) = suggest(
+            listOf(mailLaunch, newsLaunch),
+            now,
+            limit = 2,
+            system = listOf(UsageEvent("news", newsEvent)),
+        ).first()
+        // Seen again: counted once, so the two tie and the key decides (mail).
+        assertEquals(key("mail"), leader(newsLaunch.atMillis + SuggestionWeights.SAME_LAUNCH_AFTER_MILLIS))
+        assertEquals(key("mail"), leader(newsLaunch.atMillis - SuggestionWeights.SAME_LAUNCH_BEFORE_MILLIS))
+        assertEquals(key("mail"), leader(newsLaunch.atMillis))
+        // A moment further off it is another use of the app, and news leads.
+        assertEquals(key("news"), leader(newsLaunch.atMillis + SuggestionWeights.SAME_LAUNCH_AFTER_MILLIS + 1))
+        assertEquals(key("news"), leader(newsLaunch.atMillis - SuggestionWeights.SAME_LAUNCH_BEFORE_MILLIS - 1))
+    }
+
+    @Test fun aSystemEventNearOurLaunchOfAnotherApp_isNotAnEcho() {
+        // Only the same package's event is that launch seen twice; news's event just after mail's launch counts for news.
+        val now = at(10)
+        val mailLaunch = launch("mail", now, 1, 10)
+        val system = listOf(UsageEvent("news", mailLaunch.atMillis + 1_000))
+        assertEquals(setOf(key("mail"), key("news")), suggest(listOf(mailLaunch), now, limit = 2, system = system).toSet())
+    }
+
+    @Test fun limit_cutsTheRow_andANegativeOneIsEmpty() {
+        val now = at(10)
+        val own = listOf(launch("mail", now, 1, 10), launch("news", now, 2, 10), launch("music", now, 3, 10))
+        assertEquals(listOf(key("mail")), suggest(own, now, limit = 1))
+        assertEquals(3, suggest(own, now, limit = 10).size)
+        assertEquals(emptyList<AppKey>(), suggest(own, now, limit = -1))
+    }
 }

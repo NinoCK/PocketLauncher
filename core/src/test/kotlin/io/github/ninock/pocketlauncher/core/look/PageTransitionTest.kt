@@ -101,4 +101,58 @@ class PageTransitionTest {
             assertEquals(PageTransition.SLIDE, effectiveTransition(effect, animationsOn = true, rearranging = true))
         }
     }
+
+    @Test fun anOffsetOfNegativeZero_isAPageAtRest() {
+        effects.forEach { assertEquals("$it", PageTransform.IDENTITY, pageTransform(it, -0f, rtl = false)) }
+    }
+
+    @Test fun depth_rightToLeft_mirrorsOnlyTheTranslation() {
+        val ltr = pageTransform(PageTransition.DEPTH, 0.5f, rtl = false)
+        val rtl = pageTransform(PageTransition.DEPTH, 0.5f, rtl = true)
+        assertEquals(0.5f, rtl.translationFraction, 1e-6f)
+        assertEquals(ltr.copy(translationFraction = 0.5f), rtl)
+        // The page leaving stays untouched in either direction.
+        assertEquals(PageTransform.IDENTITY, pageTransform(PageTransition.DEPTH, -0.5f, rtl = true))
+    }
+
+    @Test fun stack_rightToLeft_mirrorsOnlyTheTranslation() {
+        val ltr = pageTransform(PageTransition.STACK, -0.5f, rtl = false)
+        val rtl = pageTransform(PageTransition.STACK, -0.5f, rtl = true)
+        assertEquals(-0.5f, rtl.translationFraction, 1e-6f)
+        assertEquals(ltr.copy(translationFraction = -0.5f), rtl)
+        assertEquals(PageTransform.IDENTITY, pageTransform(PageTransition.STACK, 0.5f, rtl = true))
+    }
+
+    @Test fun fade_ofThePageBefore_rightToLeft_isMirrored() {
+        val rtl = pageTransform(PageTransition.FADE, -0.6f, rtl = true)
+        assertEquals(0.4f, rtl.alpha, 1e-6f)
+        assertEquals(-0.6f, rtl.translationFraction, 1e-6f)
+    }
+
+    @Test fun cube_ofThePageBefore_turnsTheOtherWay_andRightToLeftSwapsTheEdgeAgain() {
+        val rtl = pageTransform(PageTransition.CUBE, -0.5f, rtl = true)
+        assertEquals(45f, rtl.rotationYDegrees, 1e-4f)
+        assertEquals(0f, rtl.pivotX, 0f)
+        // Mirrored, the page before is the right-hand one of the pair, so the shared edge is its left.
+        val ltr = pageTransform(PageTransition.CUBE, -0.5f, rtl = false)
+        assertEquals(-rtl.rotationYDegrees, ltr.rotationYDegrees, 1e-4f)
+        assertEquals(1f - rtl.pivotX, ltr.pivotX, 0f)
+    }
+
+    @Test fun depthAndStack_takeNoPartInTheCube_andTheirSmallestScalesDiffer() {
+        // Just inside a whole page away, a waiting page has shrunk to its smallest.
+        assertEquals(0.75f, pageTransform(PageTransition.DEPTH, 0.999f, rtl = false).scale, 0.001f)
+        assertEquals(0.88f, pageTransform(PageTransition.STACK, -0.999f, rtl = false).scale, 0.001f)
+    }
+
+    @Test fun aPageJustOffRest_isNearlyAtRest_underEveryMovingEffect() {
+        listOf(PageTransition.FADE, PageTransition.DEPTH, PageTransition.STACK, PageTransition.CUBE).forEach { effect ->
+            listOf(-0.001f, 0.001f).forEach { offset ->
+                val t = pageTransform(effect, offset, rtl = false)
+                assertEquals("$effect at $offset alpha", 1f, t.alpha, 0.01f)
+                assertEquals("$effect at $offset scale", 1f, t.scale, 0.01f)
+                assertEquals("$effect at $offset turn", 0f, t.rotationYDegrees, 0.1f)
+            }
+        }
+    }
 }

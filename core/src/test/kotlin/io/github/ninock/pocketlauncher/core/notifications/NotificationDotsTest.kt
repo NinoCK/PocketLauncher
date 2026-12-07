@@ -139,4 +139,75 @@ class NotificationDotsTest {
         assertEquals(listOf("b"), dots.newest(workMailApp, 3).map { it.key })
         assertEquals(1, dots.size(mailApp))
     }
+
+    @Test fun size_ofAnAppWithNoNotifications_isZero_andItsMenuIsEmpty() {
+        val board = NotificationBoard.of(listOf(notification("a", mail)))
+        assertEquals(0, board.size(chat))
+        assertEquals(emptyList<ActiveNotification>(), board.newest(chat, 3))
+        assertEquals(0, NotificationBoard.EMPTY.size(mail))
+        assertEquals(emptyList<ActiveNotification>(), board.newest(mail, 0))
+    }
+
+    @Test fun anApp_whoseOnlyNotificationsAreNotBadged_hasNoneAtAll() {
+        val board = NotificationBoard.of(listOf(notification("a", mail, badged = false)))
+        assertEquals(0, board.count(mail))
+        assertEquals(0, board.size(mail))
+        assertEquals(IconDot.None, NotificationDots(DotMode.COUNT, board).dotOf(listOf(mailApp)))
+    }
+
+    @Test fun aNumberBelowOne_countsAsOne() {
+        assertEquals(1, notification("a", mail, number = 0).count)
+        assertEquals(1, notification("a", mail, number = -3).count)
+        assertEquals(1, notification("a", mail, number = 1).count)
+        assertEquals(7, notification("a", mail, number = 7).count)
+    }
+
+    @Test fun twoBoardsWithTheSameNotifications_areEqual_howeverTheyWereBuilt_andNothingElseEqualsABoard() {
+        val a = notification("a", mail)
+        val b = notification("b", chat)
+        val built = NotificationBoard.of(listOf(a, b))
+        val posted = NotificationBoard.EMPTY.with(b).with(a)
+        assertEquals(built, posted)
+        assertEquals(built.hashCode(), posted.hashCode())
+        assertNotEquals(built, NotificationBoard.of(listOf(a)))
+        assertNotEquals(built, "board")
+        assertNotEquals(built, null)
+    }
+
+    @Test fun repostingAKey_withADifferentBadge_replacesIt() {
+        val first = notification("a", mail)
+        val board = NotificationBoard.of(listOf(first)).with(first.copy(badged = false))
+        assertEquals(0, board.count(mail))
+        assertNotEquals(NotificationBoard.of(listOf(first)), board)
+    }
+
+    @Test fun withBadges_changesOnlyWhatTheRankingSaysDiffers() {
+        val board = NotificationBoard.of(listOf(notification("a", mail), notification("b", mail, badged = false)))
+        val same = board.withBadges { key -> key == "a" }
+        assertSame(board, same)
+        val flipped = board.withBadges { key -> key == "b" }
+        assertEquals(listOf("b"), flipped.newest(mail, 5).map { it.key })
+    }
+
+    @Test fun countsForDots_aNotificationWithTextAloneOrTitleAlone_countsAndOngoingOneNeverDoes() {
+        assertTrue(countsForDots(ongoing = false, foregroundService = false, groupSummary = false, title = "  ", text = "x"))
+        assertFalse(countsForDots(ongoing = false, foregroundService = false, groupSummary = false, title = "", text = ""))
+        assertFalse(countsForDots(ongoing = true, foregroundService = true, groupSummary = true, title = "t", text = "x"))
+    }
+
+    @Test fun theMenu_ofADotsCountMode_isTheSameAsOfDotMode() {
+        val board = NotificationBoard.of(listOf(notification("a", mail, postedAt = 2), notification("b", mail, postedAt = 5)))
+        listOf(DotMode.DOT, DotMode.COUNT).forEach { mode ->
+            val dots = NotificationDots(mode, board)
+            assertEquals(listOf("b", "a"), dots.newest(mailApp, 5).map { it.key })
+            assertEquals(2, dots.size(mailApp))
+        }
+    }
+
+    @Test fun aDotOfAnAppWithNothing_isNone_inEveryMode() {
+        val dots = NotificationDots(DotMode.COUNT, NotificationBoard.of(listOf(notification("a", chat))))
+        assertEquals(IconDot.None, dots.dotOf(listOf(mailApp)))
+        assertEquals(IconDot.None, dots.copy(mode = DotMode.DOT).dotOf(listOf(mailApp)))
+        assertEquals(IconDot.None, iconDot(DotMode.COUNT, -1))
+    }
 }

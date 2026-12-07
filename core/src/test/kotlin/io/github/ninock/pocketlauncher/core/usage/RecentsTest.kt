@@ -42,4 +42,35 @@ class RecentsTest {
         val own = listOf(LaunchRecord(installed[4].key, 2))
         assertEquals(listOf(installed[4].key), recentApps(own, listOf(UsageEvent("w", 9)), installed, emptySet(), 5))
     }
+
+    @Test fun anInstalledApp_isLeftOutWhenItsPackageIsExcluded_ownLaunchesToo() {
+        val own = listOf(LaunchRecord(installed[0].key, 5), LaunchRecord(installed[1].key, 3))
+        assertEquals(listOf(installed[1].key), recentApps(own, listOf(UsageEvent("a", 9)), installed, setOf("a"), 5))
+    }
+
+    @Test fun excludingAPackage_leavesOutEveryActivityOfIt() {
+        val own = listOf(LaunchRecord(installed[3].key, 5))
+        assertEquals(listOf(installed[0].key), recentApps(own, listOf(UsageEvent("a", 1)), installed, setOf("c"), 5))
+    }
+
+    @Test fun ownAndSystemRecordsOfOneApp_makeOneEntry_atTheNewestOfThem() {
+        val own = listOf(LaunchRecord(installed[0].key, 2), LaunchRecord(installed[1].key, 5))
+        val system = listOf(UsageEvent("a", 8), UsageEvent("b", 1))
+        assertEquals(listOf(installed[0].key, installed[1].key), recentApps(own, system, installed, emptySet(), 5))
+    }
+
+    @Test fun aLimitOfZero_isEmpty_andNothingAtAllIsEmpty() {
+        val own = listOf(LaunchRecord(installed[0].key, 1))
+        assertEquals(emptyList<AppKey>(), recentApps(own, emptyList(), installed, emptySet(), 0))
+        assertEquals(emptyList<AppKey>(), recentApps(emptyList(), emptyList(), installed, emptySet(), 5))
+    }
+
+    @Test fun twoRecordsAtTheSameMoment_keepTheirOrder_ownBeforeSystem() {
+        val own = listOf(LaunchRecord(installed[1].key, 4))
+        assertEquals(listOf(installed[1].key, installed[0].key), recentApps(own, listOf(UsageEvent("a", 4)), installed, emptySet(), 5))
+    }
+
+    @Test fun systemEvents_ofAPackageInstalledOnlyInTheWorkProfile_mapToNothing() {
+        assertEquals(emptyList<AppKey>(), recentApps(emptyList(), listOf(UsageEvent("w", 9)), installed, emptySet(), 5))
+    }
 }
