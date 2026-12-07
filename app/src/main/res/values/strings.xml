@@ -926,4 +926,40 @@
     <string name="a11y_stack_previous">Previous widget</string>
     <string name="a11y_stack_position">Widget %1$d of %2$d</string>
     <string name="a11y_stack_remove_widget">Remove %1$s from the stack</string>
+
+    <!-- L3: import from another launcher -->
+    <string name="import_source_nova" translatable="false">Nova Launcher</string>
+    <string name="import_source_lawnchair" translatable="false">Lawnchair</string>
+    <string name="settings_import_layout">Import from another launcher</string>
+    <string name="settings_import_layout_summary">Bring over your home screen from a Nova Launcher or Lawnchair backup</string>
+    <string name="import_intro">Make a backup in Nova Launcher or Lawnchair first, from its settings, then choose the backup file here. You’ll see what comes over before anything changes.</string>
+    <string name="import_choose">Choose a backup file</string>
+    <string name="import_choose_summary">A .novabackup or .lawnchairbackup file</string>
+    <string name="import_reading">Reading the backup…</string>
+    <string name="import_not_a_backup">This file isn’t a Nova or Lawnchair backup.</string>
+    <string name="import_too_large">This backup is too large to read.</string>
+    <string name="import_unreadable">Couldn’t read this file. Try choosing it again.</string>
+    <string name="import_no_grid">The home screen hasn’t measured its grid yet. Go back to the home screen once, then try again.</string>
+    <string name="import_preview">Preview</string>
+    <string name="import_from">Backup from</string>
+    <string name="import_from_grid">%1$s, on a grid of %2$d × %3$d</string>
+    <string name="import_pages">Pages</string>
+    <string name="import_apps">Apps and shortcuts</string>
+    <string name="import_folders">Folders</string>
+    <string name="import_not_installed">Apps not installed</string>
+    <string name="import_not_installed_note">Install them, then import again to bring them over too.</string>
+    <string name="import_widgets">Widgets to add again</string>
+    <string name="import_widgets_note">Widgets aren’t imported. Add them again from the widget list.</string>
+    <string name="import_widget_name">%1$s (%2$s)</string>
+    <string name="import_left_out">Left out</string>
+    <string name="import_left_out_note">Shortcuts that no longer exist or don’t open an app, folders inside folders, and widgets that can’t be added here</string>
+    <plurals name="import_more">
+        <item quantity="one">%d more</item>
+        <item quantity="other">%d more</item>
+    </plurals>
+    <string name="import_nothing">Nothing in this backup can be placed on this phone.</string>
+    <string name="import_replace">Replace home layout</string>
+    <string name="import_replace_note">Your pages, dock and folders are replaced by the backup’s. A snapshot of the current layout is saved first.</string>
+    <string name="import_failed">Couldn’t replace the home layout. Nothing was changed.</string>
+    <string name="import_done">Home layout imported</string>
 </resources>

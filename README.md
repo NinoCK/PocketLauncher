@@ -62,6 +62,20 @@ system's per-app language settings.
   shortcuts, or any of the gesture actions below. An icon without one swipes like the rest of home. Not while home is
   locked.
 
+### Importing from another launcher
+- **Settings › Home › Import from another launcher** brings over a home screen from a Nova Launcher backup
+  (`.novabackup`) or a Lawnchair backup (`.lawnchairbackup`, and Lawnchair 2's `.shed`). Make the backup in that
+  launcher first, then pick the file.
+- A preview comes first, and nothing changes until you tap *Replace home layout*: which launcher and grid the backup
+  was made on, its pages, apps and folders, the apps that aren't installed here, the widgets to add again, and anything
+  left out.
+- Pages keep their order, the old dock becomes the dock, and folders keep their names and the order of their apps.
+  Apps are matched to those installed, and app shortcuts that still exist are pinned again. Widgets aren't imported
+  (their ids belong to the old launcher); they are listed by name so you can add them from the widget list. A
+  different grid is fitted as a grid change is: what doesn't fit moves to the nearest free cell or onto a new page.
+- Your current layout is saved as a snapshot first, as for a reset. The file is read on the phone only, never kept:
+  its database is copied to the cache, read and deleted.
+
 ### App drawer
 - Swipe up for an A–Z grid with a fast scroller and letter bubble, a search field, and a row of recent apps at the top.
   Drag an app out of it onto home. The letter bar can be hidden (Settings › Drawer).
@@ -227,7 +241,7 @@ needs it, and it is never required.
 - Sections: Home, Dock, Drawer, Search, Search bar, Panel, Icons & look, Gestures, Focus, Hidden apps, Backup & restore
   and About, with a search across all of them.
 - A live preview of home while you drag the grid, icon-size and label-size sliders, and in the icon-shape picker.
-- Reset home layout, which saves a snapshot first.
+- Reset home layout, which saves a snapshot first, and Import from another launcher (see above).
 - Hidden apps: the list, each with Unhide, and **Require fingerprint or screen lock** (off by default). With it on, the
   list opens only after your fingerprint, face or screen lock, and turning it on or off asks for them too. Without a
   screen lock it explains that one is needed, with a link to the system's security settings.

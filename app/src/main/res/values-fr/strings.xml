@@ -914,4 +914,39 @@
     <string name="a11y_stack_previous">Widget précédent</string>
     <string name="a11y_stack_position">Widget %1$d sur %2$d</string>
     <string name="a11y_stack_remove_widget">Retirer %1$s de la pile</string>
+
+    <!-- L3: import from another launcher -->
+    <string name="settings_import_layout">Importer depuis un autre lanceur</string>
+    <string name="settings_import_layout_summary">Récupérer votre écran d’accueil depuis une sauvegarde de Nova Launcher ou de Lawnchair</string>
+    <string name="import_intro">Créez d’abord une sauvegarde dans Nova Launcher ou Lawnchair, depuis ses paramètres, puis choisissez le fichier ici. Vous verrez ce qui sera importé avant toute modification.</string>
+    <string name="import_choose">Choisir un fichier de sauvegarde</string>
+    <string name="import_choose_summary">Un fichier .novabackup ou .lawnchairbackup</string>
+    <string name="import_reading">Lecture de la sauvegarde…</string>
+    <string name="import_not_a_backup">Ce fichier n’est pas une sauvegarde de Nova ou de Lawnchair.</string>
+    <string name="import_too_large">Cette sauvegarde est trop volumineuse pour être lue.</string>
+    <string name="import_unreadable">Impossible de lire ce fichier. Essayez de le choisir à nouveau.</string>
+    <string name="import_no_grid">L’écran d’accueil n’a pas encore mesuré sa grille. Revenez une fois sur l’écran d’accueil, puis réessayez.</string>
+    <string name="import_preview">Aperçu</string>
+    <string name="import_from">Sauvegarde de</string>
+    <string name="import_from_grid">%1$s, sur une grille de %2$d × %3$d</string>
+    <string name="import_pages">Pages</string>
+    <string name="import_apps">Applis et raccourcis</string>
+    <string name="import_folders">Dossiers</string>
+    <string name="import_not_installed">Applis non installées</string>
+    <string name="import_not_installed_note">Installez-les, puis importez à nouveau pour les récupérer aussi.</string>
+    <string name="import_widgets">Widgets à rajouter</string>
+    <string name="import_widgets_note">Les widgets ne sont pas importés. Ajoutez-les à nouveau depuis la liste des widgets.</string>
+    <string name="import_widget_name">%1$s (%2$s)</string>
+    <string name="import_left_out">Non importés</string>
+    <string name="import_left_out_note">Raccourcis qui n’existent plus ou n’ouvrent pas d’appli, dossiers dans des dossiers et widgets impossibles à ajouter ici</string>
+    <plurals name="import_more">
+        <item quantity="one">%d autre</item>
+        <item quantity="many">%d autres</item>
+        <item quantity="other">%d autres</item>
+    </plurals>
+    <string name="import_nothing">Rien dans cette sauvegarde ne peut être placé sur ce téléphone.</string>
+    <string name="import_replace">Remplacer l’écran d’accueil</string>
+    <string name="import_replace_note">Vos pages, votre Dock et vos dossiers sont remplacés par ceux de la sauvegarde. Une copie de la disposition actuelle est d’abord enregistrée.</string>
+    <string name="import_failed">Impossible de remplacer l’écran d’accueil. Rien n’a été modifié.</string>
+    <string name="import_done">Écran d’accueil importé</string>
 </resources>
