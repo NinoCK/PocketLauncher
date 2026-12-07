@@ -73,4 +73,59 @@ class LaunchCountsTest {
         tally.onResume("maps", 2)
         assertEquals(mapOf("maps" to 1), tally.counts())
     }
+
+    @Test fun anAppWithNoLaunches_andNoPackageCount_isLeftOut() {
+        assertEquals(emptyMap<AppKey, Int>(), launchCounts(emptyList(), emptyMap(), installed))
+        assertEquals(emptyMap<AppKey, Int>(), launchCounts(emptyList(), mapOf("unknown" to 3), installed))
+    }
+
+    @Test fun equalCounts_areThatCount_notTheirSum() {
+        // A launch from here is a system resume too, so the same two launches seen both ways are two, not four.
+        assertEquals(mapOf(mail.key to 2), launchCounts(launches(mail.key, mail.key), mapOf("mail" to 2), installed))
+    }
+
+    @Test fun aWorkAppAndItsPersonalTwin_areCountedApart() {
+        val own = launches(workMail.key, workMail.key)
+        assertEquals(mapOf(workMail.key to 2, mail.key to 5), launchCounts(own, mapOf("mail" to 5), installed))
+    }
+
+    @Test fun tally_anEventAtTheLastTime_orBefore_isSkipped_evenForAnotherPackage() {
+        val tally = ForegroundTally(ownPackage = "launcher")
+        tally.onResume("mail", 10)
+        tally.onResume("maps", 10)
+        tally.onResume("maps", 9)
+        assertEquals(mapOf("mail" to 1), tally.counts())
+    }
+
+    @Test fun tally_ourOwnResume_isNeverCounted_butEndsTheRun() {
+        val tally = ForegroundTally(ownPackage = "launcher")
+        tally.onResume("launcher", 1)
+        tally.onResume("launcher", 2)
+        assertEquals(emptyMap<String, Int>(), tally.counts())
+        tally.onResume("mail", 3)
+        tally.onResume("launcher", 4)
+        tally.onResume("mail", 5)
+        assertEquals(mapOf("mail" to 2), tally.counts())
+    }
+
+    @Test fun tally_forgettingKeepsArrivalsAtTheEdgeOfTheWindow_andForgetsAnAppWithNoneLeft() {
+        val tally = ForegroundTally(ownPackage = "launcher")
+        tally.onResume("mail", 5)
+        tally.onResume("maps", 6)
+        tally.forgetBefore(5)
+        assertEquals(mapOf("mail" to 1, "maps" to 1), tally.counts())
+        tally.forgetBefore(6)
+        assertEquals(mapOf("maps" to 1), tally.counts())
+        tally.forgetBefore(7)
+        assertEquals(emptyMap<String, Int>(), tally.counts())
+    }
+
+    @Test fun tally_afterForgetting_theSameAppStillCountsAsOneRun() {
+        // Forgetting drops counts, not the memory of which app is in front: no new arrival is made up.
+        val tally = ForegroundTally(ownPackage = "launcher")
+        tally.onResume("mail", 1)
+        tally.forgetBefore(2)
+        tally.onResume("mail", 3)
+        assertEquals(emptyMap<String, Int>(), tally.counts())
+    }
 }

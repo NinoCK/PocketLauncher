@@ -132,4 +132,124 @@ class ScreenTimeTest {
         val result = foregroundTime(listOf(resumed("a", at("2026-12-06T23:50")), paused("a", at("2026-12-07T00:20"))), start, now)
         assertEquals(20 * minute, result.totalMillis)
     }
+
+    @Test fun aWindowThatEndsBeforeItStarts_isNone() {
+        assertEquals(ScreenTime.NONE, foregroundTime(listOf(resumed("a", 0), paused("a", 10 * minute)), 50 * minute, 20 * minute))
+    }
+
+    @Test fun aSpanOfNoLength_countsForNothing_andLeavesNoApp() {
+        val result = time(listOf(resumed("a", 10 * minute), paused("a", 10 * minute)))
+        assertEquals(ScreenTime.NONE, result)
+    }
+
+    @Test fun aResumeAtTheWindowsEnd_orAfterIt_countsForNothing() {
+        assertEquals(ScreenTime.NONE, time(listOf(resumed("a", 100 * minute)), end = 100 * minute))
+        assertEquals(ScreenTime.NONE, time(listOf(resumed("a", 150 * minute), paused("a", 160 * minute)), end = 100 * minute))
+    }
+
+    @Test fun aSpanThatEndsExactlyWhereTheWindowStarts_countsForNothing() {
+        assertEquals(ScreenTime.NONE, time(listOf(resumed("a", 10 * minute), paused("a", 60 * minute)), start = 60 * minute))
+    }
+
+    @Test fun aPauseForAnotherActivity_leavesTheAppOpen() {
+        // "Other" was never resumed, so pausing it changes nothing: A stays in the foreground until its own pause.
+        val result = time(listOf(resumed("a", 0, "Main"), paused("a", 5 * minute, "Other"), paused("a", 10 * minute, "Main")))
+        assertEquals(10 * minute, result.totalMillis)
+    }
+
+    @Test fun anAppUsedInSeveralSpans_addsThemUp_andTheTotalCountsEachMomentOnce() {
+        val result = time(
+            listOf(
+                resumed("a", 0), paused("a", 10 * minute),
+                resumed("a", 20 * minute), paused("a", 25 * minute),
+                resumed("b", 5 * minute), paused("b", 22 * minute),
+            ),
+        )
+        assertEquals(15 * minute, result.apps.first { it.packageName == "a" }.millis)
+        assertEquals(17 * minute, result.apps.first { it.packageName == "b" }.millis)
+        // A and B together cover 0 to 25 minutes without a gap.
+        assertEquals(25 * minute, result.totalMillis)
+    }
+
+    @Test fun anAppInsideAnotherAppsSpan_addsNothingToTheTotal() {
+        // A picture-in-picture style overlap: B lives wholly within A's time on screen.
+        val result = time(listOf(resumed("a", 0), resumed("b", 5 * minute), paused("b", 10 * minute), paused("a", 20 * minute)))
+        assertEquals(20 * minute, result.totalMillis)
+        assertEquals(listOf(AppTime("a", 20 * minute), AppTime("b", 5 * minute)), result.apps)
+    }
+
+    @Test fun spansThatTouchWithoutOverlapping_addUp() {
+        val result = time(listOf(resumed("a", 0), paused("a", 10 * minute), resumed("b", 10 * minute), paused("b", 30 * minute)))
+        assertEquals(30 * minute, result.totalMillis)
+    }
+
+    @Test fun twoAppsWithTheSameTime_areOrderedByPackageName() {
+        val result = time(listOf(resumed("b", 0), paused("b", 5 * minute), resumed("a", 10 * minute), paused("a", 15 * minute)))
+        assertEquals(listOf("a", "b"), result.apps.map { it.packageName })
+    }
+
+    @Test fun aScreenOff_closesEveryOpenApp_andOneWithNothingOpenChangesNothing() {
+        val result = time(
+            listOf(
+                screenOff(1 * minute),
+                resumed("a", 10 * minute), resumed("b", 12 * minute), screenOff(20 * minute),
+                // The pauses that arrive late, after the screen went off, are for apps that are no longer open.
+                paused("a", 21 * minute), paused("b", 22 * minute),
+            ),
+        )
+        assertEquals(10 * minute, result.totalMillis)
+        assertEquals(listOf(AppTime("a", 10 * minute), AppTime("b", 8 * minute)), result.apps)
+    }
+
+    @Test fun anAppOpenedBeforeTheWindowAndStillOpenAtItsEnd_countsTheWholeWindow() {
+        // The look-back reads events from before midnight: the app opened then is still in the foreground now.
+        val result = time(listOf(resumed("a", 5 * minute)), start = 60 * minute, end = 100 * minute)
+        assertEquals(40 * minute, result.totalMillis)
+    }
+
+    @Test fun aScreenOffBeforeTheWindow_endsWhatWasOpenThen_soNothingCarriesIn() {
+        val result = time(listOf(resumed("a", 5 * minute), screenOff(10 * minute)), start = 60 * minute, end = 100 * minute)
+        assertEquals(ScreenTime.NONE, result)
+    }
+
+    @Test fun anExcludedAppsPauseAndScreenOff_doNotDisturbTheOthers() {
+        val result = time(
+            listOf(resumed("a", 0), resumed("home", 5 * minute), paused("home", 6 * minute), paused("a", 10 * minute)),
+            excluded = setOf("home"),
+        )
+        assertEquals(listOf(AppTime("a", 10 * minute)), result.apps)
+    }
+
+    @Test fun topApps_areTheFirstOnes_whateverTheCount() {
+        val result = ScreenTime(30, listOf(AppTime("a", 20), AppTime("b", 10)))
+        assertEquals(emptyList<AppTime>(), result.top(0))
+        assertEquals(result.apps, result.top(5))
+        assertEquals(emptyList<AppTime>(), ScreenTime.NONE.top(3))
+    }
+
+    @Test fun theDay_onAShortDayInAthens_countsRealMillisecondsAcrossTheGap() {
+        // Athens went to summer time on 2027-03-28 at 03:00: that day has 23 hours, and 02:30 to 04:30 is one real hour.
+        val zone = ZoneId.of("Europe/Athens")
+        fun at(text: String) = LocalDateTime.parse(text).atZone(zone).toInstant().toEpochMilli()
+        val now = at("2027-03-28T12:00")
+        val start = startOfDayMillis(now, zone)
+        assertEquals(at("2027-03-28T00:00"), start)
+        val result = foregroundTime(listOf(resumed("a", at("2027-03-28T02:30")), paused("a", at("2027-03-28T04:30"))), start, now)
+        assertEquals(60 * minute, result.totalMillis)
+        assertEquals(11L * 60 * minute, now - start)
+    }
+
+    @Test fun theDay_whenMidnightDoesNotExist_startsAtTheFirstMomentThatDoes() {
+        // Brazil's clocks used to jump from 00:00 to 01:00 on the first day of summer time: that day began at 01:00.
+        val saoPaulo = ZoneId.of("America/Sao_Paulo")
+        val start = startOfDayMillis(LocalDateTime.parse("2018-11-04T12:00").atZone(saoPaulo).toInstant().toEpochMilli(), saoPaulo)
+        assertEquals(LocalDateTime.parse("2018-11-04T01:00").atZone(saoPaulo).toInstant().toEpochMilli(), start)
+    }
+
+    @Test fun theDayStartsAtMidnightSharp_andMidnightItselfBelongsToTheNewDay() {
+        val zone = ZoneId.of("UTC")
+        val midnight = LocalDateTime.parse("2026-12-07T00:00").atZone(zone).toInstant().toEpochMilli()
+        assertEquals(midnight, startOfDayMillis(midnight, zone))
+        assertEquals(midnight - 24 * 60 * minute, startOfDayMillis(midnight - 1, zone))
+    }
 }
