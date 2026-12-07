@@ -31,6 +31,9 @@ enum class HomeAction(val changesLayout: Boolean) {
     /** Another app's pin request (a shortcut or a widget), confirmed on its card. */
     PIN_REQUEST(false),
 
+    /** A vertical swipe on a widget stack, showing another of its widgets: which one shows, never where things are. */
+    STACK_SWIPE(false),
+
     /** Edit mode, from a long press on empty space or from accessibility. */
     EDIT_MODE(true),
 
@@ -69,6 +72,9 @@ enum class HomeAction(val changesLayout: Boolean) {
 
     /** Bring to front and Send to back. */
     WIDGET_STACKING(true),
+
+    /** Edit stack: reorder a widget stack's widgets, or remove one. */
+    STACK_EDIT(true),
 
     /** A folder's size: Small, Large · 4, Large · 9. */
     FOLDER_SIZE(true),

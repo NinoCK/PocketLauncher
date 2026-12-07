@@ -9,6 +9,7 @@ import io.github.ninock.pocketlauncher.core.layout.ItemTarget
 import io.github.ninock.pocketlauncher.core.layout.Layout
 import io.github.ninock.pocketlauncher.core.layout.LayoutItem
 import io.github.ninock.pocketlauncher.core.layout.Page
+import io.github.ninock.pocketlauncher.core.layout.STACK_SHOWN
 import io.github.ninock.pocketlauncher.core.layout.Span
 import io.github.ninock.pocketlauncher.core.panel.PanelCard
 import io.github.ninock.pocketlauncher.core.panel.PanelCardKind
@@ -146,6 +147,49 @@ class RestorePlanTest {
         assertEquals(listOf(LeftOut(LeftOutReason.WIDGET_UNAVAILABLE, ItemKind.WIDGET, "com.news/com.news.Widget")), plan.leftOut)
     }
 
+    private fun stack(id: String) = LayoutItem(id, ItemKind.STACK, Container.Page("p1"), Cell(0, 2), Span(4, 2))
+
+    private fun stacked(id: String, stack: String, rank: Int) =
+        widget(id).copy(container = Container.Stack(stack), cell = Cell.ORIGIN, rank = rank, extras = emptyMap())
+
+    @Test fun widgetStacks_keepTheirPlaceholders_andFollowTheStackRules() {
+        val clock = ProviderKey("com.clock/com.clock.Widget", 0)
+        val news = ProviderKey("com.news/com.news.Widget", 0)
+        val shown = mapOf(STACK_SHOWN to "news")
+        val plan = planRestore(
+            layout(stack("s").copy(extras = shown), stacked("clock", "s", 0), stacked("news", "s", 1), stacked("gone", "s", 2)),
+            emptyList(),
+            emptyMap(),
+            withWork,
+            installed(providers = setOf(clock, news)),
+        )
+        val restored = plan.layout.items.associateBy { it.id }
+        assertEquals(setOf("s", "clock", "news"), restored.keys)
+        assertEquals(shown, restored.getValue("s").extras)
+        for (id in listOf("clock", "news")) {
+            assertEquals(Container.Stack("s"), restored.getValue(id).container)
+            assertNull(restored.getValue(id).target.widgetId)
+            assertEquals(0L, pendingWidgetSerial(restored.getValue(id).extras))
+        }
+        assertEquals(listOf(0, 1), listOf(restored.getValue("clock").rank, restored.getValue("news").rank))
+        assertEquals(listOf(LeftOut(LeftOutReason.WIDGET_UNAVAILABLE, ItemKind.WIDGET, "com.gone/com.gone.Widget")), plan.leftOut)
+    }
+
+    @Test fun aWidgetStackLeftWithOneWidget_becomesThatWidget() {
+        val plan = planRestore(
+            layout(stack("s"), stacked("clock", "s", 0), stacked("gone", "s", 1)),
+            emptyList(),
+            emptyMap(),
+            withWork,
+            installed(providers = setOf(ProviderKey("com.clock/com.clock.Widget", 0))),
+        )
+        val clock = plan.layout.items.single()
+        assertEquals("clock", clock.id)
+        assertEquals(Container.Page("p1"), clock.container)
+        assertEquals(Cell(0, 2), clock.cell)
+        assertEquals(Span(4, 2), clock.span)
+    }
+
     @Test fun shortcuts_stayWhileTheirAppIsInstalled() {
         val plan = planRestore(
             layout(shortcut("s1", "mail"), shortcut("s2", "maps")),
@@ -255,6 +299,11 @@ class RestorePlanTest {
         assertFalse("member of an app", isWellFormed(ok.copy(items = ok.items + member("b", "mail", 0)), emptyList()))
         val nested = folder("g").copy(container = Container.Folder("f"))
         assertFalse("nested folder", isWellFormed(ok.copy(items = ok.items + nested + member("c", "g", 0)), emptyList()))
+        val stacked = ok.copy(items = ok.items + stack("s") + stacked("w1", "s", 0) + stacked("w2", "s", 1))
+        assertTrue("a widget stack", isWellFormed(stacked, emptyList()))
+        assertFalse("missing stack", isWellFormed(ok.copy(items = ok.items + stacked("w1", "nope", 0)), emptyList()))
+        assertFalse("an app in a stack", isWellFormed(stacked.copy(items = stacked.items + app("x").copy(container = Container.Stack("s"))), emptyList()))
+        assertFalse("member of a folder", isWellFormed(ok.copy(items = ok.items + stacked("w1", "f", 0)), emptyList()))
         assertFalse("card twice", isWellFormed(ok, listOf(PanelCard("m", PanelCardKind.MEDIA), PanelCard("m", PanelCardKind.CALENDAR))))
     }
 }

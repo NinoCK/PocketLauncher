@@ -46,12 +46,18 @@ data class PageRequest(val index: Int, val animate: Boolean)
  */
 data class OpenFolder(val folderId: String, val iconBounds: Rect, val fullScreen: Boolean = false)
 
-/** What the widget picker adds to: home (the page in view), or a card of the left panel (Milestone F). */
+/**
+ * What the widget picker adds to: home (the page in view), a card of the left panel (Milestone F), or a widget stack
+ * on home (L7).
+ */
 sealed interface PickerTarget {
     data object Home : PickerTarget
 
     /** A widget card at [position] of the panel (the end when null). */
     data class PanelCard(val position: Int? = null) : PickerTarget
+
+    /** The widget stack [itemId], or a new stack with the widget [itemId] (Add to stack): only widgets that fit it. */
+    data class Stack(val itemId: String) : PickerTarget
 }
 
 /** The widget item [itemId] (on page [pageId]) showing its resize handles. */

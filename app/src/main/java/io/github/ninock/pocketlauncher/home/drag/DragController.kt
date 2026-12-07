@@ -35,9 +35,11 @@ import io.github.ninock.pocketlauncher.core.drag.folderColumns
 import io.github.ninock.pocketlauncher.core.drag.hitTest
 import io.github.ninock.pocketlauncher.core.drag.previewDrop
 import io.github.ninock.pocketlauncher.core.drag.resolveDrop
+import io.github.ninock.pocketlauncher.core.drag.stackCandidate
 import io.github.ninock.pocketlauncher.core.layout.Cell
 import io.github.ninock.pocketlauncher.core.layout.Container
 import io.github.ninock.pocketlauncher.core.layout.HomeGeometry
+import io.github.ninock.pocketlauncher.core.layout.ItemKind
 import io.github.ninock.pocketlauncher.core.layout.Layout
 import io.github.ninock.pocketlauncher.core.layout.LayoutItem
 import io.github.ninock.pocketlauncher.data.EditResult
@@ -187,7 +189,8 @@ private class FolderGridSpot(val folderId: String, val columns: Int, val rows: I
  *   coordinates ([register], usually through [dropTarget]); a drop is resolved with `:core`'s [hitTest] and
  *   [resolveDrop], so the rules are tested on the JVM.
  * - **Preview**: other items move aside after a short dwell, as UI state only (an animated shift per item id, read
- *   by the tiles while drawing). Holding at a side edge flips the page. Nothing is written while dragging.
+ *   by the tiles while drawing). Holding at a side edge flips the page. Holding a widget over the middle of another
+ *   widget or a stack for [STACK_HOLD_MS] highlights it: a drop then stacks them. Nothing is written while dragging.
  * - **Drop**: the layout is written once, through [DragHost.edit], with `:core`'s [applyDrop]; then the picture flies
  *   to where the item landed. A refused write says "Couldn't save the change" and the picture springs back, as it
  *   does when nothing fits.
@@ -236,6 +239,11 @@ class DragController(
     private var dwellJob: Job? = null
     private var edgeJob: Job? = null
     private var leaveJob: Job? = null
+
+    /** The widget or stack whose middle a dragged widget is over, and the one it has been held over long enough to join. */
+    private var stackOver: String? = null
+    private var stackHeld: String? = null
+    private var stackJob: Job? = null
 
     private val dragSlopPx get() = with(density) { DRAG_SLOP.toPx() }
     private val edgePx get() = with(density) { EDGE.toPx() }
@@ -444,8 +452,10 @@ class DragController(
         val centre = Point(s.centre.x, s.centre.y)
         val area = hitTest(areas, finger, centre)
         if (s.hovered != area?.target) s.hovered = area?.target
-        val drop = resolveDrop(model.layout, s.item, area, centre)
-        if (drop != s.drop) {
+        val over = if (s.pickUp.isNew) null else stackCandidate(model.layout, s.item, area, centre)
+        val overChanged = holdForStack(s, over)
+        val drop = resolveDrop(model.layout, s.item, area, centre, held = stackHeld)
+        if (drop != s.drop || overChanged) {
             s.drop = drop
             showPreview(model, s, drop)
         }
@@ -453,15 +463,44 @@ class DragController(
         closeFolderWhenLeft(s)
     }
 
+    /**
+     * Times the hold that stacks widgets: a placed widget held over the middle of a widget or a stack it can join
+     * ([over]) for [STACK_HOLD_MS] joins it on release; leaving the middle starts over. Returns whether [over] changed.
+     */
+    private fun holdForStack(s: DragSession, over: String?): Boolean {
+        if (over == stackOver) return false
+        stackOver = over
+        stackHeld = null
+        stackJob?.cancel()
+        stackJob = over?.let { id ->
+            scope.launch {
+                delay(STACK_HOLD_MS)
+                stackHeld = id
+                if (session === s && s.phase == DragPhase.DRAGGING) hover(s)
+            }
+        }
+        return true
+    }
+
     private fun showPreview(model: HomeModel, s: DragSession, drop: Drop) {
         dwellJob?.cancel()
         when (drop) {
-            is Drop.Merge, is Drop.Join -> {
+            is Drop.Merge, is Drop.Join, is Drop.Stack -> {
                 clearShifts()
-                setHighlight(if (drop is Drop.Merge) drop.targetId else (drop as Drop.Join).folderId, model.layout)
+                val id = when (drop) {
+                    is Drop.Merge -> drop.targetId
+                    is Drop.Join -> drop.folderId
+                    else -> (drop as Drop.Stack).targetId
+                }
+                setHighlight(id, model.layout)
             }
             is Drop.OnPage, is Drop.InDock, is Drop.InFolder -> {
                 setHighlight(null, null)
+                // Over the middle of a widget it could join, nothing moves aside while the hold decides.
+                if (stackOver != null) {
+                    clearShifts()
+                    return
+                }
                 dwellJob = scope.launch {
                     delay(DWELL_MS)
                     applyShifts(model, previewDrop(model.layout, s.item, drop, model.geometry, isNew = s.pickUp.isNew))
@@ -619,6 +658,8 @@ class DragController(
                 val landed = when (drop) {
                     is Drop.Merge -> created
                     is Drop.Join -> drop.folderId
+                    // Onto the stack it joined: the target itself, or the stack made around it.
+                    is Drop.Stack -> drop.targetId.takeIf { result.layout.item(it)?.kind == ItemKind.STACK } ?: created
                     else -> s.item.id
                 }
                 // The tile is laid out at its new place within a frame of the model showing it.
@@ -646,6 +687,9 @@ class DragController(
         dwellJob?.cancel()
         edgeJob?.cancel()
         leaveJob?.cancel()
+        stackJob?.cancel()
+        stackOver = null
+        stackHeld = null
     }
 
     /**
@@ -726,6 +770,9 @@ class DragController(
         const val EDGE_HOLD_MS = 600L
         const val EDGE_REPEAT_MS = 750L
         const val DWELL_MS = 150L
+
+        /** How long a widget is held over the middle of another widget, or a stack, before a drop there stacks it. */
+        const val STACK_HOLD_MS = 450L
         const val FOLDER_LEAVE_MS = 300L
         const val LIFTED_SCALE = 1.12f
         private const val VANISH_SCALE = 0.6f

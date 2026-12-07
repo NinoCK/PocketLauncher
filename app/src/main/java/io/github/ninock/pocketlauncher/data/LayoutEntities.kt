@@ -23,12 +23,13 @@ data class PageEntity(
 )
 
 /**
- * One placed item: every field of `LayoutItem`, flattened. [containerType] is PAGE, DOCK or FOLDER and [containerId]
- * the page or folder id (null for the dock). Profiles are stored as user serial numbers, never `UserHandle`s.
+ * One placed item: every field of `LayoutItem`, flattened. [containerType] is PAGE, DOCK, FOLDER or STACK (a widget
+ * stack's member, no schema change) and [containerId] the page, folder or stack id (null for the dock). Profiles are
+ * stored as user serial numbers, never `UserHandle`s.
  * [folderStyle] (schema 2) is a large folder's style, LARGE_4 or LARGE_9; null for a small folder and everything else,
- * so rows and snapshots from before it read as small folders. [widgetPadding] (schema 3) is false for a widget whose
- * Padding is off; null otherwise, so rows and snapshots from before it read as Padding on. [extras] (schema 4) is the
- * item's extras (`LayoutItem.extras`), null when it has none.
+ * so rows and snapshots from before it read as small folders. [widgetPadding] (schema 3) is false for a widget or a
+ * stack whose Padding is off; null otherwise, so rows and snapshots from before it read as Padding on. [extras]
+ * (schema 4) is the item's extras (`LayoutItem.extras`), null when it has none.
  */
 @Serializable
 @Entity(tableName = "items", indices = [Index(value = ["container_type", "container_id"])])

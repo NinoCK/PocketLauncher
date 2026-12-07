@@ -11,8 +11,14 @@ enum class WidgetMenuEntry {
     /** Padding: On (inset in its cells or card) / Off (edge to edge). */
     PADDING,
 
-    /** The provider's configure screen again. */
+    /** The provider's configure screen again (a stack's: the widget it shows). */
     RECONFIGURE,
+
+    /** Add to stack: the widget picker, whose widget joins this widget or stack at its span (home only). */
+    ADD_TO_STACK,
+
+    /** Edit stack: its widgets in order, to reorder or remove one (a stack only). */
+    EDIT_STACK,
 
     /** Bring to front (home, only while it overlaps another item). */
     TO_FRONT,
@@ -33,7 +39,10 @@ data class WidgetMenuRow(val entry: WidgetMenuEntry, val enabled: Boolean = true
  * - [resizable]: the provider's sizes and resize modes allow another size here;
  * - [reconfigurable]: it has a configure screen it can be shown again ([widgetReconfigurable]);
  * - [overlapping]: on home, it overlaps another item (stacking matters);
- * - [locked]: the home screen is locked (`:core`'s [homeAllows]).
+ * - [locked]: the home screen is locked (`:core`'s [homeAllows]);
+ * - [stackable]: on a home page, so another widget can join it in a stack;
+ * - [stack]: it is a widget stack (the menu is the stack's; the facts above are about the stack as a whole, and
+ *   [reconfigurable] about the widget it shows).
  */
 data class WidgetMenuFacts(
     val bound: Boolean,
@@ -41,19 +50,24 @@ data class WidgetMenuFacts(
     val reconfigurable: Boolean,
     val overlapping: Boolean = false,
     val locked: Boolean = false,
+    val stackable: Boolean = false,
+    val stack: Boolean = false,
 )
 
 /**
  * The rows of a widget's long-press menu, in order: Resize (always shown for a bound widget, so it can be found;
- * greyed when the provider allows no other size), Padding, Reconfigure, Bring to front and Send to back (overlapping
- * only), Remove. While home is locked only Reconfigure is left, which changes nothing on home; the list is then empty
- * for a widget without one, and home shows its "locked" message instead of a menu.
+ * greyed when the provider allows no other size), Padding, Reconfigure, Add to stack (on a home page), Edit stack (a
+ * stack), Bring to front and Send to back (overlapping only), Remove (a stack's removes all its widgets). While home is
+ * locked only Reconfigure is left, which changes nothing on home; the list is then empty for a widget without one, and
+ * home shows its "locked" message instead of a menu.
  */
 fun widgetMenuRows(facts: WidgetMenuFacts): List<WidgetMenuRow> = buildList {
     val locked = facts.locked
     if (facts.bound && homeAllows(HomeAction.WIDGET_RESIZE, locked)) add(WidgetMenuRow(WidgetMenuEntry.RESIZE, enabled = facts.resizable))
     if (facts.bound && homeAllows(HomeAction.WIDGET_PADDING, locked)) add(WidgetMenuRow(WidgetMenuEntry.PADDING))
     if (facts.bound && facts.reconfigurable && homeAllows(HomeAction.WIDGET_RECONFIGURE, locked)) add(WidgetMenuRow(WidgetMenuEntry.RECONFIGURE))
+    if (facts.bound && facts.stackable && homeAllows(HomeAction.ADD_WIDGET, locked)) add(WidgetMenuRow(WidgetMenuEntry.ADD_TO_STACK))
+    if (facts.stack && homeAllows(HomeAction.STACK_EDIT, locked)) add(WidgetMenuRow(WidgetMenuEntry.EDIT_STACK))
     if (facts.bound && facts.overlapping && homeAllows(HomeAction.WIDGET_STACKING, locked)) {
         add(WidgetMenuRow(WidgetMenuEntry.TO_FRONT))
         add(WidgetMenuRow(WidgetMenuEntry.TO_BACK))

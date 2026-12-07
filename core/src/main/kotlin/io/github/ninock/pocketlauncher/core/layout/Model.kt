@@ -2,8 +2,8 @@ package io.github.ninock.pocketlauncher.core.layout
 
 import io.github.ninock.pocketlauncher.core.apps.AppKey
 
-/** What a placed item is. */
-enum class ItemKind { APP, SHORTCUT, FOLDER, WIDGET }
+/** What a placed item is. A STACK is one spot on a page holding several widgets of its span, one shown at a time. */
+enum class ItemKind { APP, SHORTCUT, FOLDER, WIDGET, STACK }
 
 /** Where an item lives. */
 sealed interface Container {
@@ -15,6 +15,12 @@ sealed interface Container {
 
     /** Inside the folder item with id [folderId]. Members are ordered by [LayoutItem.rank]; cell and span are unused. */
     data class Folder(val folderId: String) : Container
+
+    /**
+     * Inside the stack item with id [stackId]: only widgets. Members are ordered by [LayoutItem.rank] and take the
+     * stack's span; their cell is unused.
+     */
+    data class Stack(val stackId: String) : Container
 }
 
 /** A grid cell: column [x] and row [y], both counted from 0 at the top left. */
@@ -41,7 +47,8 @@ data class Span(val w: Int, val h: Int) {
  * - SHORTCUT: [packageName], [shortcutId], [userSerial];
  * - WIDGET: [widgetId], [widgetProvider] (a flattened `ComponentName`), [userSerial] and [minSpan], the smallest
  *   span the widget declares it can shrink to (null: it can't shrink below its span);
- * - FOLDER: none.
+ * - FOLDER: none;
+ * - STACK: [minSpan] only, the largest of its members' minimums (kept by the stack rules).
  *
  * Profiles are always identified by user serial number, never by `UserHandle`.
  */
@@ -80,16 +87,17 @@ data class ItemTarget(
 }
 
 /**
- * One placed thing: an app, shortcut, folder or widget on a page, in the dock, or inside a folder.
+ * One placed thing: an app, shortcut, folder, widget or stack of widgets on a page, in the dock, inside a folder, or
+ * (a widget) inside a stack.
  *
  * @property id a UUID string, stable for the item's whole life.
- * @property rank the order inside a folder; 0 elsewhere.
+ * @property rank the order inside a folder or a stack; 0 elsewhere.
  * @property z stacking order on a page; higher draws on top. Only overlapping widgets need it.
  * @property label the user's label override, or a folder's name; null shows the app's own label.
  * @property folderStyle how a folder is drawn on a page: [FolderStyle.SMALL] (1×1) or a large one (2×2, its span).
  *   Always SMALL for everything else.
- * @property widgetPadding for a widget: drawn inset inside its cells (true, the default) or edge to edge (false; its
- *   menu's Padding). Always true for everything else.
+ * @property widgetPadding for a widget or a stack: drawn inset inside its cells (true, the default) or edge to edge
+ *   (false; its menu's Padding). A stack's own applies to all its members. Always true for everything else.
  * @property extras small per-item values that only some features use (schema 4), as a string map. Each feature owns
  *   its keys, named `feature.key`, and reads a missing or unreadable value as its default. Every transform carries
  *   extras over unchanged, and a key this version doesn't know is kept as it is.
@@ -108,8 +116,11 @@ data class LayoutItem(
     val widgetPadding: Boolean = true,
     val extras: Map<String, String> = emptyMap(),
 ) {
-    /** Apps and shortcuts can go into folders; folders and widgets can't. */
+    /** Apps and shortcuts can go into folders; folders, widgets and stacks can't. */
     val isIcon: Boolean get() = kind == ItemKind.APP || kind == ItemKind.SHORTCUT
+
+    /** A widget or a stack of widgets: sized in cells, never in the dock or a folder. */
+    val showsWidget: Boolean get() = kind == ItemKind.WIDGET || kind == ItemKind.STACK
 }
 
 /** A home page; [position] is its index in [Layout.pages]. */
@@ -126,7 +137,7 @@ data class Layout(val pages: List<Page>, val items: List<LayoutItem>) {
 
     fun pageIndex(id: String): Int = pages.indexOfFirst { it.id == id }
 
-    /** Items placed directly on [pageId] (not folder members). */
+    /** Items placed directly on [pageId] (not folder or stack members). */
     fun itemsOnPage(pageId: String): List<LayoutItem> = items.filter { (it.container as? Container.Page)?.pageId == pageId }
 
     fun dockItems(): List<LayoutItem> = items.filter { it.container == Container.Dock }.sortedBy { it.cell.x }
@@ -134,6 +145,10 @@ data class Layout(val pages: List<Page>, val items: List<LayoutItem>) {
     /** The members of [folderId], in rank order. */
     fun folderMembers(folderId: String): List<LayoutItem> =
         items.filter { (it.container as? Container.Folder)?.folderId == folderId }.sortedBy { it.rank }
+
+    /** The widgets of stack [stackId], in rank order. */
+    fun stackMembers(stackId: String): List<LayoutItem> =
+        items.filter { (it.container as? Container.Stack)?.stackId == stackId }.sortedBy { it.rank }
 
     companion object {
         val EMPTY = Layout(emptyList(), emptyList())

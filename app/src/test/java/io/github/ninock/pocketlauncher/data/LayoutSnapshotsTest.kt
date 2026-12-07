@@ -187,6 +187,53 @@ class LayoutSnapshotsTest {
         assertTrue(snapshots.files().isEmpty())
     }
 
+    @Test fun widgetStacks_roundTrip_andEveryMembersWidgetIdStaysReferenced() {
+        val dir = tmp.newFolder()
+        val snapshots = LayoutSnapshots(dir, clock = { 1_000 })
+        val stack = Layout(
+            listOf(Page("p1", 0)),
+            listOf(
+                LayoutItem(
+                    "s",
+                    ItemKind.STACK,
+                    Container.Page("p1"),
+                    Cell(1, 2),
+                    Span(2, 2),
+                    z = 1,
+                    target = ItemTarget(minSpan = Span(2, 1)),
+                    widgetPadding = false,
+                    extras = mapOf("stack.shown" to "b", "other.key" to "kept"),
+                ),
+                LayoutItem("a", ItemKind.WIDGET, Container.Stack("s"), span = Span(2, 2), target = ItemTarget.widget(51, "a/a.W", 0, Span(2, 1))),
+                LayoutItem("b", ItemKind.WIDGET, Container.Stack("s"), span = Span(2, 2), rank = 1, target = ItemTarget.widget(52, "b/b.W", 10, Span(1, 1))),
+            ),
+        )
+        assertEquals(stack, decodeLayout(stack.pages.map { it.toEntity() }, stack.items.map { it.toEntity() }))
+        assertEquals("STACK", stack.item("a")!!.toEntity().containerType)
+        assertEquals("s", stack.item("a")!!.toEntity().containerId)
+        snapshots.write(stack)
+        assertEquals(stack, snapshots.newest())
+        // A hidden member is as referenced as the shown one, so the orphan sweep never deletes it.
+        assertEquals(setOf(51, 52), snapshots.widgetIds())
+    }
+
+    @Test fun anUnknownContainerType_isADamagedRow() {
+        val bad = ItemEntity(id = "x", kind = "WIDGET", containerType = "CAROUSEL", containerId = "s")
+        try {
+            decodeLayout(emptyList(), listOf(bad))
+            error("expected a decode failure")
+        } catch (_: LayoutDecodeException) {
+            // expected
+        }
+        val orphan = ItemEntity(id = "x", kind = "WIDGET", containerType = "STACK", containerId = null)
+        try {
+            decodeLayout(emptyList(), listOf(orphan))
+            error("expected a decode failure")
+        } catch (_: LayoutDecodeException) {
+            // expected
+        }
+    }
+
     @Test fun decodeRejectsUnknownKinds() {
         val bad = ItemEntity(id = "x", kind = "HOLOGRAM", containerType = "PAGE", containerId = "p1")
         try {

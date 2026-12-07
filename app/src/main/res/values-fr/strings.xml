@@ -907,4 +907,11 @@
     <string name="backup_restore_failed">Impossible de restaurer la sauvegarde. Rien n’a été modifié.</string>
     <string name="backup_restore_settings_failed">L’écran d’accueil a été restauré, mais les paramètres n’ont pas pu être enregistrés</string>
     <string name="backup_widget_tap_to_add">Appuyez pour ajouter %1$s</string>
+    <!-- L7: widget stacks -->
+    <string name="menu_widget_add_to_stack">Ajouter à la pile</string>
+    <string name="menu_widget_edit_stack">Modifier la pile</string>
+    <string name="a11y_stack_next">Widget suivant</string>
+    <string name="a11y_stack_previous">Widget précédent</string>
+    <string name="a11y_stack_position">Widget %1$d sur %2$d</string>
+    <string name="a11y_stack_remove_widget">Retirer %1$s de la pile</string>
 </resources>

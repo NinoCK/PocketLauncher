@@ -18,8 +18,8 @@ fun moveToPage(layout: Layout, itemId: String, pageIndex: Int, grid: Grid, newPa
 }
 
 /**
- * Moves the item [itemId] into the first free dock slot. Null when it is missing, a widget or a large folder, or the
- * dock is full.
+ * Moves the item [itemId] into the first free dock slot. Null when it is missing, a widget, a stack or a large folder,
+ * or the dock is full.
  */
 fun moveToDock(layout: Layout, itemId: String, dock: DockSpec): Layout? {
     val item = layout.item(itemId) ?: return null

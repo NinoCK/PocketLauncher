@@ -49,6 +49,12 @@ system's per-app language settings.
   it), the next alarm (a tap opens its clock) and, when the search bar's Weather item is on, the weather from the last
   forecast kept. It reads the calendar only if the calendar permission was given (from the panel's calendar card), and
   never fetches the weather. Text is light or dark with the launcher's theme; a short widget shows one line under the date.
+- **Widget stacks:** several widgets in one spot, one shown at a time. Hold a widget over the middle of another widget
+  (or a stack) until it lights up and drop it there, or choose *Add to stack* in a widget's menu and pick one that fits
+  (it joins at the stack's size). Swipe up or down on a stack for the next or previous widget, with a small position
+  indicator at its side; nothing rotates by itself. The stack's menu has *Edit stack* (reorder its widgets, show one,
+  or take one out, with Undo), *Resize* and *Padding* for the whole stack, and *Remove* for all of it. A stack left with
+  one widget turns back into that widget. With the home screen locked, a stack still swipes but can't be changed.
 - **"Add to home screen"** requests from other apps, for shortcuts and widgets.
 - Accessibility actions on icons: move to the previous or next page, to or from the dock, out of a folder.
 - **Swipe actions on icons:** from the long-press menu of an app or shortcut on home or in the dock, *Swipe actions*

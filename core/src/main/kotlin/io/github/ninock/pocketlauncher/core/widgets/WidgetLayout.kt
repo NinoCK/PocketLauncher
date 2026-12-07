@@ -9,6 +9,7 @@ import io.github.ninock.pocketlauncher.core.layout.LayoutItem
 import io.github.ninock.pocketlauncher.core.layout.Occupancy
 import io.github.ninock.pocketlauncher.core.layout.Span
 import io.github.ninock.pocketlauncher.core.layout.applyMove
+import io.github.ninock.pocketlauncher.core.layout.normalizeStack
 import io.github.ninock.pocketlauncher.core.layout.planMove
 
 /** One of a widget's four edges, each with a resize handle. */
@@ -82,18 +83,18 @@ fun resizeBounds(layout: Layout, itemId: String, edge: ResizeEdge, delta: Int, m
 /**
  * The widget [itemId] resized to [bounds] on its page, through the same push logic a drop uses (`:core`'s
  * [planMove]): items the new bounds cover are pushed aside, cascading, or else moved to their nearest free cells. The
- * widget itself always ends exactly at [bounds]. Null when it isn't a widget on a page, the bounds leave [grid], or the
- * page can't make room.
+ * widget itself always ends exactly at [bounds]; a stack resizes as a whole, its widgets taking its new span. Null
+ * when it isn't a widget or a stack on a page, the bounds leave [grid], or the page can't make room.
  */
 fun resizeWidget(layout: Layout, itemId: String, bounds: CellBounds, grid: Grid): Layout? {
-    val item = layout.item(itemId)?.takeIf { it.kind == ItemKind.WIDGET } ?: return null
+    val item = layout.item(itemId)?.takeIf { it.showsWidget } ?: return null
     val pageId = (item.container as? Container.Page)?.pageId ?: return null
     val (cell, span) = bounds
     if (cell.x < 0 || cell.y < 0 || cell.x + span.w > grid.columns || cell.y + span.h > grid.rows) return null
     if (item.cell == cell && item.span == span) return layout
     val resized = item.copy(cell = cell, span = span)
     if (Occupancy.of(layout, pageId, grid, ignoring = setOf(itemId)).isFree(cell, span)) {
-        return layout.copy(items = layout.items.map { if (it.id == itemId) resized else it })
+        return withMembersSized(layout.copy(items = layout.items.map { if (it.id == itemId) resized else it }), item)
     }
     val plan = planMove(layout, resized, pageId, cell, grid)?.takeIf { it.cell == cell } ?: return null
     val moved = applyMove(layout, resized, plan, grid) ?: return null
@@ -101,12 +102,19 @@ fun resizeWidget(layout: Layout, itemId: String, bounds: CellBounds, grid: Grid)
     // Keep the widget's place in the list (a plan writes the moved item last) and make sure it is where the frame is.
     if (placed.cell != cell || placed.span != span) return null
     val byId = moved.items.associateBy { it.id }
-    return moved.copy(items = layout.items.mapNotNull { byId[it.id] })
+    return withMembersSized(moved.copy(items = layout.items.mapNotNull { byId[it.id] }), item)
 }
 
-/** The widget [itemId] with its Padding on (inset in its cells) or off (edge to edge); null when it isn't a widget. */
+/** [layout] with the widgets of [item], when it is a stack, given its new span. */
+private fun withMembersSized(layout: Layout, item: LayoutItem): Layout =
+    if (item.kind == ItemKind.STACK) normalizeStack(layout, item.id) else layout
+
+/**
+ * The widget or stack [itemId] with its Padding on (inset in its cells) or off (edge to edge); a stack's applies to
+ * all its widgets. Null when it isn't a widget or a stack.
+ */
 fun setWidgetPadding(layout: Layout, itemId: String, padding: Boolean): Layout? {
-    val item = layout.item(itemId)?.takeIf { it.kind == ItemKind.WIDGET } ?: return null
+    val item = layout.item(itemId)?.takeIf { it.showsWidget } ?: return null
     if (item.widgetPadding == padding) return layout
     return layout.copy(items = layout.items.map { if (it.id == itemId) it.copy(widgetPadding = padding) else it })
 }
@@ -145,7 +153,7 @@ private fun LayoutItem.overlaps(o: LayoutItem): Boolean =
 private fun withZ(layout: Layout, itemId: String, z: Int): Layout =
     layout.copy(items = layout.items.map { if (it.id == itemId) it.copy(z = z) else it })
 
-/** The widget ids the layout's widget items hold. */
+/** The widget ids the layout's widget items hold, the members of stacks included (shown or not). */
 fun widgetIds(layout: Layout): Set<Int> = layout.items.mapNotNullTo(HashSet()) { item ->
     item.target.widgetId?.takeIf { item.kind == ItemKind.WIDGET }
 }

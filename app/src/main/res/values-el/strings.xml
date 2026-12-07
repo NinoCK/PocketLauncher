@@ -896,4 +896,11 @@
     <string name="backup_restore_failed">Δεν ήταν δυνατή η επαναφορά του αντιγράφου ασφαλείας. Δεν άλλαξε τίποτα.</string>
     <string name="backup_restore_settings_failed">Η αρχική οθόνη επανήλθε, αλλά δεν ήταν δυνατή η αποθήκευση των ρυθμίσεων</string>
     <string name="backup_widget_tap_to_add">Πατήστε για προσθήκη: %1$s</string>
+    <!-- L7: widget stacks -->
+    <string name="menu_widget_add_to_stack">Προσθήκη σε στοίβα</string>
+    <string name="menu_widget_edit_stack">Επεξεργασία στοίβας</string>
+    <string name="a11y_stack_next">Επόμενο γραφικό στοιχείο</string>
+    <string name="a11y_stack_previous">Προηγούμενο γραφικό στοιχείο</string>
+    <string name="a11y_stack_position">Γραφικό στοιχείο %1$d από %2$d</string>
+    <string name="a11y_stack_remove_widget">Αφαίρεση του %1$s από τη στοίβα</string>
 </resources>

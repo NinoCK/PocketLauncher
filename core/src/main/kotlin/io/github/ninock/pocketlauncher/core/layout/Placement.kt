@@ -31,13 +31,13 @@ fun placeFirstFree(layout: Layout, item: LayoutItem, grid: Grid, fromPage: Int =
 }
 
 /**
- * The span [item] takes on [grid]: its own when it fits, otherwise (widgets only) shrunk to the grid if its declared
- * minimum allows. Null when it can't fit.
+ * The span [item] takes on [grid]: its own when it fits, otherwise (widgets and stacks only) shrunk to the grid if its
+ * declared minimum allows. Null when it can't fit.
  */
 internal fun spanFor(item: LayoutItem, grid: Grid): Span? {
     val span = item.span
     if (span.w <= grid.columns && span.h <= grid.rows) return span
-    if (item.kind != ItemKind.WIDGET) return null
+    if (!item.showsWidget) return null
     val min = item.target.minSpan ?: span
     val w = minOf(span.w, grid.columns)
     val h = minOf(span.h, grid.rows)

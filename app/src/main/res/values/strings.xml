@@ -919,4 +919,11 @@
     <string name="backup_restore_failed">Couldn’t restore the backup. Nothing was changed.</string>
     <string name="backup_restore_settings_failed">Home was restored, but the settings couldn’t be saved</string>
     <string name="backup_widget_tap_to_add">Tap to add %1$s</string>
+    <!-- L7: widget stacks -->
+    <string name="menu_widget_add_to_stack">Add to stack</string>
+    <string name="menu_widget_edit_stack">Edit stack</string>
+    <string name="a11y_stack_next">Next widget</string>
+    <string name="a11y_stack_previous">Previous widget</string>
+    <string name="a11y_stack_position">Widget %1$d of %2$d</string>
+    <string name="a11y_stack_remove_widget">Remove %1$s from the stack</string>
 </resources>

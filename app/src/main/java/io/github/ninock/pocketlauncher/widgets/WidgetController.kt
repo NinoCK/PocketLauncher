@@ -9,7 +9,10 @@ import io.github.ninock.pocketlauncher.core.backup.fillPanelPlaceholder
 import io.github.ninock.pocketlauncher.core.backup.fillWidgetPlaceholder
 import io.github.ninock.pocketlauncher.core.layout.Container
 import io.github.ninock.pocketlauncher.core.layout.ItemKind
+import io.github.ninock.pocketlauncher.core.layout.LayoutItem
 import io.github.ninock.pocketlauncher.core.layout.Span
+import io.github.ninock.pocketlauncher.core.layout.addToStack
+import io.github.ninock.pocketlauncher.core.layout.canStack
 import io.github.ninock.pocketlauncher.core.panel.PanelCard
 import io.github.ninock.pocketlauncher.core.panel.PanelCardKind
 import io.github.ninock.pocketlauncher.core.panel.addPanelCard
@@ -76,6 +79,11 @@ class WidgetController(
 
     private val placer = object : WidgetPlacer {
         override suspend fun hasRoom(target: WidgetTarget, span: Span, minSpan: Span): Boolean {
+            if (target is WidgetTarget.Stack) {
+                // L7: the stack (or the widget it is made of) is still there, and the new widget's minimum fits it.
+                val shown = layout.fitted.value?.layout ?: layout.awaitLoaded()
+                return shown.item(target.itemId)?.let { canStack(it, newWidgetItem(PROBE_ID, 0, "", 0, span, minSpan)) } == true
+            }
             val spot = target.homeSpot() ?: return true
             val grid = layout.geometry.filterNotNull().first().grid
             val shown = layout.fitted.value?.layout ?: layout.awaitLoaded()
@@ -87,8 +95,9 @@ class WidgetController(
             if (target is WidgetTarget.PanelCard) return placeOnPanel(add, target)
             if (target is WidgetTarget.HomePlaceholder) return fillOnHome(add, target)
             if (target is WidgetTarget.PanelPlaceholder) return fillOnPanel(add, target)
-            val spot = target.homeSpot() ?: return PlaceResult.NoRoom
             val item = newWidgetItem(add.itemId, add.widgetId, add.provider, add.userSerial, add.span, add.minSpan)
+            if (target is WidgetTarget.Stack) return placeInStack(item, target)
+            val spot = target.homeSpot() ?: return PlaceResult.NoRoom
             return when (val result = editor.edit { l, geometry -> placeWidget(l, item, spot, geometry.grid, ::newId) }) {
                 is EditResult.Saved -> PlaceResult.Placed(result.layout.pages.indexOfFirst { p -> result.layout.itemsOnPage(p.id).any { it.id == item.id } })
                 is EditResult.Refused -> PlaceResult.Refused
@@ -129,10 +138,13 @@ class WidgetController(
     fun defaultCardHeightDp(info: AppWidgetProviderInfo, padding: Boolean): Int =
         defaultPanelCardHeightDp(host.sizeSpecOf(info), host.cellSizeNow(), host.gridNow(), padding)
 
-    /** Adds [provider]'s widget at [target] (spec §6.6's five steps); the outcome is told in the snackbar. */
+    /**
+     * Adds [provider]'s widget at [target] (spec §6.6's five steps), to be drawn with [padding] (a stack's own, when it
+     * joins one); the outcome is told in the snackbar.
+     */
     @MainThread
-    fun add(provider: WidgetProvider, target: WidgetTarget) {
-        val spans = spansFor(provider.size)
+    fun add(provider: WidgetProvider, target: WidgetTarget, padding: Boolean = true) {
+        val spans = spansFor(provider.size, padding)
         scope.launch {
             report(flow.start(provider.choice.provider, provider.choice.userSerial, spans.span, spans.minSpan, target, provider.size))
         }
@@ -198,6 +210,14 @@ class WidgetController(
         if (result is EditResult.Saved) Log.i(TAG, "Counted the Padding's inset in the minimum of widgets placed before it")
     }
 
+    /** L7: the new widget [item] into the stack at [target], or into a new one with the widget there. */
+    private suspend fun placeInStack(item: LayoutItem, target: WidgetTarget.Stack): PlaceResult =
+        when (editor.edit { l, _ -> addToStack(l, target.itemId, item, newId()) }) {
+            is EditResult.Saved -> PlaceResult.Placed(null)
+            is EditResult.Refused -> PlaceResult.Refused
+            is EditResult.NotPossible, is EditResult.Unchanged -> PlaceResult.NoRoom
+        }
+
     private suspend fun placeOnPanel(add: PendingWidgetAdd, target: WidgetTarget.PanelCard): PlaceResult {
         val card = PanelCard(add.itemId, PanelCardKind.WIDGET, add.widgetId, add.provider, target.heightDp)
         return when (layout.editPanel { cards -> addPanelCard(cards, card, target.position ?: cards.size) }) {
@@ -236,5 +256,8 @@ class WidgetController(
 
     private companion object {
         const val TAG = "WidgetController"
+
+        /** The id of the stand-in a new widget is checked against a stack with. */
+        const val PROBE_ID = "\u0000probe"
     }
 }

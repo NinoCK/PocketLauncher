@@ -95,8 +95,9 @@ const val WIDGET_CHOICE_TAG_PREFIX = "widget:"
  * is up), follows a drag on its handle, and closes on Back, HOME, a tap on the scrim or a drag down.
  *
  * It lists every widget of the personal and work profiles, grouped by app and searchable, each with its preview and
- * its size in cells. A tap adds a widget at the page in view's first fitting spot (or, from the panel, as a card); a
- * long press picks it up and drags it, at its size on home, to place it exactly.
+ * its size in cells. A tap adds a widget at the page in view's first fitting spot (or, from the panel, as a card, or
+ * to a stack, which lists only the widgets that fit it); a long press picks it up and drags it, at its size on home,
+ * to place it exactly.
  */
 @Composable
 fun WidgetPickerLayer(controller: HomeController) {
@@ -117,7 +118,11 @@ private fun WidgetPickerSheet(controller: HomeController) {
     }
     var query by remember { mutableStateOf("") }
     val collator = remember { Collator.getInstance().apply { strength = Collator.PRIMARY } }
-    val all = remember(providers) { providers?.let { list -> groupWidgets(list.map { it.choice }, collator::compare) } }
+    // Adding to a stack lists only the widgets that fit its span.
+    val target = state.pickerTarget
+    val all = remember(providers, target) {
+        providers?.let { list -> groupWidgets(list.filter(controller::pickerLists).map { it.choice }, collator::compare) }
+    }
     val groups = remember(all, query) { all?.let { filterWidgets(it, query) } }
     val byChoice = remember(providers) { providers.orEmpty().associateBy { it.choice.provider to it.choice.userSerial } }
     val scheme = MaterialTheme.colorScheme
@@ -166,7 +171,7 @@ private fun WidgetPickerSheet(controller: HomeController) {
                 ) {
                     BottomSheetDefaults.DragHandle()
                     Text(
-                        stringResource(R.string.widget_picker_title),
+                        stringResource(if (target is PickerTarget.Stack) R.string.menu_widget_add_to_stack else R.string.widget_picker_title),
                         style = MaterialTheme.typography.headlineSmall,
                         color = scheme.onSurface,
                         modifier = Modifier.padding(bottom = 12.dp),

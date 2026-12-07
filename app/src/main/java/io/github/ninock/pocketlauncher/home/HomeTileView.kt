@@ -75,6 +75,7 @@ import io.github.ninock.pocketlauncher.core.layout.ItemKind
 import io.github.ninock.pocketlauncher.home.drag.dragIcon
 import io.github.ninock.pocketlauncher.home.drag.itemGestures
 import io.github.ninock.pocketlauncher.home.folder.LargeFolderCard
+import io.github.ninock.pocketlauncher.home.widget.StackTileView
 import io.github.ninock.pocketlauncher.home.widget.WidgetPlaceholder
 import io.github.ninock.pocketlauncher.home.widget.WidgetTileView
 import io.github.ninock.pocketlauncher.icons.CustomIcon
@@ -146,6 +147,10 @@ fun HomeTileView(
 ) {
     if (tile.kind == ItemKind.WIDGET) {
         WidgetTileView(tile, modifier)
+        return
+    }
+    if (tile.kind == ItemKind.STACK) {
+        StackTileView(tile, modifier)
         return
     }
     val controller = LocalHomeController.current
@@ -274,7 +279,7 @@ fun HomeTileView(
 private fun dotApps(tile: HomeTile): List<AppKey> = when (tile.kind) {
     ItemKind.APP -> listOfNotNull(tile.app)
     ItemKind.FOLDER -> if (tile.folderStyle.isLarge) emptyList() else tile.folderApps
-    ItemKind.SHORTCUT, ItemKind.WIDGET -> emptyList()
+    ItemKind.SHORTCUT, ItemKind.WIDGET, ItemKind.STACK -> emptyList()
 }
 
 /** What a screen reader says for [tile]: its label, and for a folder that it is one and how many apps it holds. */
@@ -309,7 +314,7 @@ fun ItemIcon(tile: HomeTile, modifier: Modifier) {
         } else {
             CustomOrOwn(tile.customIcon, greyed = false, modifier, badgeSerial = null) { FolderIcon(tile.folderPreview, modifier) }
         }
-        ItemKind.WIDGET -> WidgetPlaceholder(tile.label, unavailable = false, modifier = modifier)
+        ItemKind.WIDGET, ItemKind.STACK -> WidgetPlaceholder(tile.label, unavailable = false, modifier = modifier)
     }
 }
 

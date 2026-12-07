@@ -164,10 +164,12 @@ class AppGraph(val app: Application) {
     }
 
     /**
-     * Where a new widget of [span] added at [target] is expected to land on home now, as placing it would put it; null
-     * for a panel card, or before home shows its layout. For the size its bind carries.
+     * Where a new widget of [span] added at [target] is expected to land on home now, as placing it would put it (into
+     * a stack: where the stack stands, at its span); null for a panel card, or before home shows its layout. For the
+     * size its bind carries.
      */
     private fun expectedWidgetPlacement(target: WidgetTarget, span: Span): CellBounds? {
+        if (target is WidgetTarget.Stack) return layout.fitted.value?.layout?.item(target.itemId)?.let { CellBounds(it.cell, it.span) }
         val spot = target.homeSpot() ?: return null
         val fitted = layout.fitted.value ?: return null
         return expectedPlacement(fitted.layout, span, null, spot, fitted.grid)

@@ -9,6 +9,7 @@ import io.github.ninock.pocketlauncher.core.icons.IconRef
 import io.github.ninock.pocketlauncher.core.icons.setCustomIcon
 import io.github.ninock.pocketlauncher.core.layout.HomeGeometry
 import io.github.ninock.pocketlauncher.core.layout.Layout
+import io.github.ninock.pocketlauncher.core.layout.showInStack as showingInStack
 import io.github.ninock.pocketlauncher.core.panel.PanelCard
 import io.github.ninock.pocketlauncher.core.panel.panelWidgetIds
 import io.github.ninock.pocketlauncher.core.panel.panelWidgetIdsRemoved
@@ -134,6 +135,12 @@ class HomeEditor(
         releaseIds(widgetIdsRemoved(before.layout, replacement) + panelWidgetIdsRemoved(before.panelCards, cards), fallback = replacement)
         return true
     }
+
+    /**
+     * Widget stack [stackId] showing its widget [memberId] (L7, a swipe on it): written to the stored layout like a
+     * system edit, since it moves nothing (no fitted positions are kept, and the home lock doesn't apply).
+     */
+    suspend fun showInStack(stackId: String, memberId: String): EditResult = layout.editStored { showingInStack(it, stackId, memberId) }
 
     /** Hides [key]'s app from the drawer, its sections and recents, or shows it again. False when it couldn't be saved. */
     suspend fun setHidden(key: AppKey, hidden: Boolean): Boolean = settings.update(Prefs.HiddenApps) { setHidden(it, key, hidden) }

@@ -6,6 +6,7 @@ import io.github.ninock.pocketlauncher.core.layout.ItemKind
 import io.github.ninock.pocketlauncher.core.layout.Layout
 import io.github.ninock.pocketlauncher.core.layout.LayoutItem
 import io.github.ninock.pocketlauncher.core.layout.normalizeFolders
+import io.github.ninock.pocketlauncher.core.layout.normalizeStacks
 import io.github.ninock.pocketlauncher.core.layout.removeEmptyPages
 import io.github.ninock.pocketlauncher.core.panel.PanelCard
 import io.github.ninock.pocketlauncher.core.panel.PanelCardKind
@@ -74,8 +75,9 @@ data class RestorePlan(val layout: Layout, val cards: List<PanelCard>, val leftO
  *   profile to add them in, when their provider is installed in it; otherwise they are left out
  *   ([LeftOutReason.WIDGET_UNAVAILABLE]).
  * - Items of a profile in [InstalledHere.unchecked] are kept as they are. Extras and settings-like values naming apps
- *   are moved by [SerialMapping.extras]. Folders follow the folder rules afterwards (one left becomes its app; an
- *   empty one goes), and pages the restore emptied go; pages that were empty in the backup stay.
+ *   are moved by [SerialMapping.extras]. Folders and widget stacks (L7) follow their rules afterwards (one left
+ *   becomes its app or widget; an empty one goes), and pages the restore emptied go; pages that were empty in the
+ *   backup stay.
  */
 fun planRestore(
     layout: Layout,
@@ -87,7 +89,7 @@ fun planRestore(
     val leftOut = ArrayList<LeftOut>()
     val items = layout.items.mapNotNull { item ->
         val extras = mapping.extras(item.extras)
-        if (item.kind == ItemKind.FOLDER) return@mapNotNull item.copy(extras = extras)
+        if (item.kind == ItemKind.FOLDER || item.kind == ItemKind.STACK) return@mapNotNull item.copy(extras = extras)
         val name = (if (item.kind == ItemKind.WIDGET) item.target.widgetProvider else item.target.packageName).orEmpty()
         val serial = item.target.userSerial?.let(mapping::serial)
         val restored = if (serial == null) {
@@ -106,7 +108,7 @@ fun planRestore(
         restored
     }
     val emptyInBackup = layout.pages.filter { page -> layout.itemsOnPage(page.id).isEmpty() }.mapTo(HashSet()) { it.id }
-    val restoredLayout = removeEmptyPages(normalizeFolders(Layout(layout.pages, items)), keep = emptyInBackup)
+    val restoredLayout = removeEmptyPages(normalizeStacks(normalizeFolders(Layout(layout.pages, items))), keep = emptyInBackup)
 
     val restoredCards = cards.sortedBy { it.position }.mapNotNull { card ->
         val moved = card.copy(extras = mapping.extras(card.extras))
@@ -148,15 +150,15 @@ private fun restoredItem(item: LayoutItem, serial: Long, here: InstalledHere): L
             if (checked && ProviderKey(provider, serial) !in here.providers) return null
             item.copy(target = target.copy(widgetId = null), extras = item.extras + (PENDING_WIDGET_KEY to serial.toString()))
         }
-        ItemKind.FOLDER -> item
+        ItemKind.FOLDER, ItemKind.STACK -> item
     }
 }
 
 /**
  * Whether a backup's [layout] and panel [cards] hold together as the app's own edits always keep them (L2): at least
  * one page, no page, item or card id used twice, every page item on one of the pages, and every folder member an app
- * or shortcut in a folder that is itself on a page or in the dock. A file that fails this is damaged: nothing of it is
- * restored.
+ * or shortcut in a folder that is itself on a page or in the dock, and every widget stack member (L7) a widget in a
+ * stack on a page. A file that fails this is damaged: nothing of it is restored.
  */
 fun isWellFormed(layout: Layout, cards: List<PanelCard>): Boolean {
     if (layout.pages.isEmpty()) return false
@@ -170,6 +172,8 @@ fun isWellFormed(layout: Layout, cards: List<PanelCard>): Boolean {
             Container.Dock -> true
             is Container.Folder -> item.isIcon &&
                 byId[container.folderId]?.let { it.kind == ItemKind.FOLDER && it.container !is Container.Folder } == true
+            is Container.Stack -> item.kind == ItemKind.WIDGET &&
+                byId[container.stackId]?.let { it.kind == ItemKind.STACK && it.container is Container.Page } == true
         }
     }
 }
