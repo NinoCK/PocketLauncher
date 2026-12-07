@@ -107,7 +107,8 @@ fun MenuScope.CardMenu(controller: PanelController, card: PanelCard) {
 
 /**
  * "Add card": the people and shortcuts cards (L14) and a widget are always offered; a built-in card that was removed,
- * and the screen-time card while the panel doesn't hold it (L16), come back here.
+ * and the screen-time card while the panel doesn't hold it (L16), come back here. Below them, the cards the other
+ * Pocket apps offer (L13).
  */
 @Composable
 fun MenuScope.AddCardMenu(controller: PanelController, missing: List<PanelCardKind>) {
@@ -173,6 +174,7 @@ fun MenuScope.AddCardMenu(controller: PanelController, missing: List<PanelCardKi
             modifier = Modifier.testTag(MENU_ITEM_TAG_PREFIX + "add_widget"),
         )
     }
+    PocketCardChoices(controller)
 }
 
 /** Wide enough for the longest topic's name beside its handle and switch. */

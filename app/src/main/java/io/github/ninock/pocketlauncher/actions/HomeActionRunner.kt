@@ -1,12 +1,14 @@
 package io.github.ninock.pocketlauncher.actions
 
 import android.app.ActivityOptions
+import android.app.PendingIntent
 import android.app.SearchManager
 import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
 import android.graphics.Rect
 import android.net.Uri
+import android.os.Build
 import android.os.Bundle
 import android.provider.ContactsContract
 import android.util.Log
@@ -117,6 +119,33 @@ class HomeActionRunner(
             state.enterEditMode()
             true
         }
+        is Action.SendPendingIntent -> send(action.intent)
+    }
+
+    /** Sends a Pocket card's [intent] on the user's tap, lending it the launcher's right to start an activity. */
+    private fun send(intent: PendingIntent): Boolean = try {
+        intent.send(context, 0, null, null, null, null, pendingIntentOptions())
+        true
+    } catch (_: PendingIntent.CanceledException) {
+        false
+    }
+
+    /**
+     * How a Pocket card's intent is sent: the launcher, in front as the user taps, lends the provider its right to start
+     * an activity (Android's background activity start rules). Before Android 14 a sender's right went with the intent
+     * anyway. Android 14 and 15 need it asked for with MODE_BACKGROUND_ACTIVITY_START_ALLOWED; Android 16 deprecates
+     * that for MODE_BACKGROUND_ACTIVITY_START_ALLOW_IF_VISIBLE, the documented choice, which lends it only while the
+     * launcher is visible, exactly the case here.
+     */
+    private fun pendingIntentOptions(): Bundle {
+        val options = ActivityOptions.makeBasic()
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.BAKLAVA) {
+            options.setPendingIntentBackgroundActivityStartMode(ActivityOptions.MODE_BACKGROUND_ACTIVITY_START_ALLOW_IF_VISIBLE)
+        } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+            @Suppress("DEPRECATION")
+            options.setPendingIntentBackgroundActivityStartMode(ActivityOptions.MODE_BACKGROUND_ACTIVITY_START_ALLOWED)
+        }
+        return options.toBundle()
     }
 
     /** The contacts app at [lookupUri]; only a contacts-provider URI is opened, whatever the card has stored. */

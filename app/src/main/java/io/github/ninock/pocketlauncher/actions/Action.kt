@@ -1,5 +1,6 @@
 package io.github.ninock.pocketlauncher.actions
 
+import android.app.PendingIntent
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.unit.IntRect
 import io.github.ninock.pocketlauncher.core.apps.AppKey
@@ -146,6 +147,15 @@ sealed interface Action {
 
     /** Edit mode, as a long press on empty space opens it; while home is locked, the lock's message instead. */
     data object EditHome : Action
+
+    // L13: Pocket cards
+
+    /**
+     * Sends [intent], what a Pocket card gave for a tap on its header, a line or a button
+     * (`docs/contracts/pocket-cards.md`). The launcher is in front when the user taps, and lends the intent its right to
+     * start an activity, so a card that opens its app does.
+     */
+    data class SendPendingIntent(val intent: PendingIntent) : Action
 }
 
 /** The sections of the settings screen (spec §5.7), for [Action.OpenSettings]. */

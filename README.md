@@ -130,8 +130,10 @@ system's per-app language settings.
   bar, from the system's usage events. It needs the optional usage access; without it the card says so and its button
   opens that setting. A tap opens Digital Wellbeing when the phone has it, else the usage access setting. It is read only
   while the card shows, once a minute, and nothing is kept.
-- *Add card* offers People, Shortcuts, Screen time (until it is on the panel), Widget and any built-in card you
-  removed.
+- **Pocket cards:** cards the other Pocket apps offer, drawn by the launcher in the panel's style, added from *Add
+  card* (see [Pocket cards](#pocket-cards)).
+- *Add card* offers People, Shortcuts, Screen time (until it is on the panel), Widget, any built-in card you
+  removed, and the cards the other Pocket apps offer.
 - **News:** [PocketNews](#pocketnews)'s headlines.
 - Settings › Panel chooses *Cards only*, *News only* or *Cards and news* (two tabs).
 - The panel's sources connect only while it is showing.
@@ -250,6 +252,22 @@ Without PocketNews the panel shows the cards alone, and Settings › Panel says 
 PocketNews* instead of offering the News modes. Android grants the feed permission when PocketLauncher is installed, so
 if PocketNews is installed later, reinstall or update PocketLauncher to connect them; the app says so when it happens.
 
+### Pocket cards
+PocketNews, PocketConnect, PocketRemote and PocketSearch can each offer a few small cards for the panel (PocketNews's
+saved stories, a paired computer, a remote's buttons, reminders, parking and routines). The apps send only data; the launcher
+draws it in its own style, like the News tab:
+- *Add card* lists the cards each installed app offers, under its icon and name; a card already on the panel is
+  checked;
+- a card shows a title and subtitle (a tap opens it in its app), up to 5 lines (each with its own tap) and up to 4
+  buttons, dimmed when what they act on isn't available (a computer that is offline, say);
+- when an app's *Show cards in PocketLauncher* is off, its cards say so, with a button to open the app; a card whose
+  app is gone, or that its app no longer offers, says *No longer available* and offers Remove.
+
+The launcher asks an app for its cards only while one of them is on the showing panel (and once when *Add card*
+opens), waits at most 2 seconds, and keeps showing the last answer when a later one fails. The apps answer only the
+default home app, so nothing is ever shared with another app. The contract, the same in every Pocket app, is in
+[`docs/contracts/pocket-cards.md`](docs/contracts/pocket-cards.md). Debug builds include a sample card to try it.
+
 ## Permissions and privacy
 
 A launcher sees every app and every launch, so PocketLauncher keeps all of that on the phone. Its **only network use
@@ -314,7 +332,8 @@ sdk.dir=/path/to/Android/Sdk
 
 The APK is `app/build/outputs/apk/debug/app-debug.apk`. Its application ID is `io.github.ninock.pocketlauncher.debug`, so
 it installs beside a release build. Debug builds turn on StrictMode, and add a *Gesture Lab* launcher entry used to
-test gestures over widgets.
+test gestures over widgets and a sample Pocket card (*Add card* › PocketLauncher, while the debug build is the default
+home app).
 
 ### Preview build
 
@@ -366,10 +385,10 @@ separate app from a release build anyway).
 
 - `core/`: pure Kotlin, JVM only. The layout model and its transforms, grid fitting, drag-and-drop rules, the app
   matcher and calculator, drawer and panel ordering, Focus's schedule matching and allowances, the screen-time
-  arithmetic, and the PocketNews contract's names.
+  arithmetic, and the PocketNews and Pocket cards contracts' names and parsing.
 - `app/`: the Android app. Activities, the Compose UI, Room (the layout) and DataStore (settings), icons, widgets, and
-  the PocketSearch and PocketNews seams.
-- `docs/`: the design spec, the PocketNews contract and the decision log.
+  the PocketSearch, PocketNews and Pocket cards seams.
+- `docs/`: the design spec, the PocketNews and Pocket cards contracts and the decision log.
 
 ## License
 

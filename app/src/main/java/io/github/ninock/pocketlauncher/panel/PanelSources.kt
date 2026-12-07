@@ -26,6 +26,7 @@ import io.github.ninock.pocketlauncher.core.panel.stillInstalled
 import io.github.ninock.pocketlauncher.core.panel.unusedPhotos
 import io.github.ninock.pocketlauncher.data.PanelEditResult
 import io.github.ninock.pocketlauncher.news.NewsSource
+import io.github.ninock.pocketlauncher.pocketcards.PocketCardsSource
 import io.github.ninock.pocketlauncher.prefs.Prefs
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -60,9 +61,9 @@ enum class CardAdd {
 /**
  * What the left panel shows and where it comes from (spec §5.4, §6.7), owned by home's view model: the mode and last
  * tab settings, the panel's cards (stored with the layout, through the one writer), and the sources, each dormant until
- * a shown card or tab connects it: [media], [calendar], [news] and [screenTime]. It also makes the changes to the
- * people and shortcuts cards (L14), so the panel's own editing and home's "Add to panel" share them. [scope] is the
- * view model's (main thread).
+ * a shown card or tab connects it: [media], [calendar], [news], [screenTime] and [pocket]. It also makes the changes to
+ * the people and shortcuts cards (L14), so the panel's own editing and home's "Add to panel" share them. [scope] is
+ * the view model's (main thread).
  */
 class PanelSources(private val graph: AppGraph, private val scope: CoroutineScope) {
     /** Settings › Panel: Cards only, News only, or Both. */
@@ -89,6 +90,9 @@ class PanelSources(private val graph: AppGraph, private val scope: CoroutineScop
 
     /** L16: the screen-time card's source. */
     val screenTime = ScreenTimeSource(graph, scope)
+
+    /** L13: the cards other Pocket apps offer, asked for only while one shows (or "Add card" lists them). */
+    val pocket = PocketCardsSource(graph.app, scope, graph.catalog.packageChanges)
 
     private val seeding = Mutex()
 

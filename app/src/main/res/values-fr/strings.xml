@@ -824,4 +824,18 @@
     <string name="menu_swipe_up">Balayer vers le haut</string>
     <string name="menu_swipe_down">Balayer vers le bas</string>
     <string name="menu_swipe_as_home">Comme sur l’écran d’accueil</string>
+    <!-- L13: Pocket cards -->
+    <string name="pocket_card_name">Carte Pocket</string>
+    <string name="pocket_card_loading">Chargement de la carte</string>
+    <string name="pocket_card_off">Les cartes sont désactivées dans %1$s. Vous pouvez les réactiver dans ses paramètres.</string>
+    <string name="pocket_card_open_app">Ouvrir %1$s</string>
+    <string name="pocket_card_gone">Plus disponible</string>
+    <string name="pocket_card_gone_text">%1$s ne propose plus cette carte.</string>
+    <string name="pocket_card_app_gone">L’application qui proposait cette carte n’est plus installée.</string>
+    <string name="pocket_card_unreadable">Impossible de charger cette carte. Nouvel essai à la prochaine ouverture du panneau.</string>
+    <string name="pocket_card_open_in">Ouvrir dans %1$s</string>
+    <string name="pocket_cards_menu_loading">Chargement des cartes…</string>
+    <string name="pocket_cards_menu_off">Cartes désactivées dans cette application</string>
+    <string name="pocket_cards_menu_unreadable">Impossible de charger les cartes</string>
+    <string name="pocket_cards_menu_added">Ajoutée</string>
 </resources>

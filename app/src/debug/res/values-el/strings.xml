@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- L13: the debug-only sample Pocket card (lab/SampleCards.kt). -->
+    <string name="lab_sample_title">Δείγμα κάρτας</string>
+    <string name="lab_sample_subtitle">Μόνο σε εκδόσεις αποσφαλμάτωσης</string>
+    <string name="lab_sample_empty">Οι γραμμές καθαρίστηκαν για 10 δευτερόλεπτα</string>
+    <string name="lab_sample_count">Μέτρηση</string>
+    <string name="lab_sample_clear">Καθαρισμός</string>
+    <string name="lab_sample_slow">Αργά</string>
+    <string name="lab_sample_off">Ανενεργή</string>
+    <string name="lab_sample_never_shown">Δεν εμφανίζεται ποτέ</string>
+    <string name="lab_sample_count_line">Μέτρηση: %1$d</string>
+    <string name="lab_sample_count_hint">Η Μέτρηση προσθέτει ένα</string>
+    <string name="lab_sample_available">Κουμπιά ενεργά</string>
+    <string name="lab_sample_unavailable">Κουμπιά αχνά</string>
+    <string name="lab_sample_dim_hint">Πατήστε για εναλλαγή</string>
+    <string name="lab_sample_image">Μια εικόνα</string>
+    <string name="lab_sample_image_hint">512 × 256, σχεδιάζεται σε 256 × 128</string>
+    <string name="lab_sample_settings">Ανοίγει τις Ρυθμίσεις › Πάνελ</string>
+    <string name="lab_sample_plain">Μόνο κείμενο, χωρίς πάτημα</string>
+</resources>

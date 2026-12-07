@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- L13: the debug-only sample Pocket card (lab/SampleCards.kt). -->
+    <string name="lab_sample_title">Carte d’exemple</string>
+    <string name="lab_sample_subtitle">Versions de débogage uniquement</string>
+    <string name="lab_sample_empty">Lignes effacées pendant 10 secondes</string>
+    <string name="lab_sample_count">Compter</string>
+    <string name="lab_sample_clear">Effacer</string>
+    <string name="lab_sample_slow">Lent</string>
+    <string name="lab_sample_off">Désactiver</string>
+    <string name="lab_sample_never_shown">Jamais affiché</string>
+    <string name="lab_sample_count_line">Compte : %1$d</string>
+    <string name="lab_sample_count_hint">Compter ajoute un</string>
+    <string name="lab_sample_available">Boutons actifs</string>
+    <string name="lab_sample_unavailable">Boutons estompés</string>
+    <string name="lab_sample_dim_hint">Appuyez pour basculer</string>
+    <string name="lab_sample_image">Une image</string>
+    <string name="lab_sample_image_hint">512 × 256, affichée en 256 × 128</string>
+    <string name="lab_sample_settings">Ouvre Paramètres › Panneau</string>
+    <string name="lab_sample_plain">Texte seul, sans action</string>
+</resources>
