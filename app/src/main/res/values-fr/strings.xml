@@ -616,7 +616,7 @@
     <string name="import_no_grid">L’écran d’accueil n’a pas encore mesuré sa grille. Revenez une fois sur l’écran d’accueil, puis réessayez.</string>
     <string name="import_preview">Aperçu</string>
     <string name="import_from">Sauvegarde de</string>
-    <string name="import_from_grid">%1$s, grille de %2$d × %3$d</string>
+    <string name="import_from_grid">%1$s, sur une grille de %2$d × %3$d</string>
     <string name="import_pages">Pages</string>
     <string name="import_apps">Applis et raccourcis</string>
     <string name="import_folders">Dossiers</string>

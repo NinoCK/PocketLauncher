@@ -633,7 +633,7 @@
     <string name="import_no_grid">The home screen hasn’t measured its grid yet. Go back to the home screen once, then try again.</string>
     <string name="import_preview">Preview</string>
     <string name="import_from">Backup from</string>
-    <string name="import_from_grid">%1$s, %2$d × %3$d grid</string>
+    <string name="import_from_grid">%1$s, on a grid of %2$d × %3$d</string>
     <string name="import_pages">Pages</string>
     <string name="import_apps">Apps and shortcuts</string>
     <string name="import_folders">Folders</string>

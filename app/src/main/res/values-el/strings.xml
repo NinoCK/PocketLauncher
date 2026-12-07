@@ -611,7 +611,7 @@
     <string name="import_no_grid">Η αρχική οθόνη δεν έχει μετρήσει ακόμη το πλέγμα της. Επιστρέψτε μία φορά στην αρχική οθόνη και δοκιμάστε ξανά.</string>
     <string name="import_preview">Προεπισκόπηση</string>
     <string name="import_from">Αντίγραφο ασφαλείας από</string>
-    <string name="import_from_grid">%1$s, πλέγμα %2$d × %3$d</string>
+    <string name="import_from_grid">%1$s, σε πλέγμα %2$d × %3$d</string>
     <string name="import_pages">Σελίδες</string>
     <string name="import_apps">Εφαρμογές και συντομεύσεις</string>
     <string name="import_folders">Φάκελοι</string>
