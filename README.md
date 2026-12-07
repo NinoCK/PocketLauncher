@@ -41,6 +41,10 @@ system's per-app language settings.
   moved, resized with handles, reconfigured, brought to front or sent to back, and removed.
 - **"Add to home screen"** requests from other apps, for shortcuts and widgets.
 - Accessibility actions on icons: move to the previous or next page, to or from the dock, out of a folder.
+- **Swipe actions on icons:** from the long-press menu of an app or shortcut on home or in the dock, *Swipe actions*
+  gives a swipe up and a swipe down on that icon an action of its own: typically another app, or one of the app's own
+  shortcuts, or any of the gesture actions below. An icon without one swipes like the rest of home. Not while home is
+  locked.
 
 ### App drawer
 - Swipe up for an A–Z grid with a fast scroller and letter bubble, a search field, and a row of recent apps at the top.
@@ -94,14 +98,23 @@ system's per-app language settings.
 | Input | What it does |
 |---|---|
 | Swipe up | Opens the drawer |
-| Swipe down | Opens the notifications (default) or search |
-| Double tap on empty space | Nothing (default), or locks the screen |
+| Swipe down | Any action (Settings › Gestures); the notifications by default |
+| Double tap on empty space | Any action; nothing by default |
+| Two-finger swipe up or down | Any action; nothing by default |
+| Pinch in | Any action; edit mode by default |
+| Pinch out | Any action; nothing by default |
+| Swipe up or down on an icon with swipe actions | That icon's own action (its menu › Swipe actions) |
 | Swipe right on the first page, or from the left edge | Opens the panel |
 | Home, while on home | Closes what's open, else goes to the default page |
 | Back | Closes what's open |
 
-Locking, and opening the notifications on phones where the status bar can't be pulled down directly, need the
-launcher's own accessibility service. It is explained when one of those gestures needs it, and it is never required.
+The actions: Nothing, Notifications, Quick settings, Search, App drawer, Panel, Recent apps, Lock screen, Flashlight,
+Edit home screen, PocketLauncher settings, an app, or an app's shortcut (chosen from the drawer's apps). Two fingers
+work on home's empty space and over icons, never on a widget, and only while a two-finger gesture has an action.
+
+Locking and showing the recent apps, and opening the notifications or quick settings on phones where the status bar
+can't be pulled down directly, need the launcher's own accessibility service. It is explained when one of those actions
+needs it, and it is never required.
 
 ### Look
 - Material 3 Expressive throughout: calm spring motion with no bounce, shape morphing (a folder grows out of its icon,
@@ -180,13 +193,13 @@ turned off for it, so its data stays on the phone.
 |---|---|
 | `PACKAGE_USAGE_STATS` (usage access) | Optional, granted in the system settings: recent apps include launches from anywhere |
 | `REQUEST_DELETE_PACKAGES` | Uninstall, through the system's own confirmation |
-| `EXPAND_STATUS_BAR` | Swipe down to open the notification shade |
+| `EXPAND_STATUS_BAR` | Gestures that open the notification shade or the quick settings |
 | `READ_CALENDAR` | The calendar card, asked for from the card |
 | `INTERNET` | The search bar's weather only, from Open-Meteo, while it is turned on |
 | `ACCESS_COARSE_LOCATION` | Optional: the weather for where you are, approximately. Asked for from Settings › Search bar, never on its own; or choose a city instead |
 | `com.pocketnews.permission.READ_FEED` | The News tab (the debug PocketNews build uses `com.pocketnews.debug.permission.READ_FEED`) |
 | Notification listener, "PocketLauncher media card" | Turned on by you, from the media card or Settings › Panel: Android shows the playing media sessions only to an app with notification access. PocketLauncher reads no notifications |
-| Accessibility service, "PocketLauncher gestures" | Turned on by you: locking the screen with a double tap, and opening the notifications where the status bar can't be pulled down directly. It receives no events and can't read the screen |
+| Accessibility service, "PocketLauncher gestures" | Turned on by you: gestures that lock the screen or show the recent apps, and that open the notifications or quick settings where the status bar can't be pulled down directly. It receives no events and can't read the screen |
 
 Being the home app is a role you grant through Android's own prompt. It also lets the launcher pause and resume the
 work profile and pin shortcuts.
