@@ -61,7 +61,9 @@ system's per-app language settings.
 ### Search
 - Every way into search on home (the search bar, a swipe down when set to search, and typing on a hardware keyboard)
   opens one search, with any typed text filled in.
-- With [PocketSearch](#pocketsearch) installed, that is PocketSearch's overlay.
+- With [PocketSearch](#pocketsearch) installed, that is PocketSearch's overlay. It leaves out the apps hidden from the
+  drawer, shows the names given to apps here and finds the apps' shortcuts, unless Settings › Search › *Share with
+  PocketSearch* is off.
 - Without it, or when chosen in Settings, the built-in search takes over and opens over home. It matches app names by
   prefix, word start, substring and initials, then allows one typo, and ignores case and accents (Greek included).
   Enter opens the top result. It also has a small calculator, and a "Search the web" row when an app on the phone
@@ -141,7 +143,18 @@ filled in. The launcher finds it through the `com.fastsearch.action.SEARCH` inte
 back, so installing or removing PocketSearch takes effect straight away. Settings › Search shows whether it is installed
 and can switch to the built-in search even when it is.
 
-PocketSearch is a separate app, so it doesn't know about the launcher's hidden apps or renamed labels.
+While PocketLauncher is the home app, it shares with PocketSearch (releases after 1.7.1) what PocketSearch needs for its app
+results to match the drawer:
+- the **hidden apps**, which PocketSearch leaves out of its results and suggestions;
+- the **renamed apps**, which PocketSearch shows by the name given here and still finds by their own;
+- the **shortcuts** of the apps the drawer shows (the ones in their long-press menus, and those placed on home), which
+  PocketSearch lists among the app results. Only the home app may open another app's shortcuts, so a tap goes through
+  the launcher, which opens it.
+
+It goes through a read-only content provider that answers PocketSearch alone, checked by its package and signing
+certificate, and nothing else; nothing leaves the phone. *Share with PocketSearch* in Settings › Search (on by default)
+turns it off, and PocketSearch forgets what it had. The contract is in
+[`docs/contracts/pocketsearch-launcher-state.md`](docs/contracts/pocketsearch-launcher-state.md).
 
 ### PocketNews
 The panel's News tab shows PocketNews's headlines, drawn by the launcher in its own style from data PocketNews shares:
@@ -186,6 +199,7 @@ turned off for it, so its data stays on the phone.
 | `ACCESS_COARSE_LOCATION` | Optional: the weather for where you are, approximately. Asked for from Settings › Search bar, never on its own; or choose a city instead |
 | `com.pocketnews.permission.READ_FEED` | The News tab (the debug PocketNews build uses `com.pocketnews.debug.permission.READ_FEED`) |
 | Notification listener, "PocketLauncher media card" | Turned on by you, from the media card or Settings › Panel: Android shows the playing media sessions only to an app with notification access. PocketLauncher reads no notifications |
+| Content provider `<package>.launcherstate` | Read-only, for PocketSearch alone (checked by package and signing certificate): the hidden apps, renamed labels and apps' shortcuts, so its results match the drawer. Off with Settings › Search › *Share with PocketSearch* |
 | Accessibility service, "PocketLauncher gestures" | Turned on by you: locking the screen with a double tap, and opening the notifications where the status bar can't be pulled down directly. It receives no events and can't read the screen |
 
 Being the home app is a role you grant through Android's own prompt. It also lets the launcher pause and resume the
@@ -271,10 +285,10 @@ separate app from a release build anyway).
 ## Project layout
 
 - `core/`: pure Kotlin, JVM only. The layout model and its transforms, grid fitting, drag-and-drop rules, the app
-  matcher and calculator, drawer and panel ordering, and the PocketNews contract's names.
+  matcher and calculator, drawer and panel ordering, and the PocketNews and PocketSearch contracts' names.
 - `app/`: the Android app. Activities, the Compose UI, Room (the layout) and DataStore (settings), icons, widgets, and
   the PocketSearch and PocketNews seams.
-- `docs/`: the design spec, the PocketNews contract and the decision log.
+- `docs/`: the design spec, the PocketNews and PocketSearch contracts and the decision log.
 
 ## License
 
