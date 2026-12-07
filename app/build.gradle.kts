@@ -50,6 +50,9 @@ android {
         }
         debug {
             applicationIdSuffix = ".debug"
+            // Branch coverage of the JVM unit tests: ./gradlew :app:createDebugUnitTestCoverageReport. Unit tests only;
+            // the debug APK itself is not instrumented.
+            enableUnitTestCoverage = true
         }
         // A small, installable build for trying the app on a phone: the release build,
         // signed with the SDK's debug key. Never publish it; real releases use keystore.properties.
