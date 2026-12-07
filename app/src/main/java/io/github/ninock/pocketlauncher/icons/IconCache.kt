@@ -314,7 +314,8 @@ class IconCache(
     @WorkerThread
     private fun renderApp(key: AppKey, style: IconStyle): ImageBitmap? {
         val info = catalog.activityInfo(key) ?: return null
-        val stamp = stamps.of(info.applicationInfo)
+        // L15: a private-space app's icon is kept in memory only, never on disk (nothing about it is stored).
+        val stamp = stamps.of(info.applicationInfo).takeUnless { key.userSerial == catalog.state.value.privateSpace?.userSerial }
         if (stamp != null) {
             disk.read(style.signature, key.packageName, key.activityName, key.userSerial, stamp, style.sizePx)?.let { return it.asImageBitmap() }
         }
