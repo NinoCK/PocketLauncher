@@ -49,6 +49,7 @@ import io.github.ninock.pocketlauncher.core.layout.renameItem
 import io.github.ninock.pocketlauncher.core.layout.resizeFolder
 import io.github.ninock.pocketlauncher.core.layout.undoRemoval
 import io.github.ninock.pocketlauncher.core.drag.Drop
+import io.github.ninock.pocketlauncher.core.notifications.ActiveNotification
 import io.github.ninock.pocketlauncher.core.widgets.CellBounds
 import io.github.ninock.pocketlauncher.core.widgets.bringToFront as raisedAbove
 import io.github.ninock.pocketlauncher.core.widgets.newWidgetItem
@@ -274,6 +275,13 @@ class HomeController(
     }
 
     fun uninstallApp(key: AppKey) = uninstall(key)
+
+    /** L1: opens [notification] of [key]'s app from its menu, growing from [icon] while it is still on screen. */
+    fun openNotification(notification: ActiveNotification, key: AppKey, icon: LayoutCoordinates?) =
+        launch(Action.OpenNotification(notification.key, key, boundsOf(icon)))
+
+    /** L1: dismisses [notification] from its app's menu. */
+    fun dismissNotification(notification: ActiveNotification) = vm.dismissNotification(notification.key)
 
     /** Places [shortcut] on the page in view (its first free cell, else a later or new page); pinned by merging. */
     fun pinToHome(shortcut: AppShortcut) = pinToHome(shortcut.packageName, shortcut.id, shortcut.userSerial, shortcut.label)

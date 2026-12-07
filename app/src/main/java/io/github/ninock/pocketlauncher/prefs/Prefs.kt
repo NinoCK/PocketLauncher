@@ -311,6 +311,13 @@ object Prefs {
 
     /** How home's pages move as they are dragged and settle; slide is the pager's own. */
     val PageTransition = enumSetting("page_transition", io.github.ninock.pocketlauncher.core.look.PageTransition.SLIDE)
+    // L1: notification dots
+
+    /**
+     * Settings › Icons & look › Notification dots: Off (the default), Dot, or Dot with count on the icons of apps with
+     * notifications. While it is off, the launcher keeps no notifications at all, not even in memory.
+     */
+    val NotificationDots = enumSetting("notification_dots", io.github.ninock.pocketlauncher.core.notifications.DotMode.OFF)
 }
 
 class SettingsStore(private val dataStore: DataStore<Preferences>) {

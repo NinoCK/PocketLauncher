@@ -66,6 +66,7 @@ const val RENAME_FIELD_TAG = "rename_field"
 
 /**
  * An app's long-press menu (spec §5.1, §5.2), the same on home, in the dock, in folders and in the drawer:
+ * - L1: while notification dots are on, its newest notifications ([NotificationsGroup]): tap one to open it;
  * - its shortcuts (`LauncherApps.getShortcuts`, dynamic and manifest), loaded off the main thread: tap one to open it,
  *   or its pin button to place it on home;
  * - App info; Edit (rename, in place); Hide; Remove (placed items); Uninstall (apps that can be).
@@ -88,6 +89,7 @@ fun MenuScope.AppMenu(
     val shortcuts by produceState(controller.cachedShortcutsFor(key), key) { value = withContext(Dispatchers.IO) { controller.shortcutsFor(key) } }
     val canUninstall = remember(key) { controller.canUninstall(key) }
     val state = controller.state
+    NotificationsGroup(controller, key, icon)
     shortcuts?.takeIf { it.isNotEmpty() }?.let { list ->
         MenuGroup(Modifier.testTag(MENU_SHORTCUTS_TAG)) {
             list.forEach { shortcut ->

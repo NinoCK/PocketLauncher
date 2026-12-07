@@ -72,6 +72,8 @@ import io.github.ninock.pocketlauncher.home.searchbar.RunWhileStarted
 import io.github.ninock.pocketlauncher.home.searchbar.SearchBarItemsRow
 import io.github.ninock.pocketlauncher.home.widget.WidgetPickerLayer
 import io.github.ninock.pocketlauncher.home.widget.WidgetResizeLayer
+import io.github.ninock.pocketlauncher.notifications.LocalNotificationDots
+import io.github.ninock.pocketlauncher.notifications.rememberNotificationDotSource
 import io.github.ninock.pocketlauncher.onboarding.OnboardingLayer
 import io.github.ninock.pocketlauncher.panel.PANEL_HOME_SHIFT
 import io.github.ninock.pocketlauncher.panel.PanelController
@@ -166,6 +168,8 @@ fun HomeScreen(
     val exclusionPx = with(density) { LEFT_EDGE_EXCLUSION_DP.dp.toPx() }
     val doubleTap by viewModel.doubleTap.collectAsStateWithLifecycle()
     val pageTransition by viewModel.pageTransition.collectAsStateWithLifecycle()
+    // L1: every icon in this window reads its notification dot from here; only an icon whose dot changes recomposes.
+    val notificationDots = rememberNotificationDotSource(viewModel.notificationDots.collectAsStateWithLifecycle())
     val serviceHint by viewModel.serviceHint.collectAsStateWithLifecycle()
     // L16: Focus is read again whenever home is shown and every minute while it is (never in the background).
     val focus = viewModel.focus
@@ -185,6 +189,7 @@ fun HomeScreen(
         LocalActionRunner provides actions,
         LocalHomeController provides controller,
         LocalLabelScale provides (look ?: HomeLook()).labelScale,
+        LocalNotificationDots provides notificationDots,
     ) {
         Box(
             Modifier

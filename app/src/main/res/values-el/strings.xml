@@ -274,7 +274,7 @@
     <string name="settings_pocketnews_checking">Έλεγχος…</string>
     <string name="settings_group_panel_cards">Κάρτες</string>
     <string name="settings_notification_access">Πρόσβαση στις ειδοποιήσεις</string>
-    <string name="settings_notification_access_summary">Επιτρέπει στην κάρτα πολυμέσων να δείχνει και να ελέγχει ό,τι παίζει. Το PocketLauncher δεν διαβάζει καμία ειδοποίηση.</string>
+    <string name="settings_notification_access_summary">Επιτρέπει στην κάρτα πολυμέσων να δείχνει και να ελέγχει ό,τι παίζει, και στις κουκκίδες ειδοποιήσεων να σημαίνουν τις εφαρμογές που έχουν ειδοποιήσεις. Οι ειδοποιήσεις διαβάζονται μόνο όσο οι κουκκίδες είναι ενεργές, μένουν μόνο στη μνήμη και δεν αποθηκεύονται ούτε στέλνονται ποτέ.</string>
     <string name="settings_calendar_access">Πρόσβαση στο ημερολόγιο</string>
     <string name="settings_calendar_access_summary">Επιτρέπει στην κάρτα ημερολογίου να δείχνει τα επόμενα συμβάντα σας</string>
 
@@ -351,7 +351,7 @@
     <string name="oss_androidx_other">Άλλες βιβλιοθήκες AndroidX</string>
     <!-- The left panel (spec 5.4) -->
     <string name="a11y_panel">Πάνελ</string>
-    <string name="notification_listener_label">Κάρτα πολυμέσων PocketLauncher</string>
+    <string name="notification_listener_label">Κουκκίδες ειδοποιήσεων και κάρτα πολυμέσων PocketLauncher</string>
     <string name="panel_tab_cards">Κάρτες</string>
     <string name="panel_tab_news">Ειδήσεις</string>
     <string name="panel_card_media">Πολυμέσα</string>
@@ -368,7 +368,7 @@
     <string name="a11y_card_remove">Αφαίρεση κάρτας</string>
     <string name="panel_action_failed">Δεν ήταν δυνατό το άνοιγμα</string>
     <string name="panel_cards_unavailable">Δεν είναι δυνατή η εμφάνιση των καρτών αυτήν τη στιγμή</string>
-    <string name="panel_media_access_text">Επιτρέψτε την πρόσβαση στις ειδοποιήσεις για να βλέπετε και να ελέγχετε ό,τι παίζει. Το PocketLauncher δεν διαβάζει καμία ειδοποίηση.</string>
+    <string name="panel_media_access_text">Επιτρέψτε την πρόσβαση στις ειδοποιήσεις για να βλέπετε και να ελέγχετε ό,τι παίζει. Το PocketLauncher διαβάζει ειδοποιήσεις μόνο για τις κουκκίδες ειδοποιήσεων, όσο είναι ενεργές, και δεν τις αποθηκεύει ούτε τις στέλνει ποτέ.</string>
     <string name="panel_media_access_button">Παροχή πρόσβασης</string>
     <string name="panel_media_idle">Δεν παίζει τίποτα</string>
     <string name="panel_media_open">Άνοιγμα προγράμματος αναπαραγωγής</string>
@@ -746,4 +746,28 @@
     <string name="settings_page_transition_cube_summary">Οι σελίδες στρέφονται σαν έδρες κύβου</string>
     <string name="settings_page_transition_stack">Στοίβα</string>
     <string name="settings_page_transition_stack_summary">Η επόμενη σελίδα καλύπτει αυτήν που φεύγει, η οποία μικραίνει από κάτω</string>
+    <!-- L1: notification dots -->
+    <string name="settings_notification_dots">Κουκκίδες ειδοποιήσεων</string>
+    <string name="settings_notification_dots_summary">Σήμανση των εικονιδίων των εφαρμογών που έχουν ειδοποιήσεις</string>
+    <string name="settings_notification_dots_off">Ανενεργές</string>
+    <string name="settings_notification_dots_off_summary">Χωρίς κουκκίδες, και το PocketLauncher δεν κρατά καμία ειδοποίηση</string>
+    <string name="settings_notification_dots_dot">Κουκκίδα</string>
+    <string name="settings_notification_dots_dot_summary">Μια μικρή κουκκίδα στο εικονίδιο. Πατήστε παρατεταμένα την εφαρμογή για να δείτε τις ειδοποιήσεις της</string>
+    <string name="settings_notification_dots_count">Κουκκίδα με αριθμό</string>
+    <string name="settings_notification_dots_count_summary">Πόσες ειδοποιήσεις υπάρχουν, μέσα στην κουκκίδα</string>
+    <string name="settings_notification_dots_needs_access">Δεν εμφανίζεται ακόμη: χρειάζεται πρόσβαση στις ειδοποιήσεις, η οποία είναι απενεργοποιημένη</string>
+    <string name="settings_dots_explain_title">Κουκκίδες ειδοποιήσεων</string>
+    <string name="settings_dots_explain_text">Οι κουκκίδες χρειάζονται πρόσβαση στις ειδοποιήσεις, η οποία είναι απενεργοποιημένη. Με αυτήν, το PocketLauncher βλέπει ποιες εφαρμογές έχουν ειδοποιήσεις, καθώς και τον τίτλο και το κείμενό τους, για να τις δείχνει στο μενού κάθε εφαρμογής. Τις κρατά μόνο στη μνήμη, δεν τις αποθηκεύει ούτε τις στέλνει ποτέ, και δεν κρατά καμία όσο οι κουκκίδες είναι ανενεργές.\n\nΣτις ρυθμίσεις πρόσβασης στις ειδοποιήσεις, ενεργοποιήστε το PocketLauncher.</string>
+    <string name="settings_dots_explain_confirm">Άνοιγμα ρυθμίσεων</string>
+    <string name="menu_notifications">Ειδοποιήσεις</string>
+    <plurals name="menu_notifications_more">
+        <item quantity="one">ακόμη %d</item>
+        <item quantity="other">ακόμη %d</item>
+    </plurals>
+    <string name="menu_notification_dismiss">Παράβλεψη «%1$s»</string>
+    <string name="a11y_notification_dot">έχει ειδοποιήσεις</string>
+    <plurals name="a11y_notification_count">
+        <item quantity="one">%d ειδοποίηση</item>
+        <item quantity="other">%d ειδοποιήσεις</item>
+    </plurals>
 </resources>

@@ -237,8 +237,9 @@
 
         <!--
             The media card's permission gate (spec 6.7): reading the active media sessions needs an enabled
-            notification listener of the launcher's own. It reads no notifications; the user turns it on in the
-            system's notification access settings, from the card.
+            notification listener of the launcher's own. L1: while notification dots are on, it also tells the
+            launcher which apps have notifications (with their titles and texts for the apps' menus), in memory only.
+            The user turns it on in the system's notification access settings, from the card or Settings.
         -->
         <service
             android:name=".system.PocketNotificationListener"

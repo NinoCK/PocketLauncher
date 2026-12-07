@@ -55,6 +55,8 @@ data class HomeTile(
     val folderStyle: FolderStyle = FolderStyle.SMALL,
     /** For a large folder: its members' tiles in rank order, which its grid shows (`largeFolderSlots`). */
     val folderMembers: List<HomeTile> = emptyList(),
+    /** L1: for a folder, every app it holds, in rank order: a small folder's notification dot is theirs together. */
+    val folderApps: List<AppKey> = emptyList(),
 ) {
     /** The app icons this tile draws, so they can be warmed before home shows. */
     val iconKeys: List<AppKey> get() = listOfNotNull(app) + folderPreview
@@ -166,6 +168,7 @@ fun buildHomeModel(
                     z = item.z,
                     folderStyle = style,
                     folderMembers = if (style.isLarge) members.map(::tile) else emptyList(),
+                    folderApps = members.mapNotNull { it.target.appKey },
                 )
             }
             ItemKind.WIDGET -> {

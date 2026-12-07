@@ -275,7 +275,7 @@
     <string name="settings_pocketnews_checking">Vérification…</string>
     <string name="settings_group_panel_cards">Cartes</string>
     <string name="settings_notification_access">Accès aux notifications</string>
-    <string name="settings_notification_access_summary">Permet à la carte Multimédia d’afficher et de contrôler la lecture en cours. PocketLauncher ne lit aucune notification.</string>
+    <string name="settings_notification_access_summary">Permet à la carte Multimédia d’afficher et de contrôler la lecture en cours, et aux pastilles de notification de signaler les applis qui ont des notifications. Les notifications ne sont lues que lorsque les pastilles sont activées, restent uniquement en mémoire et ne sont jamais enregistrées ni envoyées.</string>
     <string name="settings_calendar_access">Accès à l’agenda</string>
     <string name="settings_calendar_access_summary">Permet à la carte Agenda d’afficher vos prochains événements</string>
 
@@ -352,7 +352,7 @@
     <string name="oss_androidx_other">Autres bibliothèques AndroidX</string>
     <!-- The left panel (spec 5.4) -->
     <string name="a11y_panel">Panneau</string>
-    <string name="notification_listener_label">Carte multimédia de PocketLauncher</string>
+    <string name="notification_listener_label">Pastilles de notification et carte multimédia de PocketLauncher</string>
     <string name="panel_tab_cards">Cartes</string>
     <string name="panel_tab_news">Actualités</string>
     <string name="panel_card_media">Multimédia</string>
@@ -369,7 +369,7 @@
     <string name="a11y_card_remove">Retirer la carte</string>
     <string name="panel_action_failed">Impossible de l’ouvrir</string>
     <string name="panel_cards_unavailable">Impossible d’afficher les cartes pour le moment</string>
-    <string name="panel_media_access_text">Autorisez l’accès aux notifications pour voir et contrôler la lecture en cours. PocketLauncher ne lit aucune notification.</string>
+    <string name="panel_media_access_text">Autorisez l’accès aux notifications pour voir et contrôler la lecture en cours. PocketLauncher ne lit les notifications que pour les pastilles de notification, quand elles sont activées, et ne les enregistre ni ne les envoie jamais.</string>
     <string name="panel_media_access_button">Autoriser l’accès</string>
     <string name="panel_media_idle">Aucune lecture en cours</string>
     <string name="panel_media_open">Ouvrir le lecteur</string>
@@ -751,4 +751,30 @@
     <string name="settings_page_transition_cube_summary">Les pages tournent comme les faces d’un cube</string>
     <string name="settings_page_transition_stack">Pile</string>
     <string name="settings_page_transition_stack_summary">La page suivante recouvre celle que vous quittez, qui rétrécit en dessous</string>
+    <!-- L1: notification dots -->
+    <string name="settings_notification_dots">Pastilles de notification</string>
+    <string name="settings_notification_dots_summary">Signaler les icônes des applis qui ont des notifications</string>
+    <string name="settings_notification_dots_off">Désactivées</string>
+    <string name="settings_notification_dots_off_summary">Aucune pastille, et PocketLauncher ne garde aucune notification</string>
+    <string name="settings_notification_dots_dot">Pastille</string>
+    <string name="settings_notification_dots_dot_summary">Une petite pastille sur l’icône. Appuyez de manière prolongée sur l’appli pour voir ses notifications</string>
+    <string name="settings_notification_dots_count">Pastille avec nombre</string>
+    <string name="settings_notification_dots_count_summary">Le nombre de notifications, dans la pastille</string>
+    <string name="settings_notification_dots_needs_access">Ne s’affiche pas encore : cela nécessite l’accès aux notifications, qui est désactivé</string>
+    <string name="settings_dots_explain_title">Pastilles de notification</string>
+    <string name="settings_dots_explain_text">Les pastilles nécessitent l’accès aux notifications, qui est désactivé. Avec cet accès, PocketLauncher voit quelles applis ont des notifications, ainsi que leur titre et leur texte, pour les afficher dans le menu de chaque appli. Il les garde uniquement en mémoire, ne les enregistre ni ne les envoie jamais, et n’en garde aucune tant que les pastilles sont désactivées.\n\nDans les paramètres d’accès aux notifications, activez PocketLauncher.</string>
+    <string name="settings_dots_explain_confirm">Ouvrir les paramètres</string>
+    <string name="menu_notifications">Notifications</string>
+    <plurals name="menu_notifications_more">
+        <item quantity="one">%d autre</item>
+        <item quantity="many">%d autres</item>
+        <item quantity="other">%d autres</item>
+    </plurals>
+    <string name="menu_notification_dismiss">Ignorer « %1$s »</string>
+    <string name="a11y_notification_dot">a des notifications</string>
+    <plurals name="a11y_notification_count">
+        <item quantity="one">%d notification</item>
+        <item quantity="many">%d notifications</item>
+        <item quantity="other">%d notifications</item>
+    </plurals>
 </resources>

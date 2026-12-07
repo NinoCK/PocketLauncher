@@ -55,6 +55,8 @@ import io.github.ninock.pocketlauncher.home.ItemIcon
 import io.github.ninock.pocketlauncher.home.LocalHomeController
 import io.github.ninock.pocketlauncher.home.TileEffects
 import io.github.ninock.pocketlauncher.home.drag.itemGestures
+import io.github.ninock.pocketlauncher.notifications.notificationDot
+import io.github.ninock.pocketlauncher.notifications.rememberNotificationDot
 import io.github.ninock.pocketlauncher.ui.theme.Motion
 
 /** Test tag of a large folder's card: this prefix plus the folder id. */
@@ -181,6 +183,9 @@ private fun OverflowSlot(
         contentAlignment = Alignment.Center,
     ) {
         val apps = slot.apps.mapNotNull { folder.folderMembers.getOrNull(it) }
+        // L1: the apps without a slot of their own (in the mini grid, or past it) dot the slot; a drag picture has no dots.
+        val hidden = if (interactive) folder.folderMembers.drop(folder.folderStyle.directApps).mapNotNull { it.app } else emptyList()
+        val dot = rememberNotificationDot(hidden)
         Box(
             Modifier
                 .size(icon)
@@ -188,6 +193,7 @@ private fun OverflowSlot(
                     scaleX = scale
                     scaleY = scale
                 }
+                .notificationDot(dot)
                 .clip(MaterialTheme.shapes.large)
                 .background(MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = OVERFLOW_PLATE_ALPHA)),
             contentAlignment = Alignment.Center,

@@ -94,6 +94,8 @@ class HomeModelTest {
         val tile = m.tileOf("f")
         assertEquals("Work", tile.label)
         assertEquals(listOf("p5", "p4", "p3", "p2"), tile.folderPreview.map { it.packageName })
+        // L1: its notification dot is every app's, not only the previewed ones'.
+        assertEquals(listOf("p5", "p4", "p3", "p2", "p1", "p0"), tile.folderApps.map { it.packageName })
         assertEquals(6, tile.folderSize)
         assertEquals(1, m.pages.single().tiles.size)
         // The open folder lists every member in rank order, as tiles of their own.

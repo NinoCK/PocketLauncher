@@ -75,6 +75,8 @@ import io.github.ninock.pocketlauncher.home.widget.WidgetTileView
 import io.github.ninock.pocketlauncher.icons.rememberAppIcon
 import io.github.ninock.pocketlauncher.icons.rememberShortcutIcon
 import io.github.ninock.pocketlauncher.icons.rememberWorkBadge
+import io.github.ninock.pocketlauncher.notifications.notificationDot
+import io.github.ninock.pocketlauncher.notifications.rememberNotificationDot
 import io.github.ninock.pocketlauncher.ui.theme.Motion
 import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.unit.IntSize
@@ -155,6 +157,7 @@ fun HomeTileView(
     val openLabel = stringResource(R.string.a11y_open)
     val menuLabel = stringResource(R.string.a11y_show_menu)
     val picture: @Composable () -> Unit = { ItemIcon(tile, Modifier.fillMaxSize()) }
+    val dot = rememberNotificationDot(dotApps(tile))
     val longPress: ((Offset) -> Unit)? = controller?.let { c -> { at -> icon[0]?.let { c.onTileLongPress(tile, it, at, picture) } } }
     val interactions = if (controller != null) {
         Modifier
@@ -208,6 +211,7 @@ fun HomeTileView(
                 scaleX = scale
                 scaleY = scale
             }
+            .notificationDot(dot)
         if (large) {
             LargeFolderCard(
                 tile,
@@ -241,6 +245,16 @@ fun HomeTileView(
             )
         }
     }
+}
+
+/**
+ * L1: the apps whose notifications [tile]'s icon dots: an app's own, or all a small folder's. A large folder dots its
+ * apps and its overflow slot instead, and a shortcut has no dot.
+ */
+private fun dotApps(tile: HomeTile): List<AppKey> = when (tile.kind) {
+    ItemKind.APP -> listOfNotNull(tile.app)
+    ItemKind.FOLDER -> if (tile.folderStyle.isLarge) emptyList() else tile.folderApps
+    ItemKind.SHORTCUT, ItemKind.WIDGET -> emptyList()
 }
 
 /** What a screen reader says for [tile]: its label, and for a folder that it is one and how many apps it holds. */
