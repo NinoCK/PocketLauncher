@@ -3,6 +3,12 @@
 What changed in each PocketLauncher release, newest first. The reasons behind each choice are in
 [docs/notes/release-1-decisions.md](docs/notes/release-1-decisions.md).
 
+## 2.0.1 (versionCode 12) — 2026-12-07
+- Fixed: choosing or saving a gesture's action could fail when the first action the app touched was one of its own
+  (Nothing, say, as a setting's default), because the list of actions was built before that action existed.
+- White-box tests for the 2.0.0 code: 98 % of the new `:core` branches are now taken both ways (from 87 %), and
+  branch coverage reports for the JVM tests (`./gradlew :core:jacocoTestReport :app:createDebugUnitTestCoverageReport`).
+
 ## 2.0.0 (versionCode 11) — 2026-12-07
 
 ### Home
