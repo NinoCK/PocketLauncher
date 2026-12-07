@@ -438,7 +438,8 @@ class WidgetHost(
      * layout will draw it ([homeWidgetReportDp]); in the panel, on a card as wide as the last one laid out and as tall
      * as asked or, by default, as its own Padding makes it ([defaultPanelCardHeightDp], [panelWidgetReportDp]). [spec]
      * is its declared sizes. Null while that isn't known (home or the panel not laid out in this process yet): then the
-     * bind carries no size, and the widget hears its first layout's only.
+     * bind carries no size, and the widget hears its first layout's only. A widget joining a stack (L7) is expected at
+     * the stack's cells.
      */
     private fun boundSizeDp(span: Span, target: WidgetTarget, spec: WidgetSizeSpec?): Pair<Int, Int>? {
         val d = density
@@ -450,7 +451,7 @@ class WidgetHost(
                     ?: return null
                 panelWidgetReportDp(width, height, d, panelDrawsPadded(spec, width / d, height.toFloat(), padding = true))
             }
-            is WidgetTarget.HomePage, is WidgetTarget.HomeCell, is WidgetTarget.HomeNewPage -> {
+            is WidgetTarget.HomePage, is WidgetTarget.HomeCell, is WidgetTarget.HomeNewPage, is WidgetTarget.Stack -> {
                 val (pageWidth, pageHeight) = homePage ?: return null
                 val grid = grid() ?: return null
                 val at = expected(target, span) ?: return null

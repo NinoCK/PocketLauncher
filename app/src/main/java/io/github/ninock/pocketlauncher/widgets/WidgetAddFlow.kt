@@ -39,14 +39,22 @@ sealed interface WidgetTarget {
     @Serializable
     @SerialName("panel_card")
     data class PanelCard(val position: Int? = null, val heightDp: Int? = null) : WidgetTarget
+
+    /**
+     * Into the widget stack [itemId] on home, at its span, or, when [itemId] is a plain widget, into a new stack with
+     * it (L7: a widget's or a stack's Add to stack).
+     */
+    @Serializable
+    @SerialName("stack")
+    data class Stack(val itemId: String) : WidgetTarget
 }
 
-/** The home spot of a home target; null for a panel card. */
+/** The home spot of a home target; null for a panel card and a stack (it goes where the stack stands). */
 fun WidgetTarget.homeSpot(): HomeSpot? = when (this) {
     is WidgetTarget.HomePage -> HomeSpot.OnPage(pageIndex)
     is WidgetTarget.HomeCell -> HomeSpot.AtCell(pageId, Cell(x, y))
     is WidgetTarget.HomeNewPage -> HomeSpot.OnNewPage(pageId, Cell(x, y))
-    is WidgetTarget.PanelCard -> null
+    is WidgetTarget.PanelCard, is WidgetTarget.Stack -> null
 }
 
 /** Which step an add waits on. */
