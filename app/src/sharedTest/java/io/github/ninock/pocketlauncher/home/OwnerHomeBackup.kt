@@ -1,26 +1,14 @@
 package io.github.ninock.pocketlauncher.home
 
 import android.util.Log
+import io.github.ninock.pocketlauncher.core.backup.SettingsJson
 import io.github.ninock.pocketlauncher.core.layout.Layout
 import io.github.ninock.pocketlauncher.core.panel.PanelCard
 import io.github.ninock.pocketlauncher.data.LayoutSnapshots
 import io.github.ninock.pocketlauncher.widgets.WidgetHost
 import kotlinx.serialization.json.Json
-import kotlinx.serialization.json.JsonArray
-import kotlinx.serialization.json.JsonObject
-import kotlinx.serialization.json.JsonPrimitive
-import kotlinx.serialization.json.boolean
-import kotlinx.serialization.json.buildJsonObject
-import kotlinx.serialization.json.double
-import kotlinx.serialization.json.float
-import kotlinx.serialization.json.int
-import kotlinx.serialization.json.jsonArray
-import kotlinx.serialization.json.jsonObject
-import kotlinx.serialization.json.jsonPrimitive
-import kotlinx.serialization.json.long
 import org.junit.runners.model.MultipleFailureException
 import java.io.File
-import java.util.Base64
 import java.util.UUID
 
 /**
@@ -201,39 +189,11 @@ class OwnerHomeBackup(private val dir: File, private val home: OwnerHome, privat
 
         /**
          * [settings] as JSON, each value with its type, so it reads back exactly (an Int stays an Int, a set a set):
-         * `{"key": {"type": "int", "value": 3}, …}`.
+         * `{"key": {"type": "int", "value": 3}, …}`, as `:core`'s [SettingsJson] writes them for backup files too.
          */
-        fun encodeSettings(settings: Map<String, Any>): String = buildJsonObject {
-            settings.toSortedMap().forEach { (key, value) ->
-                val (type, json) = when (value) {
-                    is Boolean -> "boolean" to JsonPrimitive(value)
-                    is Int -> "int" to JsonPrimitive(value)
-                    is Long -> "long" to JsonPrimitive(value)
-                    is Float -> "float" to JsonPrimitive(value)
-                    is Double -> "double" to JsonPrimitive(value)
-                    is String -> "string" to JsonPrimitive(value)
-                    is ByteArray -> "bytes" to JsonPrimitive(Base64.getEncoder().encodeToString(value))
-                    is Set<*> -> "strings" to JsonArray(value.map { JsonPrimitive(it as String) })
-                    else -> throw IllegalArgumentException("Setting $key has a value of an unknown type")
-                }
-                put(key, JsonObject(mapOf("type" to JsonPrimitive(type), "value" to json)))
-            }
-        }.toString()
+        fun encodeSettings(settings: Map<String, Any>): String = SettingsJson.encode(settings).toString()
 
         /** The inverse of [encodeSettings]; throws on anything it can't read. */
-        fun decodeSettings(text: String): Map<String, Any> = Json.parseToJsonElement(text).jsonObject.mapValues { (key, entry) ->
-            val value = entry.jsonObject.getValue("value")
-            when (val type = entry.jsonObject.getValue("type").jsonPrimitive.content) {
-                "boolean" -> value.jsonPrimitive.boolean
-                "int" -> value.jsonPrimitive.int
-                "long" -> value.jsonPrimitive.long
-                "float" -> value.jsonPrimitive.float
-                "double" -> value.jsonPrimitive.double
-                "string" -> value.jsonPrimitive.content
-                "bytes" -> Base64.getDecoder().decode(value.jsonPrimitive.content)
-                "strings" -> value.jsonArray.mapTo(LinkedHashSet()) { it.jsonPrimitive.content }
-                else -> throw IllegalArgumentException("Setting $key has an unknown type $type")
-            }
-        }
+        fun decodeSettings(text: String): Map<String, Any> = SettingsJson.decode(Json.parseToJsonElement(text))
     }
 }
