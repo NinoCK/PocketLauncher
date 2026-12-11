@@ -271,6 +271,17 @@
     <string name="settings_pocketnews_missing">Not installed</string>
     <string name="settings_pocketnews_too_old">Too old: update PocketNews</string>
     <string name="settings_pocketnews_no_permission">Reinstall PocketLauncher to connect to PocketNews</string>
+    <string name="settings_panel_mode_google">Google Discover</string>
+    <string name="settings_panel_mode_google_summary">Google’s own panel, from the Google app</string>
+    <string name="settings_panel_install_google_app">Install the Google app</string>
+    <string name="settings_panel_install_feed_bridge">Install PocketLauncher Feed</string>
+    <string name="settings_panel_checking_google">Checking the Google app…</string>
+    <string name="settings_google_discover">Google Discover</string>
+    <string name="settings_google_discover_summary">How the launcher reaches Google’s panel</string>
+    <string name="settings_google_discover_ready">Available, through PocketLauncher Feed</string>
+    <string name="settings_google_discover_ready_debug">Available (debug build, no bridge needed)</string>
+    <string name="settings_google_discover_no_google">The Google app is missing</string>
+    <string name="settings_google_discover_no_bridge">PocketLauncher Feed is missing</string>
     <string name="settings_pocketnews_checking">Checking…</string>
     <string name="settings_group_panel_cards">Cards</string>
     <string name="settings_notification_access">Notification access</string>
