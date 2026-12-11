@@ -58,7 +58,9 @@ import io.github.ninock.pocketlauncher.core.home.classifyHomeIntent
 import io.github.ninock.pocketlauncher.core.home.drawerCoversStatusBar
 import io.github.ninock.pocketlauncher.core.look.DrawerBackground
 import io.github.ninock.pocketlauncher.core.look.drawerBackdropSpec
+import io.github.ninock.pocketlauncher.core.panel.PanelMode
 import io.github.ninock.pocketlauncher.drawer.LocalDrawerBackdrop
+import io.github.ninock.pocketlauncher.feed.GoogleFeedClient
 import io.github.ninock.pocketlauncher.home.folder.LocalFolderBackdrop
 import io.github.ninock.pocketlauncher.home.folder.folderBackdrop
 import io.github.ninock.pocketlauncher.searchbar.SearchBarSources
@@ -90,6 +92,9 @@ class HomeActivity : ComponentActivity(), WidgetScreens, VoiceSearchHost {
     private var wallpaperBlur: WallpaperBlur? = null
 
     private var stoppedSinceResume = false
+
+    /** L19: Google's Discover overlay, the left panel in Google mode while it can be reached. */
+    private lateinit var googleFeed: GoogleFeedClient
     private var focusGainedAt: Long? = null
 
     private val viewModel: HomeViewModel by viewModels {
@@ -147,6 +152,7 @@ class HomeActivity : ComponentActivity(), WidgetScreens, VoiceSearchHost {
         }
         val settings = graph.settings
         viewModel.widgets.attach(this)
+        googleFeed = GoogleFeedClient(this)
 
         // Back never leaves the launcher: it closes the top layer or does nothing.
         onBackPressedDispatcher.addCallback(this, true) { homeState?.onBack() }
@@ -221,6 +227,14 @@ class HomeActivity : ComponentActivity(), WidgetScreens, VoiceSearchHost {
                 // The window's one action runner, made here so hardware keys typed on home reach search through it.
                 val view = LocalView.current
                 val runner = remember(state, view) { HomeActionRunner(this, view, state, viewModel) }
+                // L19: in Google mode the panel's swipe, Open panel and HOME go to Google's Discover overlay while it can
+                // be reached; otherwise our panel (its Cards) takes them, as in any other mode.
+                val panelMode by viewModel.panel.mode.collectAsStateWithLifecycle()
+                val googleReady by googleFeed.ready.collectAsStateWithLifecycle()
+                LaunchedEffect(panelMode) { googleFeed.setEnabled(panelMode == PanelMode.GOOGLE) }
+                LaunchedEffect(state, panelMode, googleReady) {
+                    state.externalPanel = googleFeed.takeIf { panelMode == PanelMode.GOOGLE && googleReady }
+                }
                 DisposableEffect(state, runner) {
                     homeState = state
                     homeRunner = runner
