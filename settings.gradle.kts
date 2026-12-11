@@ -21,4 +21,4 @@ dependencyResolutionManagement {
 }
 
 rootProject.name = "PocketLauncher"
-include(":app", ":core")
+include(":app", ":core", ":feedbridge")

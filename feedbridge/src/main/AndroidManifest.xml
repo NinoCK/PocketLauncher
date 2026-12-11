@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <!-- The Google app's overlay service, bound for PocketLauncher (docs/contracts/feed-bridge.md). -->
+    <queries>
+        <package android:name="com.google.android.googlequicksearchbox" />
+    </queries>
+
+    <!-- No activity and no icon: it only works for PocketLauncher. -->
+    <application
+        android:allowBackup="false"
+        android:label="@string/app_name">
+        <!-- Exported for PocketLauncher; every call checks the caller is signed with the bridge's own key. -->
+        <service
+            android:name=".FeedBridgeService"
+            android:exported="true" />
+    </application>
+</manifest>
