@@ -1152,7 +1152,7 @@ private fun panelModeOptions(feed: FeedCheck?): List<ChoiceOption<PanelMode>> {
         PanelMode.NEWS to (stringResource(R.string.settings_panel_mode_news) to stringResource(R.string.settings_panel_mode_news_summary)),
         PanelMode.BOTH to (stringResource(R.string.settings_panel_mode_both) to stringResource(R.string.settings_panel_mode_both_summary)),
     )
-    return panelModeChoices(feed?.status).map { choice ->
+    return panelModeChoices(feed?.status, null).map { choice ->
         val (label, summary) = labels.getValue(choice.mode)
         ChoiceOption(choice.mode, label, summary, enabled = choice.enabled, disabledReason = choice.blockedBy?.let(blocks::getValue))
     }

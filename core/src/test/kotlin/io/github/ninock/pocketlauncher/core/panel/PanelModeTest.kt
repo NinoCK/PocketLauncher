@@ -30,7 +30,7 @@ class PanelModeTest {
     }
 
     @Test fun cards_canAlwaysBeChosen_newsModesOnlyWithAWorkingPocketNews() {
-        val ready = panelModeChoices(FeedStatus.READY)
+        val ready = panelModeChoices(FeedStatus.READY, GoogleFeedStatus.AVAILABLE)
         assertEquals(PanelMode.entries, ready.map { it.mode })
         assertTrue(ready.all { it.enabled && it.blockedBy == null })
 
@@ -41,7 +41,7 @@ class PanelModeTest {
             null to ModeBlock.CHECKING,
         )
         for ((feed, block) in expected) {
-            val choices = panelModeChoices(feed).associateBy { it.mode }
+            val choices = panelModeChoices(feed, GoogleFeedStatus.AVAILABLE).associateBy { it.mode }
             assertEquals("$feed: cards", ModeChoice(PanelMode.CARDS, enabled = true), choices.getValue(PanelMode.CARDS))
             assertEquals("$feed: news", ModeChoice(PanelMode.NEWS, enabled = false, blockedBy = block), choices.getValue(PanelMode.NEWS))
             assertEquals("$feed: both", ModeChoice(PanelMode.BOTH, enabled = false, blockedBy = block), choices.getValue(PanelMode.BOTH))
@@ -60,9 +60,32 @@ class PanelModeTest {
         assertEquals(listOf(PanelTab.CARDS), panelTabs(PanelMode.BOTH, FeedStatus.MISSING))
     }
 
+    @Test fun google_canBeChosenOnlyWhenReachable_andSaysWhatIsMissing() {
+        val expected = mapOf(
+            GoogleFeedStatus.AVAILABLE to ModeChoice(PanelMode.GOOGLE, enabled = true),
+            GoogleFeedStatus.NO_GOOGLE_APP to ModeChoice(PanelMode.GOOGLE, enabled = false, blockedBy = ModeBlock.INSTALL_GOOGLE_APP),
+            GoogleFeedStatus.NO_BRIDGE to ModeChoice(PanelMode.GOOGLE, enabled = false, blockedBy = ModeBlock.INSTALL_FEED_BRIDGE),
+            null to ModeChoice(PanelMode.GOOGLE, enabled = false, blockedBy = ModeBlock.CHECKING),
+        )
+        for ((google, choice) in expected) {
+            assertEquals("$google", choice, panelModeChoices(FeedStatus.READY, google).single { it.mode == PanelMode.GOOGLE })
+        }
+        // Google's state never blocks the News modes, nor PocketNews's the Google one.
+        val noNews = panelModeChoices(FeedStatus.MISSING, GoogleFeedStatus.NO_BRIDGE).associateBy { it.mode }
+        assertEquals(ModeBlock.INSTALL_POCKETNEWS, noNews.getValue(PanelMode.NEWS).blockedBy)
+        assertEquals(ModeBlock.INSTALL_FEED_BRIDGE, noNews.getValue(PanelMode.GOOGLE).blockedBy)
+        assertTrue(panelModeChoices(FeedStatus.MISSING, GoogleFeedStatus.AVAILABLE).single { it.mode == PanelMode.GOOGLE }.enabled)
+    }
+
+    @Test fun panelTabs_google_fallsBackToCards() {
+        (FeedStatus.entries + listOf(null)).forEach { feed ->
+            assertEquals("$feed", listOf(PanelTab.CARDS), panelTabs(PanelMode.GOOGLE, feed))
+        }
+    }
+
     @Test fun anOldPocketNews_saysUpdate_andKeepsItsTabInBoth() {
         val old = feedStatus(providerFound = false, permissionGranted = false, info = null, packageInstalled = true)
-        val choices = panelModeChoices(old).associateBy { it.mode }
+        val choices = panelModeChoices(old, GoogleFeedStatus.AVAILABLE).associateBy { it.mode }
         assertEquals(ModeBlock.UPDATE_POCKETNEWS, choices.getValue(PanelMode.NEWS).blockedBy)
         assertEquals(ModeBlock.UPDATE_POCKETNEWS, choices.getValue(PanelMode.BOTH).blockedBy)
         assertEquals("the tab says Update PocketNews", listOf(PanelTab.CARDS, PanelTab.NEWS), panelTabs(PanelMode.BOTH, old))
