@@ -98,6 +98,47 @@ class GoogleRoutingTest {
         assertEquals(listOf("start", "scroll 0.3", "end", "close"), google.calls)
     }
 
+    @Test fun backMidSwipe_endsScroll_andTheNextSwipeStartsAgain() {
+        val s = home()
+        val google = FakePanel()
+        rule.runOnIdle {
+            s.externalPanel = google
+            s.dragPanelBy(0.3f)
+            s.onBack()
+            s.dragPanelBy(0.1f)
+        }
+        assertEquals(listOf("start", "scroll 0.3", "end", "start", "scroll 0.1"), google.calls)
+    }
+
+    @Test fun back_withGooglesOpen_closesIt() {
+        val s = home()
+        val google = FakePanel()
+        rule.runOnIdle {
+            s.externalPanel = google
+            google.progress = 1f
+            s.onBack()
+        }
+        assertEquals(listOf("close"), google.calls)
+    }
+
+    @Test fun googleGoneMidSwipe_leavesOurPanelClosed() {
+        val s = home()
+        val google = FakePanel()
+        rule.runOnIdle {
+            s.externalPanel = google
+            s.dragPanelBy(0.2f)
+            s.externalPanel = null
+            s.dragPanelBy(0.3f)
+            s.settlePanel(0f)
+        }
+        rule.waitForIdle()
+        assertEquals(0f, s.panelProgress)
+        assertEquals(listOf("start", "scroll 0.2"), google.calls)
+        // The next swipe is ours.
+        rule.runOnIdle { s.dragPanelBy(0.1f) }
+        assertEquals(0.1f, s.panelProgress, 0.001f)
+    }
+
     @Test fun home_withGooglesClosed_sendsNothing() {
         val s = home()
         val google = FakePanel()

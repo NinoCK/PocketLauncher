@@ -101,7 +101,12 @@ class GoogleFeedClient(private val activity: ComponentActivity) : ExternalPanel,
     fun setEnabled(on: Boolean) {
         if (on == enabled) return
         enabled = on
-        if (on) bind() else unbind()
+        if (on) {
+            bind()
+        } else {
+            if (attrs != null) overlay?.windowDetached(false)
+            unbind()
+        }
     }
 
     // ExternalPanel: home's swipe and actions, while ready.
@@ -165,15 +170,25 @@ class GoogleFeedClient(private val activity: ComponentActivity) : ExternalPanel,
         val generation = ++binding
         val route = check.route ?: return
         val conn = when (route) {
+            // Android reconnects a binding whose service died by itself; one that died with its app (updated,
+            // disabled) or that the service refused never comes back, so it is let go, to be bound again at the next start.
             GoogleRoute.DIRECT -> object : ServiceConnection {
                 override fun onServiceConnected(name: ComponentName, service: IBinder) = setOverlay(generation, service)
 
                 override fun onServiceDisconnected(name: ComponentName) = setOverlay(generation, null)
+
+                override fun onBindingDied(name: ComponentName) = dropBinding(generation)
+
+                override fun onNullBinding(name: ComponentName) = dropBinding(generation)
             }
             GoogleRoute.BRIDGE -> object : ServiceConnection {
                 override fun onServiceConnected(name: ComponentName, service: IBinder) = connectThroughBridge(generation, service)
 
                 override fun onServiceDisconnected(name: ComponentName) = setOverlay(generation, null)
+
+                override fun onBindingDied(name: ComponentName) = dropBinding(generation)
+
+                override fun onNullBinding(name: ComponentName) = dropBinding(generation)
             }
         }
         val intent = when (route) {
@@ -193,9 +208,14 @@ class GoogleFeedClient(private val activity: ComponentActivity) : ExternalPanel,
         }
     }
 
-    /** Asks the bridge for Google's overlay; its answer comes to a [BridgeCallback]. */
+    /**
+     * Asks the bridge for Google's overlay; its answer comes to a [BridgeCallback]. The bridge says disconnected when
+     * Google's service went for good or refused it, so that binding is let go too, to be asked again at the next start.
+     */
     private fun connectThroughBridge(generation: Int, bridge: IBinder) {
-        val answer = BridgeCallback { overlayBinder -> main.post { setOverlay(generation, overlayBinder) } }
+        val answer = BridgeCallback { overlayBinder ->
+            main.post { if (overlayBinder != null) setOverlay(generation, overlayBinder) else dropBinding(generation) }
+        }
         val data = Parcel.obtain()
         try {
             data.writeInterfaceToken(C.BRIDGE_DESCRIPTOR)
@@ -206,6 +226,12 @@ class GoogleFeedClient(private val activity: ComponentActivity) : ExternalPanel,
         } finally {
             data.recycle()
         }
+    }
+
+    /** Lets the binding of [generation] go for good: home is back on our panel until the next start binds again. */
+    private fun dropBinding(generation: Int) {
+        if (generation != binding) return
+        unbind()
     }
 
     private fun unbind() {

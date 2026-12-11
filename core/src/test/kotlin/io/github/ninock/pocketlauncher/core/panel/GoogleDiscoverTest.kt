@@ -71,6 +71,18 @@ class GoogleDiscoverTest {
         assertEquals(1f, overlayScroll(1.7f))
     }
 
+    @Test fun dragTarget_aNewSwipe_goesToTheExternalPanel_unlessOursIsOpen() {
+        assertEquals(PanelDragTarget.EXTERNAL, panelDragTarget(externalPresent = true, externalSwipeRunning = false, ourProgress = 0f))
+        assertEquals(PanelDragTarget.OURS, panelDragTarget(externalPresent = true, externalSwipeRunning = false, ourProgress = 0.4f))
+        assertEquals(PanelDragTarget.OURS, panelDragTarget(externalPresent = false, externalSwipeRunning = false, ourProgress = 0f))
+    }
+
+    @Test fun dragTarget_aSwipeStaysWithTheExternalPanel_andIsDroppedIfItGoes() {
+        assertEquals(PanelDragTarget.EXTERNAL, panelDragTarget(externalPresent = true, externalSwipeRunning = true, ourProgress = 0f))
+        // Google's panel went mid-swipe: the rest of that swipe moves nothing, so our panel is never left half open.
+        assertEquals(PanelDragTarget.DROP, panelDragTarget(externalPresent = false, externalSwipeRunning = true, ourProgress = 0f))
+    }
+
     @Test fun clientOptions_areFeedAndTheThreeOthers() {
         assertEquals(15, GoogleOverlayContract.CLIENT_OPTIONS)
     }

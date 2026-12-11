@@ -26,7 +26,9 @@ import io.github.ninock.pocketlauncher.core.home.folderPullCloses
 import io.github.ninock.pocketlauncher.core.home.homeAllows
 import io.github.ninock.pocketlauncher.core.home.lockCloses
 import io.github.ninock.pocketlauncher.core.onboarding.OnboardingStep
+import io.github.ninock.pocketlauncher.core.panel.PanelDragTarget
 import io.github.ninock.pocketlauncher.core.panel.overlayScroll
+import io.github.ninock.pocketlauncher.core.panel.panelDragTarget
 import io.github.ninock.pocketlauncher.home.menu.MenuRequest
 import io.github.ninock.pocketlauncher.ui.theme.Motion
 import kotlinx.coroutines.CoroutineScope
@@ -385,14 +387,18 @@ class HomeState(
         if (external != null) external.open() else panel.animateTo(1f, 0f)
     }
 
-    /** HOME (or a return to home) ends a swipe the external panel was following, and closes it if it shows. */
-    private fun endExternalPanel() {
+    /**
+     * HOME, a return to home or Back ends a swipe the external panel was following, and closes it if it shows.
+     * Returns whether there was anything of it to end.
+     */
+    private fun endExternalPanel(): Boolean {
         val external = externalPanel
-        if (externalTravel != null) {
-            externalTravel = null
-            external?.endScroll()
-        }
-        if (external != null && external.progress > 0f) external.close()
+        val swiping = externalTravel != null
+        externalTravel = null
+        if (swiping) external?.endScroll()
+        val shown = external != null && external.progress > 0f
+        if (shown) external.close()
+        return swiping || shown
     }
 
     fun closePanel(animate: Boolean = true) {
@@ -406,14 +412,18 @@ class HomeState(
     fun dragPanelBy(deltaFraction: Float, gesture: Int = generation) {
         if (gesture != generation) return
         val external = externalPanel
-        if (external == null || (externalTravel == null && panel.progress > 0f)) {
-            panel.dragBy(deltaFraction)
-            return
+        val travel = externalTravel
+        when (panelDragTarget(external != null, travel != null, panel.progress)) {
+            PanelDragTarget.OURS -> panel.dragBy(deltaFraction)
+            PanelDragTarget.DROP -> Unit
+            PanelDragTarget.EXTERNAL -> {
+                if (external == null) return
+                if (travel == null) external.startScroll()
+                val next = overlayScroll((travel ?: 0f) + deltaFraction)
+                externalTravel = next
+                external.scroll(next)
+            }
         }
-        val travel = externalTravel ?: 0f.also { external.startScroll() }
-        val next = overlayScroll(travel + deltaFraction)
-        externalTravel = next
-        external.scroll(next)
     }
 
     /** Ends a panel swipe: open if past halfway or flung right, closed if flung left. Velocity in widths per second. */
@@ -618,6 +628,8 @@ class HomeState(
     fun onBack() {
         generation++
         if (interrupt?.invoke() == true) return
+        // L19: Google's panel, swiping in or showing, goes first.
+        if (endExternalPanel()) return
         if (layers.top == Layer.DRAWER && drawerFolder != null) {
             closeDrawerFolder()
             return

@@ -94,5 +94,19 @@ fun overlayActivityState(started: Boolean, resumed: Boolean): Int = (if (started
 /** Google's panel can be used: the overlay is connected and its last status had bit 0 (the overlay attached). */
 fun overlayReady(connected: Boolean, status: Int): Boolean = connected && status and 1 != 0
 
+/** Where a panel swipe's next movement goes: our panel, the external one (Google's), or nowhere. */
+enum class PanelDragTarget { OURS, EXTERNAL, DROP }
+
+/**
+ * A swipe stays with whoever got its first movement. A new one goes to the external panel when it is there
+ * ([externalPresent]) and ours is closed ([ourProgress]); ours, open, keeps its own swipes. A swipe that went to the
+ * external panel ([externalSwipeRunning]) is dropped if that panel goes, so our panel is never left half open.
+ */
+fun panelDragTarget(externalPresent: Boolean, externalSwipeRunning: Boolean, ourProgress: Float): PanelDragTarget = when {
+    externalSwipeRunning -> if (externalPresent) PanelDragTarget.EXTERNAL else PanelDragTarget.DROP
+    externalPresent && ourProgress <= 0f -> PanelDragTarget.EXTERNAL
+    else -> PanelDragTarget.OURS
+}
+
 /** A swipe's travel, as a fraction of the window's width, as the overlay's scroll: 0 closed to 1 open. */
 fun overlayScroll(travelFraction: Float): Float = travelFraction.coerceIn(0f, 1f)
