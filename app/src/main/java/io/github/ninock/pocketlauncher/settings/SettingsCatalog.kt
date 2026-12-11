@@ -27,9 +27,13 @@ import io.github.ninock.pocketlauncher.core.look.PageTransition
 import io.github.ninock.pocketlauncher.core.news.FeedContract
 import io.github.ninock.pocketlauncher.core.notifications.DotMode
 import io.github.ninock.pocketlauncher.core.panel.FeedStatus
+import io.github.ninock.pocketlauncher.core.panel.GoogleCheck
+import io.github.ninock.pocketlauncher.core.panel.GoogleFeedStatus
+import io.github.ninock.pocketlauncher.core.panel.GoogleRoute
 import io.github.ninock.pocketlauncher.core.panel.ModeBlock
 import io.github.ninock.pocketlauncher.core.panel.PanelMode
 import io.github.ninock.pocketlauncher.core.panel.panelModeChoices
+import io.github.ninock.pocketlauncher.feed.GoogleFeedClient
 import io.github.ninock.pocketlauncher.news.FeedCheck
 import io.github.ninock.pocketlauncher.news.PocketNews
 import io.github.ninock.pocketlauncher.core.settings.IntScale
@@ -72,6 +76,12 @@ object SettingsCatalog {
      * and lets the launcher in.
      */
     private val pocketNews = ResumedCheck<FeedCheck?>(null) { graph -> PocketNews.check(graph.app) }
+
+    /**
+     * L19: whether Google's Discover panel can be had (the Google app's overlay service, and a debug build or a signed
+     * PocketLauncher Feed), for Settings › Panel; package-manager lookups only, once per resume while its rows show.
+     */
+    private val google = ResumedCheck<GoogleCheck?>(null) { graph -> GoogleFeedClient.check(graph.app) }
 
     /** L4: whether the chosen icon pack can style the apps it has no icon for; false with System icons. */
     private val packStyles = ResumedCheck(false) { graph -> graph.iconPacks.stylesUnthemed(graph.settings.flow(Prefs.IconPack).first()) }
@@ -535,7 +545,7 @@ object SettingsCatalog {
                         title = R.string.settings_panel_mode,
                         summary = R.string.settings_panel_mode_summary,
                         setting = Prefs.PanelMode,
-                        options = { panelModeOptions(pocketNews.watch()) },
+                        options = { panelModeOptions(pocketNews.watch(), google.watch()) },
                     ),
                     SwitchRow(
                         id = "news_in_browser",
@@ -548,6 +558,12 @@ object SettingsCatalog {
                         title = R.string.settings_pocketnews,
                         summary = R.string.settings_pocketnews_summary,
                         value = { pocketNewsState(pocketNews.watch()) },
+                    ),
+                    InfoRow(
+                        id = "google_discover_state",
+                        title = R.string.settings_google_discover,
+                        summary = R.string.settings_google_discover_summary,
+                        value = { googleDiscoverState(google.watch()) },
                     ),
                 ),
             ),
@@ -1136,26 +1152,45 @@ private fun usageAccessState(): String? {
 }
 
 /**
- * The panel-mode options for PocketNews as [feed] found it: Cards always; News and Both only while PocketNews works,
- * saying what is missing otherwise.
+ * The panel-mode options for PocketNews as [feed] found it and Google's panel as [google] did: Cards always; News and
+ * Both only while PocketNews works, Google only while its panel can be had, each saying what is missing otherwise.
  */
 @Composable
-private fun panelModeOptions(feed: FeedCheck?): List<ChoiceOption<PanelMode>> {
+private fun panelModeOptions(feed: FeedCheck?, google: GoogleCheck?): List<ChoiceOption<PanelMode>> {
     val blocks = mapOf(
         ModeBlock.INSTALL_POCKETNEWS to stringResource(R.string.settings_panel_install_pocketnews),
         ModeBlock.UPDATE_POCKETNEWS to stringResource(R.string.settings_panel_update_pocketnews),
         ModeBlock.REINSTALL_LAUNCHER to stringResource(R.string.settings_panel_reinstall_launcher),
         ModeBlock.CHECKING to stringResource(R.string.settings_panel_checking),
+        ModeBlock.INSTALL_GOOGLE_APP to stringResource(R.string.settings_panel_install_google_app),
+        ModeBlock.INSTALL_FEED_BRIDGE to stringResource(R.string.settings_panel_install_feed_bridge),
     )
+    val checkingGoogle = stringResource(R.string.settings_panel_checking_google)
     val labels = mapOf(
         PanelMode.CARDS to (stringResource(R.string.settings_panel_mode_cards) to stringResource(R.string.settings_panel_mode_cards_summary)),
         PanelMode.NEWS to (stringResource(R.string.settings_panel_mode_news) to stringResource(R.string.settings_panel_mode_news_summary)),
         PanelMode.BOTH to (stringResource(R.string.settings_panel_mode_both) to stringResource(R.string.settings_panel_mode_both_summary)),
+        PanelMode.GOOGLE to (stringResource(R.string.settings_panel_mode_google) to stringResource(R.string.settings_panel_mode_google_summary)),
     )
-    return panelModeChoices(feed?.status).map { choice ->
+    return panelModeChoices(feed?.status, google?.status).map { choice ->
         val (label, summary) = labels.getValue(choice.mode)
-        ChoiceOption(choice.mode, label, summary, enabled = choice.enabled, disabledReason = choice.blockedBy?.let(blocks::getValue))
+        val reason = when {
+            choice.mode == PanelMode.GOOGLE && choice.blockedBy == ModeBlock.CHECKING -> checkingGoogle
+            else -> choice.blockedBy?.let(blocks::getValue)
+        }
+        ChoiceOption(choice.mode, label, summary, enabled = choice.enabled, disabledReason = reason)
     }
+}
+
+/** Google's Discover panel as [google] found it: how it is reached, or what is missing. */
+@Composable
+private fun googleDiscoverState(google: GoogleCheck?): String = when (google?.status) {
+    null -> stringResource(R.string.settings_panel_checking_google)
+    GoogleFeedStatus.AVAILABLE -> stringResource(
+        if (google.route == GoogleRoute.DIRECT) R.string.settings_google_discover_ready_debug else R.string.settings_google_discover_ready,
+    )
+    GoogleFeedStatus.NO_GOOGLE_APP -> stringResource(R.string.settings_google_discover_no_google)
+    GoogleFeedStatus.NO_BRIDGE -> stringResource(R.string.settings_google_discover_no_bridge)
 }
 
 /** PocketNews as [feed] found it: connected, missing, too old, or not letting the launcher in. */

@@ -26,6 +26,9 @@ import io.github.ninock.pocketlauncher.core.home.folderPullCloses
 import io.github.ninock.pocketlauncher.core.home.homeAllows
 import io.github.ninock.pocketlauncher.core.home.lockCloses
 import io.github.ninock.pocketlauncher.core.onboarding.OnboardingStep
+import io.github.ninock.pocketlauncher.core.panel.PanelDragTarget
+import io.github.ninock.pocketlauncher.core.panel.overlayScroll
+import io.github.ninock.pocketlauncher.core.panel.panelDragTarget
 import io.github.ninock.pocketlauncher.home.menu.MenuRequest
 import io.github.ninock.pocketlauncher.ui.theme.Motion
 import kotlinx.coroutines.CoroutineScope
@@ -364,10 +367,38 @@ class HomeState(
     /** True while the panel is in the stack: shown, or sliding in or out. Snapshot state. */
     val panelShown: Boolean get() = Layer.PANEL in layers.layers
 
+    /**
+     * L19: a left panel another app draws (Google's Discover), set by home's activity while it can be used. While it
+     * is set, the panel's swipe, [openPanel] and HOME go to it, and our panel stays closed; our panel, once open,
+     * still closes by its own swipe.
+     */
+    var externalPanel: ExternalPanel? by mutableStateOf(null)
+
+    /** How far the running swipe has taken [externalPanel], as a fraction of the width (0–1); null when none runs. */
+    private var externalTravel: Float? = null
+
+    /** How far a left panel, ours or [externalPanel], covers home: home's content fades and moves by it. */
+    val homePanelProgress: Float get() = maxOf(panel.progress, externalPanel?.progress ?: 0f)
+
     /** Opens the panel, sliding in from the left; a menu, a folder or a widget's resize frame closes first. */
     fun openPanel() {
         closeForSearch()
-        panel.animateTo(1f, 0f)
+        val external = externalPanel
+        if (external != null) external.open() else panel.animateTo(1f, 0f)
+    }
+
+    /**
+     * HOME, a return to home or Back ends a swipe the external panel was following, and closes it if it shows.
+     * Returns whether there was anything of it to end.
+     */
+    private fun endExternalPanel(): Boolean {
+        val external = externalPanel
+        val swiping = externalTravel != null
+        externalTravel = null
+        if (swiping) external?.endScroll()
+        val shown = external != null && external.progress > 0f
+        if (shown) external.close()
+        return swiping || shown
     }
 
     fun closePanel(animate: Boolean = true) {
@@ -379,12 +410,32 @@ class HomeState(
      * that began before the last Back or HOME can no longer move it.
      */
     fun dragPanelBy(deltaFraction: Float, gesture: Int = generation) {
-        if (gesture == generation) panel.dragBy(deltaFraction)
+        if (gesture != generation) return
+        val external = externalPanel
+        val travel = externalTravel
+        when (panelDragTarget(external != null, travel != null, panel.progress)) {
+            PanelDragTarget.OURS -> panel.dragBy(deltaFraction)
+            PanelDragTarget.DROP -> Unit
+            PanelDragTarget.EXTERNAL -> {
+                if (external == null) return
+                if (travel == null) external.startScroll()
+                val next = overlayScroll((travel ?: 0f) + deltaFraction)
+                externalTravel = next
+                external.scroll(next)
+            }
+        }
     }
 
     /** Ends a panel swipe: open if past halfway or flung right, closed if flung left. Velocity in widths per second. */
     fun settlePanel(velocityFractionPerSec: Float, gesture: Int = generation) {
-        if (gesture == generation) panel.settle(velocityFractionPerSec)
+        if (gesture != generation) return
+        if (externalTravel != null) {
+            // The external panel settles open or closed by itself.
+            externalTravel = null
+            externalPanel?.endScroll()
+            return
+        }
+        panel.settle(velocityFractionPerSec)
     }
 
     private val onboarding = SheetProgress(Layer.ONBOARDING)
@@ -577,6 +628,8 @@ class HomeState(
     fun onBack() {
         generation++
         if (interrupt?.invoke() == true) return
+        // L19: Google's panel, swiping in or showing, goes first.
+        if (endExternalPanel()) return
         if (layers.top == Layer.DRAWER && drawerFolder != null) {
             closeDrawerFolder()
             return
@@ -592,6 +645,7 @@ class HomeState(
     fun onHome(event: HomeEvent) {
         generation++
         interrupt?.invoke()
+        endExternalPanel()
         when (event) {
             // Close the top layer; with none open, go to the default page (spec §5.5). The first-run flow stays.
             HomeEvent.PRESSED_ON_HOME -> when (layers.top) {

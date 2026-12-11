@@ -3,6 +3,12 @@
 What changed in each PocketLauncher release, newest first. The reasons behind each choice are in
 [docs/notes/release-1-decisions.md](docs/notes/release-1-decisions.md).
 
+## 2.2.0 (versionCode 14) — 2026-12-11
+- **Google Discover as the left panel:** Settings › Panel › Google Discover opens Google's own Discover panel with the
+  panel's swipe, *Open panel* and HOME. It needs the Google app and **PocketLauncher Feed** (new, 1.0.0), a small
+  bridge app built from `feedbridge/`, signed with PocketLauncher's key and installed with adb. Whenever Google's panel
+  can't be reached, the swipe opens our panel's cards instead.
+
 ## 2.1.0 (versionCode 13) — 2026-12-07
 - **Split swipe down:** a swipe down on the right half of the home screen can do something other than one on the left
   half, such as the notifications on the left and quick settings on the right. Settings › Gestures › Swipe down on the

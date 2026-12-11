@@ -349,7 +349,7 @@ fun HomeScreen(
                     },
                     pageTransition = pageTransition,
                     modifier = Modifier.graphicsLayer {
-                        val panelIn = state.panelProgress
+                        val panelIn = state.homePanelProgress
                         alpha = (1f - state.drawerProgress) * (1f - panelIn) * state.homeAlphaUnderFolder()
                         translationX = panelIn * PANEL_HOME_SHIFT * size.width
                     },

@@ -177,7 +177,8 @@ system's per-app language settings.
 - *Add card* offers People, Shortcuts, Screen time (until it is on the panel), Widget, any built-in card you
   removed, and the cards the other Pocket apps offer.
 - **News:** [PocketNews](#pocketnews)'s headlines.
-- Settings › Panel chooses *Cards only*, *News only* or *Cards and news* (two tabs).
+- Settings › Panel chooses *Cards only*, *News only*, *Cards and news* (two tabs) or *Google Discover* (see
+  [Google Discover](#google-discover)).
 - The panel's sources connect only while it is showing.
 
 ### Focus
@@ -327,6 +328,23 @@ Without PocketNews the panel shows the cards alone, and Settings › Panel says 
 PocketNews* instead of offering the News modes. Android grants the feed permission when PocketLauncher is installed, so
 if PocketNews is installed later, reinstall or update PocketLauncher to connect them; the app says so when it happens.
 
+### Google Discover
+Settings › Panel › *Google Discover* puts Google's own Discover panel, drawn by the Google app, where the left panel
+is: the same swipe right on the first page (or from the left edge), *Open panel* and HOME open and close it, and home
+moves aside as it comes in.
+
+Google has no public way to do this. The Google app shows its panel only for system launchers, Google's own and apps
+built as *debuggable*, so a release PocketLauncher reaches it through **PocketLauncher Feed**, a tiny debuggable app
+with no icon, built from `feedbridge/` and signed with PocketLauncher's key. It works only for an app signed like it,
+and can't be on the Play Store; install it with `adb install` like the rest. A debug build needs no bridge.
+
+- The option can be chosen only with the Google app and the bridge installed; otherwise it says which is missing, and
+  Settings › Panel › *Google Discover* shows how it is reached.
+- Whenever Google's panel can't be reached (the Google app updating, stopped or refusing), the swipe opens our panel's
+  cards instead, so it never does nothing.
+- Google can change or stop this in any update of its app. The bridge's contract is in
+  [`docs/contracts/feed-bridge.md`](docs/contracts/feed-bridge.md).
+
 ### Pocket cards
 PocketNews, PocketConnect, PocketRemote and PocketSearch can each offer a few small cards for the panel (PocketNews's
 saved stories, a paired computer, a remote's buttons, reminders, parking and routines). The apps send only data; the launcher
@@ -445,6 +463,12 @@ yet, Android Studio's *Build › Generate Signed App Bundle or APK* can create o
 The signed APK is `app/build/outputs/apk/release/app-release.apk`. Without `keystore.properties` the build still runs
 and produces an unsigned `app-release-unsigned.apk`.
 
+PocketLauncher Feed, the Google Discover bridge, is signed with the same key:
+
+```bash
+./gradlew :feedbridge:assembleRelease     # feedbridge/build/outputs/apk/release/feedbridge-release.apk
+```
+
 ## Tests
 
 ```bash
@@ -466,7 +490,8 @@ separate app from a release build anyway).
   arithmetic, and the PocketNews, PocketSearch and Pocket cards contracts' names and parsing.
 - `app/`: the Android app. Activities, the Compose UI, Room (the layout) and DataStore (settings), icons, widgets, and
   the PocketSearch, PocketNews and Pocket cards seams.
-- `docs/`: the design spec, the PocketNews, PocketSearch and Pocket cards contracts and the decision log.
+- `feedbridge/`: PocketLauncher Feed, the debuggable bridge to Google's Discover panel.
+- `docs/`: the design spec, the PocketNews, PocketSearch, Pocket cards and feed bridge contracts and the decision log.
 
 ## License
 

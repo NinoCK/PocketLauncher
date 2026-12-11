@@ -37,6 +37,9 @@
     <uses-permission android:name="android.permission.ACCESS_HIDDEN_PROFILES" />
 
     <queries>
+        <!-- L19: Google's Discover overlay, from the Google app or through PocketLauncher Feed. -->
+        <package android:name="com.google.android.googlequicksearchbox" />
+        <package android:name="io.github.ninock.pocketlauncher.feed" />
         <intent>
             <action android:name="android.intent.action.MAIN" />
             <category android:name="android.intent.category.LAUNCHER" />

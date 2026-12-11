@@ -2,8 +2,11 @@ package io.github.ninock.pocketlauncher.core.panel
 
 import io.github.ninock.pocketlauncher.core.news.FeedContract
 
-/** What the left panel shows (spec §5.4; Settings › Panel). */
-enum class PanelMode { CARDS, NEWS, BOTH }
+/**
+ * What the left panel shows (spec §5.4; Settings › Panel). [GOOGLE] is Google's own Discover panel (L19), drawn by the
+ * Google app; while it can't be reached, our panel shows its Cards instead.
+ */
+enum class PanelMode { CARDS, NEWS, BOTH, GOOGLE }
 
 /** A tab of the left panel; both show only in [PanelMode.BOTH]. */
 enum class PanelTab { CARDS, NEWS }
@@ -65,8 +68,14 @@ enum class ModeBlock {
     /** PocketNews is there, but the launcher lacks its permission: "Reinstall PocketLauncher to connect to PocketNews". */
     REINSTALL_LAUNCHER,
 
-    /** PocketNews hasn't been checked yet. */
+    /** Not checked yet (PocketNews for the News modes, the Google app and the bridge for Google). */
     CHECKING,
+
+    /** The Google app (its overlay service) isn't there: "Install the Google app". */
+    INSTALL_GOOGLE_APP,
+
+    /** The launcher needs PocketLauncher Feed, the bridge, signed with its own key: "Install PocketLauncher Feed". */
+    INSTALL_FEED_BRIDGE,
 }
 
 /** One option of the panel-mode setting: whether it can be chosen, and if not, why. */
@@ -74,18 +83,30 @@ data class ModeChoice(val mode: PanelMode, val enabled: Boolean, val blockedBy: 
 
 /**
  * The panel-mode setting's options (spec §5.4): Cards can always be chosen; News and Both only while PocketNews is
- * [FeedStatus.READY]. Otherwise they say what is missing. [feed] null means not checked yet.
+ * [FeedStatus.READY]; Google only while its panel is [GoogleFeedStatus.AVAILABLE]. Otherwise they say what is missing.
+ * [feed] and [google] null mean not checked yet.
  */
-fun panelModeChoices(feed: FeedStatus?): List<ModeChoice> {
-    val block = when (feed) {
+fun panelModeChoices(feed: FeedStatus?, google: GoogleFeedStatus?): List<ModeChoice> {
+    val newsBlock = when (feed) {
         FeedStatus.READY -> null
         FeedStatus.MISSING -> ModeBlock.INSTALL_POCKETNEWS
         FeedStatus.TOO_OLD -> ModeBlock.UPDATE_POCKETNEWS
         FeedStatus.NO_PERMISSION -> ModeBlock.REINSTALL_LAUNCHER
         null -> ModeBlock.CHECKING
     }
+    val googleBlock = when (google) {
+        GoogleFeedStatus.AVAILABLE -> null
+        GoogleFeedStatus.NO_GOOGLE_APP -> ModeBlock.INSTALL_GOOGLE_APP
+        GoogleFeedStatus.NO_BRIDGE -> ModeBlock.INSTALL_FEED_BRIDGE
+        null -> ModeBlock.CHECKING
+    }
     return PanelMode.entries.map { mode ->
-        if (mode == PanelMode.CARDS || block == null) ModeChoice(mode, enabled = true) else ModeChoice(mode, enabled = false, blockedBy = block)
+        val block = when (mode) {
+            PanelMode.CARDS -> null
+            PanelMode.NEWS, PanelMode.BOTH -> newsBlock
+            PanelMode.GOOGLE -> googleBlock
+        }
+        if (block == null) ModeChoice(mode, enabled = true) else ModeChoice(mode, enabled = false, blockedBy = block)
     }
 }
 
@@ -97,7 +118,8 @@ fun panelModeChoices(feed: FeedStatus?): List<ModeChoice> {
  * worked); the tab explains what changed.
  */
 fun panelTabs(mode: PanelMode, feed: FeedStatus?): List<PanelTab> = when (mode) {
-    PanelMode.CARDS -> listOf(PanelTab.CARDS)
+    // Our panel shows in Google mode only while Google's can't be reached: its Cards.
+    PanelMode.CARDS, PanelMode.GOOGLE -> listOf(PanelTab.CARDS)
     PanelMode.NEWS -> listOf(PanelTab.NEWS)
     PanelMode.BOTH -> if (feed == FeedStatus.MISSING) listOf(PanelTab.CARDS) else listOf(PanelTab.CARDS, PanelTab.NEWS)
 }
