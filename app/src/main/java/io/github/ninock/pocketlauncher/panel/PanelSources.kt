@@ -5,9 +5,8 @@ import android.util.Log
 import io.github.ninock.pocketlauncher.AppGraph
 import io.github.ninock.pocketlauncher.core.panel.PanelCard
 import io.github.ninock.pocketlauncher.core.panel.PanelCardKind
-import io.github.ninock.pocketlauncher.core.panel.PanelMode
+import io.github.ninock.pocketlauncher.core.panel.PanelPages
 import io.github.ninock.pocketlauncher.core.panel.PanelShortcut
-import io.github.ninock.pocketlauncher.core.panel.PanelTab
 import io.github.ninock.pocketlauncher.core.panel.PersonAdded
 import io.github.ninock.pocketlauncher.core.panel.ShortcutAdded
 import io.github.ninock.pocketlauncher.core.panel.addContentCard
@@ -32,6 +31,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
@@ -59,18 +59,17 @@ enum class CardAdd {
 }
 
 /**
- * What the left panel shows and where it comes from (spec §5.4, §6.7), owned by home's view model: the mode and last
- * tab settings, the panel's cards (stored with the layout, through the one writer), and the sources, each dormant until
- * a shown card or tab connects it: [media], [calendar], [news], [screenTime] and [pocket]. It also makes the changes to
+ * What the left panel shows and where it comes from (spec §5.4, §6.7), owned by home's view model: the pages setting,
+ * the panel's cards (stored with the layout, through the one writer), and the sources, each dormant until a shown card
+ * or page connects it: [media], [calendar], [news], [screenTime] and [pocket]. It also makes the changes to
  * the people and shortcuts cards (L14), so the panel's own editing and home's "Add to panel" share them. [scope] is
  * the view model's (main thread).
  */
 class PanelSources(private val graph: AppGraph, private val scope: CoroutineScope) {
-    /** Settings › Panel: Cards only, News only, or Both. */
-    val mode: StateFlow<PanelMode> = graph.settings.flow(Prefs.PanelMode).stateIn(scope, SharingStarted.Eagerly, Prefs.PanelMode.default)
-
-    /** The tab last shown in Both mode. */
-    val lastTab: StateFlow<PanelTab> = graph.settings.flow(Prefs.PanelLastTab).stateIn(scope, SharingStarted.Eagerly, Prefs.PanelLastTab.default)
+    /** L20, Settings › Panel › Pages: the panel's pages in order, each on or off (the old mode's while none are stored). */
+    val pages: StateFlow<PanelPages> =
+        combine(graph.settings.flow(Prefs.PanelPages), graph.settings.flow(Prefs.PanelMode)) { stored, legacy -> PanelPages.decode(stored, legacy) }
+            .stateIn(scope, SharingStarted.Eagerly, PanelPages.DEFAULT)
 
     /** Settings › Panel: headlines open in the default browser rather than PocketNews. */
     val newsInBrowser: StateFlow<Boolean> =
@@ -101,11 +100,6 @@ class PanelSources(private val graph: AppGraph, private val scope: CoroutineScop
 
     /** Home resumed: PocketNews may have been installed, updated or removed meanwhile (presence only, spec §6.9). */
     fun refreshOnResume() = news.checkPresence()
-
-    /** Remembers [tab] as the last one shown; false when it couldn't be saved. */
-    fun rememberTab(tab: PanelTab) {
-        scope.launch { if (!graph.settings.set(Prefs.PanelLastTab, tab)) Log.w(TAG, "The panel's last tab wasn't saved") }
-    }
 
     /**
      * Reads the panel's cards (the Cards tab is shown), and on the very first time gives a new panel its built-in

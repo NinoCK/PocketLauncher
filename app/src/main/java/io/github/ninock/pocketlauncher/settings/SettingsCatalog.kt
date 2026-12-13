@@ -30,9 +30,6 @@ import io.github.ninock.pocketlauncher.core.panel.FeedStatus
 import io.github.ninock.pocketlauncher.core.panel.GoogleCheck
 import io.github.ninock.pocketlauncher.core.panel.GoogleFeedStatus
 import io.github.ninock.pocketlauncher.core.panel.GoogleRoute
-import io.github.ninock.pocketlauncher.core.panel.ModeBlock
-import io.github.ninock.pocketlauncher.core.panel.PanelMode
-import io.github.ninock.pocketlauncher.core.panel.panelModeChoices
 import io.github.ninock.pocketlauncher.feed.GoogleFeedClient
 import io.github.ninock.pocketlauncher.news.FeedCheck
 import io.github.ninock.pocketlauncher.news.PocketNews
@@ -528,8 +525,8 @@ object SettingsCatalog {
     )
 
     /**
-     * The left panel (spec §5.4, §5.7): what it shows (the News modes can be chosen only while PocketNews works, and
-     * say what is missing otherwise), PocketNews's state, and the access its media and calendar cards need. All of it
+     * The left panel (spec §5.4, §5.7): its pages (L20; News and Google's Discover can be turned on only while they
+     * work, and say what is missing otherwise), PocketNews's state, and the access its media and calendar cards need. All of it
      * is checked again on every resume.
      */
     private val panel = SectionSpec(
@@ -540,12 +537,12 @@ object SettingsCatalog {
             RowGroup(
                 null,
                 listOf(
-                    ChoiceRow(
-                        id = "panel_mode",
-                        title = R.string.settings_panel_mode,
-                        summary = R.string.settings_panel_mode_summary,
-                        setting = Prefs.PanelMode,
-                        options = { panelModeOptions(pocketNews.watch(), google.watch()) },
+                    CustomRow(
+                        id = "panel_pages",
+                        title = R.string.settings_panel_pages,
+                        summary = R.string.settings_panel_pages_summary,
+                        cells = { panelPageCells(pocketNews.watch(), google.watch()) },
+                        edits = listOf(Prefs.PanelPages),
                     ),
                     SwitchRow(
                         id = "news_in_browser",
@@ -1148,37 +1145,6 @@ private fun usageAccessState(): String? {
         true -> stringResource(R.string.settings_state_allowed)
         false -> stringResource(R.string.settings_state_not_allowed)
         null -> null
-    }
-}
-
-/**
- * The panel-mode options for PocketNews as [feed] found it and Google's panel as [google] did: Cards always; News and
- * Both only while PocketNews works, Google only while its panel can be had, each saying what is missing otherwise.
- */
-@Composable
-private fun panelModeOptions(feed: FeedCheck?, google: GoogleCheck?): List<ChoiceOption<PanelMode>> {
-    val blocks = mapOf(
-        ModeBlock.INSTALL_POCKETNEWS to stringResource(R.string.settings_panel_install_pocketnews),
-        ModeBlock.UPDATE_POCKETNEWS to stringResource(R.string.settings_panel_update_pocketnews),
-        ModeBlock.REINSTALL_LAUNCHER to stringResource(R.string.settings_panel_reinstall_launcher),
-        ModeBlock.CHECKING to stringResource(R.string.settings_panel_checking),
-        ModeBlock.INSTALL_GOOGLE_APP to stringResource(R.string.settings_panel_install_google_app),
-        ModeBlock.INSTALL_FEED_BRIDGE to stringResource(R.string.settings_panel_install_feed_bridge),
-    )
-    val checkingGoogle = stringResource(R.string.settings_panel_checking_google)
-    val labels = mapOf(
-        PanelMode.CARDS to (stringResource(R.string.settings_panel_mode_cards) to stringResource(R.string.settings_panel_mode_cards_summary)),
-        PanelMode.NEWS to (stringResource(R.string.settings_panel_mode_news) to stringResource(R.string.settings_panel_mode_news_summary)),
-        PanelMode.BOTH to (stringResource(R.string.settings_panel_mode_both) to stringResource(R.string.settings_panel_mode_both_summary)),
-        PanelMode.GOOGLE to (stringResource(R.string.settings_panel_mode_google) to stringResource(R.string.settings_panel_mode_google_summary)),
-    )
-    return panelModeChoices(feed?.status, google?.status).map { choice ->
-        val (label, summary) = labels.getValue(choice.mode)
-        val reason = when {
-            choice.mode == PanelMode.GOOGLE && choice.blockedBy == ModeBlock.CHECKING -> checkingGoogle
-            else -> choice.blockedBy?.let(blocks::getValue)
-        }
-        ChoiceOption(choice.mode, label, summary, enabled = choice.enabled, disabledReason = reason)
     }
 }
 

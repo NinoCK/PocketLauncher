@@ -251,14 +251,15 @@
 
     <string name="settings_section_panel">Panneau</string>
     <string name="settings_section_panel_summary">Cartes et actualités à gauche de l’écran d’accueil</string>
-    <string name="settings_panel_mode">Contenu du panneau</string>
-    <string name="settings_panel_mode_summary">Cartes, titres de PocketNews, ou les deux en onglets</string>
-    <string name="settings_panel_mode_cards">Cartes uniquement</string>
-    <string name="settings_panel_mode_cards_summary">Cartes multimédia, agenda et widgets</string>
-    <string name="settings_panel_mode_news">Actualités uniquement</string>
-    <string name="settings_panel_mode_news_summary">Les titres de PocketNews</string>
-    <string name="settings_panel_mode_both">Cartes et actualités</string>
-    <string name="settings_panel_mode_both_summary">Les deux, dans deux onglets</string>
+    <string name="settings_panel_pages">Pages</string>
+    <string name="settings_panel_pages_summary">Cartes, titres de PocketNews et Google Discover, dans votre ordre</string>
+    <string name="settings_panel_pages_note">La page 1 s’ouvre en balayant vers la droite sur l’accueil ; balayez latéralement pour changer de page. Google Discover est affiché par l’appli Google : il ne peut être que la dernière page.</string>
+    <string name="settings_panel_page_cards">Cartes</string>
+    <string name="settings_panel_page_cards_summary">Cartes multimédia, agenda, contacts, raccourcis et widgets</string>
+    <string name="settings_panel_page_news">Actualités</string>
+    <string name="settings_panel_page_news_summary">Les titres de PocketNews</string>
+    <string name="settings_panel_page_google">Google Discover</string>
+    <string name="settings_panel_page_google_summary">Le panneau de Google, de l’appli Google, après vos autres pages</string>
     <string name="settings_panel_install_pocketnews">Installez PocketNews</string>
     <string name="settings_panel_update_pocketnews">Mettez à jour PocketNews</string>
     <string name="settings_panel_reinstall_launcher">Réinstallez PocketLauncher pour le connecter à PocketNews</string>
@@ -272,8 +273,6 @@
     <string name="settings_pocketnews_missing">Non installé</string>
     <string name="settings_pocketnews_too_old">Trop ancien : mettez à jour PocketNews</string>
     <string name="settings_pocketnews_no_permission">Réinstallez PocketLauncher pour le connecter à PocketNews</string>
-    <string name="settings_panel_mode_google">Google Discover</string>
-    <string name="settings_panel_mode_google_summary">Le panneau de Google, de l’appli Google</string>
     <string name="settings_panel_install_google_app">Installez l’appli Google</string>
     <string name="settings_panel_install_feed_bridge">Installez PocketLauncher Feed</string>
     <string name="settings_panel_checking_google">Vérification de l’appli Google…</string>
@@ -356,6 +355,8 @@
     <string name="notification_listener_label">Pastilles de notification et carte multimédia de PocketLauncher</string>
     <string name="panel_tab_cards">Cartes</string>
     <string name="panel_tab_news">Actualités</string>
+    <string name="panel_page_google">Google Discover</string>
+    <string name="panel_page_indicator">%1$s, page %2$d sur %3$d</string>
     <string name="panel_card_media">Multimédia</string>
     <string name="panel_card_calendar">Agenda</string>
     <string name="panel_card_widget">Widget</string>

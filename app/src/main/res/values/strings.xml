@@ -250,14 +250,15 @@
 
     <string name="settings_section_panel">Panel</string>
     <string name="settings_section_panel_summary">Cards and news to the left of home</string>
-    <string name="settings_panel_mode">Show in the panel</string>
-    <string name="settings_panel_mode_summary">Cards, PocketNews’s headlines, or both as tabs</string>
-    <string name="settings_panel_mode_cards">Cards only</string>
-    <string name="settings_panel_mode_cards_summary">Media, calendar and widget cards</string>
-    <string name="settings_panel_mode_news">News only</string>
-    <string name="settings_panel_mode_news_summary">PocketNews’s headlines</string>
-    <string name="settings_panel_mode_both">Cards and news</string>
-    <string name="settings_panel_mode_both_summary">Both, as two tabs</string>
+    <string name="settings_panel_pages">Pages</string>
+    <string name="settings_panel_pages_summary">Cards, PocketNews’s headlines and Google Discover, in your order</string>
+    <string name="settings_panel_pages_note">Page 1 opens with a swipe right on home; swipe sideways to move between pages. Google Discover is drawn by the Google app, so it can only be the last page.</string>
+    <string name="settings_panel_page_cards">Cards</string>
+    <string name="settings_panel_page_cards_summary">Media, calendar, people, shortcuts and widget cards</string>
+    <string name="settings_panel_page_news">News</string>
+    <string name="settings_panel_page_news_summary">PocketNews’s headlines</string>
+    <string name="settings_panel_page_google">Google Discover</string>
+    <string name="settings_panel_page_google_summary">Google’s own panel, from the Google app, after your other pages</string>
     <string name="settings_panel_install_pocketnews">Install PocketNews</string>
     <string name="settings_panel_update_pocketnews">Update PocketNews</string>
     <string name="settings_panel_reinstall_launcher">Reinstall PocketLauncher to connect to PocketNews</string>
@@ -271,8 +272,6 @@
     <string name="settings_pocketnews_missing">Not installed</string>
     <string name="settings_pocketnews_too_old">Too old: update PocketNews</string>
     <string name="settings_pocketnews_no_permission">Reinstall PocketLauncher to connect to PocketNews</string>
-    <string name="settings_panel_mode_google">Google Discover</string>
-    <string name="settings_panel_mode_google_summary">Google’s own panel, from the Google app</string>
     <string name="settings_panel_install_google_app">Install the Google app</string>
     <string name="settings_panel_install_feed_bridge">Install PocketLauncher Feed</string>
     <string name="settings_panel_checking_google">Checking the Google app…</string>
@@ -375,6 +374,8 @@
     <string name="notification_listener_label">PocketLauncher notification dots and media card</string>
     <string name="panel_tab_cards">Cards</string>
     <string name="panel_tab_news">News</string>
+    <string name="panel_page_google">Google Discover</string>
+    <string name="panel_page_indicator">%1$s, page %2$d of %3$d</string>
     <string name="panel_card_media">Media</string>
     <string name="panel_card_calendar">Calendar</string>
     <string name="panel_card_widget">Widget</string>

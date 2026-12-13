@@ -3,6 +3,14 @@
 What changed in each PocketLauncher release, newest first. The reasons behind each choice are in
 [docs/notes/release-1-decisions.md](docs/notes/release-1-decisions.md).
 
+## 2.3.0 (versionCode 15) — 2026-12-13
+- **Panel pages:** the left panel is now a stack of pages, Cards, News and Google Discover, each turned on or off and
+  put in order in Settings › Panel › Pages (which replaces *Show in the panel*). Swipe sideways to move between them;
+  a small indicator at the top shows where you are. Page 1 opens with the swipe right on home, every time, and a swipe
+  left on it closes the panel. Google Discover can be the last page after your own: a swipe right on the last page
+  slides it in, and its own swipe left brings you back. Your old choice carries over (Cards and news becomes Cards
+  then News).
+
 ## 2.2.0 (versionCode 14) — 2026-12-11
 - **Google Discover as the left panel:** Settings › Panel › Google Discover opens Google's own Discover panel with the
   panel's swipe, *Open panel* and HOME. It needs the Google app and **PocketLauncher Feed** (new, 1.0.0), a small

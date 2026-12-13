@@ -58,7 +58,8 @@ import io.github.ninock.pocketlauncher.core.home.classifyHomeIntent
 import io.github.ninock.pocketlauncher.core.home.drawerCoversStatusBar
 import io.github.ninock.pocketlauncher.core.look.DrawerBackground
 import io.github.ninock.pocketlauncher.core.look.drawerBackdropSpec
-import io.github.ninock.pocketlauncher.core.panel.PanelMode
+import io.github.ninock.pocketlauncher.core.panel.PanelPage
+import io.github.ninock.pocketlauncher.core.panel.panelStack
 import io.github.ninock.pocketlauncher.drawer.LocalDrawerBackdrop
 import io.github.ninock.pocketlauncher.feed.GoogleFeedClient
 import io.github.ninock.pocketlauncher.home.folder.LocalFolderBackdrop
@@ -227,13 +228,18 @@ class HomeActivity : ComponentActivity(), WidgetScreens, VoiceSearchHost {
                 // The window's one action runner, made here so hardware keys typed on home reach search through it.
                 val view = LocalView.current
                 val runner = remember(state, view) { HomeActionRunner(this, view, state, viewModel) }
-                // L19: in Google mode the panel's swipe, Open panel and HOME go to Google's Discover overlay while it can
-                // be reached; otherwise our panel (its Cards) takes them, as in any other mode.
-                val panelMode by viewModel.panel.mode.collectAsStateWithLifecycle()
+                // L19, L20: with Google's Discover on as the panel's last page, it is bound. While it can be reached it
+                // follows our last page, a swipe right away; as the only page, the panel's swipe, Open panel and HOME
+                // go straight to it. While it can't, our pages (or the Cards) take them.
+                val panelPages by viewModel.panel.pages.collectAsStateWithLifecycle()
+                val newsFeed by viewModel.panel.news.state.collectAsStateWithLifecycle()
                 val googleReady by googleFeed.ready.collectAsStateWithLifecycle()
-                LaunchedEffect(panelMode) { googleFeed.setEnabled(panelMode == PanelMode.GOOGLE) }
-                LaunchedEffect(state, panelMode, googleReady) {
-                    state.externalPanel = googleFeed.takeIf { panelMode == PanelMode.GOOGLE && googleReady }
+                val googleOn = panelPages.isOn(PanelPage.GOOGLE)
+                LaunchedEffect(googleOn) { googleFeed.setEnabled(googleOn) }
+                val stack = panelStack(panelPages, newsFeed.status, googleReady)
+                LaunchedEffect(state, stack) {
+                    state.externalPanel = googleFeed.takeIf { stack.googleAlone }
+                    state.panelEndExternal = googleFeed.takeIf { stack.google && !stack.googleAlone }
                 }
                 DisposableEffect(state, runner) {
                     homeState = state

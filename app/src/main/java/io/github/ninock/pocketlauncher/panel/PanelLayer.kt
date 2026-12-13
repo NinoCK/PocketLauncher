@@ -11,17 +11,12 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.ButtonGroupDefaults
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
-import androidx.compose.material3.ToggleButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.collectAsState
@@ -39,7 +34,6 @@ import androidx.compose.ui.input.pointer.util.VelocityTracker
 import androidx.compose.ui.input.pointer.util.addPointerInputChange
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.role
@@ -53,16 +47,44 @@ import io.github.ninock.pocketlauncher.R
 import io.github.ninock.pocketlauncher.core.gestures.SwipeOwner
 import io.github.ninock.pocketlauncher.core.gestures.classifySwipe
 import io.github.ninock.pocketlauncher.core.gestures.panelCloseSwipe
-import io.github.ninock.pocketlauncher.core.panel.PanelTab
-import io.github.ninock.pocketlauncher.core.panel.panelTabs
-import io.github.ninock.pocketlauncher.core.panel.shownTab
+import io.github.ninock.pocketlauncher.core.gestures.SwipeDirection
+import io.github.ninock.pocketlauncher.core.panel.PanelPage
+import io.github.ninock.pocketlauncher.core.panel.PanelStack
+import io.github.ninock.pocketlauncher.core.panel.panelStack
+import io.github.ninock.pocketlauncher.core.panel.settlePage
 import io.github.ninock.pocketlauncher.home.HomeState
 import io.github.ninock.pocketlauncher.widgets.WidgetTouch
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animate
+import androidx.compose.animation.core.spring
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.Stable
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.selected
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.launch
+import kotlin.math.abs
+import kotlin.math.roundToInt
 
 const val PANEL_TAG = "panel"
 
-/** Test tag of a panel tab's button: this prefix plus the tab's name (CARDS, NEWS). */
-const val PANEL_TAB_TAG_PREFIX = "panel_tab:"
+/** Test tag of a panel page: this prefix plus the page's name (CARDS, NEWS). */
+const val PANEL_PAGE_TAG_PREFIX = "panel_page:"
+
+/** Test tag of a page's dot in the panel's indicator: this prefix plus the page's name (CARDS, NEWS, GOOGLE). */
+const val PANEL_DOT_TAG_PREFIX = "panel_dot:"
 
 private const val SCRIM_ALPHA = 0.45f
 
@@ -75,18 +97,21 @@ const val PANEL_HOME_SHIFT = 0.12f
  * is composed from the first time it is opened on, and stays parked off-screen while closed, so opening it again never
  * waits on composition.
  *
- * - **Closing:** a swipe left on it follows the finger (Back and HOME close it through [HomeState]). A swipe a child
- *   takes first stays the child's: a list scrolling, the topic chips, a widget that scrolls sideways (D's rule).
- * - **Tabs:** in Both mode, an Expressive connected button pair, Cards and News; the last tab used is remembered.
- * - **Dormant while hidden:** a tab's sources connect only while the panel is in the stack and home's window is
- *   started, and only for the tab shown ([ConnectWhileShown]).
+ * - **Pages (L20):** the pages chosen in Settings › Panel › Pages, page 1 nearest home and each next one further left.
+ *   It always opens on page 1; a swipe sideways moves between pages, following the finger, and a small indicator at
+ *   the top shows where it is (a tap on a dot goes there). Google's Discover, when it follows, comes in from our last
+ *   page with a swipe right ([HomeState.panelEndExternal]).
+ * - **Closing:** a swipe left on page 1 follows the finger (Back and HOME close it through [HomeState]). A swipe a
+ *   child takes first stays the child's: a list scrolling, the topic chips, a widget that scrolls sideways (D's rule).
+ * - **Dormant while hidden:** a page's sources connect only while the panel is in the stack and home's window is
+ *   started, and only for the page in view ([ConnectWhileShown]).
  */
 @Composable
 fun PanelLayer(state: HomeState, controller: PanelController, widgetTouch: WidgetTouch) {
     val shown = state.panelShown
     var everShown by remember { mutableStateOf(false) }
     SideEffect { if (shown) everShown = true }
-    // Shown, and home's window started: what the tabs ask for while shown (thumbnails, the News tab's clock) follows
+    // Shown, and home's window started: what the pages ask for while shown (thumbnails, the News page's clock) follows
     // both. Collected plainly, not "with lifecycle", which would stop at STARTED and never see the window stop. The
     // sources themselves are driven by the lifecycle's own callbacks too ([ConnectWhileShown]), since composition is
     // paused while the window is stopped.
@@ -94,6 +119,16 @@ fun PanelLayer(state: HomeState, controller: PanelController, widgetTouch: Widge
     val lifecycleState by lifecycle.currentStateFlow.collectAsState()
     val active = shown && lifecycleState.isAtLeast(Lifecycle.State.STARTED)
     var widthPx by remember { mutableIntStateOf(1) }
+    val scope = rememberCoroutineScope()
+    val pager = remember(scope) { PanelPager(scope) }
+    val sources = controller.sources
+    val pages by sources.pages.collectAsStateWithLifecycle()
+    val news by sources.news.state.collectAsStateWithLifecycle()
+    // Google's Discover follows our last page only while home's activity has set it ([HomeState.panelEndExternal]).
+    val stack = panelStack(pages, news.status, googleReady = false).let { it.copy(google = state.panelEndExternal != null) }
+    SideEffect { pager.count = stack.pages.size }
+    // Closed, it opens on page 1 again.
+    LaunchedEffect(shown) { if (!shown) pager.snapTo(0) }
     Box(Modifier.fillMaxSize().onSizeChanged { widthPx = it.width.coerceAtLeast(1) }) {
         Box(
             Modifier
@@ -119,121 +154,262 @@ fun PanelLayer(state: HomeState, controller: PanelController, widgetTouch: Widge
                     shape = RoundedCornerShape(corner)
                     clip = p < 1f
                 }
-                .panelCloseGesture(state, widgetTouch) { widthPx },
+                .panelSwipeGesture(state, pager, widgetTouch) { widthPx },
         ) {
-            PanelContent(controller, active)
+            PanelContent(state, controller, stack, pager, active)
         }
     }
 }
 
 @Composable
-private fun PanelContent(controller: PanelController, active: Boolean) {
-    val sources = controller.sources
-    val mode by sources.mode.collectAsStateWithLifecycle()
-    val news by sources.news.state.collectAsStateWithLifecycle()
-    val last by sources.lastTab.collectAsStateWithLifecycle()
-    // The tab picked just now, shown at once while the setting is written.
-    var picked by remember { mutableStateOf<PanelTab?>(null) }
-    val tabs = panelTabs(mode, news.status)
-    val tab = shownTab(tabs, picked ?: last)
+private fun PanelContent(state: HomeState, controller: PanelController, stack: PanelStack, pager: PanelPager, active: Boolean) {
+    val dots = stack.pages.size + if (stack.google) 1 else 0
     Column(Modifier.fillMaxSize().statusBarsPadding()) {
-        if (tabs.size > 1) {
-            PanelTabs(tab) {
-                picked = it
-                sources.rememberTab(it)
-            }
+        if (dots > 1) {
+            PageIndicator(stack, pager) { state.panelEndExternal?.open() }
         } else {
             Spacer(Modifier.height(8.dp))
         }
-        when (tab) {
-            PanelTab.CARDS -> CardsTab(controller, active)
-            PanelTab.NEWS -> NewsTab(controller, active)
-        }
-    }
-}
-
-/** Cards | News, as an Expressive connected button pair: the selected one fills, and its corners round fully. */
-@Composable
-private fun PanelTabs(tab: PanelTab, onSelect: (PanelTab) -> Unit) {
-    Row(
-        Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
-        horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween),
-    ) {
-        PanelTab.entries.forEachIndexed { index, each ->
-            val label = stringResource(if (each == PanelTab.CARDS) R.string.panel_tab_cards else R.string.panel_tab_news)
-            ToggleButton(
-                checked = each == tab,
-                onCheckedChange = { onSelect(each) },
-                shapes = if (index == 0) ButtonGroupDefaults.connectedLeadingButtonShapes() else ButtonGroupDefaults.connectedTrailingButtonShapes(),
-                modifier = Modifier
-                    .weight(1f)
-                    .semantics { role = Role.Tab }
-                    .testTag(PANEL_TAB_TAG_PREFIX + each.name),
-            ) {
-                Icon(
-                    painterResource(if (each == PanelTab.CARDS) R.drawable.ic_dashboard else R.drawable.ic_newspaper),
-                    contentDescription = null,
-                    modifier = Modifier.size(18.dp),
-                )
-                Spacer(Modifier.width(8.dp))
-                Text(label)
+        Box(Modifier.weight(1f).fillMaxWidth().clipToBounds()) {
+            stack.pages.forEachIndexed { index, page ->
+                key(page) {
+                    // In view: the page shown, or one coming in under the finger.
+                    val inView by remember(pager, index) { derivedStateOf { abs(pager.position - index) < 1f } }
+                    Box(
+                        Modifier
+                            .fillMaxSize()
+                            .testTag(PANEL_PAGE_TAG_PREFIX + page.name)
+                            .graphicsLayer {
+                                // Page 1 at the origin, each next one a width further left.
+                                translationX = (pager.position - index) * size.width
+                                alpha = if (inView) 1f else 0f
+                            },
+                    ) {
+                        when (page) {
+                            PanelPage.CARDS -> CardsTab(controller, active && inView)
+                            PanelPage.NEWS -> NewsTab(controller, active && inView)
+                            // Never one of our pages: Google's Discover is drawn by the Google app.
+                            PanelPage.GOOGLE -> Unit
+                        }
+                    }
+                }
             }
         }
     }
 }
 
 /**
- * A swipe left on the open panel closes it, following the finger. It is decided after the panel's children have seen
- * each move (the Main pass): a list that scrolls, the topic chips, a card being dragged, or a widget that took the
- * gesture (its content scrolls sideways, D's rule, or already asked not to be intercepted) keep it. Once claimed, the
- * rest of the gesture is taken first (the Initial pass), so nothing below sees it.
+ * Where the panel is among its pages: a dot per page, the one in view filled and wide, and an outlined one for Google's
+ * Discover when it follows. Laid out as the pages lie, page 1 on the right nearest home. A tap on a dot goes to its page
+ * ([openGoogle] for Google's).
  */
-private fun Modifier.panelCloseGesture(state: HomeState, widgetTouch: WidgetTouch, widthPx: () -> Int): Modifier = pointerInput(state) {
-    awaitEachGesture {
-        val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Main)
-        val tracker = VelocityTracker()
-        tracker.addPointerInputChange(down)
-        var total = Offset.Zero
-        var token = -1
-        var settled = false
-        try {
-            while (true) {
-                val event = awaitPointerEvent(if (token >= 0) PointerEventPass.Initial else PointerEventPass.Main)
-                val change = event.changes.firstOrNull { it.id == down.id } ?: break
-                tracker.addPointerInputChange(change)
-                val delta = change.position - change.previousPosition
-                if (!change.pressed) {
-                    if (token >= 0) {
-                        change.consume()
-                        settled = true
-                        state.settlePanel(tracker.calculateVelocity().x / widthPx(), token)
+@Composable
+private fun PageIndicator(stack: PanelStack, pager: PanelPager, openGoogle: () -> Unit) {
+    val count = stack.pages.size + if (stack.google) 1 else 0
+    val labels = stack.pages.map { stringResource(it.label()) } + if (stack.google) listOf(stringResource(R.string.panel_page_google)) else emptyList()
+    val selectedColor = MaterialTheme.colorScheme.primary
+    val unselectedColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.38f)
+    Row(
+        Modifier.fillMaxWidth().height(40.dp),
+        horizontalArrangement = Arrangement.Center,
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        // Further pages lie further left: the row runs from the last page to page 1.
+        for (index in count - 1 downTo 0) {
+            val isGoogle = stack.google && index == count - 1
+            val description = stringResource(R.string.panel_page_indicator, labels[index], index + 1, count)
+            Box(
+                Modifier
+                    .size(32.dp)
+                    .clip(CircleShape)
+                    .clickable(onClickLabel = labels[index]) { if (isGoogle) openGoogle() else pager.animateTo(index) }
+                    .semantics {
+                        contentDescription = description
+                        role = Role.Tab
+                        this.selected = !isGoogle && pager.page == index
                     }
-                    break
-                }
-                if (token < 0) {
-                    // A child took this move: the rest of the gesture is its.
-                    if (change.isConsumed) break
-                    total += delta
-                    val direction = classifySwipe(total.x, total.y, viewConfiguration.touchSlop) ?: continue
-                    if (!panelCloseSwipe(direction)) break
-                    if (widgetTouch.owner(direction) == SwipeOwner.WIDGET) {
-                        widgetTouch.handOver()
-                        break
-                    }
-                    token = state.beginDrag()
-                    change.consume()
-                    state.dragPanelBy(total.x / widthPx(), token)
+                    .testTag(PANEL_DOT_TAG_PREFIX + (if (isGoogle) PanelPage.GOOGLE else stack.pages[index]).name),
+                contentAlignment = Alignment.Center,
+            ) {
+                val weight by remember(pager, index) { derivedStateOf { (1f - abs(pager.position - index)).coerceIn(0f, 1f) } }
+                if (isGoogle) {
+                    Box(Modifier.size(8.dp).border(1.5.dp, MaterialTheme.colorScheme.onSurfaceVariant, CircleShape))
                 } else {
-                    change.consume()
-                    state.dragPanelBy(delta.x / widthPx(), token)
+                    Box(
+                        Modifier
+                            .height(8.dp)
+                            .width(8.dp + 12.dp * weight)
+                            .background(lerp(unselectedColor, selectedColor, weight), CircleShape),
+                    )
                 }
             }
-        } finally {
-            // A claimed swipe whose pointer went missing, or was cancelled: the panel settles where it is.
-            if (token >= 0 && !settled) state.settlePanel(0f, token)
         }
     }
 }
+
+private fun PanelPage.label(): Int = when (this) {
+    PanelPage.CARDS -> R.string.panel_tab_cards
+    PanelPage.NEWS -> R.string.panel_tab_news
+    PanelPage.GOOGLE -> R.string.panel_page_google
+}
+
+/**
+ * Where the panel is among its [count] pages: [position] 0 is page 1, fractional while a swipe or a settle is between
+ * pages. Snapshot state, read while drawing.
+ */
+@Stable
+internal class PanelPager(private val scope: CoroutineScope) {
+    var position: Float by mutableFloatStateOf(0f)
+        private set
+
+    private var pageCount by mutableIntStateOf(1)
+
+    /** How many pages there are; a page that went (News, when PocketNews did) leaves the panel on the last one left. */
+    var count: Int
+        get() = pageCount
+        set(value) {
+            if (value == pageCount) return
+            pageCount = value.coerceAtLeast(1)
+            if (position > pageCount - 1) snapTo(pageCount - 1)
+        }
+
+    /** The page nearest [position]. */
+    val page: Int get() = position.roundToInt().coerceIn(0, (count - 1).coerceAtLeast(0))
+
+    private var settling: Job? = null
+    private var dragStart = 0
+
+    /** On page 1, not between pages: a swipe left closes the panel. */
+    val atFirst: Boolean get() = position <= EDGE
+
+    /** On the last page, not between pages: a swipe right goes on to Google's Discover, when it follows. */
+    val atLast: Boolean get() = position >= count - 1 - EDGE
+
+    /** A swipe takes the pages from where they are; one settling stops. */
+    fun beginDrag() {
+        settling?.cancel()
+        dragStart = page
+    }
+
+    /** The pages follow the finger by [deltaPages] (positive towards the later pages), one page at most from the start. */
+    fun dragBy(deltaPages: Float) {
+        val low = (dragStart - 1).coerceAtLeast(0).toFloat()
+        val high = (dragStart + 1).coerceAtMost(count - 1).coerceAtLeast(0).toFloat()
+        position = (position + deltaPages).coerceIn(low, high)
+    }
+
+    /** The swipe ended, flung at [velocityPagesPerSec]: the pages settle on the nearest page, or the next when flung. */
+    fun settle(velocityPagesPerSec: Float) = animateTo(settlePage(position, velocityPagesPerSec, dragStart, count), velocityPagesPerSec)
+
+    fun animateTo(target: Int, velocity: Float = 0f) {
+        settling?.cancel()
+        settling = scope.launch {
+            animate(position, target.coerceIn(0, (count - 1).coerceAtLeast(0)).toFloat(), velocity, spring(stiffness = Spring.StiffnessMediumLow)) { value, _ ->
+                position = value
+            }
+        }
+    }
+
+    fun snapTo(target: Int) {
+        settling?.cancel()
+        position = target.coerceIn(0, (count - 1).coerceAtLeast(0)).toFloat()
+    }
+
+    private companion object {
+        const val EDGE = 0.01f
+    }
+}
+
+/** Which way a claimed swipe on the panel goes. */
+private enum class PanelSwipe { CLOSE, PAGES, GOOGLE }
+
+/**
+ * A swipe sideways on the open panel (L20): left on page 1 closes it, following the finger; otherwise it moves between
+ * pages; right on the last page slides Google's Discover in when it follows. It is decided after the panel's children
+ * have seen each move (the Main pass): a list that scrolls, the topic chips, a card being dragged, or a widget that took
+ * the gesture (its content scrolls sideways, D's rule, or already asked not to be intercepted) keep it. Once claimed,
+ * the rest of the gesture is taken first (the Initial pass), so nothing below sees it. While the cards are being edited,
+ * only closing is left.
+ */
+private fun Modifier.panelSwipeGesture(state: HomeState, pager: PanelPager, widgetTouch: WidgetTouch, widthPx: () -> Int): Modifier =
+    pointerInput(state, pager) {
+        awaitEachGesture {
+            val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Main)
+            val tracker = VelocityTracker()
+            tracker.addPointerInputChange(down)
+            var total = Offset.Zero
+            var swipe: PanelSwipe? = null
+            var token = -1
+            var settled = false
+            try {
+                while (true) {
+                    val event = awaitPointerEvent(if (swipe != null) PointerEventPass.Initial else PointerEventPass.Main)
+                    val change = event.changes.firstOrNull { it.id == down.id } ?: break
+                    tracker.addPointerInputChange(change)
+                    val delta = change.position - change.previousPosition
+                    if (!change.pressed) {
+                        if (swipe != null) {
+                            change.consume()
+                            settled = true
+                            val velocity = tracker.calculateVelocity().x / widthPx()
+                            when (swipe) {
+                                PanelSwipe.CLOSE -> state.settlePanel(velocity, token)
+                                PanelSwipe.PAGES -> pager.settle(velocity)
+                                PanelSwipe.GOOGLE -> state.settlePanelEnd(token)
+                            }
+                        }
+                        break
+                    }
+                    if (swipe == null) {
+                        // A child took this move: the rest of the gesture is its.
+                        if (change.isConsumed) break
+                        total += delta
+                        val direction = classifySwipe(total.x, total.y, viewConfiguration.touchSlop) ?: continue
+                        if (direction != SwipeDirection.LEFT && direction != SwipeDirection.RIGHT) break
+                        val chosen = when {
+                            panelCloseSwipe(direction) && (pager.atFirst || state.panelEditing) -> PanelSwipe.CLOSE
+                            state.panelEditing -> null
+                            direction == SwipeDirection.RIGHT && pager.atLast -> PanelSwipe.GOOGLE.takeIf { state.panelEndExternal != null }
+                            else -> PanelSwipe.PAGES
+                        } ?: break
+                        if (widgetTouch.owner(direction) == SwipeOwner.WIDGET) {
+                            widgetTouch.handOver()
+                            break
+                        }
+                        swipe = chosen
+                        token = state.beginDrag()
+                        change.consume()
+                        val fraction = total.x / widthPx()
+                        when (chosen) {
+                            PanelSwipe.CLOSE -> state.dragPanelBy(fraction, token)
+                            PanelSwipe.PAGES -> {
+                                pager.beginDrag()
+                                pager.dragBy(fraction)
+                            }
+                            PanelSwipe.GOOGLE -> if (!state.dragPanelEndBy(fraction, token)) break
+                        }
+                    } else {
+                        change.consume()
+                        val fraction = delta.x / widthPx()
+                        when (swipe) {
+                            PanelSwipe.CLOSE -> state.dragPanelBy(fraction, token)
+                            PanelSwipe.PAGES -> pager.dragBy(fraction)
+                            PanelSwipe.GOOGLE -> if (!state.dragPanelEndBy(fraction, token)) break
+                        }
+                    }
+                }
+            } finally {
+                // A claimed swipe whose pointer went missing, or was cancelled: it settles where it is.
+                if (swipe != null && !settled) {
+                    when (swipe) {
+                        PanelSwipe.CLOSE -> state.settlePanel(0f, token)
+                        PanelSwipe.PAGES -> pager.settle(0f)
+                        PanelSwipe.GOOGLE -> state.settlePanelEnd(token)
+                    }
+                }
+            }
+        }
+    }
 
 /**
  * Keeps a panel source connected while [active] (the panel shows what it feeds) and home's window is started: it

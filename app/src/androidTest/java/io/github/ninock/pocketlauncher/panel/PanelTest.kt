@@ -7,7 +7,6 @@ import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onRoot
-import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipe
 import androidx.test.core.app.ApplicationProvider
@@ -22,8 +21,7 @@ import io.github.ninock.pocketlauncher.core.layout.LayoutItem
 import io.github.ninock.pocketlauncher.core.layout.Page
 import io.github.ninock.pocketlauncher.core.panel.FeedStatus
 import io.github.ninock.pocketlauncher.core.panel.PanelCardKind
-import io.github.ninock.pocketlauncher.core.panel.PanelMode
-import io.github.ninock.pocketlauncher.core.panel.PanelTab
+import io.github.ninock.pocketlauncher.core.panel.PanelPage
 import io.github.ninock.pocketlauncher.home.HOME_TILE_TAG_PREFIX
 import io.github.ninock.pocketlauncher.home.HomeActivity
 import io.github.ninock.pocketlauncher.home.OwnerHomeGuard
@@ -42,10 +40,10 @@ import org.junit.rules.RuleChain
 
 /**
  * The left panel on the real home window (spec §5.4): a swipe right on the first page, or from the left edge of any
- * page, pulls it in; Back closes it; the panel-mode setting switches what it shows. The home layout is a known two-page
- * one, and the panel mode is set per test. Opening the panel can write its cards (a panel opened for the first time
+ * page, pulls it in; Back closes it; its pages (L20) are what Settings › Panel › Pages says, swiped between. The home
+ * layout is a known two-page one, and the pages are set per test. Opening the panel can write its cards (a panel opened for the first time
  * gets its built-in cards, and the seeded flag is set); [OwnerHomeGuard] puts the owner's layout, panel cards and
- * settings (mode, last tab and that flag included) back whatever happens. Nothing here writes a launch.
+ * settings (the pages and that flag included) back whatever happens. Nothing here writes a launch.
  */
 class PanelTest {
     private val guard = OwnerHomeGuard()
@@ -72,7 +70,7 @@ class PanelTest {
                 ),
             )
             check(graph.layout.reset(layout)) { "the test layout could not be stored" }
-            check(graph.settings.set(Prefs.PanelMode, PanelMode.CARDS))
+            check(graph.settings.set(Prefs.PanelPages, "+CARDS,-NEWS,-GOOGLE"))
         }
         rule.waitUntil(10_000) { rule.onAllNodesWithTag(HOME_TILE_TAG_PREFIX + "a").fetchSemanticsNodes().isNotEmpty() }
         showFirstPage()
@@ -127,33 +125,41 @@ class PanelTest {
         rule.onNodeWithTag(HOME_TILE_TAG_PREFIX + "b").assertIsDisplayed()
     }
 
-    @Test fun thePanelModeSetting_switchesTheTabs() {
+    private fun swipeOnPanel(fromX: Float, toX: Float) {
+        rule.onNodeWithTag(PANEL_TAG).performTouchInput { swipe(Offset(width * fromX, centerY), Offset(width * toX, centerY), durationMillis = 300) }
+        rule.waitForIdle()
+    }
+
+    @Test fun thePagesSetting_choosesThePages_andASwipeMovesBetweenThem() {
         swipeRight { width -> width * 0.3f }
         rule.waitUntil(5_000) { displayed(PANEL_TAG) }
-        // Cards only: the cards, no tab row.
+        // Cards alone: the cards, no indicator.
         rule.waitUntil(5_000) { exists(PANEL_CARDS_TAG) }
-        assertTrue(!exists(PANEL_TAB_TAG_PREFIX + PanelTab.CARDS.name) && !exists(PANEL_NEWS_TAG))
-        // News only: the News tab alone (whatever PocketNews's state, the tab says it).
-        set(Prefs.PanelMode, PanelMode.NEWS)
+        assertTrue(!exists(PANEL_DOT_TAG_PREFIX + PanelPage.CARDS.name) && !exists(PANEL_NEWS_TAG))
+        // News alone: the News page (whatever PocketNews's state, the page says it).
+        set(Prefs.PanelPages, "-CARDS,+NEWS,-GOOGLE")
         rule.waitUntil(5_000) { exists(PANEL_NEWS_TAG) && !exists(PANEL_CARDS_TAG) }
-        assertTrue(!exists(PANEL_TAB_TAG_PREFIX + PanelTab.NEWS.name))
-        // Both: the tab row, unless PocketNews isn't installed at all (then the cards alone). Any installed PocketNews
-        // counts, also one too old for the feed (no provider: "Update PocketNews") or without the permission.
-        set(Prefs.PanelMode, PanelMode.BOTH)
+        assertTrue(!exists(PANEL_DOT_TAG_PREFIX + PanelPage.NEWS.name))
+        // Cards then News: two pages, unless PocketNews isn't installed at all (then the cards alone). Any installed
+        // PocketNews counts, also one too old for the feed or without the permission.
+        set(Prefs.PanelPages, "+CARDS,+NEWS,-GOOGLE")
         val pocketNewsInstalled = PocketNews.presence(app).status != FeedStatus.MISSING
         if (pocketNewsInstalled) {
-            // Whichever tab shows first (the owner's last one may be News), the row is there.
-            rule.waitUntil(5_000) { exists(PANEL_TAB_TAG_PREFIX + PanelTab.NEWS.name) }
-            rule.onNodeWithTag(PANEL_TAB_TAG_PREFIX + PanelTab.NEWS.name).performClick()
-            rule.waitUntil(5_000) { exists(PANEL_NEWS_TAG) }
-            // The last tab used is remembered.
-            rule.waitUntil(5_000) { runBlocking { graph.settings.flow(Prefs.PanelLastTab).first() } == PanelTab.NEWS }
-            rule.onNodeWithTag(PANEL_TAB_TAG_PREFIX + PanelTab.CARDS.name).performClick()
-            rule.waitUntil(5_000) { exists(PANEL_CARDS_TAG) && !exists(PANEL_NEWS_TAG) }
+            rule.waitUntil(5_000) { exists(PANEL_DOT_TAG_PREFIX + PanelPage.NEWS.name) }
+            rule.waitUntil(5_000) { displayed(PANEL_CARDS_TAG) }
+            // A swipe right goes on to page 2, News; a swipe left comes back to the cards, and another closes the panel.
+            swipeOnPanel(0.2f, 0.9f)
+            rule.waitUntil(5_000) { displayed(PANEL_NEWS_TAG) && !displayed(PANEL_CARDS_TAG) }
+            swipeOnPanel(0.9f, 0.2f)
+            rule.waitUntil(5_000) { displayed(PANEL_CARDS_TAG) && displayed(PANEL_TAG) }
+            swipeOnPanel(0.9f, 0.1f)
+            rule.waitUntil(5_000) { !displayed(PANEL_TAG) }
+            // It opens on page 1 again.
+            swipeRight { width -> width * 0.3f }
+            rule.waitUntil(5_000) { displayed(PANEL_CARDS_TAG) }
         } else {
-            // The cards alone, whatever the last tab was, once the panel knows PocketNews is missing.
-            rule.waitUntil(5_000) { exists(PANEL_CARDS_TAG) && !exists(PANEL_TAB_TAG_PREFIX + PanelTab.CARDS.name) }
-            assertTrue("no News tab without PocketNews", !exists(PANEL_NEWS_TAG))
+            rule.waitUntil(5_000) { exists(PANEL_CARDS_TAG) && !exists(PANEL_DOT_TAG_PREFIX + PanelPage.CARDS.name) }
+            assertTrue("no News page without PocketNews", !exists(PANEL_NEWS_TAG))
         }
         back()
         rule.waitUntil(5_000) { !displayed(PANEL_TAG) }

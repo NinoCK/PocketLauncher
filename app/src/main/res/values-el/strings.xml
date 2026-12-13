@@ -250,14 +250,15 @@
 
     <string name="settings_section_panel">Πάνελ</string>
     <string name="settings_section_panel_summary">Κάρτες και ειδήσεις αριστερά από την αρχική οθόνη</string>
-    <string name="settings_panel_mode">Εμφάνιση στο πάνελ</string>
-    <string name="settings_panel_mode_summary">Κάρτες, ειδήσεις του PocketNews ή και τα δύο σε καρτέλες</string>
-    <string name="settings_panel_mode_cards">Μόνο κάρτες</string>
-    <string name="settings_panel_mode_cards_summary">Κάρτες πολυμέσων, ημερολογίου και γραφικών στοιχείων</string>
-    <string name="settings_panel_mode_news">Μόνο ειδήσεις</string>
-    <string name="settings_panel_mode_news_summary">Οι ειδήσεις του PocketNews</string>
-    <string name="settings_panel_mode_both">Κάρτες και ειδήσεις</string>
-    <string name="settings_panel_mode_both_summary">Και τα δύο, σε δύο καρτέλες</string>
+    <string name="settings_panel_pages">Σελίδες</string>
+    <string name="settings_panel_pages_summary">Κάρτες, ειδήσεις του PocketNews και Google Discover, με τη σειρά που θέλετε</string>
+    <string name="settings_panel_pages_note">Η σελίδα 1 ανοίγει με σάρωση δεξιά στην αρχική οθόνη· σαρώστε πλάγια για να αλλάξετε σελίδα. Το Google Discover το σχεδιάζει η εφαρμογή Google, γι’ αυτό μπορεί να είναι μόνο η τελευταία σελίδα.</string>
+    <string name="settings_panel_page_cards">Κάρτες</string>
+    <string name="settings_panel_page_cards_summary">Κάρτες πολυμέσων, ημερολογίου, ατόμων, συντομεύσεων και γραφικών στοιχείων</string>
+    <string name="settings_panel_page_news">Ειδήσεις</string>
+    <string name="settings_panel_page_news_summary">Οι ειδήσεις του PocketNews</string>
+    <string name="settings_panel_page_google">Google Discover</string>
+    <string name="settings_panel_page_google_summary">Το panel της Google, από την εφαρμογή Google, μετά τις άλλες σελίδες σας</string>
     <string name="settings_panel_install_pocketnews">Εγκαταστήστε το PocketNews</string>
     <string name="settings_panel_update_pocketnews">Ενημερώστε το PocketNews</string>
     <string name="settings_panel_reinstall_launcher">Εγκαταστήστε ξανά το PocketLauncher για σύνδεση με το PocketNews</string>
@@ -271,8 +272,6 @@
     <string name="settings_pocketnews_missing">Δεν είναι εγκατεστημένο</string>
     <string name="settings_pocketnews_too_old">Παλιά έκδοση: ενημερώστε το PocketNews</string>
     <string name="settings_pocketnews_no_permission">Εγκαταστήστε ξανά το PocketLauncher για σύνδεση με το PocketNews</string>
-    <string name="settings_panel_mode_google">Google Discover</string>
-    <string name="settings_panel_mode_google_summary">Το panel της Google, από την εφαρμογή Google</string>
     <string name="settings_panel_install_google_app">Εγκαταστήστε την εφαρμογή Google</string>
     <string name="settings_panel_install_feed_bridge">Εγκαταστήστε το PocketLauncher Feed</string>
     <string name="settings_panel_checking_google">Έλεγχος της εφαρμογής Google…</string>
@@ -355,6 +354,8 @@
     <string name="notification_listener_label">Κουκκίδες ειδοποιήσεων και κάρτα πολυμέσων PocketLauncher</string>
     <string name="panel_tab_cards">Κάρτες</string>
     <string name="panel_tab_news">Ειδήσεις</string>
+    <string name="panel_page_google">Google Discover</string>
+    <string name="panel_page_indicator">%1$s, σελίδα %2$d από %3$d</string>
     <string name="panel_card_media">Πολυμέσα</string>
     <string name="panel_card_calendar">Ημερολόγιο</string>
     <string name="panel_card_widget">Γραφικό στοιχείο</string>
