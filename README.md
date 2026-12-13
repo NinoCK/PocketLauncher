@@ -158,7 +158,8 @@ system's per-app language settings.
   - **Settings**: opens PocketLauncher's settings.
 
 ### Left panel
-- Swipe right on the first page, or from the left edge of any page. Back, Home or a swipe left closes it.
+- Swipe right on the first page, or from the left edge of any page. Back, Home or a swipe left on its first page
+  closes it.
 - **Cards:** a media card (what's playing, with its controls), a calendar card (the next 7 days, up to 5 events) and any
   widget as a card, with an adjustable height. Reorder cards by long-press drag; removing one offers Undo.
 - **People card:** up to 8 people as avatars with first names (their photo, or an initial on a coloured circle). Tap
@@ -177,8 +178,11 @@ system's per-app language settings.
 - *Add card* offers People, Shortcuts, Screen time (until it is on the panel), Widget, any built-in card you
   removed, and the cards the other Pocket apps offer.
 - **News:** [PocketNews](#pocketnews)'s headlines.
-- Settings › Panel chooses *Cards only*, *News only*, *Cards and news* (two tabs) or *Google Discover* (see
-  [Google Discover](#google-discover)).
+- **Pages:** Settings › Panel › Pages turns each page on or off and puts them in order: Cards, News and *Google
+  Discover* (see [Google Discover](#google-discover)). Swipe sideways to move between pages; a small indicator at the
+  top shows where you are, and a tap on a dot goes there. Page 1 is the one nearest home: the panel always opens on it,
+  and a swipe left on it closes the panel. News can be turned on only while PocketNews works, and is left out while
+  PocketNews isn't installed (unless it is the only page).
 - The panel's sources connect only while it is showing.
 
 ### Focus
@@ -310,7 +314,7 @@ turns it off, and PocketSearch forgets what it had. The contract is in
 [`docs/contracts/pocketsearch-launcher-state.md`](docs/contracts/pocketsearch-launcher-state.md).
 
 ### PocketNews
-The panel's News tab shows PocketNews's headlines, drawn by the launcher in its own style from data PocketNews shares:
+The panel's News page shows PocketNews's headlines, drawn by the launcher in its own style from data PocketNews shares:
 - the same tabs as PocketNews, in its order and with its labels (with PocketNews 1.4.0: its All tab and the topics
   turned on in it; with 1.3.0: All plus those topics), and a list of headlines with thumbnails, sources and times, each
   tab holding what it holds in PocketNews (its languages, its language filter, its top story first). It follows
@@ -325,23 +329,26 @@ too, so the launcher shows images without any network access. The launcher's sid
 columns, calls and the open-article intent) is in [`docs/contracts/pocketnews-feed.md`](docs/contracts/pocketnews-feed.md).
 
 Without PocketNews the panel shows the cards alone, and Settings › Panel says *Install PocketNews* or *Update
-PocketNews* instead of offering the News modes. Android grants the feed permission when PocketLauncher is installed, so
+PocketNews* instead of letting the News page be turned on. Android grants the feed permission when PocketLauncher is installed, so
 if PocketNews is installed later, reinstall or update PocketLauncher to connect them; the app says so when it happens.
 
 ### Google Discover
-Settings › Panel › *Google Discover* puts Google's own Discover panel, drawn by the Google app, where the left panel
-is: the same swipe right on the first page (or from the left edge), *Open panel* and HOME open and close it, and home
-moves aside as it comes in.
+Settings › Panel › Pages › *Google Discover* adds Google's own Discover panel, drawn by the Google app, to the left
+panel. As the only page, it is where the left panel is: the same swipe right on the first page (or from the left edge),
+*Open panel* and HOME open and close it, and home moves aside as it comes in. After other pages, it is always the last
+one: a swipe right on the last of your pages slides it in, and its own swipe left closes it onto that page again. It
+can't be anywhere else, because Google's panel is a window of the Google app: once it shows it takes every touch, and
+only says when it closes.
 
 Google has no public way to do this. The Google app shows its panel only for system launchers, Google's own and apps
 built as *debuggable*, so a release PocketLauncher reaches it through **PocketLauncher Feed**, a tiny debuggable app
 with no icon, built from `feedbridge/` and signed with PocketLauncher's key. It works only for an app signed like it,
 and can't be on the Play Store; install it with `adb install` like the rest. A debug build needs no bridge.
 
-- The option can be chosen only with the Google app and the bridge installed; otherwise it says which is missing, and
+- The page can be turned on only with the Google app and the bridge installed; otherwise it says which is missing, and
   Settings › Panel › *Google Discover* shows how it is reached.
-- Whenever Google's panel can't be reached (the Google app updating, stopped or refusing), the swipe opens our panel's
-  cards instead, so it never does nothing.
+- Whenever Google's panel can't be reached (the Google app updating, stopped or refusing), its page is left out, and if
+  it was the only page, the swipe opens our panel's cards instead, so it never does nothing.
 - Google can change or stop this in any update of its app. The bridge's contract is in
   [`docs/contracts/feed-bridge.md`](docs/contracts/feed-bridge.md).
 

@@ -153,7 +153,7 @@ class BackupFileTest {
     @Test fun phoneOnlySettings_arePinned() {
         // A setting that only makes sense on one phone is decided here, on purpose; everything else is carried.
         assertEquals(
-            setOf("home_role_asked", "usage_hint_shown", "service_hint_shown", "onboarding_done", "onboarding_step", "panel_last_tab"),
+            setOf("home_role_asked", "usage_hint_shown", "service_hint_shown", "onboarding_done", "onboarding_step"),
             PHONE_ONLY_SETTINGS,
         )
         val keys = allSettings().map { it.key }.toSet()

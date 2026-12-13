@@ -3,13 +3,10 @@ package io.github.ninock.pocketlauncher.core.panel
 import io.github.ninock.pocketlauncher.core.news.FeedContract
 
 /**
- * What the left panel shows (spec §5.4; Settings › Panel). [GOOGLE] is Google's own Discover panel (L19), drawn by the
- * Google app; while it can't be reached, our panel shows its Cards instead.
+ * What the left panel showed before it had pages (spec §5.4; 2.2.0's Settings › Panel): Cards, News, both as tabs, or
+ * Google's Discover (L19). Kept only to read that setting into the [PanelPages] that replace it ([PanelPages.fromMode]).
  */
 enum class PanelMode { CARDS, NEWS, BOTH, GOOGLE }
-
-/** A tab of the left panel; both show only in [PanelMode.BOTH]. */
-enum class PanelTab { CARDS, NEWS }
 
 /**
  * How the News tab can reach PocketNews (spec §5.4, §6.9):
@@ -57,7 +54,7 @@ fun feedStatus(
     else -> FeedStatus.READY
 }
 
-/** Why a News mode can't be chosen now: what its settings row says instead of its summary. */
+/** Why a panel page can't be turned on now: what its settings row says instead of its summary. */
 enum class ModeBlock {
     /** PocketNews isn't installed: "Install PocketNews". */
     INSTALL_POCKETNEWS,
@@ -77,55 +74,6 @@ enum class ModeBlock {
     /** The launcher needs PocketLauncher Feed, the bridge, signed with its own key: "Install PocketLauncher Feed". */
     INSTALL_FEED_BRIDGE,
 }
-
-/** One option of the panel-mode setting: whether it can be chosen, and if not, why. */
-data class ModeChoice(val mode: PanelMode, val enabled: Boolean, val blockedBy: ModeBlock? = null)
-
-/**
- * The panel-mode setting's options (spec §5.4): Cards can always be chosen; News and Both only while PocketNews is
- * [FeedStatus.READY]; Google only while its panel is [GoogleFeedStatus.AVAILABLE]. Otherwise they say what is missing.
- * [feed] and [google] null mean not checked yet.
- */
-fun panelModeChoices(feed: FeedStatus?, google: GoogleFeedStatus?): List<ModeChoice> {
-    val newsBlock = when (feed) {
-        FeedStatus.READY -> null
-        FeedStatus.MISSING -> ModeBlock.INSTALL_POCKETNEWS
-        FeedStatus.TOO_OLD -> ModeBlock.UPDATE_POCKETNEWS
-        FeedStatus.NO_PERMISSION -> ModeBlock.REINSTALL_LAUNCHER
-        null -> ModeBlock.CHECKING
-    }
-    val googleBlock = when (google) {
-        GoogleFeedStatus.AVAILABLE -> null
-        GoogleFeedStatus.NO_GOOGLE_APP -> ModeBlock.INSTALL_GOOGLE_APP
-        GoogleFeedStatus.NO_BRIDGE -> ModeBlock.INSTALL_FEED_BRIDGE
-        null -> ModeBlock.CHECKING
-    }
-    return PanelMode.entries.map { mode ->
-        val block = when (mode) {
-            PanelMode.CARDS -> null
-            PanelMode.NEWS, PanelMode.BOTH -> newsBlock
-            PanelMode.GOOGLE -> googleBlock
-        }
-        if (block == null) ModeChoice(mode, enabled = true) else ModeChoice(mode, enabled = false, blockedBy = block)
-    }
-}
-
-/**
- * The tabs the panel shows for [mode]: one in Cards or News mode, both in Both mode, except while PocketNews isn't
- * installed at all ([FeedStatus.MISSING]): Both then shows the Cards alone, without a tab row, rather than a News tab
- * that can only ask for an app the user never installed. A PocketNews that is too old or lacks the permission keeps
- * its tab, which says what to do. News only keeps its tab whatever the feed says (it was chosen while PocketNews
- * worked); the tab explains what changed.
- */
-fun panelTabs(mode: PanelMode, feed: FeedStatus?): List<PanelTab> = when (mode) {
-    // Our panel shows in Google mode only while Google's can't be reached: its Cards.
-    PanelMode.CARDS, PanelMode.GOOGLE -> listOf(PanelTab.CARDS)
-    PanelMode.NEWS -> listOf(PanelTab.NEWS)
-    PanelMode.BOTH -> if (feed == FeedStatus.MISSING) listOf(PanelTab.CARDS) else listOf(PanelTab.CARDS, PanelTab.NEWS)
-}
-
-/** The tab to show among [tabs]: the last one used when it is there, else the first. */
-fun shownTab(tabs: List<PanelTab>, lastTab: PanelTab): PanelTab = if (lastTab in tabs) lastTab else tabs.first()
 
 /**
  * PocketNews as the News tab knows it: its [status] (null: not known yet), the build it is ([packageName]), and

@@ -16,7 +16,6 @@ import io.github.ninock.pocketlauncher.core.gestures.HomeGesture
 import io.github.ninock.pocketlauncher.core.icons.ThemedIconMode
 import io.github.ninock.pocketlauncher.core.layout.AUTO
 import io.github.ninock.pocketlauncher.core.layout.GridLimits
-import io.github.ninock.pocketlauncher.core.panel.PanelTab
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -161,19 +160,22 @@ object Prefs {
     val ServiceHintShown = BoolSetting("service_hint_shown", false)
 
     /**
-     * What the left panel shows (spec §5.4): its cards, PocketNews's headlines, or both as tabs (the default). The News
-     * modes can be chosen only while PocketNews works; Both shows the cards alone while PocketNews isn't installed.
+     * Internal, read only: what the left panel showed before it had pages (2.2.0 and earlier). While [PanelPages] isn't
+     * stored, the pages are this mode's (`PanelPages.decode`); nothing writes it any more.
      */
     val PanelMode = enumSetting("panel_mode", io.github.ninock.pocketlauncher.core.panel.PanelMode.BOTH)
+
+    /**
+     * L20: the left panel's pages, in order, each on or off, as core `PanelPages.encode` writes them; empty for those
+     * of [PanelMode] (Cards then News by default). Google's Discover is always the last.
+     */
+    val PanelPages = StringSetting("panel_pages")
 
     /**
      * A tap on a News headline opens its link in the phone's default browser instead of PocketNews's reader (off by
      * default).
      */
     val NewsInBrowser = BoolSetting("news_in_browser", false)
-
-    /** Internal: the panel tab last shown in Both mode; the panel opens on it again. */
-    val PanelLastTab = enumSetting("panel_last_tab", PanelTab.CARDS)
 
     /**
      * Internal: the panel's built-in cards (media and calendar) were added to a new panel, once; one the user removed

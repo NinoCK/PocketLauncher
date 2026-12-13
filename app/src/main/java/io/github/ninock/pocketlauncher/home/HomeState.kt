@@ -377,6 +377,16 @@ class HomeState(
     /** How far the running swipe has taken [externalPanel], as a fraction of the width (0–1); null when none runs. */
     private var externalTravel: Float? = null
 
+    /**
+     * L20: a left panel another app draws (Google's Discover) after our panel's last page, set by home's activity
+     * while it can be used: a swipe right on that page slides it in ([dragPanelEndBy]), over our panel. HOME and Back
+     * end its swipe and close it as they do [externalPanel]'s.
+     */
+    var panelEndExternal: ExternalPanel? by mutableStateOf(null)
+
+    /** How far the running swipe has taken [panelEndExternal] (0–1); null when none runs. */
+    private var panelEndTravel: Float? = null
+
     /** How far a left panel, ours or [externalPanel], covers home: home's content fades and moves by it. */
     val homePanelProgress: Float get() = maxOf(panel.progress, externalPanel?.progress ?: 0f)
 
@@ -398,7 +408,40 @@ class HomeState(
         if (swiping) external?.endScroll()
         val shown = external != null && external.progress > 0f
         if (shown) external.close()
-        return swiping || shown
+        val end = panelEndExternal
+        val endSwiping = panelEndTravel != null
+        panelEndTravel = null
+        if (endSwiping) end?.endScroll()
+        val endShown = end != null && end.progress > 0f
+        if (endShown) end.close()
+        return swiping || shown || endSwiping || endShown
+    }
+
+    /**
+     * L20: a swipe right on our panel's last page moves [panelEndExternal] in by [deltaFraction] of the width (right
+     * positive). False when there is none to move (or the [gesture] began before the last Back or HOME); a swipe
+     * whose panel went meanwhile is ended.
+     */
+    fun dragPanelEndBy(deltaFraction: Float, gesture: Int = generation): Boolean {
+        if (gesture != generation) return false
+        val end = panelEndExternal
+        val travel = panelEndTravel
+        if (end == null) {
+            panelEndTravel = null
+            return false
+        }
+        if (travel == null) end.startScroll()
+        val next = overlayScroll((travel ?: 0f) + deltaFraction)
+        panelEndTravel = next
+        end.scroll(next)
+        return true
+    }
+
+    /** Ends a swipe of [panelEndExternal]: it settles open or closed by itself. */
+    fun settlePanelEnd(gesture: Int = generation) {
+        if (gesture != generation || panelEndTravel == null) return
+        panelEndTravel = null
+        panelEndExternal?.endScroll()
     }
 
     fun closePanel(animate: Boolean = true) {

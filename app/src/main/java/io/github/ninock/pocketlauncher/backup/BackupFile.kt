@@ -40,8 +40,7 @@ fun backupFileName(date: LocalDate): String = "PocketLauncher-$date.plbackup"
  * phone or the app's own progress on it rather than the user's setup:
  * - whether the launcher asked to be the home app (it asks the phone's own system);
  * - the hints already shown (usage access, the notification service);
- * - the first-run flow's step, and whether it was finished;
- * - the panel's last tab, which is where the panel was left, not a choice.
+ * - the first-run flow's step, and whether it was finished.
  *
  * Every other setting is carried, those of features added later included, without this list knowing them: a new
  * setting that only makes sense on one phone (a hint shown, a cache) belongs here. The weather's forecast (a file) and
@@ -53,7 +52,6 @@ val PHONE_ONLY_SETTINGS: Set<String> = setOf(
     Prefs.ServiceHintShown.key,
     Prefs.OnboardingDone.key,
     Prefs.OnboardingStep.key,
-    Prefs.PanelLastTab.key,
 )
 
 /**
