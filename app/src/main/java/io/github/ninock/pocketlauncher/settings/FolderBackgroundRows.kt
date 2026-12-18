@@ -77,9 +77,8 @@ private fun FolderTintItem(shapes: androidx.compose.material3.ListItemShapes, hi
         colors = rowColors(highlighted),
         supportingContent = {
             Column {
-                Text(stringResource(R.string.settings_folder_tint_summary))
                 Row(
-                    Modifier.fillMaxWidth().padding(top = 12.dp).selectableGroup(),
+                    Modifier.fillMaxWidth().padding(top = 4.dp).selectableGroup(),
                     horizontalArrangement = Arrangement.SpaceBetween,
                 ) {
                     FolderTint.entries.forEach { option ->

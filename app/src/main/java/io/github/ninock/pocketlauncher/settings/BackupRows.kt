@@ -78,7 +78,6 @@ internal fun BackUpCell(shapes: ListItemShapes, highlighted: Boolean) {
         enabled = state == BackupViewModel.State.Idle,
         shapes = shapes,
         modifier = Modifier.testTag(SETTING_TAG_PREFIX + BACKUP_ROW),
-        supportingContent = { Text(stringResource(R.string.backup_create_summary)) },
         trailingContent = if (state == BackupViewModel.State.Saving) ({ LoadingIndicator(Modifier.size(24.dp)) }) else null,
         colors = rowColors(highlighted),
     ) { Text(stringResource(R.string.backup_create)) }
@@ -107,7 +106,6 @@ internal fun RestoreCell(shapes: ListItemShapes, highlighted: Boolean) {
         enabled = state == BackupViewModel.State.Idle,
         shapes = shapes,
         modifier = Modifier.testTag(SETTING_TAG_PREFIX + RESTORE_ROW),
-        supportingContent = { Text(stringResource(R.string.backup_restore_summary)) },
         trailingContent = if (state == BackupViewModel.State.Reading) ({ LoadingIndicator(Modifier.size(24.dp)) }) else null,
         colors = rowColors(highlighted),
     ) { Text(stringResource(R.string.backup_restore)) }

@@ -60,9 +60,8 @@ internal fun AccentColorPicker(shapes: ListItemShapes, highlighted: Boolean) {
         colors = rowColors(highlighted),
         supportingContent = {
             Column {
-                Text(stringResource(R.string.settings_accent_color_summary))
                 FlowRow(
-                    Modifier.fillMaxWidth().padding(top = 12.dp).selectableGroup(),
+                    Modifier.fillMaxWidth().padding(top = 4.dp).selectableGroup(),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                     maxItemsInEachRow = PER_ROW,

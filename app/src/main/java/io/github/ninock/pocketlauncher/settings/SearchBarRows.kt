@@ -95,14 +95,7 @@ internal fun searchBarItemCells(): List<CustomCell> {
     val location = rememberLocationRequest()
     // Checked off the main thread, on every resume (it may have been given in App info meanwhile).
     val located = rememberResumedCheck<Boolean?>(null) { graph -> hasLocationPermission(graph.app) }
-    val limit = CustomCell("limit") { shapes, highlighted ->
-        SegmentedListItem(
-            shapes = shapes,
-            colors = rowColors(highlighted),
-            supportingContent = { Text(stringResource(R.string.settings_items_limit)) },
-        ) { Text(stringResource(R.string.settings_search_bar_items)) }
-    }
-    return listOf(limit) + items.order.mapIndexed { index, item ->
+    return items.order.mapIndexed { index, item ->
         CustomCell(item.name) { shapes, highlighted ->
             val state = items.stateOf(item, available)
             val enabled = state != ItemState.UNAVAILABLE
@@ -121,18 +114,13 @@ internal fun searchBarItemCells(): List<CustomCell> {
                 modifier = Modifier.testTag(SEARCH_BAR_ITEM_ROW_TAG_PREFIX + item.name),
                 colors = rowColors(highlighted),
                 leadingContent = { Icon(item.icon(), contentDescription = null) },
-                supportingContent = {
-                    Text(
-                        stringResource(
-                            when {
-                                state == ItemState.UNAVAILABLE && item == SearchBarItem.VOICE -> R.string.settings_item_no_voice
-                                state == ItemState.UNAVAILABLE -> R.string.settings_item_no_flash
-                                state == ItemState.HIDDEN_BY_LIMIT -> R.string.settings_item_hidden
-                                else -> item.summary()
-                            },
-                        ),
-                    )
-                },
+                // Only when it can't show: unavailable here, or past the bar's 3 items.
+                supportingContent = when {
+                    state == ItemState.UNAVAILABLE && item == SearchBarItem.VOICE -> R.string.settings_item_no_voice
+                    state == ItemState.UNAVAILABLE -> R.string.settings_item_no_flash
+                    state == ItemState.HIDDEN_BY_LIMIT -> R.string.settings_item_hidden
+                    else -> null
+                }?.let { text -> { Text(stringResource(text)) } },
                 trailingContent = {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         IconButton(onClick = { move(-1) }, enabled = index > 0) {
@@ -155,14 +143,6 @@ private fun SearchBarItem.label(): Int = when (this) {
     SearchBarItem.DATE -> R.string.settings_item_date
     SearchBarItem.FLASHLIGHT -> R.string.settings_item_flashlight
     SearchBarItem.SETTINGS -> R.string.settings_item_settings
-}
-
-private fun SearchBarItem.summary(): Int = when (this) {
-    SearchBarItem.WEATHER -> R.string.settings_item_weather_summary
-    SearchBarItem.VOICE -> R.string.settings_item_voice_summary
-    SearchBarItem.DATE -> R.string.settings_item_date_summary
-    SearchBarItem.FLASHLIGHT -> R.string.settings_item_flashlight_summary
-    SearchBarItem.SETTINGS -> R.string.settings_item_settings_summary
 }
 
 @Composable
@@ -271,17 +251,12 @@ internal fun weatherLocationCells(): List<CustomCell> {
             colors = rowColors(highlighted),
             leadingContent = { RadioButton(selected = selected, onClick = null) },
             trailingContent = { Icon(painterResource(R.drawable.ic_my_location), contentDescription = null) },
-            supportingContent = {
-                Text(
-                    stringResource(
-                        when {
-                            granted -> R.string.settings_weather_use_location_summary
-                            location.refusedForGood -> R.string.settings_weather_location_blocked
-                            else -> R.string.settings_weather_location_ask
-                        },
-                    ),
-                )
-            },
+            // Only while location access is missing.
+            supportingContent = when {
+                granted -> null
+                location.refusedForGood -> R.string.settings_weather_location_blocked
+                else -> R.string.settings_weather_location_ask
+            }?.let { text -> { Text(stringResource(text)) } },
         ) { Text(stringResource(R.string.settings_weather_use_location)) }
     }
     cells += CustomCell("city") { shapes, highlighted ->

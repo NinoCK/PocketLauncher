@@ -271,7 +271,7 @@ internal data class SearchKey(val section: SettingsSection, val rowId: String?)
  */
 internal fun searchEntries(text: (Int) -> String): List<SearchEntry<SearchKey>> {
     val shown = SettingsCatalog.sections.filter { it.isShown }
-    val sections = shown.map { SearchEntry(SearchKey(it.section, null), text(it.title), text(it.summary)) }
+    val sections = shown.map { SearchEntry(SearchKey(it.section, null), text(it.title), null) }
     val rows = shown.flatMap { spec ->
         spec.availableGroups().flatMap { it.rows }.map { row ->
             SearchEntry(SearchKey(spec.section, row.id), text(row.title), row.summary?.let(text))
@@ -319,7 +319,6 @@ private fun RootScreen(snackbar: SnackbarHostState, onSection: (SettingsSection,
                             shapes = ListItemDefaults.segmentedShapes(index = index, count = sections.size),
                             modifier = Modifier.testTag(SECTION_TAG_PREFIX + spec.section.name),
                             leadingContent = { SectionBadge(spec.section) },
-                            supportingContent = { Text(stringResource(spec.summary)) },
                             colors = rowColors(highlighted = false),
                         ) { Text(stringResource(spec.title)) }
                     }

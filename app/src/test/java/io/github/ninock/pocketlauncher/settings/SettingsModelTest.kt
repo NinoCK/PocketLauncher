@@ -10,7 +10,7 @@ import org.junit.Test
 class SettingsModelTest {
     private fun row(id: String, available: () -> Boolean = Always) = SwitchRow(id, title = 0, summary = null, setting = Prefs.ShowLabels, available = available)
 
-    private fun section(vararg groups: RowGroup) = SectionSpec(SettingsSection.HOME, title = 0, summary = 0, groups = groups.toList())
+    private fun section(vararg groups: RowGroup) = SectionSpec(SettingsSection.HOME, title = 0, groups = groups.toList())
 
     @Test fun always_isAvailable() {
         assertTrue(Always())

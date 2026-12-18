@@ -406,7 +406,6 @@ private fun FocusAppsCell(shapes: ListItemShapes, highlighted: Boolean) {
         shapes = shapes,
         modifier = Modifier.testTag(SETTING_TAG_PREFIX + "focus_apps"),
         colors = rowColors(highlighted),
-        supportingContent = { Text(stringResource(R.string.settings_focus_apps_summary)) },
         trailingContent = {
             if (chosen != null) Text(chosen.size.toString(), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
         },

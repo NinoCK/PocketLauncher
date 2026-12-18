@@ -73,7 +73,6 @@ private fun LockSwitch(shapes: ListItemShapes, highlighted: Boolean) {
         shapes = shapes,
         enabled = stored != null,
         modifier = Modifier.testTag(SETTING_TAG_PREFIX + "hidden_apps_lock"),
-        supportingContent = { Text(stringResource(R.string.settings_hidden_apps_lock_summary)) },
         trailingContent = { Switch(checked = checked, onCheckedChange = null, enabled = stored != null) },
         colors = rowColors(highlighted),
     ) { Text(stringResource(R.string.settings_hidden_apps_lock)) }
