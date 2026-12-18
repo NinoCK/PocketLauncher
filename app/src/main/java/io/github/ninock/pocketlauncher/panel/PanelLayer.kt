@@ -166,7 +166,11 @@ private fun PanelContent(state: HomeState, controller: PanelController, stack: P
     val dots = stack.pages.size + if (stack.google) 1 else 0
     Column(Modifier.fillMaxSize().statusBarsPadding()) {
         if (dots > 1) {
-            PageIndicator(stack, pager) { state.panelEndExternal?.open() }
+            // Google's dot: our last page first, so closing Discover lands on it, as its own swipe left does.
+            PageIndicator(stack, pager) {
+                pager.snapTo(stack.pages.size - 1)
+                state.panelEndExternal?.open()
+            }
         } else {
             Spacer(Modifier.height(8.dp))
         }
@@ -218,6 +222,8 @@ private fun PageIndicator(stack: PanelStack, pager: PanelPager, openGoogle: () -
         for (index in count - 1 downTo 0) {
             val isGoogle = stack.google && index == count - 1
             val description = stringResource(R.string.panel_page_indicator, labels[index], index + 1, count)
+            // Read here (changing only when the page does), so the dots' selected state follows the pages.
+            val current by remember(pager, index) { derivedStateOf { pager.page == index } }
             Box(
                 Modifier
                     .size(32.dp)
@@ -226,7 +232,7 @@ private fun PageIndicator(stack: PanelStack, pager: PanelPager, openGoogle: () -
                     .semantics {
                         contentDescription = description
                         role = Role.Tab
-                        this.selected = !isGoogle && pager.page == index
+                        this.selected = !isGoogle && current
                     }
                     .testTag(PANEL_DOT_TAG_PREFIX + (if (isGoogle) PanelPage.GOOGLE else stack.pages[index]).name),
                 contentAlignment = Alignment.Center,
@@ -354,7 +360,7 @@ private fun Modifier.panelSwipeGesture(state: HomeState, pager: PanelPager, widg
                             val velocity = tracker.calculateVelocity().x / widthPx()
                             when (swipe) {
                                 PanelSwipe.CLOSE -> state.settlePanel(velocity, token)
-                                PanelSwipe.PAGES -> pager.settle(velocity)
+                                PanelSwipe.PAGES -> pager.settle(if (state.isCurrent(token)) velocity else 0f)
                                 PanelSwipe.GOOGLE -> state.settlePanelEnd(token)
                             }
                         }
@@ -393,7 +399,8 @@ private fun Modifier.panelSwipeGesture(state: HomeState, pager: PanelPager, widg
                         val fraction = delta.x / widthPx()
                         when (swipe) {
                             PanelSwipe.CLOSE -> state.dragPanelBy(fraction, token)
-                            PanelSwipe.PAGES -> pager.dragBy(fraction)
+                            // Back or HOME came meanwhile: the pages stop following, settling where they are.
+                            PanelSwipe.PAGES -> if (state.isCurrent(token)) pager.dragBy(fraction) else break
                             PanelSwipe.GOOGLE -> if (!state.dragPanelEndBy(fraction, token)) break
                         }
                     }

@@ -99,8 +99,11 @@ class HomeState(
     var generation: Int = 0
         private set
 
-    /** The token a drag passes to [dragDrawerBy] and [settleDrawer]. */
-    fun beginDrag(): Int = generation
+    /** The token a drag passes to [dragDrawerBy] and [settleDrawer]. A new drag has no panel swipe owner yet. */
+    fun beginDrag(): Int {
+        panelSwipeOwner = null
+        return generation
+    }
 
     /** False once Back or HOME came after [gesture] began: whatever it was about to do is stale. */
     fun isCurrent(gesture: Int): Boolean = gesture == generation
@@ -377,6 +380,16 @@ class HomeState(
     /** How far the running swipe has taken [externalPanel], as a fraction of the width (0–1); null when none runs. */
     private var externalTravel: Float? = null
 
+    /** The external panel the running swipe sent `startScroll` to: its `endScroll` reaches it even if it went since. */
+    private var externalScrolling: ExternalPanel? = null
+
+    /**
+     * Who the running panel swipe ([dragPanelBy]) belongs to, from its first movement on (null until then; [beginDrag]
+     * and [settlePanel] clear it). A swipe that closes our open panel stays ours past closed, never reaching on into the
+     * external one; one the external panel took and then lost is dropped for the rest of the gesture.
+     */
+    private var panelSwipeOwner: PanelDragTarget? = null
+
     /**
      * L20: a left panel another app draws (Google's Discover) after our panel's last page, set by home's activity
      * while it can be used: a swipe right on that page slides it in ([dragPanelEndBy]), over our panel. HOME and Back
@@ -386,6 +399,9 @@ class HomeState(
 
     /** How far the running swipe has taken [panelEndExternal] (0–1); null when none runs. */
     private var panelEndTravel: Float? = null
+
+    /** The panel the running end swipe sent `startScroll` to: its `endScroll` reaches it even if it went since. */
+    private var panelEndScrolling: ExternalPanel? = null
 
     /** How far a left panel, ours or [externalPanel], covers home: home's content fades and moves by it. */
     val homePanelProgress: Float get() = maxOf(panel.progress, externalPanel?.progress ?: 0f)
@@ -405,13 +421,15 @@ class HomeState(
         val external = externalPanel
         val swiping = externalTravel != null
         externalTravel = null
-        if (swiping) external?.endScroll()
+        if (swiping) (externalScrolling ?: external)?.endScroll()
+        externalScrolling = null
         val shown = external != null && external.progress > 0f
         if (shown) external.close()
         val end = panelEndExternal
         val endSwiping = panelEndTravel != null
         panelEndTravel = null
-        if (endSwiping) end?.endScroll()
+        if (endSwiping) (panelEndScrolling ?: end)?.endScroll()
+        panelEndScrolling = null
         val endShown = end != null && end.progress > 0f
         if (endShown) end.close()
         return swiping || shown || endSwiping || endShown
@@ -427,10 +445,16 @@ class HomeState(
         val end = panelEndExternal
         val travel = panelEndTravel
         if (end == null) {
+            // It went mid-swipe: the one that was scrolling still hears the swipe end.
+            if (travel != null) panelEndScrolling?.endScroll()
+            panelEndScrolling = null
             panelEndTravel = null
             return false
         }
-        if (travel == null) end.startScroll()
+        if (travel == null) {
+            end.startScroll()
+            panelEndScrolling = end
+        }
         val next = overlayScroll((travel ?: 0f) + deltaFraction)
         panelEndTravel = next
         end.scroll(next)
@@ -441,7 +465,8 @@ class HomeState(
     fun settlePanelEnd(gesture: Int = generation) {
         if (gesture != generation || panelEndTravel == null) return
         panelEndTravel = null
-        panelEndExternal?.endScroll()
+        (panelEndScrolling ?: panelEndExternal)?.endScroll()
+        panelEndScrolling = null
     }
 
     fun closePanel(animate: Boolean = true) {
@@ -456,12 +481,25 @@ class HomeState(
         if (gesture != generation) return
         val external = externalPanel
         val travel = externalTravel
-        when (panelDragTarget(external != null, travel != null, panel.progress)) {
+        val target = when (val owner = panelSwipeOwner) {
+            null -> panelDragTarget(external != null, travel != null, panel.progress).also { panelSwipeOwner = it }
+            PanelDragTarget.EXTERNAL -> if (external != null) owner else PanelDragTarget.DROP.also { panelSwipeOwner = it }
+            else -> owner
+        }
+        when (target) {
             PanelDragTarget.OURS -> panel.dragBy(deltaFraction)
-            PanelDragTarget.DROP -> Unit
+            PanelDragTarget.DROP -> if (travel != null) {
+                // The external panel went mid-swipe: the one that was scrolling still hears the swipe end.
+                externalScrolling?.endScroll()
+                externalScrolling = null
+                externalTravel = null
+            }
             PanelDragTarget.EXTERNAL -> {
                 if (external == null) return
-                if (travel == null) external.startScroll()
+                if (travel == null) {
+                    external.startScroll()
+                    externalScrolling = external
+                }
                 val next = overlayScroll((travel ?: 0f) + deltaFraction)
                 externalTravel = next
                 external.scroll(next)
@@ -472,10 +510,12 @@ class HomeState(
     /** Ends a panel swipe: open if past halfway or flung right, closed if flung left. Velocity in widths per second. */
     fun settlePanel(velocityFractionPerSec: Float, gesture: Int = generation) {
         if (gesture != generation) return
+        panelSwipeOwner = null
         if (externalTravel != null) {
             // The external panel settles open or closed by itself.
             externalTravel = null
-            externalPanel?.endScroll()
+            (externalScrolling ?: externalPanel)?.endScroll()
+            externalScrolling = null
             return
         }
         panel.settle(velocityFractionPerSec)

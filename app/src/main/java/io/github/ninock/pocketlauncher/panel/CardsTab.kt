@@ -79,6 +79,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.customActions
+import androidx.compose.ui.semantics.onLongClick
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
@@ -278,12 +279,20 @@ fun CardsTab(controller: PanelController, active: Boolean) {
                 }
             }
         }
-        // No cards yet: a long press anywhere brings in edit mode, whose header has Add card.
+        // No cards yet: a long press anywhere brings in edit mode, whose header has Add card. A screen reader gets the
+        // same as its long-press action.
         if (shown.isEmpty() && !editing && canEdit) item(key = EMPTY_KEY) {
+            val editLabel = stringResource(R.string.a11y_panel_edit)
             Box(
                 Modifier
                     .fillParentMaxSize()
-                    .pointerInput(Unit) { detectTapGestures(onLongPress = { controller.startEdit() }) },
+                    .pointerInput(Unit) { detectTapGestures(onLongPress = { controller.startEdit() }) }
+                    .semantics(mergeDescendants = true) {
+                        onLongClick(editLabel) {
+                            controller.startEdit()
+                            true
+                        }
+                    },
                 contentAlignment = Alignment.Center,
             ) {
                 Text(

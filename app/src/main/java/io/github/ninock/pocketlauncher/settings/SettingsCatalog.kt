@@ -373,10 +373,13 @@ object SettingsCatalog {
                                 ChoiceOption(
                                     DrawerSort.MOST_USED,
                                     stringResource(R.string.settings_drawer_sort_used),
+                                    // The letter bar shows with A to Z only.
+                                    stringResource(R.string.settings_drawer_sort_no_letter_bar),
                                 ),
                                 ChoiceOption(
                                     DrawerSort.RECENTLY_INSTALLED,
                                     stringResource(R.string.settings_drawer_sort_installed),
+                                    stringResource(R.string.settings_drawer_sort_no_letter_bar),
                                 ),
                             )
                         },
@@ -595,7 +598,6 @@ object SettingsCatalog {
                                 ChoiceOption(
                                     ThemedIconMode.SUPPORTED,
                                     stringResource(R.string.settings_themed_icons_supported),
-                                    // What the on/off switch of 1.0.0 said: this option draws exactly what on did.
                                 ),
                                 ChoiceOption(
                                     ThemedIconMode.ALL,

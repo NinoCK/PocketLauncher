@@ -249,8 +249,8 @@
     <string name="settings_panel_checking_google">Checking the Google app…</string>
     <string name="settings_google_discover">Google Discover</string>
     <string name="settings_google_discover_summary">How the launcher reaches Google’s panel</string>
-    <string name="settings_google_discover_ready">Connected</string>
-    <string name="settings_google_discover_ready_debug">Connected (debug build)</string>
+    <string name="settings_google_discover_ready">Available</string>
+    <string name="settings_google_discover_ready_debug">Available (debug build)</string>
     <string name="settings_google_discover_no_google">Google app not installed</string>
     <string name="settings_google_discover_no_bridge">PocketLauncher Feed not installed</string>
     <string name="settings_pocketnews_checking">Checking…</string>
@@ -890,6 +890,7 @@
     <string name="settings_drawer_sort_az">A to Z</string>
     <string name="settings_drawer_sort_used">Most used</string>
     <string name="settings_drawer_sort_installed">Recently installed</string>
+    <string name="settings_drawer_sort_no_letter_bar">No letter bar</string>
     <string name="settings_group_drawer_tabs">Tabs</string>
     <string name="settings_group_drawer_apps">Apps</string>
     <string name="settings_drawer_tabs">Your tabs</string>

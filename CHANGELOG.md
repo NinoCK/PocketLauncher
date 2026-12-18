@@ -3,6 +3,20 @@
 What changed in each PocketLauncher release, newest first. The reasons behind each choice are in
 [docs/notes/release-1-decisions.md](docs/notes/release-1-decisions.md).
 
+## 2.4.5 (versionCode 21) — 2026-12-18, and PocketLauncher Feed 1.0.1
+- Fixed: after the Google app refused Discover and its page was turned off, the page couldn't be turned on again
+  until the launcher restarted, even once the Google app's updates were uninstalled.
+- Fixed: tapping Google Discover's dot opened it over the page in view; it now goes to the last page first, so closing
+  Discover lands there.
+- Fixed: Back or HOME during a swipe between panel pages no longer leaves the panel to reopen on page 2.
+- Fixed: Google's Discover always hears a swipe end, even when it stopped being available mid-swipe.
+- Fixed: closing the panel with a swipe can no longer carry on into opening Google's Discover in the same gesture.
+- Fixed: with TalkBack, a Cards page with no cards can enter edit mode (to add one).
+- Settings › Panel › Google Discover says *Available* rather than *Connected* (it is shown before anything connects);
+  Most used and Recently installed say *No letter bar*.
+- PocketLauncher Feed 1.0.1: a binding to the Google app it was refused could be left behind, keeping Google's
+  service (and its refusal) alive; it is let go now.
+
 ## 2.4.4 (versionCode 20) — 2026-12-18
 - **Settings, trimmed:** the subtitles that only said what a row's name already says are gone, from the sections on
   the first screen down to each option; the rest are a few words. No notes above lists (Pages, Search bar items,

@@ -250,8 +250,8 @@
     <string name="settings_panel_checking_google">Vérification de l’appli Google…</string>
     <string name="settings_google_discover">Google Discover</string>
     <string name="settings_google_discover_summary">Comment le lanceur atteint le panneau de Google</string>
-    <string name="settings_google_discover_ready">Connecté</string>
-    <string name="settings_google_discover_ready_debug">Connecté (version de débogage)</string>
+    <string name="settings_google_discover_ready">Disponible</string>
+    <string name="settings_google_discover_ready_debug">Disponible (version de débogage)</string>
     <string name="settings_google_discover_no_google">Appli Google non installée</string>
     <string name="settings_google_discover_no_bridge">PocketLauncher Feed non installé</string>
     <string name="settings_pocketnews_checking">Vérification…</string>
@@ -877,6 +877,7 @@
     <string name="settings_drawer_sort_az">De A à Z</string>
     <string name="settings_drawer_sort_used">Les plus utilisées</string>
     <string name="settings_drawer_sort_installed">Installées récemment</string>
+    <string name="settings_drawer_sort_no_letter_bar">Sans barre des lettres</string>
     <string name="settings_group_drawer_tabs">Onglets</string>
     <string name="settings_group_drawer_apps">Applis</string>
     <string name="settings_drawer_tabs">Vos onglets</string>
