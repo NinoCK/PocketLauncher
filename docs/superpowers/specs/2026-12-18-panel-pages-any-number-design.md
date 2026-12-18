@@ -8,17 +8,15 @@ appear.
 
 - On the owner's phone (Google app 17.84.16) the Google app's overlay service answered PocketLauncher Feed with no
   binder (`dumpsys activity services`: `binder=null`, `received=true`). Since Google app 17.82 (December 2026) the
-  overlay is served only to system apps; Lawnchair, Nova and Smart Launcher lost it the same week. Nothing a
-  non-system app does brings it back.
-- The Google app still has its minus-one screen, `MinusOneActivity` (action `com.android.launcher3.WINDOW_OVERLAY`),
-  exported. PocketLauncher opens it as an activity of its own, sliding in from the left; without it, the Google app
-  itself, which opens on Discover.
-- `GoogleReach { NONE, OVERLAY, SCREEN }`: the overlay still wins when it can be had (an older Google app, or the bridge
-  as a system app). As SCREEN, Google's Discover is a page of our panel (`GOOGLE_PAGE`, last): once the panel rests
-  fully open on it, the screen opens; when home's window stops, the panel goes back to the page before it (or closes
-  when it was the only page), so Back lands where the swipe began. The page has an *Open Discover* button meanwhile.
+  overlay is served only to system apps; Lawnchair, Nova and Smart Launcher lost it the same week.
+- 2.4.0 opened Google's Discover as a screen of its own instead (the minus-one activity refused PocketLauncher with a
+  permission error; the Google app itself opened). It was a separate window that couldn't be swiped back from, which
+  is not what a panel page is: 2.4.1 removed it. Discover is only ever Google's overlay.
+- The Google app's factory version (16.41.36 on the owner's phone, `pm uninstall-system-updates`) gives the bridge
+  its overlay again (checked on the phone: a real binder). The owner keeps the Google app on it, auto-update off.
 - A refusal (Google gave no binder to a binding that never had one) is remembered with the Google app's and the
-  bridge's versions, and the overlay isn't asked for again until one changes.
+  bridge's versions and shown in Settings (`ModeBlock.GOOGLE_REFUSED`); the overlay is asked for again when either
+  app is installed, updated, downgraded or removed (a package receiver), and on resume while unbound.
 
 ## Pages
 

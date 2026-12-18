@@ -5,8 +5,8 @@ package io.github.ninock.pocketlauncher.core.panel
  * public API for it: the Google app served its launcher overlay only to system launchers, Google-signed ones and
  * debuggable apps, so a release PocketLauncher reaches it through PocketLauncher Feed, a small debuggable bridge app
  * signed with the launcher's key (`:feedbridge`, `docs/contracts/feed-bridge.md`). Since Google app 17.82 (December
- * 2026) the overlay service answers a bridge that isn't a system app with no binder at all; PocketLauncher then opens
- * Google's Discover screen instead ([GoogleReach.SCREEN], L21).
+ * 2026) the overlay service answers a bridge that isn't a system app with no binder at all ([ModeBlock.GOOGLE_REFUSED],
+ * L21); the Google app's factory version, with its updates uninstalled, still serves it.
  *
  * The values here are the protocol's facts (the Google app's binder interfaces and their transaction codes); the
  * code that speaks it is our own.
@@ -70,14 +70,7 @@ enum class GoogleRoute { DIRECT, BRIDGE }
 /** Whether Google's panel can be had, and if not, what is missing. */
 enum class GoogleFeedStatus { AVAILABLE, NO_GOOGLE_APP, NO_BRIDGE }
 
-/**
- * Where Google's Discover stands: how its overlay can be had ([status], [route]), and whether the Google app has a
- * Discover screen to open instead ([screen]: its minus-one activity, or the app itself, which opens on Discover).
- */
-data class GoogleCheck(val status: GoogleFeedStatus, val route: GoogleRoute?, val screen: Boolean = false) {
-    /** Google's Discover can be shown one way or the other. */
-    val usable: Boolean get() = status == GoogleFeedStatus.AVAILABLE || screen
-}
+data class GoogleCheck(val status: GoogleFeedStatus, val route: GoogleRoute?)
 
 /**
  * Where Google's panel stands: the Google app's overlay service must be there ([googleServiceFound]); then a

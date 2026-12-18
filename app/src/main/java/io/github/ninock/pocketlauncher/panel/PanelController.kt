@@ -78,13 +78,6 @@ class PanelController(
     /** Shows [message] in home's snackbar. */
     fun say(message: Int) = vm.say(message)
 
-    /** L21: opens Google's Discover screen (the panel arrived on its page); false, said, when it couldn't. */
-    fun openGoogleDiscover(): Boolean {
-        val opened = runner.run(Action.OpenGoogleDiscover)
-        if (!opened) vm.say(R.string.panel_google_open_failed)
-        return opened
-    }
-
     // Cards.
 
     /**

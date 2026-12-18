@@ -1,6 +1,5 @@
 package io.github.ninock.pocketlauncher.actions
 
-import android.app.Activity
 import android.app.ActivityOptions
 import android.app.PendingIntent
 import android.app.SearchManager
@@ -17,7 +16,6 @@ import android.view.View
 import androidx.compose.ui.unit.IntRect
 import io.github.ninock.pocketlauncher.R
 import io.github.ninock.pocketlauncher.core.apps.AppKey
-import io.github.ninock.pocketlauncher.feed.GoogleDiscoverScreen
 import io.github.ninock.pocketlauncher.home.HomeState
 import io.github.ninock.pocketlauncher.home.HomeViewModel
 import io.github.ninock.pocketlauncher.news.PocketNews
@@ -81,7 +79,6 @@ class HomeActionRunner(
         }
         is Action.OpenArticle -> start(PocketNews.articleIntent(action.packageName, action.articleId, action.link))
         is Action.OpenLink -> SystemActions.browserIntent(context, action.url)?.let(::start) ?: false
-        Action.OpenGoogleDiscover -> (context as? Activity)?.let(GoogleDiscoverScreen::open) ?: false
         is Action.Share -> share(action)
         is Action.OpenCalendarEvent -> start(CalendarSource.eventIntent(action.event))
         is Action.OpenCalendar -> start(CalendarSource.calendarIntent(action.at))

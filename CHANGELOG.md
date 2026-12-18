@@ -3,6 +3,15 @@
 What changed in each PocketLauncher release, newest first. The reasons behind each choice are in
 [docs/notes/release-1-decisions.md](docs/notes/release-1-decisions.md).
 
+## 2.4.1 (versionCode 17) — 2026-12-18
+- **Google Discover is the panel again, never a separate screen.** 2.4.0's stand-in, which opened the Google app's
+  Discover in a window of its own, couldn't be swiped back from; it is gone. Discover is only ever Google's own panel,
+  following the finger and closed with a swipe left. Google app 17.82 and later gives that panel only to system apps;
+  with the Google app's updates uninstalled (its factory version), PocketLauncher Feed gets it again. While the Google
+  app refuses it, Settings › Panel says so and how to bring it back.
+- The launcher asks for Google's panel again as soon as the Google app or PocketLauncher Feed is installed, updated,
+  downgraded or removed, without waiting for home to be left and come back.
+
 ## 2.4.0 (versionCode 16) — 2026-12-18
 - **Any number of panel pages:** Settings › Panel › Pages now adds and removes pages: as many Cards and News pages as
   you like (up to 12), in any order, with Google Discover as the last. Several of a kind are numbered (Cards 1,

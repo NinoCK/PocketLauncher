@@ -6,10 +6,9 @@ package io.github.ninock.pocketlauncher.core.panel
  * [MAX_PANEL_PAGES]); each Cards page shows its own cards. Page 1 is the one nearest home: a swipe right on home opens
  * it, and each next page lies further left.
  *
- * Google's Discover can follow as the last page. The Google app draws it, either as an overlay window over home
- * (Google's launcher overlay, L19: it takes every touch once it shows and only says when it closes) or, where the
- * Google app no longer serves that overlay to PocketLauncher (Google app 17.82 and later refuses apps that aren't
- * system apps), as its own Discover screen, opened when the panel arrives on that page. Either way it is the last page.
+ * Google's Discover can follow as the last page. The Google app draws it as an overlay window over home (Google's
+ * launcher overlay, L19), which takes every touch once it shows and only says when it closes, so it can only be the
+ * last page: a swipe right on our last page slides it in, and its own swipe left closes it onto that page again.
  */
 
 /** What a page of the left panel shows. [GOOGLE] is Google's own Discover (L19), always the last when it is on. */
@@ -36,11 +35,8 @@ const val DEFAULT_CARDS_PAGE_ID = "cards"
 /** The id of the first News page of a panel from before pages could be added. */
 const val DEFAULT_NEWS_PAGE_ID = "news"
 
-/** The id of the page that stands for Google's Discover screen in a [PanelStack]. */
+/** An id our pages never take: Google's Discover's, in the panel's indicator and the settings. */
 const val GOOGLE_PAGE_ID = "google"
-
-/** Google's Discover as a page of [PanelStack.pages], when it opens as Google's own screen ([GoogleReach.SCREEN]). */
-val GOOGLE_PAGE: PanelPageEntry = PanelPageEntry(GOOGLE_PAGE_ID, PanelPage.GOOGLE)
 
 /** The most pages of our own a panel can have. */
 const val MAX_PANEL_PAGES = 12
@@ -176,25 +172,12 @@ data class PanelPages(val pages: List<PanelPageEntry>, val google: Boolean) {
 /** A page id that can be stored: 1 to 32 letters, digits, `-` and `_`. */
 fun validPageId(id: String): Boolean = id.length in 1..32 && id.all { it.isLetterOrDigit() || it == '-' || it == '_' }
 
-/** How Google's Discover can be reached now. */
-enum class GoogleReach {
-    /** Not at all (no Google app), or not asked for. */
-    NONE,
-
-    /** As Google's overlay over home, which follows the finger (L19). */
-    OVERLAY,
-
-    /** As Google's own Discover screen, opened when the panel arrives on its page (the Google app refuses the overlay). */
-    SCREEN,
-}
-
 /**
- * What the panel shows now: [pages], from page 1 on (empty only when Google's Discover overlay is the whole panel), and
- * whether Google's Discover overlay follows them ([google]), reached by a swipe right on the last of them. Google's
- * Discover screen is a page of its own, [GOOGLE_PAGE], the last.
+ * What the panel shows now: [pages], from page 1 on (empty only when Google's Discover is the whole panel), and whether
+ * Google's Discover follows them ([google]), reached by a swipe right on the last of them.
  */
 data class PanelStack(val pages: List<PanelPageEntry>, val google: Boolean) {
-    /** Google's Discover overlay is the whole panel: home's swipe, Open panel and HOME go straight to it. */
+    /** Google's Discover is the whole panel: home's swipe, Open panel and HOME go straight to it. */
     val googleAlone: Boolean get() = google && pages.isEmpty()
 
     /** The Cards pages' ids in the order shown: each card is on one of them ([cardPageOf]). */
@@ -202,22 +185,21 @@ data class PanelStack(val pages: List<PanelPageEntry>, val google: Boolean) {
 }
 
 /**
- * The panel [pages] make while PocketNews is as [feed] says (null: not checked yet) and Google's Discover can be
- * reached as [google] says:
+ * The panel [pages] make while PocketNews is as [feed] says (null: not checked yet) and Google's Discover can be used
+ * ([googleReady]):
  * - News pages are left out while PocketNews isn't installed at all ([FeedStatus.MISSING]) and a Cards page is there,
  *   rather than pages that can only ask for an app the user never installed. Too old or without the permission, they
  *   stay, and say what to do; with no Cards page they stay whatever the feed says (they explain what changed);
- * - Google's Discover follows only while it can be reached: as the overlay after our pages, or as its own page, last.
- *   When it can't, and it was the only page, a Cards page shows instead, so the panel's swipe never does nothing.
+ * - Google's Discover follows only while it can be used. When it can't, and it was the only page, a Cards page shows
+ *   instead, so the panel's swipe never does nothing.
  */
-fun panelStack(pages: PanelPages, feed: FeedStatus?, google: GoogleReach): PanelStack {
+fun panelStack(pages: PanelPages, feed: FeedStatus?, googleReady: Boolean): PanelStack {
     val ours = pages.pages
     val kept = if (feed == FeedStatus.MISSING && ours.any { it.kind != PanelPage.NEWS }) ours.filter { it.kind != PanelPage.NEWS } else ours
-    val reach = if (pages.google) google else GoogleReach.NONE
+    val google = pages.google && googleReady
     return when {
-        reach == GoogleReach.OVERLAY -> PanelStack(kept, google = true)
-        reach == GoogleReach.SCREEN -> PanelStack(kept + GOOGLE_PAGE, google = false)
-        kept.isNotEmpty() -> PanelStack(kept, google = false)
+        kept.isNotEmpty() -> PanelStack(kept, google)
+        google -> PanelStack(emptyList(), google = true)
         else -> PanelStack(listOf(PanelPageEntry(DEFAULT_CARDS_PAGE_ID, PanelPage.CARDS)), google = false)
     }
 }
@@ -227,11 +209,11 @@ data class PageChoice(val page: PanelPage, val canTurnOn: Boolean, val blockedBy
 
 /**
  * The page kinds' rows (L20, L21): Cards pages can always be added; News pages only while PocketNews is
- * [FeedStatus.READY]; Google's Discover can be turned on while the Google app can show it, as its overlay
- * ([GoogleFeedStatus.AVAILABLE]) or as its own screen ([googleScreen]). Otherwise they say what is missing. A page
- * already there can always be removed (unless it is the only one). [feed] and [google] null mean not checked yet.
+ * [FeedStatus.READY]; Google's Discover can be turned on only while its panel is [GoogleFeedStatus.AVAILABLE] and the
+ * Google app hasn't refused it ([googleRefused]: Google app 17.82 and later). Otherwise they say what is missing. A
+ * page already there can always be removed (unless it is the only one). [feed] and [google] null mean not checked yet.
  */
-fun panelPageChoices(feed: FeedStatus?, google: GoogleFeedStatus?, googleScreen: Boolean = false): List<PageChoice> {
+fun panelPageChoices(feed: FeedStatus?, google: GoogleFeedStatus?, googleRefused: Boolean = false): List<PageChoice> {
     val newsBlock = when (feed) {
         FeedStatus.READY -> null
         FeedStatus.MISSING -> ModeBlock.INSTALL_POCKETNEWS
@@ -239,10 +221,11 @@ fun panelPageChoices(feed: FeedStatus?, google: GoogleFeedStatus?, googleScreen:
         FeedStatus.NO_PERMISSION -> ModeBlock.REINSTALL_LAUNCHER
         null -> ModeBlock.CHECKING
     }
-    val googleBlock = when {
-        google == GoogleFeedStatus.AVAILABLE || googleScreen -> null
-        google == null -> ModeBlock.CHECKING
-        else -> ModeBlock.INSTALL_GOOGLE_APP
+    val googleBlock = when (google) {
+        GoogleFeedStatus.AVAILABLE -> if (googleRefused) ModeBlock.GOOGLE_REFUSED else null
+        GoogleFeedStatus.NO_GOOGLE_APP -> ModeBlock.INSTALL_GOOGLE_APP
+        GoogleFeedStatus.NO_BRIDGE -> ModeBlock.INSTALL_FEED_BRIDGE
+        null -> ModeBlock.CHECKING
     }
     return PanelPage.entries.map { page ->
         val block = when (page) {

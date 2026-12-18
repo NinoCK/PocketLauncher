@@ -349,15 +349,16 @@ built as *debuggable*, so a release PocketLauncher reaches it through **PocketLa
 with no icon, built from `feedbridge/` and signed with PocketLauncher's key. It works only for an app signed like it,
 and can't be on the Play Store; install it with `adb install` like the rest. A debug build needs no bridge.
 
-- **Google app 17.82 and later (December 2026) refuses its panel to every launcher that isn't a system app**, bridge
-  or not (Lawnchair, Nova and Smart Launcher lost it the same way). PocketLauncher then makes Google Discover a page
-  of its own panel: once the panel rests on it, Google's Discover screen (the Google app's own minus-one screen, or
-  the Google app itself) slides in over it; Back returns to the page before it, or to home when it is the only page.
-  Settings › Panel › *Google Discover* says which way it is reached. The refusal is remembered until the Google app or
-  the bridge is updated, when the panel is asked for again.
-- The page can be turned on whenever the Google app is installed; without it the row says so.
-- Whenever neither Google's panel nor its screen can be reached, its page is left out, and if it was the only page,
-  the swipe opens our panel's cards instead, so it never does nothing.
+- **Google app 17.82 and later (December 2026) gives its panel only to system apps**, bridge or not (Lawnchair, Nova
+  and Smart Launcher lost it the same way). The Google app's factory version still serves it: uninstall the Google
+  app's updates (Settings › Apps › Google › Uninstall updates, or `adb shell pm uninstall-system-updates
+  com.google.android.googlequicksearchbox`) and turn off its auto-update in the Play Store. While the Google app
+  refuses it, Settings › Panel says so; the refusal is remembered until the Google app or the bridge changes, and the
+  panel is asked for again as soon as either is installed, updated, downgraded or removed.
+- The page can be turned on only with the Google app and the bridge installed and the panel not refused; otherwise it
+  says what is missing, and Settings › Panel › *Google Discover* shows how it is reached.
+- Whenever Google's panel can't be reached (the Google app updating, stopped or refusing), its page is left out, and if
+  it was the only page, the swipe opens our panel's cards instead, so it never does nothing.
 - Google can change or stop this in any update of its app. The bridge's contract is in
   [`docs/contracts/feed-bridge.md`](docs/contracts/feed-bridge.md).
 

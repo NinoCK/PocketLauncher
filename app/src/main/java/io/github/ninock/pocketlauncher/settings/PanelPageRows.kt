@@ -12,6 +12,8 @@ import androidx.compose.material3.SegmentedListItem
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -20,11 +22,11 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import io.github.ninock.pocketlauncher.R
 import io.github.ninock.pocketlauncher.core.panel.GoogleCheck
-import io.github.ninock.pocketlauncher.core.panel.GoogleFeedStatus
 import io.github.ninock.pocketlauncher.core.panel.ModeBlock
 import io.github.ninock.pocketlauncher.core.panel.PanelPage
 import io.github.ninock.pocketlauncher.core.panel.PanelPages
 import io.github.ninock.pocketlauncher.core.panel.panelPageChoices
+import io.github.ninock.pocketlauncher.feed.GoogleFeedClient
 import io.github.ninock.pocketlauncher.news.FeedCheck
 import io.github.ninock.pocketlauncher.panel.panelPageName
 import io.github.ninock.pocketlauncher.prefs.Prefs
@@ -43,8 +45,8 @@ const val PANEL_PAGE_ADD_TAG_PREFIX = "setting:panel_page_add:"
  * Settings › Panel › Pages (L20, L21): a note on how the pages lie, then one list item per page in the panel's order,
  * each with Move up / Move down and Remove (never the only page); then Google's Discover, a switch, always the last
  * page; then "Add a Cards page" and "Add a News page" (up to the most a panel can have). A News page can be added only
- * while PocketNews works, Google's Discover turned on only while the Google app can show it; otherwise their rows say
- * what is missing. [feed] and [google] are PocketNews and Google's Discover as last checked.
+ * while PocketNews works, Google's Discover turned on only while the Google app gives its panel (L21: Google app 17.82
+ * and later refuses it); otherwise their rows say what is missing. [feed] and [google] are PocketNews and Google's Discover as last checked.
  */
 @Composable
 internal fun panelPageCells(feed: FeedCheck?, google: GoogleCheck?): List<CustomCell> {
@@ -52,7 +54,8 @@ internal fun panelPageCells(feed: FeedCheck?, google: GoogleCheck?): List<Custom
     val stored = rememberStored(Prefs.PanelPages) ?: return emptyList()
     val legacy = rememberStored(Prefs.PanelMode)
     val pages = remember(stored, legacy) { PanelPages.decode(stored, legacy) }
-    val choices = panelPageChoices(feed?.status, google?.status, google?.screen == true).associateBy { it.page }
+    val refused by GoogleFeedClient.overlayRefused.collectAsState()
+    val choices = panelPageChoices(feed?.status, google?.status, refused).associateBy { it.page }
     val note = CustomCell("note") { shapes, highlighted ->
         SegmentedListItem(
             shapes = shapes,
@@ -106,14 +109,8 @@ internal fun panelPageCells(feed: FeedCheck?, google: GoogleCheck?): List<Custom
             colors = rowColors(highlighted),
             leadingContent = { Icon(painterResource(PanelPage.GOOGLE.icon()), contentDescription = null) },
             supportingContent = {
-                Text(
-                    when {
-                        !on && block != null -> blockText(PanelPage.GOOGLE, block)
-                        google?.status != GoogleFeedStatus.AVAILABLE && google?.screen == true ->
-                            stringResource(R.string.settings_panel_page_google_screen_summary)
-                        else -> stringResource(PanelPage.GOOGLE.summary())
-                    },
-                )
+                // Refused, it says so even while on: it stays out of the panel until the Google app gives it again.
+                Text(if (block != null && (!on || block == ModeBlock.GOOGLE_REFUSED)) blockText(PanelPage.GOOGLE, block) else stringResource(PanelPage.GOOGLE.summary()))
             },
             trailingContent = { Switch(checked = on, onCheckedChange = null, enabled = enabled) },
         ) { Text(stringResource(PanelPage.GOOGLE.label())) }
@@ -155,6 +152,7 @@ private fun blockText(page: PanelPage, block: ModeBlock): String = stringResourc
         ModeBlock.CHECKING -> if (page == PanelPage.GOOGLE) R.string.settings_panel_checking_google else R.string.settings_panel_checking
         ModeBlock.INSTALL_GOOGLE_APP -> R.string.settings_panel_install_google_app
         ModeBlock.INSTALL_FEED_BRIDGE -> R.string.settings_panel_install_feed_bridge
+        ModeBlock.GOOGLE_REFUSED -> R.string.settings_panel_google_refused
     },
 )
 
