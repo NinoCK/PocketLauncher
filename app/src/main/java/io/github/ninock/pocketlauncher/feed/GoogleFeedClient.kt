@@ -73,11 +73,16 @@ class GoogleFeedClient(private val activity: ComponentActivity) : ExternalPanel,
     /** The binding generation that got Google's overlay at least once: a binding dropped before that was refused. */
     private var connectedGeneration = -1
 
-    /** L21: the Google app or the bridge was installed, updated, downgraded or removed: ask for the overlay again. */
+    /**
+     * L21: the Google app or the bridge was installed, updated, downgraded or removed. A refusal Google gave the old
+     * versions no longer holds, whether or not the Google page is on (Settings lets it be turned on again), and while
+     * it is on the overlay is asked for again.
+     */
     private val packages = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
             val pkg = intent.data?.schemeSpecificPart ?: return
             if (pkg != C.GOOGLE_PACKAGE && pkg != C.BRIDGE_PACKAGE) return
+            forgetRefusal()
             // A little later, so the binding the old version held has died by then and is let go first.
             main.postDelayed({ if (enabled && connection == null) bind() }, REBIND_DELAY_MS)
         }
@@ -355,6 +360,12 @@ class GoogleFeedClient(private val activity: ComponentActivity) : ExternalPanel,
          * isn't a system app). Settings says so, and how to bring it back.
          */
         val overlayRefused: StateFlow<Boolean> = _overlayRefused.asStateFlow()
+
+        /** A refusal no longer holds: the Google app or the bridge changed. */
+        private fun forgetRefusal() {
+            refusedVersions = null
+            _overlayRefused.value = false
+        }
 
         /** The installed versions of the Google app and of the bridge, to tell when either changed since a refusal. */
         private fun versions(context: Context): String {

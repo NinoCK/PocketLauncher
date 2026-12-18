@@ -249,8 +249,8 @@
     <string name="settings_panel_checking_google">Έλεγχος της εφαρμογής Google…</string>
     <string name="settings_google_discover">Google Discover</string>
     <string name="settings_google_discover_summary">Πώς ο launcher φτάνει στο panel της Google</string>
-    <string name="settings_google_discover_ready">Συνδεδεμένο</string>
-    <string name="settings_google_discover_ready_debug">Συνδεδεμένο (έκδοση εντοπισμού σφαλμάτων)</string>
+    <string name="settings_google_discover_ready">Διαθέσιμο</string>
+    <string name="settings_google_discover_ready_debug">Διαθέσιμο (έκδοση εντοπισμού σφαλμάτων)</string>
     <string name="settings_google_discover_no_google">Η εφαρμογή Google δεν είναι εγκατεστημένη</string>
     <string name="settings_google_discover_no_bridge">Το PocketLauncher Feed δεν είναι εγκατεστημένο</string>
     <string name="settings_pocketnews_checking">Έλεγχος…</string>
@@ -865,6 +865,7 @@
     <string name="settings_drawer_sort_az">Α έως Ω</string>
     <string name="settings_drawer_sort_used">Συχνότερες</string>
     <string name="settings_drawer_sort_installed">Πρόσφατα εγκατεστημένες</string>
+    <string name="settings_drawer_sort_no_letter_bar">Χωρίς γραμμή γραμμάτων</string>
     <string name="settings_group_drawer_tabs">Καρτέλες</string>
     <string name="settings_group_drawer_apps">Εφαρμογές</string>
     <string name="settings_drawer_tabs">Οι καρτέλες σας</string>

@@ -75,17 +75,21 @@ class FeedBridgeService : Service() {
                 drop(this)
             }
         }
+        // Held before binding: this runs on a binder thread, and the Google app's answer (a refusal, onNullBinding) can
+        // reach the main thread before bindService returns. Added only afterwards, drop() found nothing and the
+        // binding leaked, keeping Google's service (and its refusal) alive.
+        synchronized(bindings) { bindings += binding }
         val bound = try {
             bindService(intent, binding, BIND_AUTO_CREATE or BIND_IMPORTANT)
         } catch (_: SecurityException) {
             false
         }
         if (!bound) {
+            synchronized(bindings) { bindings.remove(binding) }
             unbind(binding)
             tell(callback, ON_DISCONNECTED, null)
             return
         }
-        synchronized(bindings) { bindings += binding }
         // PocketLauncher's process died: its binding goes too.
         try {
             callback.linkToDeath({ drop(binding) }, 0)

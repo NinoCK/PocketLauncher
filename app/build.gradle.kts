@@ -25,8 +25,8 @@ android {
         applicationId = "io.github.ninock.pocketlauncher"
         minSdk = 29
         targetSdk = 36
-        versionCode = 20
-        versionName = "2.4.4"
+        versionCode = 21
+        versionName = "2.4.5"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
