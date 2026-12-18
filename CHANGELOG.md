@@ -3,6 +3,18 @@
 What changed in each PocketLauncher release, newest first. The reasons behind each choice are in
 [docs/notes/release-1-decisions.md](docs/notes/release-1-decisions.md).
 
+## 2.4.0 (versionCode 16) — 2026-12-18
+- **Any number of panel pages:** Settings › Panel › Pages now adds and removes pages: as many Cards and News pages as
+  you like (up to 12), in any order, with Google Discover as the last. Several of a kind are numbered (Cards 1,
+  Cards 2). Each Cards page has its own cards: *Add card* adds to the page you are on, and in edit mode a card's new
+  *Move to page* button moves it to another Cards page. Removing a Cards page moves its cards to the first one left.
+  Your current pages carry over as they were.
+- **Fixed: Google Discover didn't appear.** Google app 17.82 and later no longer gives its Discover panel to launchers
+  that aren't system apps, PocketLauncher Feed included. Google Discover is now a page of the panel that opens Google's
+  own Discover screen as soon as you swipe onto it (Back returns to the panel, or to home). If the Google app ever
+  gives its panel again (an older version, or the bridge as a system app), the panel that follows the finger comes
+  back by itself. Settings › Panel › Google Discover says which way it is reached.
+
 ## 2.3.0 (versionCode 15) — 2026-12-13
 - **Panel pages:** the left panel is now a stack of pages, Cards, News and Google Discover, each turned on or off and
   put in order in Settings › Panel › Pages (which replaces *Show in the panel*). Swipe sideways to move between them;

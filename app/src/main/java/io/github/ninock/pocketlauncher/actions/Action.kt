@@ -84,6 +84,9 @@ sealed interface Action {
     /** Opens the web link [url] (http or https only) in the phone's default browser app. */
     data class OpenLink(val url: String) : Action
 
+    /** L21: Google's Discover screen, the panel's last page while the Google app won't give its overlay. */
+    data object OpenGoogleDiscover : Action
+
     /** Shares [text] (a headline's link) through the system's share sheet, with [subject] (its title) when given. */
     data class Share(val text: String, val subject: String? = null) : Action
 

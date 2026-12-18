@@ -177,6 +177,24 @@ fun MenuScope.AddCardMenu(controller: PanelController, missing: List<PanelCardKi
     PocketCardChoices(controller)
 }
 
+/** L21: a card's Move to page in edit mode: the other Cards pages ([targets]: id and name), a tap moving it there. */
+@Composable
+fun MenuScope.MoveToPageMenu(controller: PanelController, card: PanelCard, targets: List<Pair<String, String>>, cardPages: List<String>) {
+    MenuGroup {
+        for ((id, name) in targets) {
+            MenuItem(
+                stringResource(R.string.panel_move_to_page, name),
+                painterResource(R.drawable.ic_dashboard),
+                onClick = {
+                    dismiss()
+                    controller.moveToPage(card, id, cardPages)
+                },
+                modifier = Modifier.testTag(MENU_ITEM_TAG_PREFIX + "move_to:" + id),
+            )
+        }
+    }
+}
+
 /** Wide enough for the longest topic's name beside its handle and switch. */
 internal val TopicsMenuWidth = 320.dp
 

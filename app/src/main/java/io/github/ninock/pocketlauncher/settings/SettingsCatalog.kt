@@ -5,6 +5,7 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.res.stringResource
 import androidx.core.net.toUri
@@ -1148,15 +1149,25 @@ private fun usageAccessState(): String? {
     }
 }
 
-/** Google's Discover panel as [google] found it: how it is reached, or what is missing. */
+/**
+ * Google's Discover as [google] found it: how it is reached (its overlay, or, L21, its own screen while the Google app
+ * refuses the overlay or no bridge is installed), or what is missing.
+ */
 @Composable
-private fun googleDiscoverState(google: GoogleCheck?): String = when (google?.status) {
-    null -> stringResource(R.string.settings_panel_checking_google)
-    GoogleFeedStatus.AVAILABLE -> stringResource(
-        if (google.route == GoogleRoute.DIRECT) R.string.settings_google_discover_ready_debug else R.string.settings_google_discover_ready,
-    )
-    GoogleFeedStatus.NO_GOOGLE_APP -> stringResource(R.string.settings_google_discover_no_google)
-    GoogleFeedStatus.NO_BRIDGE -> stringResource(R.string.settings_google_discover_no_bridge)
+private fun googleDiscoverState(google: GoogleCheck?): String {
+    val refused by GoogleFeedClient.overlayRefused.collectAsState()
+    return when (google?.status) {
+        null -> stringResource(R.string.settings_panel_checking_google)
+        GoogleFeedStatus.AVAILABLE -> when {
+            refused && google.screen -> stringResource(R.string.settings_google_discover_refused)
+            google.route == GoogleRoute.DIRECT -> stringResource(R.string.settings_google_discover_ready_debug)
+            else -> stringResource(R.string.settings_google_discover_ready)
+        }
+        GoogleFeedStatus.NO_GOOGLE_APP ->
+            stringResource(if (google.screen) R.string.settings_google_discover_screen else R.string.settings_google_discover_no_google)
+        GoogleFeedStatus.NO_BRIDGE ->
+            stringResource(if (google.screen) R.string.settings_google_discover_screen else R.string.settings_google_discover_no_bridge)
+    }
 }
 
 /** PocketNews as [feed] found it: connected, missing, too old, or not letting the launcher in. */

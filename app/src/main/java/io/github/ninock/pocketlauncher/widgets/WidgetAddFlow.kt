@@ -35,10 +35,13 @@ sealed interface WidgetTarget {
     @SerialName("home_new_page")
     data class HomeNewPage(val pageId: String, val x: Int, val y: Int) : WidgetTarget
 
-    /** A widget card in the left panel, at [position] (the end when null), [heightDp] tall (its own when null). */
+    /**
+     * A widget card in the left panel, at [position] (the end when null), [heightDp] tall (its own when null), on the
+     * Cards page [pageId] (L21; null: the first Cards page).
+     */
     @Serializable
     @SerialName("panel_card")
-    data class PanelCard(val position: Int? = null, val heightDp: Int? = null) : WidgetTarget
+    data class PanelCard(val position: Int? = null, val heightDp: Int? = null, val pageId: String? = null) : WidgetTarget
 
     /** The restored widget placeholder [itemId] on home (L2): the bound widget fills it, at its spot and span. */
     @Serializable

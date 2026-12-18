@@ -58,6 +58,7 @@ import io.github.ninock.pocketlauncher.core.home.classifyHomeIntent
 import io.github.ninock.pocketlauncher.core.home.drawerCoversStatusBar
 import io.github.ninock.pocketlauncher.core.look.DrawerBackground
 import io.github.ninock.pocketlauncher.core.look.drawerBackdropSpec
+import io.github.ninock.pocketlauncher.core.panel.GoogleReach
 import io.github.ninock.pocketlauncher.core.panel.PanelPage
 import io.github.ninock.pocketlauncher.core.panel.panelStack
 import io.github.ninock.pocketlauncher.drawer.LocalDrawerBackdrop
@@ -228,16 +229,24 @@ class HomeActivity : ComponentActivity(), WidgetScreens, VoiceSearchHost {
                 // The window's one action runner, made here so hardware keys typed on home reach search through it.
                 val view = LocalView.current
                 val runner = remember(state, view) { HomeActionRunner(this, view, state, viewModel) }
-                // L19, L20: with Google's Discover on as the panel's last page, it is bound. While it can be reached it
-                // follows our last page, a swipe right away; as the only page, the panel's swipe, Open panel and HOME
-                // go straight to it. While it can't, our pages (or the Cards) take them.
+                // L19, L20, L21: with Google's Discover on as the panel's last page, its overlay is bound. While the
+                // overlay can be reached it follows our last page, a swipe right away; as the only page, the panel's
+                // swipe, Open panel and HOME go straight to it. While it can't (Google app 17.82 and later refuses it),
+                // Google's Discover screen is our panel's last page instead; without either, our pages (or the Cards).
                 val panelPages by viewModel.panel.pages.collectAsStateWithLifecycle()
                 val newsFeed by viewModel.panel.news.state.collectAsStateWithLifecycle()
                 val googleReady by googleFeed.ready.collectAsStateWithLifecycle()
+                val googleScreen by googleFeed.screen.collectAsStateWithLifecycle()
                 val googleOn = panelPages.isOn(PanelPage.GOOGLE)
                 LaunchedEffect(googleOn) { googleFeed.setEnabled(googleOn) }
-                val stack = panelStack(panelPages, newsFeed.status, googleReady)
-                LaunchedEffect(state, stack) {
+                val reach = when {
+                    googleReady -> GoogleReach.OVERLAY
+                    googleScreen -> GoogleReach.SCREEN
+                    else -> GoogleReach.NONE
+                }
+                val stack = panelStack(panelPages, newsFeed.status, reach)
+                LaunchedEffect(state, stack, reach) {
+                    state.googleReach = reach
                     state.externalPanel = googleFeed.takeIf { stack.googleAlone }
                     state.panelEndExternal = googleFeed.takeIf { stack.google && !stack.googleAlone }
                 }
