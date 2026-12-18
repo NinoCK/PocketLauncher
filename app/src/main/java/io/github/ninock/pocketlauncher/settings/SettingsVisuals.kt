@@ -64,7 +64,6 @@ private fun res(id: Int): @Composable () -> ImageVector = { ImageVector.vectorRe
 
 private fun lookOf(section: SettingsSection): SectionLook = when (section) {
     SettingsSection.HOME -> SectionLook({ Icons.Rounded.Home }, MaterialShapes.Cookie4Sided, 0)
-    SettingsSection.DOCK -> SectionLook(res(R.drawable.ic_dock), MaterialShapes.Pill, 1)
     SettingsSection.DRAWER -> SectionLook(res(R.drawable.ic_apps), MaterialShapes.Clover4Leaf, 2)
     SettingsSection.SEARCH -> SectionLook({ Icons.Rounded.Search }, MaterialShapes.Cookie6Sided, 0)
     SettingsSection.PANEL -> SectionLook(res(R.drawable.ic_dashboard), MaterialShapes.Square, 1)
@@ -153,14 +152,6 @@ internal fun OpenSourcePage(padding: PaddingValues) {
         contentPadding = listPadding(padding),
         verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(ListItemDefaults.SegmentedGap),
     ) {
-        item(key = "intro") {
-            Text(
-                stringResource(R.string.settings_open_source_intro),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 12.dp),
-            )
-        }
         itemsIndexed(OpenSourceLibraries, key = { _, library -> library.name }) { index, library ->
             SegmentedListItem(
                 onClick = { host.open(SettingsTarget.Page(library.license.pageId)) },

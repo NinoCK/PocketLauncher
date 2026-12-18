@@ -31,7 +31,7 @@ internal fun iconPackOptions(styles: ResumedCheck<Boolean>): List<ChoiceOption<S
     val system = ChoiceOption(
         "",
         stringResource(R.string.settings_icon_pack_system),
-        stringResource(if (packs.isEmpty()) R.string.settings_icon_pack_none else R.string.settings_icon_pack_system_summary),
+        if (packs.isEmpty()) stringResource(R.string.settings_icon_pack_none) else null,
     )
     return listOf(system) + packs.map { pack -> ChoiceOption(pack.packageName, pack.label, icon = { PackIcon(pack.packageName) }) }
 }

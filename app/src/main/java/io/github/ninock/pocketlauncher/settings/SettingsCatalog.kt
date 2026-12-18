@@ -107,7 +107,6 @@ object SettingsCatalog {
     private val home = SectionSpec(
         section = SettingsSection.HOME,
         title = R.string.settings_section_home,
-        summary = R.string.settings_section_home_summary,
         header = { HomePreviewHeader() },
         groups = listOf(
             RowGroup(
@@ -116,7 +115,7 @@ object SettingsCatalog {
                     SliderRow(
                         id = "home_columns",
                         title = R.string.settings_home_columns,
-                        summary = R.string.settings_home_columns_summary,
+                        summary = null,
                         setting = Prefs.HomeColumns,
                         scale = IntScale(GridLimits.COLUMNS, auto = Prefs.HomeColumns.auto),
                         valueLabel = { gridValueLabel(it) { geometry -> geometry.grid.columns } },
@@ -125,7 +124,7 @@ object SettingsCatalog {
                     SliderRow(
                         id = "home_rows",
                         title = R.string.settings_home_rows,
-                        summary = R.string.settings_home_rows_summary,
+                        summary = null,
                         setting = Prefs.HomeRows,
                         scale = IntScale(GridLimits.ROWS, auto = Prefs.HomeRows.auto),
                         valueLabel = { gridValueLabel(it) { geometry -> geometry.grid.rows } },
@@ -139,7 +138,7 @@ object SettingsCatalog {
                     SliderRow(
                         id = "icon_size",
                         title = R.string.settings_icon_size,
-                        summary = R.string.settings_icon_size_summary,
+                        summary = null,
                         setting = Prefs.IconSizePercent,
                         scale = IntScale(Prefs.IconSizePercent.range, step = 5),
                         valueLabel = { stringResource(R.string.settings_value_percent, it) },
@@ -147,13 +146,13 @@ object SettingsCatalog {
                     SwitchRow(
                         id = "show_labels",
                         title = R.string.settings_show_labels,
-                        summary = R.string.settings_show_labels_summary,
+                        summary = null,
                         setting = Prefs.ShowLabels,
                     ),
                     SliderRow(
                         id = "label_size",
                         title = R.string.settings_label_size,
-                        summary = R.string.settings_label_size_summary,
+                        summary = null,
                         setting = Prefs.LabelSizePercent,
                         scale = IntScale(Prefs.LabelSizePercent.range, step = 5),
                         valueLabel = { stringResource(R.string.settings_value_percent, it) },
@@ -167,7 +166,7 @@ object SettingsCatalog {
                     ChoiceRow(
                         id = "default_page",
                         title = R.string.settings_default_page,
-                        summary = R.string.settings_default_page_summary,
+                        summary = null,
                         setting = Prefs.DefaultPage,
                         options = { pageOptions() },
                         // Home clamps the default page to the pages that exist; show the page it really uses.
@@ -177,34 +176,29 @@ object SettingsCatalog {
                     ChoiceRow(
                         id = "page_transition",
                         title = R.string.settings_page_transition,
-                        summary = R.string.settings_page_transition_summary,
+                        summary = null,
                         setting = Prefs.PageTransition,
                         options = {
                             listOf(
                                 ChoiceOption(
                                     PageTransition.SLIDE,
                                     stringResource(R.string.settings_page_transition_slide),
-                                    stringResource(R.string.settings_page_transition_slide_summary),
                                 ),
                                 ChoiceOption(
                                     PageTransition.FADE,
                                     stringResource(R.string.settings_page_transition_fade),
-                                    stringResource(R.string.settings_page_transition_fade_summary),
                                 ),
                                 ChoiceOption(
                                     PageTransition.DEPTH,
                                     stringResource(R.string.settings_page_transition_depth),
-                                    stringResource(R.string.settings_page_transition_depth_summary),
                                 ),
                                 ChoiceOption(
                                     PageTransition.CUBE,
                                     stringResource(R.string.settings_page_transition_cube),
-                                    stringResource(R.string.settings_page_transition_cube_summary),
                                 ),
                                 ChoiceOption(
                                     PageTransition.STACK,
                                     stringResource(R.string.settings_page_transition_stack),
-                                    stringResource(R.string.settings_page_transition_stack_summary),
                                 ),
                             )
                         },
@@ -220,8 +214,23 @@ object SettingsCatalog {
                     SwitchRow(
                         id = "add_new_apps",
                         title = R.string.settings_add_new_apps,
-                        summary = R.string.settings_add_new_apps_summary,
+                        summary = null,
                         setting = Prefs.AddNewAppsToHome,
+                    ),
+                ),
+            ),
+            // The dock (its own section until 2.4.4: one slider).
+            RowGroup(
+                R.string.settings_section_dock,
+                listOf(
+                    SliderRow(
+                        id = "dock_slots",
+                        title = R.string.settings_dock_slots,
+                        summary = null,
+                        setting = Prefs.DockSlots,
+                        scale = IntScale(GridLimits.DOCK_SLOTS, auto = Prefs.DockSlots.auto),
+                        valueLabel = { gridValueLabel(it) { geometry -> geometry.dock.slots } },
+                        resolved = { resolvedGrid { geometry -> geometry.dock.slots } },
                     ),
                 ),
             ),
@@ -232,24 +241,21 @@ object SettingsCatalog {
                     ChoiceRow(
                         id = "folder_background",
                         title = R.string.settings_folder_background,
-                        summary = R.string.settings_folder_background_summary,
+                        summary = null,
                         setting = Prefs.FolderBackground,
                         options = {
                             listOf(
                                 ChoiceOption(
                                     FolderBackground.BLUR,
                                     stringResource(R.string.settings_folder_background_blur),
-                                    stringResource(R.string.settings_folder_background_blur_summary),
                                 ),
                                 ChoiceOption(
                                     FolderBackground.NONE,
                                     stringResource(R.string.settings_folder_background_none),
-                                    stringResource(R.string.settings_folder_background_none_summary),
                                 ),
                                 ChoiceOption(
                                     FolderBackground.COLOR,
                                     stringResource(R.string.settings_folder_background_color),
-                                    stringResource(R.string.settings_folder_background_color_summary),
                                 ),
                             )
                         },
@@ -257,7 +263,7 @@ object SettingsCatalog {
                     CustomRow(
                         id = "folder_tint",
                         title = R.string.settings_folder_tint,
-                        summary = R.string.settings_folder_tint_summary,
+                        summary = null,
                         cells = { folderTintCells() },
                         edits = listOf(Prefs.FolderTint, Prefs.FolderTintOpacity),
                     ),
@@ -269,7 +275,7 @@ object SettingsCatalog {
                     NavRow(
                         id = "reset_layout",
                         title = R.string.settings_reset_layout,
-                        summary = R.string.settings_reset_layout_summary,
+                        summary = null,
                         target = SettingsTarget.Run(
                             Confirmation(R.string.settings_reset_title, R.string.settings_reset_text, R.string.settings_reset_confirm),
                         ) { vm -> if (vm.resetHomeLayout()) R.string.settings_reset_done else R.string.settings_reset_failed },
@@ -286,124 +292,36 @@ object SettingsCatalog {
         ),
     )
 
-    private val dock = SectionSpec(
-        section = SettingsSection.DOCK,
-        title = R.string.settings_section_dock,
-        summary = R.string.settings_section_dock_summary,
-        header = { HomePreviewHeader() },
-        groups = listOf(
-            RowGroup(
-                null,
-                listOf(
-                    SliderRow(
-                        id = "dock_slots",
-                        title = R.string.settings_dock_slots,
-                        summary = R.string.settings_dock_slots_summary,
-                        setting = Prefs.DockSlots,
-                        scale = IntScale(GridLimits.DOCK_SLOTS, auto = Prefs.DockSlots.auto),
-                        valueLabel = { gridValueLabel(it) { geometry -> geometry.dock.slots } },
-                        resolved = { resolvedGrid { geometry -> geometry.dock.slots } },
-                    ),
-                ),
-            ),
-        ),
-    )
 
     private val drawer = SectionSpec(
         section = SettingsSection.DRAWER,
         title = R.string.settings_section_drawer,
-        summary = R.string.settings_section_drawer_summary,
         groups = listOf(
             RowGroup(
-                null,
+                R.string.settings_group_layout,
                 listOf(
                     SliderRow(
                         id = "drawer_columns",
                         title = R.string.settings_drawer_columns,
-                        summary = R.string.settings_drawer_columns_summary,
+                        summary = null,
                         setting = Prefs.DrawerColumns,
                         scale = IntScale(Prefs.DrawerColumns.range),
                         valueLabel = { it.toString() },
                     ),
-                    SwitchRow(
-                        id = "drawer_keyboard",
-                        title = R.string.settings_drawer_keyboard,
-                        summary = R.string.settings_drawer_keyboard_summary,
-                        setting = Prefs.DrawerKeyboard,
-                    ),
-                    SwitchRow(
-                        id = "drawer_letter_bar",
-                        title = R.string.settings_drawer_letter_bar,
-                        summary = R.string.settings_drawer_letter_bar_summary,
-                        setting = Prefs.DrawerLetterBar,
-                    ),
-                    // L11: the drawer's order; only A to Z has the letter bar.
-                    ChoiceRow(
-                        id = "drawer_sort",
-                        title = R.string.settings_drawer_sort,
-                        summary = R.string.settings_drawer_sort_summary,
-                        setting = Prefs.DrawerSort,
-                        options = {
-                            listOf(
-                                ChoiceOption(
-                                    DrawerSort.ALPHABETICAL,
-                                    stringResource(R.string.settings_drawer_sort_az),
-                                    stringResource(R.string.settings_drawer_sort_az_summary),
-                                ),
-                                ChoiceOption(
-                                    DrawerSort.MOST_USED,
-                                    stringResource(R.string.settings_drawer_sort_used),
-                                    stringResource(R.string.settings_drawer_sort_used_summary),
-                                ),
-                                ChoiceOption(
-                                    DrawerSort.RECENTLY_INSTALLED,
-                                    stringResource(R.string.settings_drawer_sort_installed),
-                                    stringResource(R.string.settings_drawer_sort_installed_summary),
-                                ),
-                            )
-                        },
-                    ),
-                    ChoiceRow(
-                        id = "drawer_top_row",
-                        title = R.string.settings_drawer_top_row,
-                        summary = R.string.settings_drawer_top_row_summary,
-                        setting = Prefs.DrawerTopRow,
-                        options = {
-                            listOf(
-                                ChoiceOption(
-                                    TopRowMode.RECENT,
-                                    stringResource(R.string.settings_drawer_top_row_recent),
-                                    stringResource(R.string.settings_drawer_top_row_recent_summary),
-                                ),
-                                ChoiceOption(
-                                    TopRowMode.SUGGESTED,
-                                    stringResource(R.string.settings_drawer_top_row_suggested),
-                                    stringResource(R.string.settings_drawer_top_row_suggested_summary),
-                                ),
-                                ChoiceOption(
-                                    TopRowMode.OFF,
-                                    stringResource(R.string.settings_drawer_top_row_off),
-                                    stringResource(R.string.settings_drawer_top_row_off_summary),
-                                ),
-                            )
-                        },
-                    ),
                     ChoiceRow(
                         id = "drawer_search_position",
                         title = R.string.settings_drawer_search_position,
-                        summary = R.string.settings_drawer_search_position_summary,
+                        summary = null,
                         setting = Prefs.DrawerSearchPosition,
                         options = {
                             listOf(
                                 ChoiceOption(
                                     DrawerSearchPosition.TOP,
                                     stringResource(R.string.settings_drawer_search_top),
-                                    stringResource(R.string.settings_drawer_search_top_summary),
                                 ),
                                 ChoiceOption(
                                     DrawerSearchPosition.BOTTOM,
                                     stringResource(R.string.settings_drawer_search_bottom),
-                                    stringResource(R.string.settings_drawer_search_bottom_summary),
                                 ),
                             )
                         },
@@ -412,51 +330,91 @@ object SettingsCatalog {
                     ChoiceRow(
                         id = "drawer_background",
                         title = R.string.settings_drawer_background,
-                        summary = R.string.settings_drawer_background_summary,
+                        summary = null,
                         setting = Prefs.DrawerBackground,
                         options = {
                             listOf(
                                 ChoiceOption(
                                     DrawerBackground.THEME,
                                     stringResource(R.string.settings_drawer_background_theme),
-                                    stringResource(R.string.settings_drawer_background_theme_summary),
                                 ),
                                 ChoiceOption(
                                     DrawerBackground.BLUR,
                                     stringResource(R.string.settings_drawer_background_blur),
-                                    stringResource(R.string.settings_drawer_background_blur_summary),
                                 ),
                                 ChoiceOption(
                                     DrawerBackground.DIM,
                                     stringResource(R.string.settings_drawer_background_dim),
-                                    stringResource(R.string.settings_drawer_background_dim_summary),
                                 ),
                                 ChoiceOption(
                                     DrawerBackground.TRANSPARENT,
                                     stringResource(R.string.settings_drawer_background_transparent),
-                                    stringResource(R.string.settings_drawer_background_transparent_summary),
                                 ),
                             )
                         },
                     ),
                 ),
             ),
-            // L11: the drawer's own tabs, after All (and Work).
             RowGroup(
-                R.string.settings_group_drawer_tabs,
+                R.string.settings_group_drawer_apps,
                 listOf(
-                    CustomRow(
-                        id = "drawer_tabs",
-                        title = R.string.settings_drawer_tabs,
-                        summary = R.string.settings_drawer_tabs_summary,
-                        cells = { drawerTabCells() },
-                        edits = listOf(Prefs.DrawerGroups),
+                    // L11: the drawer's order; only A to Z has the letter bar.
+                    ChoiceRow(
+                        id = "drawer_sort",
+                        title = R.string.settings_drawer_sort,
+                        summary = null,
+                        setting = Prefs.DrawerSort,
+                        options = {
+                            listOf(
+                                ChoiceOption(
+                                    DrawerSort.ALPHABETICAL,
+                                    stringResource(R.string.settings_drawer_sort_az),
+                                ),
+                                ChoiceOption(
+                                    DrawerSort.MOST_USED,
+                                    stringResource(R.string.settings_drawer_sort_used),
+                                ),
+                                ChoiceOption(
+                                    DrawerSort.RECENTLY_INSTALLED,
+                                    stringResource(R.string.settings_drawer_sort_installed),
+                                ),
+                            )
+                        },
                     ),
-                ),
-            ),
-            RowGroup(
-                R.string.settings_group_recents,
-                listOf(
+                    ChoiceRow(
+                        id = "drawer_top_row",
+                        title = R.string.settings_drawer_top_row,
+                        summary = null,
+                        setting = Prefs.DrawerTopRow,
+                        options = {
+                            listOf(
+                                ChoiceOption(
+                                    TopRowMode.RECENT,
+                                    stringResource(R.string.settings_drawer_top_row_recent),
+                                ),
+                                ChoiceOption(
+                                    TopRowMode.SUGGESTED,
+                                    stringResource(R.string.settings_drawer_top_row_suggested),
+                                ),
+                                ChoiceOption(
+                                    TopRowMode.OFF,
+                                    stringResource(R.string.settings_drawer_top_row_off),
+                                ),
+                            )
+                        },
+                    ),
+                    SwitchRow(
+                        id = "drawer_letter_bar",
+                        title = R.string.settings_drawer_letter_bar,
+                        summary = null,
+                        setting = Prefs.DrawerLetterBar,
+                    ),
+                    SwitchRow(
+                        id = "drawer_keyboard",
+                        title = R.string.settings_drawer_keyboard,
+                        summary = null,
+                        setting = Prefs.DrawerKeyboard,
+                    ),
                     NavRow(
                         id = "usage_access",
                         title = R.string.settings_usage_access,
@@ -466,13 +424,24 @@ object SettingsCatalog {
                     ),
                 ),
             ),
+            RowGroup(
+                R.string.settings_group_drawer_tabs,
+                listOf(
+                    CustomRow(
+                        id = "drawer_tabs",
+                        title = R.string.settings_drawer_tabs,
+                        summary = null,
+                        cells = { drawerTabCells() },
+                        edits = listOf(Prefs.DrawerGroups),
+                    ),
+                ),
+            ),
         ),
     )
 
     private val search = SectionSpec(
         section = SettingsSection.SEARCH,
         title = R.string.settings_section_search,
-        summary = R.string.settings_section_search_summary,
         groups = listOf(
             RowGroup(
                 null,
@@ -480,7 +449,7 @@ object SettingsCatalog {
                     ChoiceRow(
                         id = "search_provider",
                         title = R.string.settings_search_with,
-                        summary = R.string.settings_search_with_summary,
+                        summary = null,
                         setting = Prefs.SearchProvider,
                         options = {
                             val installed = rememberResumedCheck<Boolean?>(null) { graph -> PocketSearch.isInstalled(graph.app) }
@@ -489,14 +458,11 @@ object SettingsCatalog {
                                 ChoiceOption(
                                     SearchProvider.POCKET_SEARCH,
                                     stringResource(R.string.settings_search_pocketsearch),
-                                    stringResource(
-                                        if (installed == false) R.string.settings_search_pocketsearch_missing else R.string.settings_search_pocketsearch_summary,
-                                    ),
+                                    if (installed == false) stringResource(R.string.settings_search_pocketsearch_missing) else null,
                                 ),
                                 ChoiceOption(
                                     SearchProvider.BUILT_IN,
                                     stringResource(R.string.settings_search_builtin),
-                                    stringResource(R.string.settings_search_builtin_summary),
                                 ),
                             )
                         },
@@ -505,7 +471,7 @@ object SettingsCatalog {
                     SwitchRow(
                         id = "shortcuts_in_search",
                         title = R.string.settings_shortcuts_in_search,
-                        summary = R.string.settings_shortcuts_in_search_summary,
+                        summary = null,
                         setting = Prefs.ShortcutsInSearch,
                     ),
                     InfoRow(
@@ -533,35 +499,39 @@ object SettingsCatalog {
     private val panel = SectionSpec(
         section = SettingsSection.PANEL,
         title = R.string.settings_section_panel,
-        summary = R.string.settings_section_panel_summary,
         groups = listOf(
             RowGroup(
-                null,
+                R.string.settings_panel_pages,
                 listOf(
                     CustomRow(
                         id = "panel_pages",
                         title = R.string.settings_panel_pages,
-                        summary = R.string.settings_panel_pages_summary,
+                        summary = null,
                         cells = { panelPageCells(pocketNews.watch(), google.watch()) },
                         edits = listOf(Prefs.PanelPages),
-                    ),
-                    SwitchRow(
-                        id = "news_in_browser",
-                        title = R.string.settings_news_in_browser,
-                        summary = R.string.settings_news_in_browser_summary,
-                        setting = Prefs.NewsInBrowser,
-                    ),
-                    InfoRow(
-                        id = "pocketnews_state",
-                        title = R.string.settings_pocketnews,
-                        summary = R.string.settings_pocketnews_summary,
-                        value = { pocketNewsState(pocketNews.watch()) },
                     ),
                     InfoRow(
                         id = "google_discover_state",
                         title = R.string.settings_google_discover,
                         summary = R.string.settings_google_discover_summary,
                         value = { googleDiscoverState(google.watch()) },
+                    ),
+                ),
+            ),
+            RowGroup(
+                R.string.settings_group_panel_news,
+                listOf(
+                    InfoRow(
+                        id = "pocketnews_state",
+                        title = R.string.settings_pocketnews,
+                        summary = R.string.settings_pocketnews_summary,
+                        value = { pocketNewsState(pocketNews.watch()) },
+                    ),
+                    SwitchRow(
+                        id = "news_in_browser",
+                        title = R.string.settings_news_in_browser,
+                        summary = null,
+                        setting = Prefs.NewsInBrowser,
                     ),
                 ),
             ),
@@ -602,7 +572,6 @@ object SettingsCatalog {
     private val iconsAndLook = SectionSpec(
         section = SettingsSection.ICONS_AND_LOOK,
         title = R.string.settings_section_look,
-        summary = R.string.settings_section_look_summary,
         header = { HomePreviewHeader() },
         groups = listOf(
             RowGroup(
@@ -611,14 +580,14 @@ object SettingsCatalog {
                     CustomRow(
                         id = "icon_shape",
                         title = R.string.settings_icon_shape,
-                        summary = R.string.settings_icon_shape_summary,
+                        summary = null,
                         cells = { listOf(CustomCell("picker") { shapes, highlighted -> IconShapePicker(shapes, highlighted) }) },
                         edits = listOf(Prefs.IconShape),
                     ),
                     ChoiceRow(
                         id = "themed_icons",
                         title = R.string.settings_themed_icons,
-                        summary = R.string.settings_themed_icons_choice_summary,
+                        summary = null,
                         setting = Prefs.ThemedIcons,
                         options = {
                             listOf(
@@ -627,12 +596,10 @@ object SettingsCatalog {
                                     ThemedIconMode.SUPPORTED,
                                     stringResource(R.string.settings_themed_icons_supported),
                                     // What the on/off switch of 1.0.0 said: this option draws exactly what on did.
-                                    stringResource(R.string.settings_themed_icons_summary),
                                 ),
                                 ChoiceOption(
                                     ThemedIconMode.ALL,
                                     stringResource(R.string.settings_themed_icons_all),
-                                    stringResource(R.string.settings_themed_icons_all_summary),
                                 ),
                             )
                         },
@@ -643,7 +610,7 @@ object SettingsCatalog {
                     ChoiceRow(
                         id = "icon_pack",
                         title = R.string.settings_icon_pack,
-                        summary = R.string.settings_icon_pack_summary,
+                        summary = null,
                         setting = Prefs.IconPack,
                         options = { iconPackOptions(packStyles) },
                         // A pack that is no longer installed draws nothing: System icons is what is in effect.
@@ -661,7 +628,7 @@ object SettingsCatalog {
                     ChoiceRow(
                         id = "notification_dots",
                         title = R.string.settings_notification_dots,
-                        summary = R.string.settings_notification_dots_summary,
+                        summary = null,
                         setting = Prefs.NotificationDots,
                         options = {
                             val needsAccess = notificationAccess.watch() == false
@@ -669,17 +636,16 @@ object SettingsCatalog {
                                 ChoiceOption(
                                     DotMode.OFF,
                                     stringResource(R.string.settings_notification_dots_off),
-                                    stringResource(R.string.settings_notification_dots_off_summary),
                                 ),
                                 ChoiceOption(
                                     DotMode.DOT,
                                     stringResource(R.string.settings_notification_dots_dot),
-                                    stringResource(if (needsAccess) R.string.settings_notification_dots_needs_access else R.string.settings_notification_dots_dot_summary),
+                                    if (needsAccess) stringResource(R.string.settings_notification_dots_needs_access) else null,
                                 ),
                                 ChoiceOption(
                                     DotMode.COUNT,
                                     stringResource(R.string.settings_notification_dots_count),
-                                    stringResource(if (needsAccess) R.string.settings_notification_dots_needs_access else R.string.settings_notification_dots_count_summary),
+                                    if (needsAccess) stringResource(R.string.settings_notification_dots_needs_access) else null,
                                 ),
                             )
                         },
@@ -693,7 +659,7 @@ object SettingsCatalog {
                     ChoiceRow(
                         id = "theme_mode",
                         title = R.string.settings_theme,
-                        summary = R.string.settings_theme_summary,
+                        summary = null,
                         setting = Prefs.ThemeMode,
                         options = {
                             listOf(
@@ -707,14 +673,14 @@ object SettingsCatalog {
                     CustomRow(
                         id = "accent_color",
                         title = R.string.settings_accent_color,
-                        summary = R.string.settings_accent_color_summary,
+                        summary = null,
                         cells = { listOf(CustomCell("picker") { shapes, highlighted -> AccentColorPicker(shapes, highlighted) }) },
                         edits = listOf(Prefs.AccentColor),
                     ),
                     ChoiceRow(
                         id = "app_font",
                         title = R.string.settings_font,
-                        summary = R.string.settings_font_summary,
+                        summary = null,
                         setting = Prefs.AppFont,
                         options = {
                             listOf(
@@ -740,7 +706,6 @@ object SettingsCatalog {
     private val gestures = SectionSpec(
         section = SettingsSection.GESTURES,
         title = R.string.settings_section_gestures,
-        summary = R.string.settings_section_gestures_summary,
         groups = listOf(
             RowGroup(
                 R.string.settings_group_one_finger,
@@ -808,7 +773,6 @@ object SettingsCatalog {
     private val focus = SectionSpec(
         section = SettingsSection.FOCUS,
         title = R.string.settings_section_focus,
-        summary = R.string.settings_section_focus_summary,
         groups = listOf(
             RowGroup(
                 R.string.settings_group_focus_now,
@@ -816,7 +780,7 @@ object SettingsCatalog {
                     CustomRow(
                         id = "focus_now",
                         title = R.string.settings_focus_now,
-                        summary = R.string.settings_focus_now_summary,
+                        summary = null,
                         cells = { focusNowCells() },
                         edits = listOf(Prefs.FocusNow),
                     ),
@@ -828,7 +792,7 @@ object SettingsCatalog {
                     CustomRow(
                         id = "focus_schedules",
                         title = R.string.settings_focus_schedules,
-                        summary = R.string.settings_focus_schedules_summary,
+                        summary = null,
                         cells = { focusScheduleCells() },
                         edits = listOf(Prefs.FocusSchedules),
                     ),
@@ -840,7 +804,7 @@ object SettingsCatalog {
                     CustomRow(
                         id = "focus_apps",
                         title = R.string.settings_focus_apps,
-                        summary = R.string.settings_focus_apps_summary,
+                        summary = null,
                         cells = { focusAppsCells() },
                         edits = listOf(Prefs.FocusApps),
                     ),
@@ -869,7 +833,6 @@ object SettingsCatalog {
     private val hiddenApps = SectionSpec(
         section = SettingsSection.HIDDEN_APPS,
         title = R.string.settings_section_hidden,
-        summary = R.string.settings_section_hidden_summary,
         groups = listOf(
             // L15: the lock, above the list it guards.
             RowGroup(
@@ -878,7 +841,7 @@ object SettingsCatalog {
                     CustomRow(
                         id = "hidden_apps_lock",
                         title = R.string.settings_hidden_apps_lock,
-                        summary = R.string.settings_hidden_apps_lock_summary,
+                        summary = null,
                         cells = { hiddenAppsLockCells() },
                         edits = listOf(Prefs.HiddenAppsLocked),
                     ),
@@ -890,7 +853,7 @@ object SettingsCatalog {
                     CustomRow(
                         id = "hidden_apps",
                         title = R.string.settings_hidden_apps,
-                        summary = R.string.settings_hidden_apps_summary,
+                        summary = null,
                         cells = { hiddenAppCells() },
                         edits = listOf(Prefs.HiddenApps),
                     ),
@@ -903,15 +866,14 @@ object SettingsCatalog {
     private val backup = SectionSpec(
         section = SettingsSection.BACKUP,
         title = R.string.settings_section_backup,
-        summary = R.string.settings_section_backup_summary,
         groups = listOf(
             RowGroup(
                 null,
                 listOf(
-                    CustomRow.single(BACKUP_ROW, R.string.backup_create, R.string.backup_create_summary) { shapes, highlighted ->
+                    CustomRow.single(BACKUP_ROW, R.string.backup_create, null) { shapes, highlighted ->
                         BackUpCell(shapes, highlighted)
                     },
-                    CustomRow.single(RESTORE_ROW, R.string.backup_restore, R.string.backup_restore_summary) { shapes, highlighted ->
+                    CustomRow.single(RESTORE_ROW, R.string.backup_restore, null) { shapes, highlighted ->
                         RestoreCell(shapes, highlighted)
                     },
                 ),
@@ -922,7 +884,6 @@ object SettingsCatalog {
     private val about = SectionSpec(
         section = SettingsSection.ABOUT,
         title = R.string.settings_section_about,
-        summary = R.string.settings_section_about_summary,
         groups = listOf(
             RowGroup(
                 null,
@@ -936,13 +897,13 @@ object SettingsCatalog {
                     NavRow(
                         id = "license",
                         title = R.string.settings_license,
-                        summary = R.string.settings_license_summary,
+                        summary = null,
                         target = SettingsTarget.Page(License.MIT.pageId),
                     ),
                     NavRow(
                         id = "open_source",
                         title = R.string.settings_open_source,
-                        summary = R.string.settings_open_source_summary,
+                        summary = null,
                         target = SettingsTarget.Page(OPEN_SOURCE_PAGE),
                     ),
                     NavRow(
@@ -968,7 +929,6 @@ object SettingsCatalog {
     private val searchBar = SectionSpec(
         section = SettingsSection.SEARCH_BAR,
         title = R.string.settings_section_search_bar,
-        summary = R.string.settings_section_search_bar_summary,
         groups = listOf(
             RowGroup(
                 null,
@@ -976,25 +936,23 @@ object SettingsCatalog {
                     SwitchRow(
                         id = "search_pill",
                         title = R.string.settings_search_pill,
-                        summary = R.string.settings_search_pill_summary,
+                        summary = null,
                         setting = Prefs.SearchPillVisible,
                     ),
                     ChoiceRow(
                         id = "search_bar_position",
                         title = R.string.settings_search_bar_position,
-                        summary = R.string.settings_search_bar_position_summary,
+                        summary = null,
                         setting = Prefs.SearchBarPosition,
                         options = {
                             listOf(
                                 ChoiceOption(
                                     SearchBarPosition.TOP,
                                     stringResource(R.string.settings_search_bar_top),
-                                    stringResource(R.string.settings_search_bar_top_summary),
                                 ),
                                 ChoiceOption(
                                     SearchBarPosition.BOTTOM,
                                     stringResource(R.string.settings_search_bar_bottom),
-                                    stringResource(R.string.settings_search_bar_bottom_summary),
                                 ),
                             )
                         },
@@ -1007,7 +965,7 @@ object SettingsCatalog {
                     CustomRow(
                         id = "search_bar_items",
                         title = R.string.settings_search_bar_items,
-                        summary = R.string.settings_search_bar_items_summary,
+                        summary = null,
                         cells = { searchBarItemCells() },
                         edits = listOf(Prefs.SearchBarItems),
                     ),
@@ -1019,14 +977,14 @@ object SettingsCatalog {
                     CustomRow(
                         id = "weather_location",
                         title = R.string.settings_weather_location,
-                        summary = R.string.settings_weather_location_summary,
+                        summary = null,
                         cells = { weatherLocationCells() },
                         edits = listOf(Prefs.WeatherLocation, Prefs.WeatherPlace),
                     ),
                     ChoiceRow(
                         id = "weather_units",
                         title = R.string.settings_weather_units,
-                        summary = R.string.settings_weather_units_summary,
+                        summary = null,
                         setting = Prefs.WeatherUnits,
                         options = {
                             listOf(
@@ -1069,13 +1027,12 @@ object SettingsCatalog {
     val resumedChecks: List<ResumedCheck<*>> = listOf(serviceOn, shadeWorks, packStyles, quickSettingsWork)
 
     /** Every section, in root order. Each [SettingsSection] has exactly one. */
-    val sections: List<SectionSpec> = listOf(home, dock, drawer, search, searchBar, panel, iconsAndLook, gestures, focus, hiddenApps, backup, about)
+    val sections: List<SectionSpec> = listOf(home, drawer, search, searchBar, panel, iconsAndLook, gestures, focus, hiddenApps, backup, about)
 
     /** How the root groups its sections; a section shows once it has rows. */
     val rootGroups: List<List<SettingsSection>> = listOf(
         listOf(
             SettingsSection.HOME,
-            SettingsSection.DOCK,
             SettingsSection.DRAWER,
             SettingsSection.SEARCH,
             SettingsSection.SEARCH_BAR,

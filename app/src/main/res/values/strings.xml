@@ -177,42 +177,28 @@
     <string name="settings_state_not_allowed">Not allowed</string>
 
     <string name="settings_section_home">Home</string>
-    <string name="settings_section_home_summary">Grid, icons, labels and default page</string>
     <string name="settings_group_grid">Grid</string>
     <string name="settings_home_columns">Columns</string>
-    <string name="settings_home_columns_summary">Icons across each page</string>
     <string name="settings_home_rows">Rows</string>
-    <string name="settings_home_rows_summary">Icons down each page</string>
     <string name="settings_group_icons">Icons</string>
     <string name="settings_icon_size">Icon size</string>
-    <string name="settings_icon_size_summary">Size of home and dock icons</string>
     <string name="settings_show_labels">App names</string>
-    <string name="settings_show_labels_summary">Show a name under each icon on home</string>
     <string name="settings_label_size">App name size</string>
-    <string name="settings_label_size_summary">Size of the names on home and in the app drawer</string>
     <string name="settings_group_layout">Layout</string>
     <string name="settings_group_folders">Folders</string>
-    <string name="settings_folder_background">Full-screen folder background</string>
-    <string name="settings_folder_background_summary">What a large folder open full screen shows behind its apps</string>
+    <string name="settings_folder_background">Full-screen background</string>
     <string name="settings_folder_background_blur">Blur</string>
-    <string name="settings_folder_background_blur_summary">The wallpaper blurred and a little dimmed</string>
     <string name="settings_folder_background_none">None</string>
-    <string name="settings_folder_background_none_summary">The wallpaper as it is</string>
     <string name="settings_folder_background_color">Colour</string>
-    <string name="settings_folder_background_color_summary">A colour over the wallpaper, as see-through as you like</string>
     <string name="settings_folder_tint">Colour</string>
-    <string name="settings_folder_tint_summary">The colour over the wallpaper, and how much of it shows</string>
     <string name="settings_folder_tint_opacity">Opacity</string>
     <string name="settings_folder_tint_black">Black</string>
     <string name="settings_folder_tint_white">White</string>
     <string name="settings_folder_tint_theme">Theme</string>
     <string name="settings_folder_tint_accent">Accent</string>
     <string name="settings_search_pill">Search bar</string>
-    <string name="settings_search_pill_summary">Show the search bar on home</string>
     <string name="settings_default_page">Default page</string>
-    <string name="settings_default_page_summary">The page the Home button takes you to</string>
     <string name="settings_reset_layout">Reset home layout</string>
-    <string name="settings_reset_layout_summary">Start again from the first-run layout. A snapshot of the current one is kept.</string>
     <string name="settings_reset_title">Reset home layout?</string>
     <string name="settings_reset_text">Your pages, dock and folders are replaced by the first-run layout. A snapshot of the current layout is saved first.</string>
     <string name="settings_reset_confirm">Reset</string>
@@ -220,46 +206,31 @@
     <string name="settings_reset_failed">Couldn\'t reset the home layout. Nothing was changed.</string>
 
     <string name="settings_section_dock">Dock</string>
-    <string name="settings_section_dock_summary">Slots in the dock</string>
     <string name="settings_dock_slots">Dock slots</string>
-    <string name="settings_dock_slots_summary">Icons in the dock</string>
 
     <string name="settings_section_drawer">Drawer</string>
-    <string name="settings_section_drawer_summary">Columns and recent apps</string>
     <string name="settings_drawer_columns">Columns</string>
-    <string name="settings_drawer_columns_summary">Apps across each row of the drawer</string>
-    <string name="settings_group_recents">Recent apps</string>
-    <string name="settings_usage_access">Show apps opened from anywhere</string>
-    <string name="settings_usage_access_summary">With usage access, the top row also counts apps opened from search, notifications or other apps</string>
+    <string name="settings_usage_access">Usage access</string>
+    <string name="settings_usage_access_summary">Recent and Suggested also count apps opened elsewhere</string>
 
     <string name="settings_section_search">Search</string>
-    <string name="settings_section_search_summary">PocketSearch or built-in search</string>
     <string name="settings_search_with">Search with</string>
-    <string name="settings_search_with_summary">What the search bar and the search gesture open. The drawer\'s search always filters your apps.</string>
     <string name="settings_search_pocketsearch">PocketSearch</string>
-    <string name="settings_search_pocketsearch_summary">Used when it is installed; otherwise built-in search</string>
-    <string name="settings_search_pocketsearch_missing">Not installed, so the built-in search is used until it is</string>
+    <string name="settings_search_pocketsearch_missing">Not installed</string>
     <string name="settings_search_builtin">Built-in</string>
-    <string name="settings_search_builtin_summary">Searches your apps inside the launcher</string>
     <string name="settings_search_state">PocketSearch</string>
     <string name="settings_search_state_summary">Whether PocketSearch is installed</string>
     <string name="settings_search_state_checking">Checking…</string>
-    <string name="settings_search_state_installed">Installed. Search opens PocketSearch.</string>
-    <string name="settings_search_state_installed_builtin">Installed. Search uses the built-in search, as chosen above.</string>
-    <string name="settings_search_state_missing">Not installed. Search uses the built-in search.</string>
+    <string name="settings_search_state_installed">Installed</string>
+    <string name="settings_search_state_installed_builtin">Installed, not used</string>
+    <string name="settings_search_state_missing">Not installed</string>
 
     <string name="settings_section_panel">Panel</string>
-    <string name="settings_section_panel_summary">Cards and news to the left of home</string>
     <string name="settings_panel_pages">Pages</string>
-    <string name="settings_panel_pages_summary">Cards, PocketNews’s headlines and Google Discover, in your order</string>
-    <string name="settings_panel_pages_note">Page 1 opens with a swipe right on home; swipe sideways to move between pages. Google Discover is drawn by the Google app, so it can only be the last page.</string>
     <string name="settings_panel_page_cards">Cards</string>
-    <string name="settings_panel_page_cards_summary">Media, calendar, people, shortcuts and widget cards</string>
     <string name="settings_panel_page_news">News</string>
-    <string name="settings_panel_page_news_summary">PocketNews’s headlines</string>
     <string name="settings_panel_page_google">Google Discover</string>
-    <string name="settings_panel_page_google_summary">Google’s own panel, from the Google app, after your other pages</string>
-    <string name="settings_google_discover_refused">Blocked by the Google app: version 17.82 and later gives it only to system apps. Uninstall the Google app’s updates to bring it back</string>
+    <string name="settings_google_discover_refused">Blocked by the Google app (17.82 and later): uninstall its updates</string>
     <string name="settings_panel_install_pocketnews">Install PocketNews</string>
     <string name="settings_panel_update_pocketnews">Update PocketNews</string>
     <string name="settings_panel_reinstall_launcher">Reinstall PocketLauncher to connect to PocketNews</string>
@@ -267,7 +238,6 @@
     <string name="settings_pocketnews">PocketNews</string>
     <string name="settings_pocketnews_summary">The app the News tab’s headlines come from</string>
     <string name="settings_news_in_browser">Open headlines in your browser</string>
-    <string name="settings_news_in_browser_summary">A tap on a News headline opens it in the phone’s default browser instead of PocketNews</string>
     <string name="settings_pocketnews_ready">Connected</string>
     <string name="settings_pocketnews_ready_debug">Connected (debug build)</string>
     <string name="settings_pocketnews_missing">Not installed</string>
@@ -275,26 +245,25 @@
     <string name="settings_pocketnews_no_permission">Reinstall PocketLauncher to connect to PocketNews</string>
     <string name="settings_panel_install_google_app">Install the Google app</string>
     <string name="settings_panel_install_feed_bridge">Install PocketLauncher Feed</string>
-    <string name="settings_panel_google_refused">The Google app blocks it: uninstall the Google app’s updates</string>
+    <string name="settings_panel_google_refused">Blocked by the Google app: uninstall its updates</string>
     <string name="settings_panel_checking_google">Checking the Google app…</string>
     <string name="settings_google_discover">Google Discover</string>
     <string name="settings_google_discover_summary">How the launcher reaches Google’s panel</string>
-    <string name="settings_google_discover_ready">Available, through PocketLauncher Feed</string>
-    <string name="settings_google_discover_ready_debug">Available (debug build, no bridge needed)</string>
-    <string name="settings_google_discover_no_google">The Google app is missing</string>
-    <string name="settings_google_discover_no_bridge">PocketLauncher Feed is missing</string>
+    <string name="settings_google_discover_ready">Connected</string>
+    <string name="settings_google_discover_ready_debug">Connected (debug build)</string>
+    <string name="settings_google_discover_no_google">Google app not installed</string>
+    <string name="settings_google_discover_no_bridge">PocketLauncher Feed not installed</string>
     <string name="settings_pocketnews_checking">Checking…</string>
     <string name="settings_group_panel_cards">Cards</string>
+    <string name="settings_group_panel_news">News</string>
     <string name="settings_notification_access">Notification access</string>
-    <string name="settings_notification_access_summary">Lets the media card show and control what’s playing, and notification dots mark the apps that have notifications. Notifications are read only while dots are on, kept in memory only, and never stored or sent.</string>
+    <string name="settings_notification_access_summary">For the media card and notification dots</string>
     <string name="settings_calendar_access">Calendar access</string>
-    <string name="settings_calendar_access_summary">Lets the calendar card show your next events</string>
+    <string name="settings_calendar_access_summary">For the calendar card</string>
 
     <string name="settings_section_look">Icons &amp; look</string>
-    <string name="settings_section_look_summary">Icon shape, themed icons, theme, colours and font</string>
     <string name="settings_group_look_icons">Icons</string>
     <string name="settings_icon_shape">Icon shape</string>
-    <string name="settings_icon_shape_summary">The outline every app icon is drawn in</string>
     <string name="settings_icon_shape_system">Device</string>
     <string name="settings_icon_shape_circle">Circle</string>
     <string name="settings_icon_shape_squircle">Squircle</string>
@@ -304,16 +273,13 @@
     <string name="settings_icon_shape_clover">Clover</string>
     <string name="settings_icon_shape_sunny">Sunny</string>
     <string name="settings_themed_icons">Themed icons</string>
-    <string name="settings_themed_icons_summary">Apps that offer a themed icon take the theme’s colours; the others keep their own</string>
     <string name="settings_group_theme">Theme</string>
     <string name="settings_theme">Theme</string>
-    <string name="settings_theme_summary">Light, dark or the same as the system</string>
     <string name="settings_theme_system">Follow system</string>
     <string name="settings_theme_light">Light</string>
     <string name="settings_theme_dark">Dark</string>
 
     <string name="settings_section_gestures">Gestures</string>
-    <string name="settings_section_gestures_summary">Swipes, taps and pinches</string>
     <string name="settings_swipe_down">Swipe down on the left</string>
     <string name="settings_swipe_down_summary">What a swipe down on the left half of the home screen does, and on the right half too until that has its own</string>
     <string name="settings_swipe_down_right">Swipe down on the right</string>
@@ -321,7 +287,7 @@
     <string name="settings_double_tap">Double tap on home</string>
     <string name="settings_double_tap_summary">What a double tap on an empty part of the home screen does</string>
     <string name="settings_service">Accessibility service</string>
-    <string name="settings_service_summary">“PocketLauncher gestures” in the accessibility settings lets gestures lock the screen, show the recent apps, and open the notifications and quick settings. It reads nothing on the screen.</string>
+    <string name="settings_service_summary">Needed to lock the screen and open recents, notifications and quick settings</string>
     <string name="settings_state_on">On</string>
     <string name="settings_state_off">Off</string>
     <string name="settings_service_explain_title">Turn on the accessibility service</string>
@@ -329,22 +295,16 @@
     <string name="settings_service_explain_confirm">Open settings</string>
 
     <string name="settings_section_hidden">Hidden apps</string>
-    <string name="settings_section_hidden_summary">Apps kept out of the drawer</string>
     <string name="settings_hidden_apps">Hidden apps</string>
-    <string name="settings_hidden_apps_summary">Apps hidden from the drawer, its sections and recent apps, each with Unhide</string>
     <string name="settings_hidden_none">No hidden apps</string>
     <string name="settings_hidden_none_hint">To hide an app, long-press it and choose Hide.</string>
     <string name="settings_hidden_unhide">Unhide</string>
 
     <string name="settings_section_about">About</string>
-    <string name="settings_section_about_summary">Version and licenses</string>
     <string name="settings_version">Version</string>
     <string name="settings_version_value">%1$s (%2$d)</string>
     <string name="settings_license">MIT License</string>
-    <string name="settings_license_summary">PocketLauncher is free software</string>
     <string name="settings_open_source">Open-source licenses</string>
-    <string name="settings_open_source_summary">The libraries PocketLauncher is built with</string>
-    <string name="settings_open_source_intro">PocketLauncher is built with these open-source libraries. Tap one to read its license.</string>
     <string name="settings_source_code">Source code</string>
     <string name="settings_source_code_url" translatable="false">github.com/NinoCK/PocketLauncher</string>
     <string name="license_mit">MIT License</string>
@@ -467,29 +427,22 @@
     </plurals>
 
     <!-- H1: themed icons for every app, the drawer's own search, the keyboard when the drawer opens -->
-    <string name="settings_themed_icons_choice_summary">Draw app icons in the theme’s colours</string>
     <string name="settings_themed_icons_off">Off</string>
     <string name="settings_themed_icons_supported">Apps that support it</string>
     <string name="settings_themed_icons_all">All apps</string>
-    <string name="settings_themed_icons_all_summary">Apps without a themed icon get one made from their own icon</string>
-    <string name="settings_drawer_keyboard">Show keyboard when the drawer opens</string>
-    <string name="settings_drawer_keyboard_summary">Ready to type the name of the app you want</string>
+    <string name="settings_drawer_keyboard">Show keyboard on open</string>
     <string name="drawer_search_pocketsearch">Search for “%1$s” with PocketSearch</string>
 
     <!-- I2: the drawer's letter bar, the full-screen folder -->
-    <string name="settings_drawer_letter_bar">Show the letter bar</string>
-    <string name="settings_drawer_letter_bar_summary">Letters along the right edge to jump through your apps</string>
+    <string name="settings_drawer_letter_bar">Letter bar</string>
     <string name="settings_drawer_search_position">Search bar position</string>
-    <string name="settings_drawer_search_position_summary">Where the drawer’s search bar and its results sit</string>
     <string name="settings_drawer_search_top">Top</string>
-    <string name="settings_drawer_search_top_summary">Above the apps, the results from the top</string>
     <string name="settings_drawer_search_bottom">Bottom</string>
-    <string name="settings_drawer_search_bottom_summary">Above the keyboard, the best match next to it, within your thumb’s reach</string>
     <string name="folder_close">Close folder</string>
     <!-- I4: widget Padding, and locking the home screen -->
     <string name="menu_widget_padding">Padding</string>
     <string name="settings_lock_home">Lock home screen</string>
-    <string name="settings_lock_home_summary">Nothing on home or in the panel can be moved, removed or resized by accident</string>
+    <string name="settings_lock_home_summary">No moving, removing or resizing</string>
     <string name="home_locked">Home screen is locked</string>
     <string name="home_unlock">Unlock</string>
     <!-- I1: the search bar's position and items (weather, voice search, today's date, flashlight, settings) -->
@@ -559,39 +512,26 @@
     <string name="weather_thunderstorm_hail">Thunderstorm with hail</string>
     <string name="weather_unknown">Unknown conditions</string>
     <string name="settings_section_search_bar">Search bar</string>
-    <string name="settings_section_search_bar_summary">Where it sits, and its buttons: weather, voice, date and more</string>
     <string name="settings_search_bar_position">Position</string>
-    <string name="settings_search_bar_position_summary">Where the search bar sits on home</string>
     <string name="settings_search_bar_top">Top</string>
-    <string name="settings_search_bar_top_summary">Under the status bar, above the apps</string>
     <string name="settings_search_bar_bottom">Bottom</string>
-    <string name="settings_search_bar_bottom_summary">Below the Dock</string>
     <string name="settings_group_search_bar_items">Items</string>
     <string name="settings_search_bar_items">Items on the bar</string>
-    <string name="settings_search_bar_items_summary">Turn buttons on or off and put them in order. Up to 3 show at once.</string>
-    <string name="settings_items_limit">Up to 3 items show on the bar, in this order. Items turned on beyond them stay hidden.</string>
     <string name="settings_item_weather">Weather</string>
-    <string name="settings_item_weather_summary">The temperature now; tap it for the forecast</string>
     <string name="settings_item_voice">Voice search</string>
-    <string name="settings_item_voice_summary">A microphone that searches what you say</string>
     <string name="settings_item_date">Today’s date</string>
-    <string name="settings_item_date_summary">Tap it to open your calendar at today</string>
     <string name="settings_item_flashlight">Flashlight</string>
-    <string name="settings_item_flashlight_summary">Turns the flashlight on and off</string>
     <string name="settings_item_settings">Settings</string>
-    <string name="settings_item_settings_summary">Opens PocketLauncher’s settings</string>
-    <string name="settings_item_hidden">On, but hidden: only 3 items fit on the bar. Move it up to show it.</string>
+    <string name="settings_item_hidden">Hidden: only 3 fit on the bar</string>
     <string name="settings_item_no_voice">This phone has no voice search app</string>
     <string name="settings_item_no_flash">This phone has no flashlight</string>
     <string name="settings_item_move_up">Move %1$s up</string>
     <string name="settings_item_move_down">Move %1$s down</string>
     <string name="settings_group_weather">Weather</string>
     <string name="settings_weather_location">Location</string>
-    <string name="settings_weather_location_summary">Your location, or a city you choose</string>
     <string name="settings_weather_use_location">Use my location</string>
-    <string name="settings_weather_use_location_summary">Approximate, from the phone</string>
-    <string name="settings_weather_location_ask">Location access isn’t allowed yet. Tap to allow it.</string>
-    <string name="settings_weather_location_blocked">Location access is off for PocketLauncher. Tap to allow it in App info.</string>
+    <string name="settings_weather_location_ask">Location access is off. Tap to allow it</string>
+    <string name="settings_weather_location_blocked">Location access is off. Tap to allow it in App info</string>
     <string name="settings_weather_city">Choose a city</string>
     <string name="settings_weather_city_none">No city chosen yet</string>
     <string name="settings_weather_city_search">Search for a city</string>
@@ -601,14 +541,13 @@
     <string name="settings_weather_city_failed">Couldn’t search. Check your connection.</string>
     <string name="settings_weather_city_needs_weather">Turn on Weather above to search for a city</string>
     <string name="settings_weather_units">Units</string>
-    <string name="settings_weather_units_summary">Degrees Celsius or Fahrenheit</string>
     <string name="settings_weather_celsius">°C</string>
-    <string name="settings_weather_celsius_summary">Celsius, wind in km/h</string>
+    <string name="settings_weather_celsius_summary">Wind in km/h</string>
     <string name="settings_weather_fahrenheit">°F</string>
-    <string name="settings_weather_fahrenheit_summary">Fahrenheit, wind in mph</string>
+    <string name="settings_weather_fahrenheit_summary">Wind in mph</string>
     <string name="settings_weather_source">Weather data</string>
     <string name="settings_weather_source_summary">Where the weather comes from</string>
-    <string name="settings_weather_source_value">Open-Meteo.com: free, no account. It is asked only while Weather is on, for the place set here.</string>
+    <string name="settings_weather_source_value">Open-Meteo.com</string>
     <string name="oss_material_symbols_artwork">Material Symbols artwork</string>
     <!-- I fix wave: the weather when something unexpected went wrong. -->
     <string name="weather_problem_failed">Couldn’t update the weather. Try again in a moment.</string>
@@ -622,13 +561,9 @@
 
     <!-- L12: suggested apps in the drawer's top row -->
     <string name="settings_drawer_top_row">Top row</string>
-    <string name="settings_drawer_top_row_summary">The row of apps above the drawer’s list</string>
     <string name="settings_drawer_top_row_recent">Recent</string>
-    <string name="settings_drawer_top_row_recent_summary">The apps you used last</string>
     <string name="settings_drawer_top_row_suggested">Suggested</string>
-    <string name="settings_drawer_top_row_suggested_summary">The apps you tend to open at this time of day, worked out on your phone</string>
     <string name="settings_drawer_top_row_off">Off</string>
-    <string name="settings_drawer_top_row_off_summary">No row of apps</string>
     <string name="search_suggested">Suggested</string>
     <!-- L8: the At a glance widget. -->
     <string name="glance_label">At a glance</string>
@@ -646,11 +581,9 @@
     <string name="glance_preview_alarm">Tomorrow 07:00</string>
     <!-- L10: app shortcuts in search -->
     <string name="settings_shortcuts_in_search">App shortcuts in search</string>
-    <string name="settings_shortcuts_in_search_summary">Also find apps’ shortcuts, like “New message” or “Scan QR code”, in the built-in search and the drawer’s search field</string>
     <string name="search_shortcut_work_app">%1$s · Work</string>
     <!-- L9: new apps added to home, and the drawer's "new" mark -->
     <string name="settings_add_new_apps">Add new apps to home</string>
-    <string name="settings_add_new_apps_summary">An app you install gets an icon on the default page, or the next page with room. Not while home is locked, and never for hidden apps</string>
     <string name="a11y_new_app">New</string>
     <!-- L14: the people and shortcuts cards in the left panel -->
     <string name="panel_card_people">People</string>
@@ -696,19 +629,16 @@
     <string name="screen_time_minutes">%1$d min</string>
     <string name="screen_time_under_a_minute">Under a minute</string>
     <string name="settings_section_focus">Focus</string>
-    <string name="settings_section_focus_summary">Schedules, Focus now, and the apps that pause</string>
     <string name="settings_group_focus_now">Focus now</string>
     <string name="settings_group_focus_schedules">Schedules</string>
     <string name="settings_group_focus_apps">Apps</string>
     <string name="settings_focus_now">Focus now</string>
-    <string name="settings_focus_now_summary">Pause your chosen apps for a while, starting now</string>
     <string name="settings_focus_now_off">Focus is off</string>
     <string name="settings_focus_now_until">Focus is on until %1$s</string>
     <string name="settings_focus_now_indefinite">Focus is on until you turn it off</string>
     <string name="settings_focus_now_until_off">Until I turn it off</string>
     <string name="settings_focus_now_turn_off">Turn off</string>
     <string name="settings_focus_schedules">Schedules</string>
-    <string name="settings_focus_schedules_summary">Focus turns on by itself on the days and hours you set, overnight ones too</string>
     <string name="settings_focus_schedule_unnamed">Focus</string>
     <string name="settings_focus_schedule_default_name">Focus</string>
     <string name="settings_focus_add_schedule">Add a schedule</string>
@@ -728,11 +658,9 @@
     <string name="settings_focus_schedule_save">Save</string>
     <string name="settings_focus_time_ok">OK</string>
     <string name="settings_focus_apps">Paused apps</string>
-    <string name="settings_focus_apps_summary">The apps that pause while Focus is on. Opening one asks first, and allows 5 minutes</string>
     <string name="settings_focus_apps_search">Search apps</string>
     <!-- L17: look options: accent colour, font, drawer background and page transitions -->
     <string name="settings_accent_color">Colours</string>
-    <string name="settings_accent_color_summary">The colours of the launcher: your wallpaper’s, or one of these</string>
     <string name="settings_accent_wallpaper">Wallpaper</string>
     <string name="settings_accent_indigo">Indigo</string>
     <string name="settings_accent_blue">Blue</string>
@@ -743,45 +671,29 @@
     <string name="settings_accent_pink">Pink</string>
     <string name="settings_accent_purple">Purple</string>
     <string name="settings_font">Font</string>
-    <string name="settings_font_summary">The typeface of the launcher’s text, including icon names. The phone’s own fonts only</string>
     <string name="settings_font_system">System default</string>
     <string name="settings_font_sans_serif">Sans serif</string>
     <string name="settings_font_serif">Serif</string>
     <string name="settings_font_monospace">Monospace</string>
     <string name="settings_font_condensed">Condensed</string>
     <string name="settings_drawer_background">Background</string>
-    <string name="settings_drawer_background_summary">What the app drawer has behind its apps</string>
     <string name="settings_drawer_background_theme">Theme</string>
-    <string name="settings_drawer_background_theme_summary">A surface in the theme’s colour</string>
     <string name="settings_drawer_background_blur">Blur</string>
-    <string name="settings_drawer_background_blur_summary">The wallpaper blurred behind the apps; dimmed where the phone can’t blur</string>
     <string name="settings_drawer_background_dim">Dim</string>
-    <string name="settings_drawer_background_dim_summary">The wallpaper, dimmed</string>
     <string name="settings_drawer_background_transparent">Transparent</string>
-    <string name="settings_drawer_background_transparent_summary">The wallpaper as it is behind the apps</string>
     <string name="settings_page_transition">Page transition</string>
-    <string name="settings_page_transition_summary">How pages move as you swipe between them. Always Slide while the system’s animations are off</string>
     <string name="settings_page_transition_slide">Slide</string>
-    <string name="settings_page_transition_slide_summary">Pages follow your finger</string>
     <string name="settings_page_transition_fade">Fade</string>
-    <string name="settings_page_transition_fade_summary">Pages fade into one another</string>
     <string name="settings_page_transition_depth">Depth</string>
-    <string name="settings_page_transition_depth_summary">The next page grows out from behind</string>
     <string name="settings_page_transition_cube">Cube</string>
-    <string name="settings_page_transition_cube_summary">Pages turn like the faces of a cube</string>
     <string name="settings_page_transition_stack">Stack</string>
-    <string name="settings_page_transition_stack_summary">The next page covers the one you leave, which shrinks beneath it</string>
     <string name="oss_material_color_utilities" translatable="false">Material Color Utilities</string>
     <!-- L1: notification dots -->
     <string name="settings_notification_dots">Notification dots</string>
-    <string name="settings_notification_dots_summary">Mark the icons of apps that have notifications</string>
     <string name="settings_notification_dots_off">Off</string>
-    <string name="settings_notification_dots_off_summary">No dots, and PocketLauncher keeps no notifications</string>
     <string name="settings_notification_dots_dot">Dot</string>
-    <string name="settings_notification_dots_dot_summary">A small dot on the icon. Long press the app to see its notifications</string>
     <string name="settings_notification_dots_count">Dot with count</string>
-    <string name="settings_notification_dots_count_summary">How many notifications there are, in the dot</string>
-    <string name="settings_notification_dots_needs_access">Won’t show yet: it needs notification access, which is off</string>
+    <string name="settings_notification_dots_needs_access">Needs notification access</string>
     <string name="settings_dots_explain_title">Notification dots</string>
     <string name="settings_dots_explain_text">Dots need notification access, which is off. With it, PocketLauncher sees which apps have notifications, and their titles and texts, to list them in each app’s menu. It keeps them in memory only, never stores or sends them, and keeps none while dots are off.\n\nIn the notification access settings, turn PocketLauncher on.</string>
     <string name="settings_dots_explain_confirm">Open settings</string>
@@ -798,12 +710,10 @@
     </plurals>
     <!-- L4: icon packs and custom icons -->
     <string name="settings_icon_pack">Icon pack</string>
-    <string name="settings_icon_pack_summary">Draw app icons from an installed icon pack</string>
     <string name="settings_icon_pack_system">System icons</string>
-    <string name="settings_icon_pack_system_summary">Apps’ own icons, in the shape and themed icons set here</string>
-    <string name="settings_icon_pack_none">No icon packs are installed</string>
+    <string name="settings_icon_pack_none">No icon packs installed</string>
     <string name="settings_icon_pack_style">Style unthemed icons with the pack</string>
-    <string name="settings_icon_pack_style_summary">Apps the pack has no icon for get its background, mask and overlay</string>
+    <string name="settings_icon_pack_style_summary">For apps the pack has no icon for</string>
     <string name="menu_change_icon">Change icon</string>
     <string name="icon_picker_title">Choose an icon</string>
     <string name="icon_picker_none">No icon packs are installed. Install one to choose icons from it.</string>
@@ -848,7 +758,7 @@
     <string name="settings_pinch_in_summary">What bringing two fingers together on the home screen does</string>
     <string name="settings_pinch_out">Pinch out</string>
     <string name="settings_pinch_out_summary">What spreading two fingers apart on the home screen does</string>
-    <string name="settings_gesture_needs_service">Won’t work yet: on this phone it needs the accessibility service below, which is off</string>
+    <string name="settings_gesture_needs_service">Needs the accessibility service below</string>
     <string name="settings_icon_swipes">Swipes on icons</string>
     <string name="settings_icon_swipes_summary">An app or shortcut on home or in the dock can open another app or a shortcut when swiped up or down</string>
     <string name="settings_icon_swipes_value">Long-press the icon, then Swipe actions</string>
@@ -872,7 +782,6 @@
     <string name="pocket_cards_menu_added">Added</string>
     <!-- L15: locked hidden apps (Settings › Hidden apps, the drawer's Hidden apps container) and the private space -->
     <string name="settings_hidden_apps_lock">Require fingerprint or screen lock</string>
-    <string name="settings_hidden_apps_lock_summary">Hidden apps show only after you unlock them with your fingerprint, face or screen lock, at the end of the drawer’s All tab and here</string>
     <string name="hidden_apps_locked">Hidden apps are locked</string>
     <string name="hidden_apps_locked_hint">Unlock them with your fingerprint, face or screen lock to see them.</string>
     <string name="locked_place_unlock">Unlock</string>
@@ -893,14 +802,11 @@
     <string name="private_space_gone">Private space not available</string>
     <!-- L5: sharing hidden apps, renamed labels and app shortcuts with PocketSearch (Settings › Search) -->
     <string name="settings_share_with_pocketsearch">Share with PocketSearch</string>
-    <string name="settings_share_with_pocketsearch_summary">PocketSearch leaves out hidden apps, shows the names you gave apps and finds their shortcuts</string>
+    <string name="settings_share_with_pocketsearch_summary">Hidden apps, app names and shortcuts</string>
     <!-- L2: backup and restore -->
     <string name="settings_section_backup">Backup &amp; restore</string>
-    <string name="settings_section_backup_summary">Save home and settings to a file, or bring them back</string>
     <string name="backup_create">Back up</string>
-    <string name="backup_create_summary">Save home, the panel’s cards and your settings to a file</string>
     <string name="backup_restore">Restore</string>
-    <string name="backup_restore_summary">Replace home, the panel’s cards and your settings with a backup</string>
     <string name="backup_saved">Backup saved</string>
     <string name="backup_save_failed">Couldn’t save the backup</string>
     <string name="backup_unreadable">Couldn’t read that file</string>
@@ -947,7 +853,7 @@
     <string name="import_source_nova" translatable="false">Nova Launcher</string>
     <string name="import_source_lawnchair" translatable="false">Lawnchair</string>
     <string name="settings_import_layout">Import from another launcher</string>
-    <string name="settings_import_layout_summary">Bring over your home screen from a Nova Launcher or Lawnchair backup</string>
+    <string name="settings_import_layout_summary">Nova Launcher or Lawnchair backup</string>
     <string name="import_intro">Make a backup in Nova Launcher or Lawnchair first, from its settings, then choose the backup file here. You’ll see what comes over before anything changes.</string>
     <string name="import_choose">Choose a backup file</string>
     <string name="import_choose_summary">A .novabackup or .lawnchairbackup file</string>
@@ -981,22 +887,17 @@
 
     <!-- L11: drawer sorting, custom tabs and drawer folders -->
     <string name="settings_drawer_sort">Sort</string>
-    <string name="settings_drawer_sort_summary">The order of the apps in the drawer</string>
     <string name="settings_drawer_sort_az">A to Z</string>
-    <string name="settings_drawer_sort_az_summary">By name, with the letter bar</string>
     <string name="settings_drawer_sort_used">Most used</string>
-    <string name="settings_drawer_sort_used_summary">The apps you open most first, counting other apps’ use with usage access. No letter bar</string>
     <string name="settings_drawer_sort_installed">Recently installed</string>
-    <string name="settings_drawer_sort_installed_summary">The newest apps first. No letter bar</string>
     <string name="settings_group_drawer_tabs">Tabs</string>
+    <string name="settings_group_drawer_apps">Apps</string>
     <string name="settings_drawer_tabs">Your tabs</string>
-    <string name="settings_drawer_tabs_summary">Tabs of your own after All and Work, with the apps you choose</string>
     <plurals name="settings_drawer_tab_apps">
         <item quantity="one">%d app</item>
         <item quantity="other">%d apps</item>
     </plurals>
     <string name="settings_drawer_tab_add">Add a tab</string>
-    <string name="settings_drawer_tab_add_summary">Put apps together in a tab of their own, such as Games or Travel</string>
     <string name="settings_drawer_tab_new">New tab</string>
     <string name="settings_drawer_tab_edit">Edit tab</string>
     <string name="settings_drawer_tab_name">Name</string>

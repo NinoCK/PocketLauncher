@@ -178,42 +178,28 @@
     <string name="settings_state_not_allowed">Non autorisé</string>
 
     <string name="settings_section_home">Écran d’accueil</string>
-    <string name="settings_section_home_summary">Grille, icônes, noms et page par défaut</string>
     <string name="settings_group_grid">Grille</string>
     <string name="settings_home_columns">Colonnes</string>
-    <string name="settings_home_columns_summary">Icônes en largeur sur chaque page</string>
     <string name="settings_home_rows">Lignes</string>
-    <string name="settings_home_rows_summary">Icônes en hauteur sur chaque page</string>
     <string name="settings_group_icons">Icônes</string>
     <string name="settings_icon_size">Taille des icônes</string>
-    <string name="settings_icon_size_summary">Taille des icônes de l’écran d’accueil et du Dock</string>
     <string name="settings_show_labels">Noms des applis</string>
-    <string name="settings_show_labels_summary">Afficher un nom sous chaque icône de l’écran d’accueil</string>
     <string name="settings_label_size">Taille des noms des applis</string>
-    <string name="settings_label_size_summary">Taille des noms sur l’écran d’accueil et dans le tiroir d’applis</string>
     <string name="settings_group_layout">Disposition</string>
     <string name="settings_group_folders">Dossiers</string>
-    <string name="settings_folder_background">Fond des dossiers en plein écran</string>
-    <string name="settings_folder_background_summary">Ce qu’un grand dossier ouvert en plein écran montre derrière ses applis</string>
+    <string name="settings_folder_background">Fond en plein écran</string>
     <string name="settings_folder_background_blur">Flou</string>
-    <string name="settings_folder_background_blur_summary">Le fond d’écran flouté et un peu assombri</string>
     <string name="settings_folder_background_none">Aucun</string>
-    <string name="settings_folder_background_none_summary">Le fond d’écran tel quel</string>
     <string name="settings_folder_background_color">Couleur</string>
-    <string name="settings_folder_background_color_summary">Une couleur sur le fond d’écran, aussi transparente que vous le souhaitez</string>
     <string name="settings_folder_tint">Couleur</string>
-    <string name="settings_folder_tint_summary">La couleur sur le fond d’écran, et à quel point elle se voit</string>
     <string name="settings_folder_tint_opacity">Opacité</string>
     <string name="settings_folder_tint_black">Noir</string>
     <string name="settings_folder_tint_white">Blanc</string>
     <string name="settings_folder_tint_theme">Thème</string>
     <string name="settings_folder_tint_accent">Accent</string>
     <string name="settings_search_pill">Barre de recherche</string>
-    <string name="settings_search_pill_summary">Afficher la barre de recherche sur l’écran d’accueil</string>
     <string name="settings_default_page">Page par défaut</string>
-    <string name="settings_default_page_summary">La page qui s’affiche quand vous appuyez sur Accueil</string>
     <string name="settings_reset_layout">Réinitialiser l’écran d’accueil</string>
-    <string name="settings_reset_layout_summary">Repartir de la disposition du premier lancement. Une copie de la disposition actuelle est conservée.</string>
     <string name="settings_reset_title">Réinitialiser l’écran d’accueil ?</string>
     <string name="settings_reset_text">Vos pages, votre Dock et vos dossiers sont remplacés par la disposition du premier lancement. Une copie de la disposition actuelle est d’abord enregistrée.</string>
     <string name="settings_reset_confirm">Réinitialiser</string>
@@ -221,46 +207,31 @@
     <string name="settings_reset_failed">Impossible de réinitialiser l’écran d’accueil. Rien n’a été modifié.</string>
 
     <string name="settings_section_dock">Dock</string>
-    <string name="settings_section_dock_summary">Emplacements du Dock</string>
     <string name="settings_dock_slots">Emplacements du Dock</string>
-    <string name="settings_dock_slots_summary">Icônes dans le Dock</string>
 
     <string name="settings_section_drawer">Tiroir d’applis</string>
-    <string name="settings_section_drawer_summary">Colonnes et applis récentes</string>
     <string name="settings_drawer_columns">Colonnes</string>
-    <string name="settings_drawer_columns_summary">Applis sur chaque ligne du tiroir</string>
-    <string name="settings_group_recents">Applis récentes</string>
-    <string name="settings_usage_access">Afficher les applis ouvertes depuis n’importe où</string>
-    <string name="settings_usage_access_summary">Avec l’accès aux données d’utilisation, la rangée du haut compte aussi les applis ouvertes depuis la recherche, les notifications ou d’autres applis</string>
+    <string name="settings_usage_access">Accès aux données d’utilisation</string>
+    <string name="settings_usage_access_summary">Récentes et Suggérées comptent aussi les applis ouvertes ailleurs</string>
 
     <string name="settings_section_search">Recherche</string>
-    <string name="settings_section_search_summary">PocketSearch ou recherche intégrée</string>
     <string name="settings_search_with">Rechercher avec</string>
-    <string name="settings_search_with_summary">Ce qu’ouvrent la barre de recherche et le geste de recherche. La recherche du tiroir filtre toujours vos applis.</string>
     <string name="settings_search_pocketsearch">PocketSearch</string>
-    <string name="settings_search_pocketsearch_summary">Utilisé s’il est installé, sinon la recherche intégrée</string>
-    <string name="settings_search_pocketsearch_missing">Non installé : la recherche intégrée est utilisée en attendant</string>
+    <string name="settings_search_pocketsearch_missing">Non installé</string>
     <string name="settings_search_builtin">Intégrée</string>
-    <string name="settings_search_builtin_summary">Recherche parmi vos applis, directement dans PocketLauncher</string>
     <string name="settings_search_state">PocketSearch</string>
     <string name="settings_search_state_summary">Indique si PocketSearch est installé</string>
     <string name="settings_search_state_checking">Vérification…</string>
-    <string name="settings_search_state_installed">Installé. La recherche ouvre PocketSearch.</string>
-    <string name="settings_search_state_installed_builtin">Installé. La recherche intégrée est utilisée, comme choisi ci-dessus.</string>
-    <string name="settings_search_state_missing">Non installé. La recherche intégrée est utilisée.</string>
+    <string name="settings_search_state_installed">Installé</string>
+    <string name="settings_search_state_installed_builtin">Installé, non utilisé</string>
+    <string name="settings_search_state_missing">Non installé</string>
 
     <string name="settings_section_panel">Panneau</string>
-    <string name="settings_section_panel_summary">Cartes et actualités à gauche de l’écran d’accueil</string>
     <string name="settings_panel_pages">Pages</string>
-    <string name="settings_panel_pages_summary">Cartes, titres de PocketNews et Google Discover, dans votre ordre</string>
-    <string name="settings_panel_pages_note">La page 1 s’ouvre en balayant vers la droite sur l’accueil ; balayez latéralement pour changer de page. Google Discover est affiché par l’appli Google : il ne peut être que la dernière page.</string>
     <string name="settings_panel_page_cards">Cartes</string>
-    <string name="settings_panel_page_cards_summary">Cartes multimédia, agenda, contacts, raccourcis et widgets</string>
     <string name="settings_panel_page_news">Actualités</string>
-    <string name="settings_panel_page_news_summary">Les titres de PocketNews</string>
     <string name="settings_panel_page_google">Google Discover</string>
-    <string name="settings_panel_page_google_summary">Le panneau de Google, de l’appli Google, après vos autres pages</string>
-    <string name="settings_google_discover_refused">Bloqué par l’appli Google : la version 17.82 et suivantes ne le donnent qu’aux applis système. Désinstallez les mises à jour de l’appli Google pour le retrouver</string>
+    <string name="settings_google_discover_refused">Bloqué par l’appli Google (17.82 et suivantes) : désinstallez ses mises à jour</string>
     <string name="settings_panel_install_pocketnews">Installez PocketNews</string>
     <string name="settings_panel_update_pocketnews">Mettez à jour PocketNews</string>
     <string name="settings_panel_reinstall_launcher">Réinstallez PocketLauncher pour le connecter à PocketNews</string>
@@ -268,7 +239,6 @@
     <string name="settings_pocketnews">PocketNews</string>
     <string name="settings_pocketnews_summary">L’appli d’où viennent les titres de l’onglet Actualités</string>
     <string name="settings_news_in_browser">Ouvrir les titres dans le navigateur</string>
-    <string name="settings_news_in_browser_summary">Toucher un titre de l’onglet Actualités l’ouvre dans le navigateur par défaut du téléphone plutôt que dans PocketNews</string>
     <string name="settings_pocketnews_ready">Connecté</string>
     <string name="settings_pocketnews_ready_debug">Connecté (version de débogage)</string>
     <string name="settings_pocketnews_missing">Non installé</string>
@@ -276,26 +246,25 @@
     <string name="settings_pocketnews_no_permission">Réinstallez PocketLauncher pour le connecter à PocketNews</string>
     <string name="settings_panel_install_google_app">Installez l’appli Google</string>
     <string name="settings_panel_install_feed_bridge">Installez PocketLauncher Feed</string>
-    <string name="settings_panel_google_refused">L’appli Google le bloque : désinstallez ses mises à jour</string>
+    <string name="settings_panel_google_refused">Bloqué par l’appli Google : désinstallez ses mises à jour</string>
     <string name="settings_panel_checking_google">Vérification de l’appli Google…</string>
     <string name="settings_google_discover">Google Discover</string>
     <string name="settings_google_discover_summary">Comment le lanceur atteint le panneau de Google</string>
-    <string name="settings_google_discover_ready">Disponible, via PocketLauncher Feed</string>
-    <string name="settings_google_discover_ready_debug">Disponible (version de débogage, sans pont)</string>
-    <string name="settings_google_discover_no_google">L’appli Google est absente</string>
-    <string name="settings_google_discover_no_bridge">PocketLauncher Feed est absent</string>
+    <string name="settings_google_discover_ready">Connecté</string>
+    <string name="settings_google_discover_ready_debug">Connecté (version de débogage)</string>
+    <string name="settings_google_discover_no_google">Appli Google non installée</string>
+    <string name="settings_google_discover_no_bridge">PocketLauncher Feed non installé</string>
     <string name="settings_pocketnews_checking">Vérification…</string>
     <string name="settings_group_panel_cards">Cartes</string>
+    <string name="settings_group_panel_news">Actualités</string>
     <string name="settings_notification_access">Accès aux notifications</string>
-    <string name="settings_notification_access_summary">Permet à la carte Multimédia d’afficher et de contrôler la lecture en cours, et aux pastilles de notification de signaler les applis qui ont des notifications. Les notifications ne sont lues que lorsque les pastilles sont activées, restent uniquement en mémoire et ne sont jamais enregistrées ni envoyées.</string>
+    <string name="settings_notification_access_summary">Pour la carte Multimédia et les pastilles de notification</string>
     <string name="settings_calendar_access">Accès à l’agenda</string>
-    <string name="settings_calendar_access_summary">Permet à la carte Agenda d’afficher vos prochains événements</string>
+    <string name="settings_calendar_access_summary">Pour la carte Agenda</string>
 
     <string name="settings_section_look">Icônes et apparence</string>
-    <string name="settings_section_look_summary">Forme des icônes, icônes à thème, thème, couleurs et police</string>
     <string name="settings_group_look_icons">Icônes</string>
     <string name="settings_icon_shape">Forme des icônes</string>
-    <string name="settings_icon_shape_summary">Le contour dans lequel chaque icône d’appli est dessinée</string>
     <string name="settings_icon_shape_system">Appareil</string>
     <string name="settings_icon_shape_circle">Cercle</string>
     <string name="settings_icon_shape_squircle">Superellipse</string>
@@ -305,16 +274,13 @@
     <string name="settings_icon_shape_clover">Trèfle</string>
     <string name="settings_icon_shape_sunny">Soleil</string>
     <string name="settings_themed_icons">Icônes à thème</string>
-    <string name="settings_themed_icons_summary">Les applis qui proposent une icône à thème prennent les couleurs du thème, les autres gardent les leurs</string>
     <string name="settings_group_theme">Thème</string>
     <string name="settings_theme">Thème</string>
-    <string name="settings_theme_summary">Clair, sombre ou comme le système</string>
     <string name="settings_theme_system">Selon le système</string>
     <string name="settings_theme_light">Clair</string>
     <string name="settings_theme_dark">Sombre</string>
 
     <string name="settings_section_gestures">Gestes</string>
-    <string name="settings_section_gestures_summary">Balayages, appuis et pincements</string>
     <string name="settings_swipe_down">Balayage vers le bas à gauche</string>
     <string name="settings_swipe_down_summary">L’effet d’un balayage vers le bas sur la moitié gauche de l’écran d’accueil, et sur la droite tant qu’elle n’a pas le sien</string>
     <string name="settings_swipe_down_right">Balayage vers le bas à droite</string>
@@ -322,7 +288,7 @@
     <string name="settings_double_tap">Double appui sur l’écran d’accueil</string>
     <string name="settings_double_tap_summary">L’effet d’un double appui sur une zone vide de l’écran d’accueil</string>
     <string name="settings_service">Service d’accessibilité</string>
-    <string name="settings_service_summary">« Gestes PocketLauncher », dans les paramètres d’accessibilité, permet aux gestes de verrouiller l’écran, d’afficher les applis récentes et d’ouvrir les notifications et les réglages rapides. Ce service ne lit rien à l’écran.</string>
+    <string name="settings_service_summary">Requis pour verrouiller l’écran et ouvrir les applis récentes, les notifications et les réglages rapides</string>
     <string name="settings_state_on">Activé</string>
     <string name="settings_state_off">Désactivé</string>
     <string name="settings_service_explain_title">Activer le service d’accessibilité</string>
@@ -330,22 +296,16 @@
     <string name="settings_service_explain_confirm">Ouvrir les paramètres</string>
 
     <string name="settings_section_hidden">Applis masquées</string>
-    <string name="settings_section_hidden_summary">Applis exclues du tiroir</string>
     <string name="settings_hidden_apps">Applis masquées</string>
-    <string name="settings_hidden_apps_summary">Applis masquées dans le tiroir, ses sections et les applis récentes, chacune avec Réafficher</string>
     <string name="settings_hidden_none">Aucune appli masquée</string>
     <string name="settings_hidden_none_hint">Pour masquer une appli, appuyez dessus de manière prolongée et choisissez Masquer.</string>
     <string name="settings_hidden_unhide">Réafficher</string>
 
     <string name="settings_section_about">À propos</string>
-    <string name="settings_section_about_summary">Version et licences</string>
     <string name="settings_version">Version</string>
     <string name="settings_version_value">%1$s (%2$d)</string>
     <string name="settings_license">Licence MIT</string>
-    <string name="settings_license_summary">PocketLauncher est un logiciel libre</string>
     <string name="settings_open_source">Licences open source</string>
-    <string name="settings_open_source_summary">Les bibliothèques utilisées par PocketLauncher</string>
-    <string name="settings_open_source_intro">PocketLauncher utilise ces bibliothèques open source. Appuyez sur l’une d’elles pour lire sa licence.</string>
     <string name="settings_source_code">Code source</string>
     <string name="license_mit">Licence MIT</string>
 
@@ -452,29 +412,22 @@
     </plurals>
 
     <!-- H1: themed icons for every app, the drawer's own search, the keyboard when the drawer opens -->
-    <string name="settings_themed_icons_choice_summary">Dessiner les icônes d’applis aux couleurs du thème</string>
     <string name="settings_themed_icons_off">Désactivées</string>
     <string name="settings_themed_icons_supported">Applis compatibles</string>
     <string name="settings_themed_icons_all">Toutes les applis</string>
-    <string name="settings_themed_icons_all_summary">Les applis sans icône à thème en reçoivent une, créée à partir de leur propre icône</string>
-    <string name="settings_drawer_keyboard">Afficher le clavier à l’ouverture du tiroir</string>
-    <string name="settings_drawer_keyboard_summary">Prêt à saisir le nom de l’appli que vous cherchez</string>
+    <string name="settings_drawer_keyboard">Afficher le clavier à l’ouverture</string>
     <string name="drawer_search_pocketsearch">Rechercher « %1$s » avec PocketSearch</string>
 
     <!-- I2: the drawer's letter bar, the full-screen folder -->
-    <string name="settings_drawer_letter_bar">Afficher la barre des lettres</string>
-    <string name="settings_drawer_letter_bar_summary">Des lettres sur le bord droit pour parcourir vos applis</string>
+    <string name="settings_drawer_letter_bar">Barre des lettres</string>
     <string name="settings_drawer_search_position">Position de la barre de recherche</string>
-    <string name="settings_drawer_search_position_summary">L’emplacement de la barre de recherche du tiroir et de ses résultats</string>
     <string name="settings_drawer_search_top">En haut</string>
-    <string name="settings_drawer_search_top_summary">Au-dessus des applis, les résultats depuis le haut</string>
     <string name="settings_drawer_search_bottom">En bas</string>
-    <string name="settings_drawer_search_bottom_summary">Au-dessus du clavier, le meilleur résultat juste à côté, à portée de pouce</string>
     <string name="folder_close">Fermer le dossier</string>
     <!-- I4: widget Padding, and locking the home screen -->
     <string name="menu_widget_padding">Marges</string>
     <string name="settings_lock_home">Verrouiller l’écran d’accueil</string>
-    <string name="settings_lock_home_summary">Rien sur l’écran d’accueil ni dans le panneau ne peut être déplacé, retiré ou redimensionné par erreur</string>
+    <string name="settings_lock_home_summary">Ni déplacement, ni retrait, ni redimensionnement</string>
     <string name="home_locked">L’écran d’accueil est verrouillé</string>
     <string name="home_unlock">Déverrouiller</string>
     <!-- I1: the search bar's position and items (weather, voice search, today's date, flashlight, settings) -->
@@ -544,39 +497,26 @@
     <string name="weather_thunderstorm_hail">Orage avec grêle</string>
     <string name="weather_unknown">Conditions inconnues</string>
     <string name="settings_section_search_bar">Barre de recherche</string>
-    <string name="settings_section_search_bar_summary">Son emplacement et ses boutons : météo, voix, date et plus</string>
     <string name="settings_search_bar_position">Position</string>
-    <string name="settings_search_bar_position_summary">L’emplacement de la barre de recherche sur l’écran d’accueil</string>
     <string name="settings_search_bar_top">En haut</string>
-    <string name="settings_search_bar_top_summary">Sous la barre d’état, au-dessus des applis</string>
     <string name="settings_search_bar_bottom">En bas</string>
-    <string name="settings_search_bar_bottom_summary">Sous le Dock</string>
     <string name="settings_group_search_bar_items">Éléments</string>
     <string name="settings_search_bar_items">Éléments de la barre</string>
-    <string name="settings_search_bar_items_summary">Activez ou désactivez des boutons et classez-les. Jusqu’à 3 s’affichent à la fois.</string>
-    <string name="settings_items_limit">Jusqu’à 3 éléments s’affichent sur la barre, dans cet ordre. Ceux activés au-delà restent masqués.</string>
     <string name="settings_item_weather">Météo</string>
-    <string name="settings_item_weather_summary">La température actuelle ; touchez-la pour les prévisions</string>
     <string name="settings_item_voice">Recherche vocale</string>
-    <string name="settings_item_voice_summary">Un micro qui recherche ce que vous dites</string>
     <string name="settings_item_date">Date du jour</string>
-    <string name="settings_item_date_summary">Touchez-la pour ouvrir votre agenda à aujourd’hui</string>
     <string name="settings_item_flashlight">Lampe torche</string>
-    <string name="settings_item_flashlight_summary">Allume et éteint la lampe torche</string>
     <string name="settings_item_settings">Paramètres</string>
-    <string name="settings_item_settings_summary">Ouvre les paramètres de PocketLauncher</string>
-    <string name="settings_item_hidden">Activé, mais masqué : seuls 3 éléments tiennent sur la barre. Montez-le pour l’afficher.</string>
+    <string name="settings_item_hidden">Masqué : seuls 3 tiennent dans la barre</string>
     <string name="settings_item_no_voice">Ce téléphone n’a pas d’appli de recherche vocale</string>
     <string name="settings_item_no_flash">Ce téléphone n’a pas de lampe torche</string>
     <string name="settings_item_move_up">Monter %1$s</string>
     <string name="settings_item_move_down">Descendre %1$s</string>
     <string name="settings_group_weather">Météo</string>
     <string name="settings_weather_location">Lieu</string>
-    <string name="settings_weather_location_summary">Votre position, ou une ville de votre choix</string>
     <string name="settings_weather_use_location">Utiliser ma position</string>
-    <string name="settings_weather_use_location_summary">Approximative, depuis le téléphone</string>
-    <string name="settings_weather_location_ask">L’accès à la position n’est pas encore autorisé. Touchez pour l’autoriser.</string>
-    <string name="settings_weather_location_blocked">L’accès à la position est désactivé pour PocketLauncher. Touchez pour l’autoriser dans Infos sur l’appli.</string>
+    <string name="settings_weather_location_ask">L’accès à la position est désactivé. Touchez pour l’autoriser</string>
+    <string name="settings_weather_location_blocked">L’accès à la position est désactivé. Touchez pour l’autoriser dans Infos sur l’appli</string>
     <string name="settings_weather_city">Choisir une ville</string>
     <string name="settings_weather_city_none">Aucune ville choisie pour l’instant</string>
     <string name="settings_weather_city_search">Rechercher une ville</string>
@@ -586,14 +526,13 @@
     <string name="settings_weather_city_failed">Recherche impossible. Vérifiez votre connexion.</string>
     <string name="settings_weather_city_needs_weather">Activez la météo ci-dessus pour rechercher une ville</string>
     <string name="settings_weather_units">Unités</string>
-    <string name="settings_weather_units_summary">Degrés Celsius ou Fahrenheit</string>
     <string name="settings_weather_celsius">°C</string>
-    <string name="settings_weather_celsius_summary">Celsius, vent en km/h</string>
+    <string name="settings_weather_celsius_summary">Vent en km/h</string>
     <string name="settings_weather_fahrenheit">°F</string>
-    <string name="settings_weather_fahrenheit_summary">Fahrenheit, vent en mph</string>
+    <string name="settings_weather_fahrenheit_summary">Vent en mph</string>
     <string name="settings_weather_source">Données météo</string>
     <string name="settings_weather_source_summary">D’où vient la météo</string>
-    <string name="settings_weather_source_value">Open-Meteo.com : gratuit, sans compte. Il n’est interrogé que lorsque la météo est activée, pour le lieu choisi ici.</string>
+    <string name="settings_weather_source_value">Open-Meteo.com</string>
     <string name="oss_material_symbols_artwork">Illustrations Material Symbols</string>
     <!-- I fix wave: the weather when something unexpected went wrong. -->
     <string name="weather_problem_failed">Impossible de mettre à jour la météo. Réessayez dans un instant.</string>
@@ -607,13 +546,9 @@
 
     <!-- L12: suggested apps in the drawer's top row -->
     <string name="settings_drawer_top_row">Rangée du haut</string>
-    <string name="settings_drawer_top_row_summary">La rangée d’applis au-dessus de la liste du tiroir</string>
     <string name="settings_drawer_top_row_recent">Récentes</string>
-    <string name="settings_drawer_top_row_recent_summary">Les applis utilisées en dernier</string>
     <string name="settings_drawer_top_row_suggested">Suggérées</string>
-    <string name="settings_drawer_top_row_suggested_summary">Les applis que vous ouvrez d’habitude à cette heure, calculées sur votre téléphone</string>
     <string name="settings_drawer_top_row_off">Désactivée</string>
-    <string name="settings_drawer_top_row_off_summary">Aucune rangée d’applis</string>
     <string name="search_suggested">Suggérées</string>
     <!-- L8: the At a glance widget. -->
     <string name="glance_label">En un coup d’œil</string>
@@ -630,11 +565,9 @@
     <string name="glance_preview_alarm">Demain 07:00</string>
     <!-- L10: app shortcuts in search -->
     <string name="settings_shortcuts_in_search">Raccourcis d’applis dans la recherche</string>
-    <string name="settings_shortcuts_in_search_summary">Trouve aussi les raccourcis des applis, comme « Nouveau message » ou « Scanner un code QR », dans la recherche intégrée et le champ de recherche du tiroir</string>
     <string name="search_shortcut_work_app">%1$s · Professionnel</string>
     <!-- L9: new apps added to home, and the drawer's "new" mark -->
     <string name="settings_add_new_apps">Ajouter les nouvelles applis à l’accueil</string>
-    <string name="settings_add_new_apps_summary">Une appli que vous installez reçoit une icône sur la page par défaut, ou sur la suivante si elle a de la place. Pas quand l’écran d’accueil est verrouillé, et jamais pour les applis masquées</string>
     <string name="a11y_new_app">Nouvelle</string>
     <!-- L14: the people and shortcuts cards in the left panel -->
     <string name="panel_card_people">Contacts</string>
@@ -680,19 +613,16 @@
     <string name="screen_time_minutes">%1$d min</string>
     <string name="screen_time_under_a_minute">Moins d’une minute</string>
     <string name="settings_section_focus">Concentration</string>
-    <string name="settings_section_focus_summary">Plages horaires, Concentration maintenant et applis mises en pause</string>
     <string name="settings_group_focus_now">Concentration maintenant</string>
     <string name="settings_group_focus_schedules">Plages horaires</string>
     <string name="settings_group_focus_apps">Applis</string>
     <string name="settings_focus_now">Concentration maintenant</string>
-    <string name="settings_focus_now_summary">Mettre en pause les applis choisies pendant un moment, dès maintenant</string>
     <string name="settings_focus_now_off">Le mode Concentration est désactivé</string>
     <string name="settings_focus_now_until">Le mode Concentration est activé jusqu’à %1$s</string>
     <string name="settings_focus_now_indefinite">Le mode Concentration est activé jusqu’à ce que vous le coupiez</string>
     <string name="settings_focus_now_until_off">Jusqu’à ce que je le coupe</string>
     <string name="settings_focus_now_turn_off">Désactiver</string>
     <string name="settings_focus_schedules">Plages horaires</string>
-    <string name="settings_focus_schedules_summary">Le mode Concentration s’active tout seul aux jours et aux heures choisis, y compris la nuit</string>
     <string name="settings_focus_schedule_unnamed">Concentration</string>
     <string name="settings_focus_schedule_default_name">Concentration</string>
     <string name="settings_focus_add_schedule">Ajouter une plage horaire</string>
@@ -712,11 +642,9 @@
     <string name="settings_focus_schedule_save">Enregistrer</string>
     <string name="settings_focus_time_ok">OK</string>
     <string name="settings_focus_apps">Applis en pause</string>
-    <string name="settings_focus_apps_summary">Les applis mises en pause tant que le mode Concentration est activé. L’ouverture de l’une d’elles demande d’abord, et autorise 5 minutes</string>
     <string name="settings_focus_apps_search">Rechercher des applis</string>
     <!-- L17: look options: accent colour, font, drawer background and page transitions -->
     <string name="settings_accent_color">Couleurs</string>
-    <string name="settings_accent_color_summary">Les couleurs du lanceur : celles de votre fond d’écran, ou l’une de celles-ci</string>
     <string name="settings_accent_wallpaper">Fond d’écran</string>
     <string name="settings_accent_indigo">Indigo</string>
     <string name="settings_accent_blue">Bleu</string>
@@ -727,44 +655,28 @@
     <string name="settings_accent_pink">Rose</string>
     <string name="settings_accent_purple">Violet</string>
     <string name="settings_font">Police</string>
-    <string name="settings_font_summary">La police des textes du lanceur, noms des icônes compris. Uniquement celles du téléphone</string>
     <string name="settings_font_system">Police du système</string>
     <string name="settings_font_sans_serif">Sans empattement</string>
     <string name="settings_font_serif">Avec empattement</string>
     <string name="settings_font_monospace">Chasse fixe</string>
     <string name="settings_font_condensed">Condensée</string>
     <string name="settings_drawer_background">Fond</string>
-    <string name="settings_drawer_background_summary">Ce que le tiroir d’applis montre derrière ses applis</string>
     <string name="settings_drawer_background_theme">Thème</string>
-    <string name="settings_drawer_background_theme_summary">Une surface de la couleur du thème</string>
     <string name="settings_drawer_background_blur">Flou</string>
-    <string name="settings_drawer_background_blur_summary">Le fond d’écran flouté derrière les applis ; assombri là où le téléphone ne sait pas flouter</string>
     <string name="settings_drawer_background_dim">Assombri</string>
-    <string name="settings_drawer_background_dim_summary">Le fond d’écran, assombri</string>
     <string name="settings_drawer_background_transparent">Transparent</string>
-    <string name="settings_drawer_background_transparent_summary">Le fond d’écran tel quel derrière les applis</string>
     <string name="settings_page_transition">Transition de page</string>
-    <string name="settings_page_transition_summary">La façon dont les pages bougent quand vous les faites défiler. Toujours Glissement quand les animations du système sont désactivées</string>
     <string name="settings_page_transition_slide">Glissement</string>
-    <string name="settings_page_transition_slide_summary">Les pages suivent votre doigt</string>
     <string name="settings_page_transition_fade">Fondu</string>
-    <string name="settings_page_transition_fade_summary">Les pages se fondent l’une dans l’autre</string>
     <string name="settings_page_transition_depth">Profondeur</string>
-    <string name="settings_page_transition_depth_summary">La page suivante grandit depuis l’arrière</string>
     <string name="settings_page_transition_cube">Cube</string>
-    <string name="settings_page_transition_cube_summary">Les pages tournent comme les faces d’un cube</string>
     <string name="settings_page_transition_stack">Pile</string>
-    <string name="settings_page_transition_stack_summary">La page suivante recouvre celle que vous quittez, qui rétrécit en dessous</string>
     <!-- L1: notification dots -->
     <string name="settings_notification_dots">Pastilles de notification</string>
-    <string name="settings_notification_dots_summary">Signaler les icônes des applis qui ont des notifications</string>
     <string name="settings_notification_dots_off">Désactivées</string>
-    <string name="settings_notification_dots_off_summary">Aucune pastille, et PocketLauncher ne garde aucune notification</string>
     <string name="settings_notification_dots_dot">Pastille</string>
-    <string name="settings_notification_dots_dot_summary">Une petite pastille sur l’icône. Appuyez de manière prolongée sur l’appli pour voir ses notifications</string>
     <string name="settings_notification_dots_count">Pastille avec nombre</string>
-    <string name="settings_notification_dots_count_summary">Le nombre de notifications, dans la pastille</string>
-    <string name="settings_notification_dots_needs_access">Ne s’affiche pas encore : cela nécessite l’accès aux notifications, qui est désactivé</string>
+    <string name="settings_notification_dots_needs_access">Nécessite l’accès aux notifications</string>
     <string name="settings_dots_explain_title">Pastilles de notification</string>
     <string name="settings_dots_explain_text">Les pastilles nécessitent l’accès aux notifications, qui est désactivé. Avec cet accès, PocketLauncher voit quelles applis ont des notifications, ainsi que leur titre et leur texte, pour les afficher dans le menu de chaque appli. Il les garde uniquement en mémoire, ne les enregistre ni ne les envoie jamais, et n’en garde aucune tant que les pastilles sont désactivées.\n\nDans les paramètres d’accès aux notifications, activez PocketLauncher.</string>
     <string name="settings_dots_explain_confirm">Ouvrir les paramètres</string>
@@ -783,12 +695,10 @@
     </plurals>
     <!-- L4: icon packs and custom icons -->
     <string name="settings_icon_pack">Pack d’icônes</string>
-    <string name="settings_icon_pack_summary">Dessiner les icônes d’applis avec un pack d’icônes installé</string>
     <string name="settings_icon_pack_system">Icônes du système</string>
-    <string name="settings_icon_pack_system_summary">Les icônes propres aux applis, avec la forme et les icônes à thème choisies ici</string>
-    <string name="settings_icon_pack_none">Aucun pack d’icônes n’est installé</string>
+    <string name="settings_icon_pack_none">Aucun pack d’icônes installé</string>
     <string name="settings_icon_pack_style">Adapter les autres icônes au pack</string>
-    <string name="settings_icon_pack_style_summary">Les applis pour lesquelles le pack n’a pas d’icône reçoivent son fond, son masque et sa surcouche</string>
+    <string name="settings_icon_pack_style_summary">Pour les applis absentes du pack</string>
     <string name="menu_change_icon">Changer l’icône</string>
     <string name="icon_picker_title">Choisir une icône</string>
     <string name="icon_picker_none">Aucun pack d’icônes n’est installé. Installez-en un pour choisir parmi ses icônes.</string>
@@ -832,7 +742,7 @@
     <string name="settings_pinch_in_summary">L’effet d’un pincement (deux doigts rapprochés) sur l’écran d’accueil</string>
     <string name="settings_pinch_out">Écarter deux doigts</string>
     <string name="settings_pinch_out_summary">L’effet de deux doigts écartés sur l’écran d’accueil</string>
-    <string name="settings_gesture_needs_service">Ne fonctionne pas encore : sur ce téléphone, cela nécessite le service d’accessibilité ci-dessous, qui est désactivé</string>
+    <string name="settings_gesture_needs_service">Nécessite le service d’accessibilité ci-dessous</string>
     <string name="settings_icon_swipes">Balayages sur les icônes</string>
     <string name="settings_icon_swipes_summary">Une appli ou un raccourci de l’écran d’accueil ou du dock peut ouvrir une autre appli ou un raccourci quand vous le balayez vers le haut ou vers le bas</string>
     <string name="settings_icon_swipes_value">Appuyez de manière prolongée sur l’icône, puis sur Actions de balayage</string>
@@ -856,7 +766,6 @@
     <string name="pocket_cards_menu_added">Ajoutée</string>
     <!-- L15: locked hidden apps (Settings › Hidden apps, the drawer's Hidden apps container) and the private space -->
     <string name="settings_hidden_apps_lock">Exiger l’empreinte digitale ou le verrouillage de l’écran</string>
-    <string name="settings_hidden_apps_lock_summary">Les applis masquées ne s’affichent qu’une fois déverrouillées avec votre empreinte, votre visage ou le verrouillage de l’écran, à la fin de l’onglet Toutes du tiroir et ici</string>
     <string name="hidden_apps_locked">Les applis masquées sont verrouillées</string>
     <string name="hidden_apps_locked_hint">Déverrouillez-les avec votre empreinte, votre visage ou le verrouillage de l’écran pour les voir.</string>
     <string name="locked_place_unlock">Déverrouiller</string>
@@ -877,14 +786,11 @@
     <string name="private_space_gone">Espace privé indisponible</string>
     <!-- L5: sharing hidden apps, renamed labels and app shortcuts with PocketSearch (Settings › Search) -->
     <string name="settings_share_with_pocketsearch">Partager avec PocketSearch</string>
-    <string name="settings_share_with_pocketsearch_summary">PocketSearch exclut les applis masquées, affiche les noms que vous leur avez donnés et trouve leurs raccourcis</string>
+    <string name="settings_share_with_pocketsearch_summary">Applis masquées, noms d’applis et raccourcis</string>
     <!-- L2: backup and restore -->
     <string name="settings_section_backup">Sauvegarde et restauration</string>
-    <string name="settings_section_backup_summary">Enregistrer l’écran d’accueil et les paramètres dans un fichier, ou les rétablir</string>
     <string name="backup_create">Sauvegarder</string>
-    <string name="backup_create_summary">Enregistrer l’écran d’accueil, les cartes du panneau et vos paramètres dans un fichier</string>
     <string name="backup_restore">Restaurer</string>
-    <string name="backup_restore_summary">Remplacer l’écran d’accueil, les cartes du panneau et vos paramètres par une sauvegarde</string>
     <string name="backup_saved">Sauvegarde enregistrée</string>
     <string name="backup_save_failed">Impossible d’enregistrer la sauvegarde</string>
     <string name="backup_unreadable">Impossible de lire ce fichier</string>
@@ -933,7 +839,7 @@
 
     <!-- L3: import from another launcher -->
     <string name="settings_import_layout">Importer depuis un autre lanceur</string>
-    <string name="settings_import_layout_summary">Récupérer votre écran d’accueil depuis une sauvegarde de Nova Launcher ou de Lawnchair</string>
+    <string name="settings_import_layout_summary">Sauvegarde Nova Launcher ou Lawnchair</string>
     <string name="import_intro">Créez d’abord une sauvegarde dans Nova Launcher ou Lawnchair, depuis ses paramètres, puis choisissez le fichier ici. Vous verrez ce qui sera importé avant toute modification.</string>
     <string name="import_choose">Choisir un fichier de sauvegarde</string>
     <string name="import_choose_summary">Un fichier .novabackup ou .lawnchairbackup</string>
@@ -968,23 +874,18 @@
 
     <!-- L11: drawer sorting, custom tabs and drawer folders -->
     <string name="settings_drawer_sort">Tri</string>
-    <string name="settings_drawer_sort_summary">L’ordre des applis dans le tiroir</string>
     <string name="settings_drawer_sort_az">De A à Z</string>
-    <string name="settings_drawer_sort_az_summary">Par nom, avec la barre des lettres</string>
     <string name="settings_drawer_sort_used">Les plus utilisées</string>
-    <string name="settings_drawer_sort_used_summary">Celles que vous ouvrez le plus d’abord, en comptant l’usage des autres applis avec l’accès aux données d’utilisation. Sans barre des lettres</string>
     <string name="settings_drawer_sort_installed">Installées récemment</string>
-    <string name="settings_drawer_sort_installed_summary">Les applis les plus récentes d’abord. Sans barre des lettres</string>
     <string name="settings_group_drawer_tabs">Onglets</string>
+    <string name="settings_group_drawer_apps">Applis</string>
     <string name="settings_drawer_tabs">Vos onglets</string>
-    <string name="settings_drawer_tabs_summary">Des onglets à vous après Toutes et Professionnel, avec les applis de votre choix</string>
     <plurals name="settings_drawer_tab_apps">
         <item quantity="one">%d appli</item>
         <item quantity="many">%d applis</item>
         <item quantity="other">%d applis</item>
     </plurals>
     <string name="settings_drawer_tab_add">Ajouter un onglet</string>
-    <string name="settings_drawer_tab_add_summary">Rassemblez des applis dans un onglet à part, comme Jeux ou Voyages</string>
     <string name="settings_drawer_tab_new">Nouvel onglet</string>
     <string name="settings_drawer_tab_edit">Modifier l’onglet</string>
     <string name="settings_drawer_tab_name">Nom</string>

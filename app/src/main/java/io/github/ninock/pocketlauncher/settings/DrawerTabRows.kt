@@ -121,7 +121,6 @@ internal fun drawerTabCells(): List<CustomCell> {
             modifier = Modifier.testTag(DRAWER_TAB_ADD_TAG),
             colors = rowColors(highlighted),
             leadingContent = { Icon(Icons.Rounded.Add, contentDescription = null) },
-            supportingContent = if (groups.tabs.isEmpty()) ({ Text(stringResource(R.string.settings_drawer_tab_add_summary)) }) else null,
         ) { Text(stringResource(R.string.settings_drawer_tab_add)) }
     }
     return tabs + add

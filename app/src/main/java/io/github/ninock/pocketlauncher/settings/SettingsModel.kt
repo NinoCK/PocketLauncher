@@ -180,7 +180,6 @@ class RowGroup(@param:StringRes val title: Int?, val rows: List<SettingRow>)
 class SectionSpec(
     val section: SettingsSection,
     @param:StringRes val title: Int,
-    @param:StringRes val summary: Int,
     val groups: List<RowGroup>,
     val header: (@Composable () -> Unit)? = null,
 ) {

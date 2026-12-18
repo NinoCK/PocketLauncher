@@ -32,7 +32,7 @@ import io.github.ninock.pocketlauncher.prefs.Prefs
 const val PANEL_PAGE_ROW_TAG_PREFIX = "setting:panel_page:"
 
 /**
- * Settings › Panel › Pages (L20): a note on how the pages lie, then one list item per page in the panel's order, each
+ * Settings › Panel › Pages (L20): one list item per page in the panel's order, each
  * with its switch and Move up / Move down. Google's Discover is always the last and doesn't move. A page that can't be
  * turned on now (News without a working PocketNews, Google without its panel) says what is missing; one already on can
  * still be turned off, except the only page on. [feed] and [google] are PocketNews and Google's panel as last checked.
@@ -45,16 +45,9 @@ internal fun panelPageCells(feed: FeedCheck?, google: GoogleCheck?): List<Custom
     val pages = remember(stored, legacy) { PanelPages.decode(stored, legacy) }
     val refused by GoogleFeedClient.overlayRefused.collectAsState()
     val choices = panelPageChoices(feed?.status, google?.status, refused).associateBy { it.page }
-    val note = CustomCell("note") { shapes, highlighted ->
-        SegmentedListItem(
-            shapes = shapes,
-            colors = rowColors(highlighted),
-            supportingContent = { Text(stringResource(R.string.settings_panel_pages_note)) },
-        ) { Text(stringResource(R.string.settings_panel_pages)) }
-    }
     // Every change starts from what is stored now, the old mode's pages while nothing is.
     fun change(edit: (PanelPages) -> PanelPages) = vm.update(Prefs.PanelPages) { edit(PanelPages.decode(it, legacy)).encode() }
-    return listOf(note) + pages.order.map { page ->
+    return pages.order.map { page ->
         CustomCell(page.name) { shapes, highlighted ->
             val choice = choices.getValue(page)
             val on = pages.isOn(page)
@@ -69,16 +62,11 @@ internal fun panelPageCells(feed: FeedCheck?, google: GoogleCheck?): List<Custom
                 modifier = Modifier.testTag(PANEL_PAGE_ROW_TAG_PREFIX + page.name),
                 colors = rowColors(highlighted),
                 leadingContent = { Icon(painterResource(page.icon()), contentDescription = null) },
-                supportingContent = {
-                    val block = choice.blockedBy
-                    Text(
-                        when {
-                            // Refused, Google says so even while on: it stays out of the panel until the Google app gives it.
-                            block != null && (!on || block == ModeBlock.GOOGLE_REFUSED) -> blockText(page, block)
-                            else -> stringResource(page.summary())
-                        },
-                    )
-                },
+                // Only what is missing: refused, Google says so even while on (it stays out of the panel until the
+                // Google app gives it).
+                supportingContent = choice.blockedBy
+                    ?.takeIf { !on || it == ModeBlock.GOOGLE_REFUSED }
+                    ?.let { block -> { Text(blockText(page, block)) } },
                 trailingContent = {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         if (page != PanelPage.GOOGLE) {
@@ -114,12 +102,6 @@ private fun PanelPage.label(): Int = when (this) {
     PanelPage.CARDS -> R.string.settings_panel_page_cards
     PanelPage.NEWS -> R.string.settings_panel_page_news
     PanelPage.GOOGLE -> R.string.settings_panel_page_google
-}
-
-private fun PanelPage.summary(): Int = when (this) {
-    PanelPage.CARDS -> R.string.settings_panel_page_cards_summary
-    PanelPage.NEWS -> R.string.settings_panel_page_news_summary
-    PanelPage.GOOGLE -> R.string.settings_panel_page_google_summary
 }
 
 private fun PanelPage.icon(): Int = when (this) {

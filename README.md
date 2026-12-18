@@ -255,7 +255,7 @@ needs it, and it is never required.
 ### Settings
 - Its own screen, opened by a long press on the search bar, from the drawer, from edit mode, from the search bar's
   gear, or from the system's "app settings" link.
-- Sections: Home, Dock, Drawer, Search, Search bar, Panel, Icons & look, Gestures, Focus, Hidden apps, Backup & restore
+- Sections: Home (with the Dock), Drawer, Search, Search bar, Panel, Icons & look, Gestures, Focus, Hidden apps, Backup & restore
   and About, with a search across all of them.
 - A live preview of home while you drag the grid, icon-size and label-size sliders, and in the icon-shape picker.
 - Reset home layout, which saves a snapshot first, and Import from another launcher (see above).

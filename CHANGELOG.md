@@ -3,6 +3,13 @@
 What changed in each PocketLauncher release, newest first. The reasons behind each choice are in
 [docs/notes/release-1-decisions.md](docs/notes/release-1-decisions.md).
 
+## 2.4.4 (versionCode 20) — 2026-12-18
+- **Settings, trimmed:** the subtitles that only said what a row's name already says are gone, from the sections on
+  the first screen down to each option; the rest are a few words. No notes above lists (Pages, Search bar items,
+  Open-source licenses). A row says more only when something is missing or blocked.
+- **Settings, regrouped:** the Dock is a group in Home (its one slider), not a section of its own. Drawer is split
+  into Layout, Apps and Tabs, with usage access under Apps. Panel is split into Pages, News and Cards.
+
 ## 2.4.3 (versionCode 19) — 2026-12-18
 - **The panel's pages are the three again:** Cards, News and Google Discover, each turned on or off and put in order
   in Settings › Panel › Pages, as in 2.3.0. 2.4.0's extra pages are gone: no *Add a Cards page*, no *Add a News page*,
