@@ -175,8 +175,9 @@ system's per-app language settings.
   while the card shows, once a minute, and nothing is kept.
 - **Pocket cards:** cards the other Pocket apps offer, drawn by the launcher in the panel's style, added from *Add
   card* (see [Pocket cards](#pocket-cards)).
-- *Add card* offers People, Shortcuts, Screen time (until it is on the panel), Widget, any built-in card you
-  removed, and the cards the other Pocket apps offer.
+- **Edit mode:** long-press a card (or anywhere on a page with no cards). Its header has *Add card* and *Done*; nothing
+  under the cards takes room. *Add card* offers People, Shortcuts, Screen time (until it is on the panel), Widget, any
+  built-in card you removed, and the cards the other Pocket apps offer.
 - **News:** [PocketNews](#pocketnews)'s headlines.
 - **Pages:** the panel has as many pages as you like (up to 12), Cards and News in any mix, plus *Google Discover*
   as the last (see [Google Discover](#google-discover)). Settings › Panel › Pages adds them (*Add a Cards page*, *Add
