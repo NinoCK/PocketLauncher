@@ -26,6 +26,7 @@ import io.github.ninock.pocketlauncher.core.home.folderPullCloses
 import io.github.ninock.pocketlauncher.core.home.homeAllows
 import io.github.ninock.pocketlauncher.core.home.lockCloses
 import io.github.ninock.pocketlauncher.core.onboarding.OnboardingStep
+import io.github.ninock.pocketlauncher.core.panel.GoogleReach
 import io.github.ninock.pocketlauncher.core.panel.PanelDragTarget
 import io.github.ninock.pocketlauncher.core.panel.overlayScroll
 import io.github.ninock.pocketlauncher.core.panel.panelDragTarget
@@ -56,8 +57,8 @@ data class OpenFolder(val folderId: String, val iconBounds: Rect, val fullScreen
 sealed interface PickerTarget {
     data object Home : PickerTarget
 
-    /** A widget card at [position] of the panel (the end when null). */
-    data class PanelCard(val position: Int? = null) : PickerTarget
+    /** A widget card at [position] of the panel (the end when null), on the Cards page [pageId] (L21; null: the first). */
+    data class PanelCard(val position: Int? = null, val pageId: String? = null) : PickerTarget
 
     /** The widget stack [itemId], or a new stack with the widget [itemId] (Add to stack): only widgets that fit it. */
     data class Stack(val itemId: String) : PickerTarget
@@ -386,6 +387,12 @@ class HomeState(
 
     /** How far the running swipe has taken [panelEndExternal] (0–1); null when none runs. */
     private var panelEndTravel: Float? = null
+
+    /**
+     * L21: how Google's Discover can be reached now, set by home's activity: as the overlay ([externalPanel],
+     * [panelEndExternal]), as Google's own screen, the panel's last page, or not at all.
+     */
+    var googleReach: GoogleReach by mutableStateOf(GoogleReach.NONE)
 
     /** How far a left panel, ours or [externalPanel], covers home: home's content fades and moves by it. */
     val homePanelProgress: Float get() = maxOf(panel.progress, externalPanel?.progress ?: 0f)

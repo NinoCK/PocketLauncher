@@ -178,11 +178,15 @@ system's per-app language settings.
 - *Add card* offers People, Shortcuts, Screen time (until it is on the panel), Widget, any built-in card you
   removed, and the cards the other Pocket apps offer.
 - **News:** [PocketNews](#pocketnews)'s headlines.
-- **Pages:** Settings › Panel › Pages turns each page on or off and puts them in order: Cards, News and *Google
-  Discover* (see [Google Discover](#google-discover)). Swipe sideways to move between pages; a small indicator at the
-  top shows where you are, and a tap on a dot goes there. Page 1 is the one nearest home: the panel always opens on it,
-  and a swipe left on it closes the panel. News can be turned on only while PocketNews works, and is left out while
-  PocketNews isn't installed (unless it is the only page).
+- **Pages:** the panel has as many pages as you like (up to 12), Cards and News in any mix, plus *Google Discover*
+  as the last (see [Google Discover](#google-discover)). Settings › Panel › Pages adds them (*Add a Cards page*, *Add
+  a News page*), removes them and puts them in order; several of a kind are numbered (Cards 1, Cards 2). Each Cards page
+  has its own cards: *Add card* adds to the page it is on, and in edit mode a card's *Move to page* button moves it to
+  another Cards page. Removing a Cards page moves its cards to the first one left, so nothing is lost. Swipe sideways
+  to move between pages; a small indicator at the top shows where you are, and a tap on a dot goes there. Page 1 is
+  the one nearest home: the panel always opens on it, and a swipe left on it closes the panel. A News page can be
+  added only while PocketNews works, and News pages are left out while PocketNews isn't installed (unless the panel
+  has no Cards page).
 - The panel's sources connect only while it is showing.
 
 ### Focus
@@ -345,10 +349,15 @@ built as *debuggable*, so a release PocketLauncher reaches it through **PocketLa
 with no icon, built from `feedbridge/` and signed with PocketLauncher's key. It works only for an app signed like it,
 and can't be on the Play Store; install it with `adb install` like the rest. A debug build needs no bridge.
 
-- The page can be turned on only with the Google app and the bridge installed; otherwise it says which is missing, and
-  Settings › Panel › *Google Discover* shows how it is reached.
-- Whenever Google's panel can't be reached (the Google app updating, stopped or refusing), its page is left out, and if
-  it was the only page, the swipe opens our panel's cards instead, so it never does nothing.
+- **Google app 17.82 and later (December 2026) refuses its panel to every launcher that isn't a system app**, bridge
+  or not (Lawnchair, Nova and Smart Launcher lost it the same way). PocketLauncher then makes Google Discover a page
+  of its own panel: once the panel rests on it, Google's Discover screen (the Google app's own minus-one screen, or
+  the Google app itself) slides in over it; Back returns to the page before it, or to home when it is the only page.
+  Settings › Panel › *Google Discover* says which way it is reached. The refusal is remembered until the Google app or
+  the bridge is updated, when the panel is asked for again.
+- The page can be turned on whenever the Google app is installed; without it the row says so.
+- Whenever neither Google's panel nor its screen can be reached, its page is left out, and if it was the only page,
+  the swipe opens our panel's cards instead, so it never does nothing.
 - Google can change or stop this in any update of its app. The bridge's contract is in
   [`docs/contracts/feed-bridge.md`](docs/contracts/feed-bridge.md).
 
