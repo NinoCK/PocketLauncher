@@ -98,38 +98,35 @@ class PanelPagesTest {
         assertEquals(listOf(DEFAULT_CARDS_PAGE_ID, "c2"), pages.cardPageIds)
     }
 
-    @Test fun panelStack_googleAsOverlayOrAsItsOwnPage() {
+    @Test fun panelStack_googleFollowsOnlyWhileReady() {
         val all = PanelPages(listOf(news, cards), google = true)
-        assertEquals(PanelStack(listOf(news, cards), google = true), panelStack(all, FeedStatus.READY, GoogleReach.OVERLAY))
-        assertEquals(PanelStack(listOf(news, cards, GOOGLE_PAGE), google = false), panelStack(all, FeedStatus.READY, GoogleReach.SCREEN))
-        assertEquals(PanelStack(listOf(news, cards), google = false), panelStack(all, FeedStatus.READY, GoogleReach.NONE))
+        assertEquals(PanelStack(listOf(news, cards), google = true), panelStack(all, FeedStatus.READY, googleReady = true))
+        assertEquals(PanelStack(listOf(news, cards), google = false), panelStack(all, FeedStatus.READY, googleReady = false))
         val off = PanelPages(listOf(cards), google = false)
-        assertEquals("not asked for", PanelStack(listOf(cards), google = false), panelStack(off, null, GoogleReach.OVERLAY))
+        assertEquals("not asked for", PanelStack(listOf(cards), google = false), panelStack(off, null, googleReady = true))
     }
 
     @Test fun panelStack_newsLeftOutWhilePocketNewsIsMissing_andACardsPageIsThere() {
         val pages = PanelPages.DEFAULT.added(PanelPage.NEWS, "n2")
-        assertEquals(listOf(cards), panelStack(pages, FeedStatus.MISSING, GoogleReach.NONE).pages)
-        assertEquals("too old: the page says Update", pages.pages, panelStack(pages, FeedStatus.TOO_OLD, GoogleReach.NONE).pages)
-        assertEquals(pages.pages, panelStack(pages, FeedStatus.NO_PERMISSION, GoogleReach.NONE).pages)
-        assertEquals("not checked yet: as installed", pages.pages, panelStack(pages, null, GoogleReach.NONE).pages)
+        assertEquals(listOf(cards), panelStack(pages, FeedStatus.MISSING, false).pages)
+        assertEquals("too old: the page says Update", pages.pages, panelStack(pages, FeedStatus.TOO_OLD, false).pages)
+        assertEquals(pages.pages, panelStack(pages, FeedStatus.NO_PERMISSION, false).pages)
+        assertEquals("not checked yet: as installed", pages.pages, panelStack(pages, null, false).pages)
         val newsOnly = PanelPages(listOf(news), google = false)
-        assertEquals("alone, it stays and explains", listOf(news), panelStack(newsOnly, FeedStatus.MISSING, GoogleReach.NONE).pages)
+        assertEquals("alone, it stays and explains", listOf(news), panelStack(newsOnly, FeedStatus.MISSING, false).pages)
         val newsGoogle = PanelPages(listOf(news), google = true)
-        assertEquals(PanelStack(listOf(news), google = true), panelStack(newsGoogle, FeedStatus.MISSING, GoogleReach.OVERLAY))
+        assertEquals(PanelStack(listOf(news), google = true), panelStack(newsGoogle, FeedStatus.MISSING, true))
     }
 
     @Test fun panelStack_googleAlone() {
         val googleOnly = PanelPages.decode(null, PanelMode.GOOGLE)
-        val ready = panelStack(googleOnly, FeedStatus.READY, GoogleReach.OVERLAY)
-        assertTrue(ready.googleAlone)
-        assertEquals(PanelStack(listOf(GOOGLE_PAGE), google = false), panelStack(googleOnly, FeedStatus.READY, GoogleReach.SCREEN))
-        assertEquals("unreachable: the Cards", PanelStack(listOf(cards), google = false), panelStack(googleOnly, FeedStatus.READY, GoogleReach.NONE))
-        assertFalse(panelStack(PanelPages(listOf(cards), google = true), null, GoogleReach.OVERLAY).googleAlone)
-        assertEquals(listOf(DEFAULT_CARDS_PAGE_ID), panelStack(googleOnly, null, GoogleReach.NONE).cardPageIds)
+        assertTrue(panelStack(googleOnly, FeedStatus.READY, googleReady = true).googleAlone)
+        assertEquals("unreachable: the Cards", PanelStack(listOf(cards), google = false), panelStack(googleOnly, FeedStatus.READY, googleReady = false))
+        assertFalse(panelStack(PanelPages(listOf(cards), google = true), null, true).googleAlone)
+        assertEquals(listOf(DEFAULT_CARDS_PAGE_ID), panelStack(googleOnly, null, false).cardPageIds)
     }
 
-    @Test fun pageChoices_newsNeedsPocketNews_googleItsOverlayOrScreen() {
+    @Test fun pageChoices_newsNeedsPocketNews_googleItsPanel() {
         val ready = panelPageChoices(FeedStatus.READY, GoogleFeedStatus.AVAILABLE)
         assertEquals(PanelPage.entries, ready.map { it.page })
         assertTrue(ready.all { it.canTurnOn && it.blockedBy == null })
@@ -144,11 +141,18 @@ class PanelPagesTest {
             assertTrue(choices.getValue(PanelPage.CARDS).canTurnOn)
         }
         val google = PanelPage.GOOGLE
-        assertEquals(PageChoice(google, false, ModeBlock.CHECKING), panelPageChoices(FeedStatus.READY, null).single { it.page == google })
-        for (status in listOf(GoogleFeedStatus.NO_GOOGLE_APP, GoogleFeedStatus.NO_BRIDGE)) {
-            assertEquals("$status", PageChoice(google, false, ModeBlock.INSTALL_GOOGLE_APP), panelPageChoices(FeedStatus.READY, status).single { it.page == google })
-            assertEquals("$status, screen", PageChoice(google, true), panelPageChoices(FeedStatus.READY, status, googleScreen = true).single { it.page == google })
+        for ((status, block) in listOf(
+            null to ModeBlock.CHECKING,
+            GoogleFeedStatus.NO_GOOGLE_APP to ModeBlock.INSTALL_GOOGLE_APP,
+            GoogleFeedStatus.NO_BRIDGE to ModeBlock.INSTALL_FEED_BRIDGE,
+        )) {
+            assertEquals("$status", PageChoice(google, false, block), panelPageChoices(FeedStatus.READY, status).single { it.page == google })
         }
+        assertEquals(
+            "the Google app refused it",
+            PageChoice(google, false, ModeBlock.GOOGLE_REFUSED),
+            panelPageChoices(FeedStatus.READY, GoogleFeedStatus.AVAILABLE, googleRefused = true).single { it.page == google },
+        )
     }
 
     @Test fun validPageId_shortPlainText() {

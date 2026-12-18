@@ -1,7 +1,0 @@
-<?xml version="1.0" encoding="utf-8"?>
-<!-- Google's Discover screen comes in from the left, as the panel's pages do (L21). -->
-<translate xmlns:android="http://schemas.android.com/apk/res/android"
-    android:duration="300"
-    android:fromXDelta="-100%"
-    android:interpolator="@android:interpolator/decelerate_cubic"
-    android:toXDelta="0" />

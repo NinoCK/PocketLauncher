@@ -1149,24 +1149,19 @@ private fun usageAccessState(): String? {
     }
 }
 
-/**
- * Google's Discover as [google] found it: how it is reached (its overlay, or, L21, its own screen while the Google app
- * refuses the overlay or no bridge is installed), or what is missing.
- */
+/** Google's Discover panel as [google] found it: how it is reached, or what is missing (L21: or refused by Google). */
 @Composable
 private fun googleDiscoverState(google: GoogleCheck?): String {
     val refused by GoogleFeedClient.overlayRefused.collectAsState()
     return when (google?.status) {
         null -> stringResource(R.string.settings_panel_checking_google)
         GoogleFeedStatus.AVAILABLE -> when {
-            refused && google.screen -> stringResource(R.string.settings_google_discover_refused)
+            refused -> stringResource(R.string.settings_google_discover_refused)
             google.route == GoogleRoute.DIRECT -> stringResource(R.string.settings_google_discover_ready_debug)
             else -> stringResource(R.string.settings_google_discover_ready)
         }
-        GoogleFeedStatus.NO_GOOGLE_APP ->
-            stringResource(if (google.screen) R.string.settings_google_discover_screen else R.string.settings_google_discover_no_google)
-        GoogleFeedStatus.NO_BRIDGE ->
-            stringResource(if (google.screen) R.string.settings_google_discover_screen else R.string.settings_google_discover_no_bridge)
+        GoogleFeedStatus.NO_GOOGLE_APP -> stringResource(R.string.settings_google_discover_no_google)
+        GoogleFeedStatus.NO_BRIDGE -> stringResource(R.string.settings_google_discover_no_bridge)
     }
 }
 

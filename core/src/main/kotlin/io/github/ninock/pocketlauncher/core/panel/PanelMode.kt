@@ -73,6 +73,12 @@ enum class ModeBlock {
 
     /** The launcher needs PocketLauncher Feed, the bridge, signed with its own key: "Install PocketLauncher Feed". */
     INSTALL_FEED_BRIDGE,
+
+    /**
+     * L21: the Google app refused its panel (Google app 17.82 and later serves it only to system apps): "The Google
+     * app blocks it: uninstall the Google app's updates".
+     */
+    GOOGLE_REFUSED,
 }
 
 /**

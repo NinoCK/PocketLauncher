@@ -265,9 +265,7 @@
     <string name="settings_panel_add_cards_page_summary">A page with cards of its own</string>
     <string name="settings_panel_add_news_page">Add a News page</string>
     <string name="settings_panel_add_news_page_summary">Another page of PocketNews’s headlines</string>
-    <string name="settings_panel_page_google_screen_summary">Google’s Discover screen opens when you swipe onto it, after your other pages</string>
-    <string name="settings_google_discover_refused">Opens as Google’s own screen: the Google app no longer lets launchers show it as a panel</string>
-    <string name="settings_google_discover_screen">Opens as Google’s own screen</string>
+    <string name="settings_google_discover_refused">Blocked by the Google app: version 17.82 and later gives it only to system apps. Uninstall the Google app’s updates to bring it back</string>
     <string name="settings_panel_install_pocketnews">Install PocketNews</string>
     <string name="settings_panel_update_pocketnews">Update PocketNews</string>
     <string name="settings_panel_reinstall_launcher">Reinstall PocketLauncher to connect to PocketNews</string>
@@ -283,6 +281,7 @@
     <string name="settings_pocketnews_no_permission">Reinstall PocketLauncher to connect to PocketNews</string>
     <string name="settings_panel_install_google_app">Install the Google app</string>
     <string name="settings_panel_install_feed_bridge">Install PocketLauncher Feed</string>
+    <string name="settings_panel_google_refused">The Google app blocks it: uninstall the Google app’s updates</string>
     <string name="settings_panel_checking_google">Checking the Google app…</string>
     <string name="settings_google_discover">Google Discover</string>
     <string name="settings_google_discover_summary">How the launcher reaches Google’s panel</string>
@@ -388,9 +387,6 @@
     <string name="panel_card_moved">Card moved</string>
     <string name="panel_move_to_page">Move to %1$s</string>
     <string name="a11y_card_move_to_page">Move to another page</string>
-    <string name="panel_google_open_failed">Google Discover couldn’t be opened</string>
-    <string name="panel_google_screen_hint">Opening Google’s Discover…</string>
-    <string name="panel_google_open">Open Discover</string>
     <string name="panel_page_indicator">%1$s, page %2$d of %3$d</string>
     <string name="panel_card_media">Media</string>
     <string name="panel_card_calendar">Calendar</string>

@@ -48,14 +48,13 @@ import io.github.ninock.pocketlauncher.core.gestures.SwipeOwner
 import io.github.ninock.pocketlauncher.core.gestures.classifySwipe
 import io.github.ninock.pocketlauncher.core.gestures.panelCloseSwipe
 import io.github.ninock.pocketlauncher.core.gestures.SwipeDirection
-import io.github.ninock.pocketlauncher.core.panel.GoogleReach
+import io.github.ninock.pocketlauncher.core.panel.GOOGLE_PAGE_ID
 import io.github.ninock.pocketlauncher.core.panel.PanelPage
 import io.github.ninock.pocketlauncher.core.panel.PanelPageEntry
 import io.github.ninock.pocketlauncher.core.panel.PanelPages
 import io.github.ninock.pocketlauncher.core.panel.PanelStack
 import io.github.ninock.pocketlauncher.core.panel.panelStack
 import io.github.ninock.pocketlauncher.core.panel.settlePage
-import androidx.lifecycle.compose.LifecycleEventEffect
 import io.github.ninock.pocketlauncher.home.HomeState
 import io.github.ninock.pocketlauncher.widgets.WidgetTouch
 import androidx.compose.animation.core.Spring
@@ -84,10 +83,10 @@ import kotlin.math.roundToInt
 
 const val PANEL_TAG = "panel"
 
-/** Test tag of a panel page: this prefix plus the page's id (`cards` and `news` for the first ones, `google`). */
+/** Test tag of a panel page: this prefix plus the page's id (`cards` and `news` for the first ones). */
 const val PANEL_PAGE_TAG_PREFIX = "panel_page:"
 
-/** Test tag of a page's dot in the panel's indicator: this prefix plus the page's id (`google` for Google's Discover). */
+/** Test tag of a page's dot in the panel's indicator: this prefix plus the page's id ([GOOGLE_DOT] for Google's Discover). */
 const val PANEL_DOT_TAG_PREFIX = "panel_dot:"
 
 private const val SCRIM_ALPHA = 0.45f
@@ -104,9 +103,8 @@ const val PANEL_HOME_SHIFT = 0.12f
  * - **Pages (L20, L21):** the pages chosen in Settings › Panel › Pages, any number of Cards and News pages, page 1
  *   nearest home and each next one further left. Each Cards page shows its own cards. It always opens on page 1; a
  *   swipe sideways moves between pages, following the finger, and a small indicator at the top shows where it is (a
- *   tap on a dot goes there). Google's Discover, when it follows, comes in from our last page with a swipe right: as
- *   Google's overlay ([HomeState.panelEndExternal]), or as a page of ours that opens Google's Discover screen once the
- *   panel rests on it ([HomeState.googleReach], [GoogleReach.SCREEN]).
+ *   tap on a dot goes there). Google's Discover, when it follows, comes in from our last page with a swipe right
+ *   ([HomeState.panelEndExternal]), following the finger, and its own swipe left brings back our last page.
  * - **Closing:** a swipe left on page 1 follows the finger (Back and HOME close it through [HomeState]). A swipe a
  *   child takes first stays the child's: a list scrolling, the topic chips, a widget that scrolls sideways (D's rule).
  * - **Dormant while hidden:** a page's sources connect only while the panel is in the stack and home's window is
@@ -130,20 +128,11 @@ fun PanelLayer(state: HomeState, controller: PanelController, widgetTouch: Widge
     val sources = controller.sources
     val pages by sources.pages.collectAsStateWithLifecycle()
     val news by sources.news.state.collectAsStateWithLifecycle()
-    // Google's Discover overlay follows our last page only while home's activity has set it
-    // ([HomeState.panelEndExternal]); as the whole panel it is never ours, which then shows the Cards if it opens.
-    val reach = state.googleReach
-    val stack = panelStack(pages, news.status, reach).let {
-        when {
-            it.pages.isEmpty() -> panelStack(pages, news.status, GoogleReach.NONE)
-            reach == GoogleReach.OVERLAY -> it.copy(google = state.panelEndExternal != null)
-            else -> it
-        }
-    }
+    // Google's Discover follows our last page only while home's activity has set it ([HomeState.panelEndExternal]).
+    val stack = panelStack(pages, news.status, googleReady = false).copy(google = state.panelEndExternal != null)
     SideEffect { pager.count = stack.pages.size }
     // Closed, it opens on page 1 again.
     LaunchedEffect(shown) { if (!shown) pager.snapTo(0) }
-    GoogleScreenPage(state, controller, stack, pager, active)
     Box(Modifier.fillMaxSize().onSizeChanged { widthPx = it.width.coerceAtLeast(1) }) {
         Box(
             Modifier
@@ -172,29 +161,6 @@ fun PanelLayer(state: HomeState, controller: PanelController, widgetTouch: Widge
                 .panelSwipeGesture(state, pager, widgetTouch) { widthPx },
         ) {
             PanelContent(state, controller, pages, stack, pager, active)
-        }
-    }
-}
-
-/**
- * L21: while Google's Discover is a page of ours ([GoogleReach.SCREEN]), the panel resting fully open on it opens
- * Google's Discover screen, sliding in over it; once that screen covers home (home's window stops), the panel goes back
- * to the page before it, or closes when it was the only page, so Back from Discover lands where the swipe began.
- */
-@Composable
-private fun GoogleScreenPage(state: HomeState, controller: PanelController, stack: PanelStack, pager: PanelPager, active: Boolean) {
-    val index = stack.pages.indexOfFirst { it.kind == PanelPage.GOOGLE }
-    if (index < 0) return
-    val arrived by remember(pager, index, state) { derivedStateOf { pager.restsOn(index) && state.panelProgress >= 1f } }
-    LaunchedEffect(arrived, active) {
-        if (!arrived || !active) return@LaunchedEffect
-        if (!controller.openGoogleDiscover()) {
-            if (index > 0) pager.animateTo(index - 1) else state.closePanel()
-        }
-    }
-    LifecycleEventEffect(Lifecycle.Event.ON_STOP) {
-        if (pager.page == index) {
-            if (index > 0) pager.snapTo(index - 1) else state.closePanel(animate = false)
         }
     }
 }
@@ -237,8 +203,8 @@ private fun PanelContent(state: HomeState, controller: PanelController, pages: P
                         when (page.kind) {
                             PanelPage.CARDS -> CardsTab(controller, page.id, cardPages, cardNames, active && inView)
                             PanelPage.NEWS -> NewsTab(controller, active && inView)
-                            // Google's Discover screen opens over it once the panel rests here (GoogleScreenPage).
-                            PanelPage.GOOGLE -> GoogleDiscoverPage { controller.openGoogleDiscover() }
+                            // Never one of our pages: Google's Discover is drawn by the Google app.
+                            PanelPage.GOOGLE -> Unit
                         }
                     }
                 }
@@ -249,8 +215,8 @@ private fun PanelContent(state: HomeState, controller: PanelController, pages: P
 
 /**
  * Where the panel is among its pages: a dot per page, the one in view filled and wide, and an outlined one for Google's
- * Discover (its overlay after our pages, or its page). Laid out as the pages lie, page 1 on the right nearest home. A
- * tap on a dot goes to its page ([openGoogle] for Google's overlay). [names] are our pages' names, in order.
+ * Discover when it follows. Laid out as the pages lie, page 1 on the right nearest home. A tap on a dot goes to its
+ * page ([openGoogle] for Google's). [names] are our pages' names, in order.
  */
 @Composable
 private fun PageIndicator(stack: PanelStack, names: List<String>, pager: PanelPager, openGoogle: () -> Unit) {
@@ -265,20 +231,19 @@ private fun PageIndicator(stack: PanelStack, names: List<String>, pager: PanelPa
     ) {
         // Further pages lie further left: the row runs from the last page to page 1.
         for (index in count - 1 downTo 0) {
-            val isOverlay = stack.google && index == count - 1
-            val isGoogle = isOverlay || stack.pages.getOrNull(index)?.kind == PanelPage.GOOGLE
+            val isGoogle = stack.google && index == count - 1
             val description = stringResource(R.string.panel_page_indicator, labels[index], index + 1, count)
             Box(
                 Modifier
                     .size(32.dp)
                     .clip(CircleShape)
-                    .clickable(onClickLabel = labels[index]) { if (isOverlay) openGoogle() else pager.animateTo(index) }
+                    .clickable(onClickLabel = labels[index]) { if (isGoogle) openGoogle() else pager.animateTo(index) }
                     .semantics {
                         contentDescription = description
                         role = Role.Tab
-                        this.selected = !isOverlay && pager.page == index
+                        this.selected = !isGoogle && pager.page == index
                     }
-                    .testTag(PANEL_DOT_TAG_PREFIX + (if (isOverlay) GOOGLE_DOT else stack.pages[index].id)),
+                    .testTag(PANEL_DOT_TAG_PREFIX + (if (isGoogle) GOOGLE_DOT else stack.pages[index].id)),
                 contentAlignment = Alignment.Center,
             ) {
                 val weight by remember(pager, index) { derivedStateOf { (1f - abs(pager.position - index)).coerceIn(0f, 1f) } }
@@ -297,8 +262,8 @@ private fun PageIndicator(stack: PanelStack, names: List<String>, pager: PanelPa
     }
 }
 
-/** The test tag suffix of the dot of Google's overlay (L19), as its page's id is `google` (L21). */
-private const val GOOGLE_DOT = "google"
+/** The test tag suffix of the dot of Google's Discover (L19): an id our pages never take. */
+const val GOOGLE_DOT = GOOGLE_PAGE_ID
 
 internal fun PanelPage.label(): Int = when (this) {
     PanelPage.CARDS -> R.string.panel_tab_cards
@@ -332,15 +297,6 @@ internal class PanelPager(private val scope: CoroutineScope) {
     private var settling: Job? = null
     private var dragStart = 0
 
-    /** A swipe or a settle is moving the pages. Snapshot state. */
-    private var moving by mutableStateOf(false)
-
-    /** Bumped on every move, so a cancelled settle never says the pages rest while a newer move runs. */
-    private var moveGeneration = 0
-
-    /** L21: the pages rest on page [index]: nothing moves them, and it is the one in view. */
-    fun restsOn(index: Int): Boolean = !moving && abs(position - index) < EDGE
-
     /** On page 1, not between pages: a swipe left closes the panel. */
     val atFirst: Boolean get() = position <= EDGE
 
@@ -350,8 +306,6 @@ internal class PanelPager(private val scope: CoroutineScope) {
     /** A swipe takes the pages from where they are; one settling stops. */
     fun beginDrag() {
         settling?.cancel()
-        moveGeneration++
-        moving = true
         dragStart = page
     }
 
@@ -367,23 +321,15 @@ internal class PanelPager(private val scope: CoroutineScope) {
 
     fun animateTo(target: Int, velocity: Float = 0f) {
         settling?.cancel()
-        val generation = ++moveGeneration
-        moving = true
         settling = scope.launch {
-            try {
-                animate(position, target.coerceIn(0, (count - 1).coerceAtLeast(0)).toFloat(), velocity, spring(stiffness = Spring.StiffnessMediumLow)) { value, _ ->
-                    position = value
-                }
-            } finally {
-                if (generation == moveGeneration) moving = false
+            animate(position, target.coerceIn(0, (count - 1).coerceAtLeast(0)).toFloat(), velocity, spring(stiffness = Spring.StiffnessMediumLow)) { value, _ ->
+                position = value
             }
         }
     }
 
     fun snapTo(target: Int) {
         settling?.cancel()
-        moveGeneration++
-        moving = false
         position = target.coerceIn(0, (count - 1).coerceAtLeast(0)).toFloat()
     }
 

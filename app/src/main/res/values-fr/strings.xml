@@ -266,9 +266,7 @@
     <string name="settings_panel_add_cards_page_summary">Une page avec ses propres cartes</string>
     <string name="settings_panel_add_news_page">Ajouter une page Actualités</string>
     <string name="settings_panel_add_news_page_summary">Une autre page des titres de PocketNews</string>
-    <string name="settings_panel_page_google_screen_summary">L’écran Discover de Google s’ouvre quand vous balayez jusqu’à lui, après vos autres pages</string>
-    <string name="settings_google_discover_refused">S’ouvre comme écran de Google : l’appli Google ne laisse plus les lanceurs l’afficher en panneau</string>
-    <string name="settings_google_discover_screen">S’ouvre comme écran de Google</string>
+    <string name="settings_google_discover_refused">Bloqué par l’appli Google : la version 17.82 et suivantes ne le donnent qu’aux applis système. Désinstallez les mises à jour de l’appli Google pour le retrouver</string>
     <string name="settings_panel_install_pocketnews">Installez PocketNews</string>
     <string name="settings_panel_update_pocketnews">Mettez à jour PocketNews</string>
     <string name="settings_panel_reinstall_launcher">Réinstallez PocketLauncher pour le connecter à PocketNews</string>
@@ -284,6 +282,7 @@
     <string name="settings_pocketnews_no_permission">Réinstallez PocketLauncher pour le connecter à PocketNews</string>
     <string name="settings_panel_install_google_app">Installez l’appli Google</string>
     <string name="settings_panel_install_feed_bridge">Installez PocketLauncher Feed</string>
+    <string name="settings_panel_google_refused">L’appli Google le bloque : désinstallez ses mises à jour</string>
     <string name="settings_panel_checking_google">Vérification de l’appli Google…</string>
     <string name="settings_google_discover">Google Discover</string>
     <string name="settings_google_discover_summary">Comment le lanceur atteint le panneau de Google</string>
@@ -369,9 +368,6 @@
     <string name="panel_card_moved">Carte déplacée</string>
     <string name="panel_move_to_page">Déplacer vers %1$s</string>
     <string name="a11y_card_move_to_page">Déplacer vers une autre page</string>
-    <string name="panel_google_open_failed">Impossible d’ouvrir Google Discover</string>
-    <string name="panel_google_screen_hint">Ouverture de Discover de Google…</string>
-    <string name="panel_google_open">Ouvrir Discover</string>
     <string name="panel_page_indicator">%1$s, page %2$d sur %3$d</string>
     <string name="panel_card_media">Multimédia</string>
     <string name="panel_card_calendar">Agenda</string>

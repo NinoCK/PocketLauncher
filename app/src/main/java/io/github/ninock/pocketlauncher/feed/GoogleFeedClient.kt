@@ -1,8 +1,10 @@
 package io.github.ninock.pocketlauncher.feed
 
+import android.content.BroadcastReceiver
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.content.IntentFilter
 import android.content.ServiceConnection
 import android.content.pm.ApplicationInfo
 import android.content.pm.PackageManager
@@ -20,6 +22,7 @@ import androidx.activity.ComponentActivity
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.setValue
+import androidx.core.content.ContextCompat
 import androidx.lifecycle.DefaultLifecycleObserver
 import androidx.lifecycle.LifecycleOwner
 import io.github.ninock.pocketlauncher.core.panel.GoogleCheck
@@ -41,10 +44,12 @@ import io.github.ninock.pocketlauncher.core.panel.GoogleOverlayContract as C
  * Google's Discover overlay for home's window (L19). While [setEnabled], it binds the Google app's overlay service —
  * itself in a debuggable build, else through PocketLauncher Feed (docs/contracts/feed-bridge.md) — attaches it to
  * [activity]'s window and tells it the activity's state. [ready] says the overlay can be used now; while it can't,
- * home opens Google's Discover screen instead ([screen], [GoogleDiscoverScreen], L21), or uses our own panel.
+ * home uses our own panel.
  *
- * Since Google app 17.82 the overlay service answers an app that isn't a system app with no binder. Such a refusal is
- * remembered ([overlayRefused]) until the Google app or the bridge changes, so home doesn't ask again on every start.
+ * Since Google app 17.82 the overlay service answers an app that isn't a system app with no binder (L21). Such a
+ * refusal is remembered ([overlayRefused]) until the Google app or the bridge changes, so home doesn't ask again on
+ * every start, and Settings says what to do. Whenever either app is installed, updated, downgraded or removed, it asks
+ * again at once, without waiting for home to stop and start.
  *
  * Everything runs on the main thread; the binders' callbacks are posted to it.
  */
@@ -68,10 +73,15 @@ class GoogleFeedClient(private val activity: ComponentActivity) : ExternalPanel,
     /** The binding generation that got Google's overlay at least once: a binding dropped before that was refused. */
     private var connectedGeneration = -1
 
-    private val _screen = MutableStateFlow(false)
-
-    /** L21: the Google app has a Discover screen to open, for when its overlay can't be had. Checked on every start. */
-    val screen: StateFlow<Boolean> = _screen.asStateFlow()
+    /** L21: the Google app or the bridge was installed, updated, downgraded or removed: ask for the overlay again. */
+    private val packages = object : BroadcastReceiver() {
+        override fun onReceive(context: Context, intent: Intent) {
+            val pkg = intent.data?.schemeSpecificPart ?: return
+            if (pkg != C.GOOGLE_PACKAGE && pkg != C.BRIDGE_PACKAGE) return
+            // A little later, so the binding the old version held has died by then and is let go first.
+            main.postDelayed({ if (enabled && connection == null) bind() }, REBIND_DELAY_MS)
+        }
+    }
 
     /** Google's panel is connected and attached: the swipe can go to it. */
     val ready: StateFlow<Boolean> = _ready.asStateFlow()
@@ -106,13 +116,20 @@ class GoogleFeedClient(private val activity: ComponentActivity) : ExternalPanel,
         val decor = activity.window.decorView
         decor.addOnAttachStateChangeListener(windowListener)
         if (decor.isAttachedToWindow) attrs = activity.window.attributes
+        val filter = IntentFilter().apply {
+            addAction(Intent.ACTION_PACKAGE_ADDED)
+            addAction(Intent.ACTION_PACKAGE_REPLACED)
+            addAction(Intent.ACTION_PACKAGE_CHANGED)
+            addAction(Intent.ACTION_PACKAGE_REMOVED)
+            addDataScheme("package")
+        }
+        ContextCompat.registerReceiver(activity, packages, filter, ContextCompat.RECEIVER_NOT_EXPORTED)
     }
 
     /** Binds Google's overlay ([on], in Google mode) or lets it go. */
     fun setEnabled(on: Boolean) {
         if (on == enabled) return
         enabled = on
-        _screen.value = on && GoogleDiscoverScreen.available(activity)
         if (on) {
             bind()
         } else {
@@ -147,7 +164,6 @@ class GoogleFeedClient(private val activity: ComponentActivity) : ExternalPanel,
 
     override fun onStart(owner: LifecycleOwner) {
         started = true
-        _screen.value = enabled && GoogleDiscoverScreen.available(activity)
         // The Google app or the bridge may have come (or come back) while home was away.
         if (enabled && connection == null) bind()
         sendActivityState()
@@ -155,6 +171,8 @@ class GoogleFeedClient(private val activity: ComponentActivity) : ExternalPanel,
 
     override fun onResume(owner: LifecycleOwner) {
         resumed = true
+        // Home may come back without stopping first (another window over it), after either app changed.
+        if (enabled && connection == null) bind()
         sendActivityState()
     }
 
@@ -169,6 +187,10 @@ class GoogleFeedClient(private val activity: ComponentActivity) : ExternalPanel,
     }
 
     override fun onDestroy(owner: LifecycleOwner) {
+        runCatching { activity.unregisterReceiver(packages) }
+        // Nothing binds again for this activity: a rebind the receiver scheduled is dropped.
+        enabled = false
+        main.removeCallbacksAndMessages(null)
         activity.window.decorView.removeOnAttachStateChangeListener(windowListener)
         if (attrs != null) overlay?.windowDetached(activity.isChangingConfigurations)
         unbind()
@@ -245,14 +267,14 @@ class GoogleFeedClient(private val activity: ComponentActivity) : ExternalPanel,
     }
 
     /**
-     * Lets the binding of [generation] go for good: home opens Google's Discover screen (or our panel) until the next
+     * Lets the binding of [generation] go for good: home uses our own panel until the next
      * start binds again. When Google gave no overlay ([refused]) to a binding that never had one (Google app 17.82 and
      * later), that is remembered, so it isn't asked again until the Google app or the bridge changes.
      */
     private fun dropBinding(generation: Int, refused: Boolean = false) {
         if (generation != binding) return
         if (refused && connectedGeneration != generation) {
-            Log.i(TAG, "The Google app refused its Discover overlay; opening its Discover screen instead")
+            Log.i(TAG, "The Google app refused its Discover overlay (Google app 17.82 and later serves only system apps)")
             refusedVersions = versions(activity)
             _overlayRefused.value = true
         }
@@ -320,6 +342,9 @@ class GoogleFeedClient(private val activity: ComponentActivity) : ExternalPanel,
     companion object {
         private const val TAG = "GoogleFeed"
 
+        /** How long after a package change of the Google app or the bridge the overlay is asked for again. */
+        private const val REBIND_DELAY_MS = 1_500L
+
         /** The Google app's and the bridge's versions when Google last refused its overlay; null when it didn't. */
         private var refusedVersions: String? = null
 
@@ -327,7 +352,7 @@ class GoogleFeedClient(private val activity: ComponentActivity) : ExternalPanel,
 
         /**
          * L21: the Google app refused its Discover overlay in this process (Google app 17.82 and later, for an app that
-         * isn't a system app), so Discover opens as Google's own screen. Settings says so.
+         * isn't a system app). Settings says so, and how to bring it back.
          */
         val overlayRefused: StateFlow<Boolean> = _overlayRefused.asStateFlow()
 
@@ -347,10 +372,7 @@ class GoogleFeedClient(private val activity: ComponentActivity) : ExternalPanel,
             .setPackage(C.GOOGLE_PACKAGE)
             .setData(Uri.parse(overlayUri(context.packageName, Process.myUid())))
 
-        /**
-         * Whether Google's panel can be had now, and how (spec: Google app, then a debug build or a signed bridge), and
-         * whether its Discover screen can be opened instead (L21).
-         */
+        /** Whether Google's panel can be had now, and how (spec: Google app, then a debug build or a signed bridge). */
         fun check(context: Context): GoogleCheck {
             val pm = context.packageManager
             val googleFound = pm.resolveService(googleIntent(context), 0) != null
@@ -362,7 +384,7 @@ class GoogleFeedClient(private val activity: ComponentActivity) : ExternalPanel,
                 false
             }
             val bridgeSigned = bridgeFound && pm.checkSignatures(context.packageName, C.BRIDGE_PACKAGE) == PackageManager.SIGNATURE_MATCH
-            return googleCheck(debuggable, googleFound, bridgeFound, bridgeSigned).copy(screen = GoogleDiscoverScreen.available(context))
+            return googleCheck(debuggable, googleFound, bridgeFound, bridgeSigned)
         }
 
         /** The overlay service's API version, from its meta-data (1 when it has none). */
