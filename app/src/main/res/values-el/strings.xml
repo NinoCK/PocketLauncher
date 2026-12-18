@@ -372,8 +372,8 @@
     <string name="panel_card_calendar">Ημερολόγιο</string>
     <string name="panel_card_widget">Γραφικό στοιχείο</string>
     <string name="panel_add_card">Προσθήκη κάρτας</string>
+    <string name="panel_cards_empty_hint">Πατήστε παρατεταμένα εδώ για να προσθέσετε κάρτες</string>
     <string name="panel_card_removed">Η κάρτα αφαιρέθηκε</string>
-    <string name="panel_edit_cards">Επεξεργασία</string>
     <string name="panel_edit_done">Τέλος</string>
     <string name="panel_editing_title">Επεξεργασία καρτών</string>
     <string name="panel_editing_hint">Σύρετε μια κάρτα από τη λαβή της για να τη μετακινήσετε. Σύρετε τη γραμμή κάτω από ένα widget για να αλλάξετε το μέγεθός του.</string>

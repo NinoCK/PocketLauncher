@@ -3,6 +3,10 @@
 What changed in each PocketLauncher release, newest first. The reasons behind each choice are in
 [docs/notes/release-1-decisions.md](docs/notes/release-1-decisions.md).
 
+## 2.4.2 (versionCode 18) — 2026-12-18
+- **No more Edit / Add card row under the cards.** It took room at the end of every Cards page. *Add card* is now in
+  edit mode's header, beside *Done*: long-press a card to get there (on a page with no cards, long-press anywhere).
+
 ## 2.4.1 (versionCode 17) — 2026-12-18
 - **Google Discover is the panel again, never a separate screen.** 2.4.0's stand-in, which opened the Google app's
   Discover in a window of its own, couldn't be swiped back from; it is gone. Discover is only ever Google's own panel,

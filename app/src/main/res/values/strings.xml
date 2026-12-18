@@ -392,8 +392,8 @@
     <string name="panel_card_calendar">Calendar</string>
     <string name="panel_card_widget">Widget</string>
     <string name="panel_add_card">Add card</string>
+    <string name="panel_cards_empty_hint">Long-press here to add cards</string>
     <string name="panel_card_removed">Card removed</string>
-    <string name="panel_edit_cards">Edit</string>
     <string name="panel_edit_done">Done</string>
     <string name="panel_editing_title">Editing cards</string>
     <string name="panel_editing_hint">Drag a card by its handle to move it. Drag the bar under a widget to resize it.</string>

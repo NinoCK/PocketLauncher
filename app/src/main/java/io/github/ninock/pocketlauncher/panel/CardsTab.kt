@@ -12,17 +12,16 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Close
-import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material3.Button
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.IconButtonDefaults
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.scrollBy
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -103,8 +102,6 @@ const val PANEL_CARD_TAG_PREFIX = "panel_card:"
 
 const val PANEL_ADD_CARD_TAG = "panel_add_card"
 
-const val PANEL_EDIT_TAG = "panel_edit"
-
 const val PANEL_EDIT_DONE_TAG = "panel_edit_done"
 
 /** Test tag of a card's Remove in edit mode: this prefix plus the card's id. */
@@ -113,17 +110,17 @@ const val PANEL_CARD_REMOVE_TAG_PREFIX = "panel_card_remove:"
 /** Test tag of a card's Move to page in edit mode (L21): this prefix plus the card's id. */
 const val PANEL_CARD_MOVE_TAG_PREFIX = "panel_card_move:"
 
-/** The list key of "Add card", after the cards (whose keys are their ids). */
-private const val ADD_KEY = "\u0000add-card"
+/** The list key of an empty page's hint (the cards' keys are their ids). */
+private const val EMPTY_KEY = "\u0000empty"
 
 /**
  * The Cards tab (spec §5.4, §6.7): the panel's cards in their stored order (media, calendar, widget, people, shortcuts,
- * screen-time and Pocket cards), then
- * "Edit" and "Add card". A long press on a card (or Edit) brings in the panel's edit mode: a header with Done, and on
+ * screen-time and Pocket cards), and nothing under them (L21: no row of Edit and Add card taking room). A long press on
+ * a card, or anywhere on a page with no cards, brings in the panel's edit mode: a header with Add card and Done, and on
  * every card a drag handle, Remove (with Undo), a widget's options (Padding, Reconfigure) and its height bar, while
  * the cards' own content takes no touches. Moving on in the long press's gesture, or dragging a card's handle, drags
  * the card through the list, the others making room, and the drop is written once. Back, Done, the tab going, the
- * panel closing and the lock end edit mode. While home is locked there is no edit mode, no Edit and no Add card: a
+ * panel closing and the lock end edit mode. While home is locked there is no edit mode and no Add card: a
  * long press shows a widget's Reconfigure, or the "locked" message. The cards are read (and
  * a new panel given its built-in cards) when the tab first shows. Each card's source connects only while [active].
  *
@@ -226,7 +223,10 @@ fun CardsTab(controller: PanelController, page: String, cardPages: List<String>,
         enter = fadeIn() + expandVertically(expandFrom = Alignment.Top),
         exit = fadeOut() + shrinkVertically(shrinkTowards = Alignment.Top),
     ) {
-        EditHeader(onDone = { controller.stopEdit() })
+        // L21: Add card lives here, in edit mode, not in a row of its own under the cards. None while home is locked (I4).
+        val onAdd: ((Rect?) -> Unit)? =
+            if (controller.state.allows(HomeAction.PANEL_ADD)) ({ anchor -> controller.addCard(anchor, page) }) else null
+        EditHeader(onAdd = onAdd, onDone = { controller.stopEdit() })
     }
     LazyColumn(
         state = listState,
@@ -294,38 +294,29 @@ fun CardsTab(controller: PanelController, page: String, cardPages: List<String>,
                 }
             }
         }
-        // No Edit and no Add card while home is locked (I4).
-        if (controller.state.allows(HomeAction.PANEL_ADD)) item(key = ADD_KEY) {
-            val coordinates = remember { arrayOfNulls<LayoutCoordinates>(1) }
-            Row(
-                Modifier.fillMaxWidth().padding(vertical = 8.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
-                verticalAlignment = Alignment.CenterVertically,
+        // A page with no cards yet: a long press anywhere on it brings in edit mode, whose header has Add card.
+        if (shown.isEmpty() && !editing && canEdit) item(key = EMPTY_KEY) {
+            Box(
+                Modifier
+                    .fillParentMaxSize()
+                    .pointerInput(Unit) { detectTapGestures(onLongPress = { controller.startEdit() }) },
+                contentAlignment = Alignment.Center,
             ) {
-                if (!editing && canEdit) {
-                    OutlinedButton(onClick = { controller.startEdit() }, modifier = Modifier.testTag(PANEL_EDIT_TAG)) {
-                        Icon(Icons.Rounded.Edit, contentDescription = null, modifier = Modifier.size(18.dp))
-                        Spacer(Modifier.width(8.dp))
-                        Text(stringResource(R.string.panel_edit_cards))
-                    }
-                }
-                FilledTonalButton(
-                    onClick = { controller.addCard(coordinates[0]?.let(::rootBounds), page) },
-                    modifier = Modifier.testTag(PANEL_ADD_CARD_TAG).onPlaced { coordinates[0] = it },
-                ) {
-                    Icon(Icons.Rounded.Add, contentDescription = null, modifier = Modifier.size(18.dp))
-                    Spacer(Modifier.width(8.dp))
-                    Text(stringResource(R.string.panel_add_card))
-                }
+                Text(
+                    stringResource(R.string.panel_cards_empty_hint),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
             }
         }
     }
     }
 }
 
-/** Edit mode's header, above the cards: what can be done, and Done. */
+/** Edit mode's header, above the cards: what can be done, Add card ([onAdd], at its button; null while locked), and Done. */
 @Composable
-private fun EditHeader(onDone: () -> Unit) {
+private fun EditHeader(onAdd: ((Rect?) -> Unit)?, onDone: () -> Unit) {
+    val addAt = remember { arrayOfNulls<LayoutCoordinates>(1) }
     Row(
         Modifier
             .fillMaxWidth()
@@ -343,6 +334,17 @@ private fun EditHeader(onDone: () -> Unit) {
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
+        }
+        if (onAdd != null) {
+            FilledTonalButton(
+                onClick = { onAdd(addAt[0]?.let(::rootBounds)) },
+                modifier = Modifier.testTag(PANEL_ADD_CARD_TAG).onPlaced { addAt[0] = it },
+            ) {
+                Icon(Icons.Rounded.Add, contentDescription = null, modifier = Modifier.size(18.dp))
+                Spacer(Modifier.width(8.dp))
+                Text(stringResource(R.string.panel_add_card))
+            }
+            Spacer(Modifier.width(8.dp))
         }
         Button(onClick = onDone, modifier = Modifier.testTag(PANEL_EDIT_DONE_TAG)) {
             Icon(Icons.Rounded.Check, contentDescription = null, modifier = Modifier.size(18.dp))
@@ -424,7 +426,7 @@ internal class CardDrag {
         val held = infos.firstOrNull { it.key == id } ?: return
         // The list hasn't laid out the previous swap yet.
         if (held.index != live.indexOf(id)) return
-        val others = infos.filter { it.key != id && it.key != ADD_KEY && it.key is String }.map { CardSlot(it.key as String, it.offset, it.size) }
+        val others = infos.filter { it.key != id && it.key != EMPTY_KEY && it.key is String }.map { CardSlot(it.key as String, it.offset, it.size) }
         val step = reorderStep(CardSlot(id, held.offset, held.size), offset, others) ?: return
         val from = live.indexOf(id)
         val to = live.indexOf(step.with)
