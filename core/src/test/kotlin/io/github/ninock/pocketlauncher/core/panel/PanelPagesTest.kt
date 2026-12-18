@@ -2,165 +2,132 @@ package io.github.ninock.pocketlauncher.core.panel
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNull
-import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class PanelPagesTest {
-    private val cards = PanelPageEntry(DEFAULT_CARDS_PAGE_ID, PanelPage.CARDS)
-    private val news = PanelPageEntry(DEFAULT_NEWS_PAGE_ID, PanelPage.NEWS)
-    private val cards2 = PanelPageEntry("c2", PanelPage.CARDS)
+    private val cards = PanelPage.CARDS
+    private val news = PanelPage.NEWS
+    private val google = PanelPage.GOOGLE
 
-    @Test fun decode_nothingStored_isTheDefaultOrTheOldMode() {
+    @Test fun nothingStored_isCardsThenNews() {
         assertEquals(PanelPages.DEFAULT, PanelPages.decode(null))
         assertEquals(PanelPages.DEFAULT, PanelPages.decode(""))
-        assertEquals(listOf(cards, news), PanelPages.DEFAULT.pages)
-        assertFalse(PanelPages.DEFAULT.google)
-        assertEquals(listOf(cards), PanelPages.decode(null, PanelMode.CARDS).pages)
-        assertEquals(listOf(news), PanelPages.decode(null, PanelMode.NEWS).pages)
-        assertEquals(listOf(cards, news), PanelPages.decode(null, PanelMode.BOTH).pages)
-        assertEquals(PanelPages(emptyList(), google = true), PanelPages.decode(null, PanelMode.GOOGLE))
-        // Something stored wins over the old mode.
-        assertEquals(PanelPages(listOf(news), google = true), PanelPages.decode("+NEWS,-CARDS,+GOOGLE", PanelMode.CARDS))
+        assertEquals(listOf(cards, news), PanelPages.DEFAULT.shown)
     }
 
-    @Test fun decode_readsTheOldPagesString_offPagesDropped() {
-        assertEquals(PanelPages(listOf(news, cards), google = false), PanelPages.decode("+NEWS,+CARDS,-GOOGLE"))
-        assertEquals(PanelPages(listOf(cards), google = true), PanelPages.decode("+CARDS,-NEWS,+GOOGLE"))
-        assertEquals("nothing on: the Cards come back", PanelPages(listOf(cards), google = false), PanelPages.decode("-CARDS,-NEWS,-GOOGLE"))
-        assertEquals("Google anywhere is still last", PanelPages(listOf(cards), google = true), PanelPages.decode("+GOOGLE,+CARDS,-NEWS"))
+    @Test fun theOldModeSetting_becomesItsPages_untilPagesAreStored() {
+        assertEquals(listOf(cards), PanelPages.decode(null, PanelMode.CARDS).shown)
+        assertEquals(listOf(news), PanelPages.decode(null, PanelMode.NEWS).shown)
+        assertEquals(listOf(cards, news), PanelPages.decode(null, PanelMode.BOTH).shown)
+        assertEquals(listOf(google), PanelPages.decode(null, PanelMode.GOOGLE).shown)
+        // Stored pages win over the old setting.
+        assertEquals(listOf(news, google), PanelPages.decode("+NEWS,-CARDS,+GOOGLE", PanelMode.CARDS).shown)
     }
 
-    @Test fun encode_roundTrips_manyPagesOfAKind() {
-        val pages = PanelPages.DEFAULT.added(PanelPage.CARDS, "c2").added(PanelPage.NEWS, "n2").withGoogle(true).moved("c2", -2)
-        assertEquals(listOf("c2", "cards", "news", "n2"), pages.pages.map { it.id })
-        assertEquals("+CARDS:c2,+CARDS:cards,+NEWS:news,+NEWS:n2,+GOOGLE", pages.encode())
+    @Test fun encode_decode_roundTrips() {
+        val pages = PanelPages.DEFAULT.moved(news, -1).turned(google, true).turned(cards, false)
+        assertEquals("+NEWS,-CARDS,+GOOGLE", pages.encode())
         assertEquals(pages, PanelPages.decode(pages.encode()))
     }
 
-    @Test fun decode_dropsWhatItCantUse() {
-        assertEquals(
-            PanelPages(listOf(news, cards), google = false),
-            PanelPages.decode("+NEWS,+NEWS:news,+SOMETHING:x,x,+CARDS:cards,+CARDS:bad id,+CARDS:,+CARDS:google"),
-        )
-        val many = (1..20).joinToString(",") { "+CARDS:p$it" }
-        assertEquals(MAX_PANEL_PAGES, PanelPages.decode(many).pages.size)
+    @Test fun decode_isForgiving_andKeepsGoogleLast_andAPageOn() {
+        // Unknown names and repeats dropped, missing pages added in their default state.
+        assertEquals(PanelPages(listOf(news, cards, google), setOf(news, cards)), PanelPages.decode("+NEWS,+NEWS,+SOMETHING,x"))
+        // Google written first (by hand, or a future version) is moved to the end.
+        assertEquals(listOf(cards, news, google), PanelPages.decode("+GOOGLE,+CARDS,-NEWS").order)
+        // Nothing on: the Cards come back.
+        assertEquals(listOf(cards), PanelPages.decode("-CARDS,-NEWS,-GOOGLE").shown)
     }
 
-    @Test fun added_afterTheOthers_neverATakenIdNorPastTheLimit() {
-        val two = PanelPages.DEFAULT.added(PanelPage.CARDS, "c2")
-        assertEquals(listOf(cards, news, cards2), two.pages)
-        assertSame(two, two.added(PanelPage.NEWS, "c2"))
-        assertSame(two, two.added(PanelPage.NEWS, GOOGLE_PAGE_ID))
-        assertSame(two, two.added(PanelPage.NEWS, "no spaces"))
-        var full = PanelPages.DEFAULT
-        for (i in 1..20) full = full.added(PanelPage.CARDS, "p$i")
-        assertEquals(MAX_PANEL_PAGES, full.pages.size)
-        assertFalse(full.canAdd)
+    @Test fun theOnlyPageOn_cantBeTurnedOff() {
+        val one = PanelPages.decode("+CARDS,-NEWS,-GOOGLE")
+        assertEquals(one, one.turned(cards, false))
+        assertEquals(listOf(news), one.turned(news, true).turned(cards, false).shown)
     }
 
-    @Test fun removed_neverTheOnlyPage() {
-        val one = PanelPages(listOf(cards), google = false)
-        assertFalse(one.canRemove(DEFAULT_CARDS_PAGE_ID))
-        assertSame(one, one.removed(DEFAULT_CARDS_PAGE_ID))
-        val withGoogle = one.withGoogle(true)
-        assertTrue("Google's Discover is a page too", withGoogle.canRemove(DEFAULT_CARDS_PAGE_ID))
-        assertEquals(PanelPages(emptyList(), google = true), withGoogle.removed(DEFAULT_CARDS_PAGE_ID))
-        assertFalse(PanelPages.DEFAULT.canRemove("nope"))
-        assertEquals(listOf(news), PanelPages.DEFAULT.removed(DEFAULT_CARDS_PAGE_ID).pages)
+    @Test fun googleNeverMoves_andNothingMovesPastIt() {
+        val pages = PanelPages.DEFAULT
+        assertFalse(pages.canMove(google, -1))
+        assertFalse(pages.canMove(news, 1))
+        assertFalse(pages.canMove(cards, -1))
+        assertTrue(pages.canMove(cards, 1))
+        assertTrue(pages.canMove(news, -1))
+        assertEquals(pages, pages.moved(news, 1))
+        assertEquals(listOf(news, cards, google), pages.moved(cards, 1).order)
     }
 
-    @Test fun withGoogle_offOnlyWhileAnotherPageIsThere() {
-        val alone = PanelPages(emptyList(), google = true)
-        assertSame(alone, alone.withGoogle(false))
-        assertTrue(PanelPages.DEFAULT.withGoogle(true).isOn(PanelPage.GOOGLE))
-        assertFalse(PanelPages.DEFAULT.withGoogle(true).withGoogle(false).isOn(PanelPage.GOOGLE))
-    }
-
-    @Test fun moved_withinOurPages() {
-        val pages = PanelPages.DEFAULT.added(PanelPage.CARDS, "c2")
-        assertFalse(pages.canMove(DEFAULT_CARDS_PAGE_ID, -1))
-        assertFalse(pages.canMove("c2", 1))
-        assertFalse(pages.canMove("c2", 0))
-        assertFalse(pages.canMove("nope", 1))
-        assertEquals(listOf(cards, cards2, news), pages.moved("c2", -1).pages)
-        assertEquals(listOf(news, cards2, cards), pages.moved(DEFAULT_CARDS_PAGE_ID, 2).pages)
-        assertSame(pages, pages.moved(DEFAULT_CARDS_PAGE_ID, -1))
-    }
-
-    @Test fun numberOf_onlyWhenSeveralShareAKind() {
-        val pages = PanelPages.DEFAULT.added(PanelPage.CARDS, "c2")
-        assertEquals(1, pages.numberOf(DEFAULT_CARDS_PAGE_ID))
-        assertEquals(2, pages.numberOf("c2"))
-        assertNull(pages.numberOf(DEFAULT_NEWS_PAGE_ID))
-        assertNull(pages.numberOf("nope"))
-        assertEquals(listOf(DEFAULT_CARDS_PAGE_ID, "c2"), pages.cardPageIds)
-    }
-
-    @Test fun panelStack_googleFollowsOnlyWhileReady() {
-        val all = PanelPages(listOf(news, cards), google = true)
+    @Test fun stack_ourPagesInOrder_thenGoogleWhileReady() {
+        val all = PanelPages.decode("+NEWS,+CARDS,+GOOGLE")
         assertEquals(PanelStack(listOf(news, cards), google = true), panelStack(all, FeedStatus.READY, googleReady = true))
         assertEquals(PanelStack(listOf(news, cards), google = false), panelStack(all, FeedStatus.READY, googleReady = false))
-        val off = PanelPages(listOf(cards), google = false)
-        assertEquals("not asked for", PanelStack(listOf(cards), google = false), panelStack(off, null, googleReady = true))
     }
 
-    @Test fun panelStack_newsLeftOutWhilePocketNewsIsMissing_andACardsPageIsThere() {
-        val pages = PanelPages.DEFAULT.added(PanelPage.NEWS, "n2")
-        assertEquals(listOf(cards), panelStack(pages, FeedStatus.MISSING, false).pages)
-        assertEquals("too old: the page says Update", pages.pages, panelStack(pages, FeedStatus.TOO_OLD, false).pages)
-        assertEquals(pages.pages, panelStack(pages, FeedStatus.NO_PERMISSION, false).pages)
-        assertEquals("not checked yet: as installed", pages.pages, panelStack(pages, null, false).pages)
-        val newsOnly = PanelPages(listOf(news), google = false)
+    @Test fun stack_dropsNewsWithoutPocketNews_unlessItIsAlone() {
+        val both = PanelPages.DEFAULT
+        assertEquals(listOf(cards), panelStack(both, FeedStatus.MISSING, false).pages)
+        assertEquals("too old: the page says Update", listOf(cards, news), panelStack(both, FeedStatus.TOO_OLD, false).pages)
+        assertEquals(listOf(cards, news), panelStack(both, FeedStatus.NO_PERMISSION, false).pages)
+        assertEquals("not checked yet: as installed", listOf(cards, news), panelStack(both, null, false).pages)
+        val newsOnly = PanelPages.decode("-CARDS,+NEWS,-GOOGLE")
         assertEquals("alone, it stays and explains", listOf(news), panelStack(newsOnly, FeedStatus.MISSING, false).pages)
-        val newsGoogle = PanelPages(listOf(news), google = true)
+        // News alone with Google after it: News is still our only page, so it stays.
+        val newsGoogle = PanelPages.decode("-CARDS,+NEWS,+GOOGLE")
         assertEquals(PanelStack(listOf(news), google = true), panelStack(newsGoogle, FeedStatus.MISSING, true))
     }
 
-    @Test fun panelStack_googleAlone() {
+    @Test fun stack_googleAlone_isTheWholePanel_orTheCardsWhileUnreachable() {
         val googleOnly = PanelPages.decode(null, PanelMode.GOOGLE)
-        assertTrue(panelStack(googleOnly, FeedStatus.READY, googleReady = true).googleAlone)
-        assertEquals("unreachable: the Cards", PanelStack(listOf(cards), google = false), panelStack(googleOnly, FeedStatus.READY, googleReady = false))
-        assertFalse(panelStack(PanelPages(listOf(cards), google = true), null, true).googleAlone)
-        assertEquals(listOf(DEFAULT_CARDS_PAGE_ID), panelStack(googleOnly, null, false).cardPageIds)
+        val ready = panelStack(googleOnly, FeedStatus.READY, googleReady = true)
+        assertTrue(ready.googleAlone)
+        assertEquals(PanelStack(listOf(cards), google = false), panelStack(googleOnly, FeedStatus.READY, googleReady = false))
+        assertFalse(panelStack(PanelPages.decode("+CARDS,-NEWS,+GOOGLE"), null, true).googleAlone)
     }
 
-    @Test fun pageChoices_newsNeedsPocketNews_googleItsPanel() {
+    @Test fun choices_newsNeedsPocketNews_googleNeedsItsPanel() {
         val ready = panelPageChoices(FeedStatus.READY, GoogleFeedStatus.AVAILABLE)
         assertEquals(PanelPage.entries, ready.map { it.page })
         assertTrue(ready.all { it.canTurnOn && it.blockedBy == null })
-        for ((feed, block) in listOf(
+        val expectedNews = mapOf(
             FeedStatus.MISSING to ModeBlock.INSTALL_POCKETNEWS,
             FeedStatus.TOO_OLD to ModeBlock.UPDATE_POCKETNEWS,
             FeedStatus.NO_PERMISSION to ModeBlock.REINSTALL_LAUNCHER,
             null to ModeBlock.CHECKING,
-        )) {
+        )
+        for ((feed, block) in expectedNews) {
             val choices = panelPageChoices(feed, GoogleFeedStatus.AVAILABLE).associateBy { it.page }
-            assertEquals("$feed", PageChoice(PanelPage.NEWS, false, block), choices.getValue(PanelPage.NEWS))
-            assertTrue(choices.getValue(PanelPage.CARDS).canTurnOn)
+            assertEquals("$feed", PageChoice(cards, true), choices.getValue(cards))
+            assertEquals("$feed", PageChoice(news, false, block), choices.getValue(news))
+            assertEquals("$feed", PageChoice(google, true), choices.getValue(google))
         }
-        val google = PanelPage.GOOGLE
-        for ((status, block) in listOf(
-            null to ModeBlock.CHECKING,
+        val expectedGoogle = mapOf(
             GoogleFeedStatus.NO_GOOGLE_APP to ModeBlock.INSTALL_GOOGLE_APP,
             GoogleFeedStatus.NO_BRIDGE to ModeBlock.INSTALL_FEED_BRIDGE,
-        )) {
+            null to ModeBlock.CHECKING,
+        )
+        for ((status, block) in expectedGoogle) {
             assertEquals("$status", PageChoice(google, false, block), panelPageChoices(FeedStatus.READY, status).single { it.page == google })
         }
+    }
+
+    @Test fun decode_readsThePagesOf240To242_asTheThreePages() {
+        // Two Cards pages, News, Google on: the first Cards and News stay where they were, Google last.
         assertEquals(
-            "the Google app refused it",
+            PanelPages(listOf(cards, news, google), setOf(cards, news, google)),
+            PanelPages.decode("+CARDS:cards,+CARDS:3f9a2b,+NEWS:news,+GOOGLE"),
+        )
+        // News removed then: not mentioned, so back in its default state (on), after Cards.
+        assertEquals(listOf(cards, news, google), PanelPages.decode("+CARDS:a1,+CARDS:b2,+GOOGLE").shown)
+        assertEquals(listOf(news, cards), PanelPages.decode("+NEWS:n1,+CARDS:c1,-GOOGLE").shown)
+        assertEquals("Google alone", listOf(cards, news, google), PanelPages.decode("+GOOGLE").order)
+    }
+
+    @Test fun pageChoices_googleRefusedByTheGoogleApp() {
+        assertEquals(
             PageChoice(google, false, ModeBlock.GOOGLE_REFUSED),
             panelPageChoices(FeedStatus.READY, GoogleFeedStatus.AVAILABLE, googleRefused = true).single { it.page == google },
         )
-    }
-
-    @Test fun validPageId_shortPlainText() {
-        assertTrue(validPageId("a1-B_2"))
-        assertFalse(validPageId(""))
-        assertFalse(validPageId("a,b"))
-        assertFalse(validPageId("a:b"))
-        assertFalse(validPageId("x".repeat(33)))
+        assertEquals(PageChoice(google, false, ModeBlock.INSTALL_FEED_BRIDGE), panelPageChoices(FeedStatus.READY, GoogleFeedStatus.NO_BRIDGE, googleRefused = true).single { it.page == google })
     }
 
     @Test fun settlePage_nearestOrFlung_neverMoreThanOnePage() {

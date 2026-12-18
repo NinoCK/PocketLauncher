@@ -3,6 +3,11 @@
 What changed in each PocketLauncher release, newest first. The reasons behind each choice are in
 [docs/notes/release-1-decisions.md](docs/notes/release-1-decisions.md).
 
+## 2.4.3 (versionCode 19) — 2026-12-18
+- **The panel's pages are the three again:** Cards, News and Google Discover, each turned on or off and put in order
+  in Settings › Panel › Pages, as in 2.3.0. 2.4.0's extra pages are gone: no *Add a Cards page*, no *Add a News page*,
+  no second Cards page and no *Move to page*. A panel with several Cards pages comes back with one, every card on it.
+
 ## 2.4.2 (versionCode 18) — 2026-12-18
 - **No more Edit / Add card row under the cards.** It took room at the end of every Cards page. *Add card* is now in
   edit mode's header, beside *Done*: long-press a card to get there (on a page with no cards, long-press anywhere).
@@ -17,7 +22,7 @@ What changed in each PocketLauncher release, newest first. The reasons behind ea
   downgraded or removed, without waiting for home to be left and come back.
 
 ## 2.4.0 (versionCode 16) — 2026-12-18
-- **Any number of panel pages:** Settings › Panel › Pages now adds and removes pages: as many Cards and News pages as
+- **Any number of panel pages** (withdrawn in 2.4.3): Settings › Panel › Pages now adds and removes pages: as many Cards and News pages as
   you like (up to 12), in any order, with Google Discover as the last. Several of a kind are numbered (Cards 1,
   Cards 2). Each Cards page has its own cards: *Add card* adds to the page you are on, and in edit mode a card's new
   *Move to page* button moves it to another Cards page. Removing a Cards page moves its cards to the first one left.

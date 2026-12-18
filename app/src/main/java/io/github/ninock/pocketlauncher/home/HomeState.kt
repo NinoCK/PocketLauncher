@@ -56,8 +56,8 @@ data class OpenFolder(val folderId: String, val iconBounds: Rect, val fullScreen
 sealed interface PickerTarget {
     data object Home : PickerTarget
 
-    /** A widget card at [position] of the panel (the end when null), on the Cards page [pageId] (L21; null: the first). */
-    data class PanelCard(val position: Int? = null, val pageId: String? = null) : PickerTarget
+    /** A widget card at [position] of the panel (the end when null). */
+    data class PanelCard(val position: Int? = null) : PickerTarget
 
     /** The widget stack [itemId], or a new stack with the widget [itemId] (Add to stack): only widgets that fit it. */
     data class Stack(val itemId: String) : PickerTarget

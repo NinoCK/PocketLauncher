@@ -23,9 +23,7 @@ import io.github.ninock.pocketlauncher.core.panel.Person
 import io.github.ninock.pocketlauncher.core.panel.addBuiltInCard
 import io.github.ninock.pocketlauncher.core.panel.addContentCard
 import io.github.ninock.pocketlauncher.core.panel.missingCards
-import io.github.ninock.pocketlauncher.core.panel.moveCardToPage
-import io.github.ninock.pocketlauncher.core.panel.moveCardWithinPage
-import io.github.ninock.pocketlauncher.core.panel.putCardOnPage
+import io.github.ninock.pocketlauncher.core.panel.movePanelCard
 import io.github.ninock.pocketlauncher.core.panel.removePanelCard
 import io.github.ninock.pocketlauncher.core.panel.setPanelCardHeight
 import io.github.ninock.pocketlauncher.core.panel.setPanelCardPadding
@@ -80,13 +78,10 @@ class PanelController(
 
     // Cards.
 
-    /**
-     * Moves card [id] to index [to] among the cards of its Cards page (a long-press drag let go there; L21: the other
-     * pages' cards stay where they are). [cardPages] are the Cards pages' ids in order. False when it wasn't saved.
-     */
-    suspend fun move(id: String, to: Int, cardPages: List<String>): Boolean {
+    /** Moves card [id] to index [to] (a long-press drag let go there); false when it wasn't saved. */
+    suspend fun move(id: String, to: Int): Boolean {
         if (!allowed(HomeAction.PANEL_REORDER)) return false
-        return when (vm.editor.editPanel { moveCardWithinPage(it, id, to, cardPages) }) {
+        return when (vm.editor.editPanel { movePanelCard(it, id, to) }) {
             is PanelEditResult.Saved, is PanelEditResult.Unchanged -> true
             is PanelEditResult.Refused -> {
                 vm.say(R.string.home_save_failed)
@@ -175,42 +170,12 @@ class PanelController(
     }
 
     /**
-     * L21: moves [card] onto the Cards page [pageId], after its last card; [cardPages] are the Cards pages' ids in
-     * order. Says so when it couldn't be saved.
+     * "Add card": a small menu at [anchor] with Widget (the widget picker, adding a widget card at the end, spec §5.4),
+     * the people and shortcuts cards (L14), the optional screen-time card while the panel doesn't hold it (L16), and
+     * any built-in card (media, calendar) that was removed; below them, the cards other Pocket apps offer (L13).
      */
-    fun moveToPage(card: PanelCard, pageId: String, cardPages: List<String>) {
-        if (!allowed(HomeAction.PANEL_REORDER)) return
-        scope.launch {
-            when (vm.editor.editPanel { moveCardToPage(it, card.id, pageId, cardPages) }) {
-                is PanelEditResult.Saved -> vm.say(R.string.panel_card_moved)
-                is PanelEditResult.Refused -> vm.say(R.string.home_save_failed)
-                is PanelEditResult.NotPossible, is PanelEditResult.Unchanged -> Unit
-            }
-        }
-    }
-
-    /**
-     * L21: edit mode's Move to page for [card] at [anchor]: the other Cards pages ([targets], each its id and name), one
-     * tap moving it there. [cardPages] are all the Cards pages' ids in order.
-     */
-    fun moveToPageMenu(card: PanelCard, anchor: Rect, targets: List<Pair<String, String>>, cardPages: List<String>): MenuRequest =
-        MenuRequest(anchor, tag = PANEL_MOVE_MENU_TAG) { MoveToPageMenu(this@PanelController, card, targets, cardPages) }
-
-    /**
-     * L21: the Cards page the last "Add card" was opened on: what it adds goes there (null: the first Cards page). Set
-     * by [addCard], read by the adds its menu starts.
-     */
-    private var addTarget: String? = null
-
-    /**
-     * "Add card" on the Cards page [pageId]: a small menu at [anchor] with Widget (the widget picker, adding a widget
-     * card at the end, spec §5.4), the people and shortcuts cards (L14), the optional screen-time card while the panel
-     * doesn't hold it (L16), and any built-in card (media, calendar) that was removed; below them, the cards other
-     * Pocket apps offer (L13). What it adds goes on [pageId].
-     */
-    fun addCard(anchor: Rect?, pageId: String? = null) {
+    fun addCard(anchor: Rect?) {
         if (!allowed(HomeAction.PANEL_ADD)) return
-        addTarget = pageId
         if (anchor == null) {
             addWidgetCard()
             return
@@ -220,15 +185,13 @@ class PanelController(
     }
 
     /** The widget picker, its target a new panel card at the end; a tap there adds it through the add flow. */
-    fun addWidgetCard() = state.openWidgetPicker(PickerTarget.PanelCard(null, addTarget))
+    fun addWidgetCard() = state.openWidgetPicker(PickerTarget.PanelCard(null))
 
     /** Adds the built-in card [kind] at the end. */
     fun addBuiltIn(kind: PanelCardKind) {
         if (!allowed(HomeAction.PANEL_ADD)) return
         scope.launch {
-            val id = UUID.randomUUID().toString()
-            val page = addTarget
-            val result = vm.editor.editPanel { putCardOnPage(addBuiltInCard(it, kind) { id }, id, page) }
+            val result = vm.editor.editPanel { addBuiltInCard(it, kind) { UUID.randomUUID().toString() } }
             if (result is PanelEditResult.Refused) vm.say(R.string.home_save_failed)
         }
     }
@@ -237,9 +200,7 @@ class PanelController(
     fun addContentCard(kind: PanelCardKind) {
         if (!allowed(HomeAction.PANEL_ADD)) return
         scope.launch {
-            val id = UUID.randomUUID().toString()
-            val page = addTarget
-            val result = vm.editor.editPanel { putCardOnPage(addContentCard(it, kind) { id }, id, page) }
+            val result = vm.editor.editPanel { addContentCard(it, kind) { UUID.randomUUID().toString() } }
             if (result is PanelEditResult.Refused) vm.say(R.string.home_save_failed)
         }
     }
@@ -250,9 +211,7 @@ class PanelController(
     fun addPocketCard(ref: PocketCardRef) {
         if (!allowed(HomeAction.PANEL_ADD)) return
         scope.launch {
-            val id = UUID.randomUUID().toString()
-            val page = addTarget
-            val result = vm.editor.editPanel { putCardOnPage(addPocketCard(it, ref) { id }, id, page) }
+            val result = vm.editor.editPanel { addPocketCard(it, ref) { UUID.randomUUID().toString() } }
             if (result is PanelEditResult.Refused) vm.say(R.string.home_save_failed)
         }
     }
@@ -444,7 +403,6 @@ class PanelController(
     companion object {
         const val PANEL_CARD_MENU_TAG = "panel_card_menu"
         const val PANEL_ADD_MENU_TAG = "panel_add_menu"
-        const val PANEL_MOVE_MENU_TAG = "panel_move_menu"
         const val PANEL_TOPICS_MENU_TAG = "panel_topics_menu"
         const val PANEL_HEADLINE_MENU_TAG = "panel_headline_menu"
         const val PANEL_PERSON_MENU_TAG = "panel_person_menu"

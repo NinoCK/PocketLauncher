@@ -1,217 +1,149 @@
 package io.github.ninock.pocketlauncher.core.panel
 
 /*
- * The left panel's pages (L20, L21): the panel is a stack of pages the user adds, removes and puts in order in
- * Settings › Panel › Pages, and swipes between. There can be any number of Cards and News pages (up to
- * [MAX_PANEL_PAGES]); each Cards page shows its own cards. Page 1 is the one nearest home: a swipe right on home opens
- * it, and each next page lies further left.
- *
- * Google's Discover can follow as the last page. The Google app draws it as an overlay window over home (Google's
- * launcher overlay, L19), which takes every touch once it shows and only says when it closes, so it can only be the
- * last page: a swipe right on our last page slides it in, and its own swipe left closes it onto that page again.
+ * The left panel's pages (L20): the panel is a stack of pages the user picks and puts in order in Settings › Panel ›
+ * Pages, and swipes between. Page 1 is the one nearest home: a swipe right on home opens it, and each next page lies
+ * further left. Google's Discover is drawn by the Google app in a window of its own, which takes every touch once it
+ * shows and only says when it closes, so it can only be the last page: a swipe right on our last page slides it in,
+ * and its own swipe left closes it onto that page again.
  */
 
-/** What a page of the left panel shows. [GOOGLE] is Google's own Discover (L19), always the last when it is on. */
-enum class PanelPage {
-    /** Cards: the page's own cards. */
-    CARDS,
+/** A page of the left panel. [GOOGLE] is Google's own Discover panel (L19), always the last when it is on. */
+enum class PanelPage(val onByDefault: Boolean) {
+    /** The panel's cards. */
+    CARDS(true),
 
     /** PocketNews's headlines. */
-    NEWS,
+    NEWS(true),
 
     /** Google's Discover, drawn by the Google app. */
-    GOOGLE,
+    GOOGLE(false),
 }
 
 /**
- * One of the panel's own pages: what it shows ([kind], [PanelPage.CARDS] or [PanelPage.NEWS]) and its [id], unique
- * among the pages. A Cards page's id is what its cards name ([CARD_PAGE_KEY]).
+ * Every page, once each, in the order the user put them, each on or off; [PanelPage.GOOGLE] is always last. Stored as
+ * one string ([encode]), each page `+NAME` when on and `-NAME` when off, in order. [decode] reads any string: unknown
+ * names and repeats are dropped, pages it doesn't mention are added in their default state, Google is moved to the end,
+ * and a stack with nothing on gets its Cards back, so the panel always has a page. A page's `:id` suffix (2.4.0 to
+ * 2.4.2 stored `+CARDS:cards,+CARDS:3f9a…,+NEWS:news,-GOOGLE`, any number of each) is ignored: the first of each kind
+ * counts, so those panels come back as the three pages, every card on the one Cards page.
  */
-data class PanelPageEntry(val id: String, val kind: PanelPage)
-
-/** The id of the first Cards page of a panel from before pages could be added: cards that name no page stay on it. */
-const val DEFAULT_CARDS_PAGE_ID = "cards"
-
-/** The id of the first News page of a panel from before pages could be added. */
-const val DEFAULT_NEWS_PAGE_ID = "news"
-
-/** An id our pages never take: Google's Discover's, in the panel's indicator and the settings. */
-const val GOOGLE_PAGE_ID = "google"
-
-/** The most pages of our own a panel can have. */
-const val MAX_PANEL_PAGES = 12
-
-/**
- * The panel's own pages in order ([pages], Cards and News, any number of each), and whether Google's Discover follows
- * them ([google]). At least one page: our own, or Google's alone. Stored as one string ([encode]): each page
- * `+KIND:id` in order, then `+GOOGLE` or `-GOOGLE`. [decode] reads that and 2.3.0's `+CARDS,-NEWS,-GOOGLE`.
- */
-data class PanelPages(val pages: List<PanelPageEntry>, val google: Boolean) {
+data class PanelPages(val order: List<PanelPage>, val on: Set<PanelPage>) {
     init {
-        require(pages.none { it.kind == PanelPage.GOOGLE }) { "Google's Discover isn't one of our pages: $pages" }
-        require(pages.map { it.id }.toSet().size == pages.size) { "page ids are unique: $pages" }
-        require(pages.all { validPageId(it.id) }) { "page ids are short, plain text: $pages" }
-        require(pages.isNotEmpty() || google) { "at least one page" }
+        require(order.size == PanelPage.entries.size && order.toSet().size == order.size) { "every page exactly once: $order" }
+        require(order.last() == PanelPage.GOOGLE) { "Google's Discover is the last page: $order" }
+        require(on.isNotEmpty()) { "at least one page is on" }
     }
 
-    /** Whether a page of [kind] is in the panel (for [PanelPage.GOOGLE]: whether Google's Discover follows). */
-    fun isOn(kind: PanelPage): Boolean = if (kind == PanelPage.GOOGLE) google else pages.any { it.kind == kind }
+    fun isOn(page: PanelPage): Boolean = page in on
 
-    /** The Cards pages' ids, in order: each card is on one of them ([cardPageOf]). */
-    val cardPageIds: List<String> get() = pages.filter { it.kind == PanelPage.CARDS }.map { it.id }
+    /** The pages turned on, in order. */
+    val shown: List<PanelPage> get() = order.filter { it in on }
 
-    fun page(id: String): PanelPageEntry? = pages.firstOrNull { it.id == id }
-
-    /** Whether another page can be added (fewer than [MAX_PANEL_PAGES]). */
-    val canAdd: Boolean get() = pages.size < MAX_PANEL_PAGES
-
-    /**
-     * A new page of [kind] (Cards or News) with the id [id], after our other pages (before Google's Discover);
-     * unchanged when there are [MAX_PANEL_PAGES] already, or [id] is taken or unusable.
-     */
-    fun added(kind: PanelPage, id: String): PanelPages {
-        require(kind != PanelPage.GOOGLE) { "Google's Discover is turned on, not added" }
-        if (!canAdd || !validPageId(id) || id == GOOGLE_PAGE_ID || page(id) != null) return this
-        return copy(pages = pages + PanelPageEntry(id, kind))
+    /** [page] turned on or off; turning off the only page on changes nothing. */
+    fun turned(page: PanelPage, on: Boolean): PanelPages {
+        val next = if (on) this.on + page else this.on - page
+        return if (next.isEmpty()) this else copy(on = next)
     }
 
-    /** Whether the page [id] can be removed: it is there, and it isn't the only page (Google's Discover counts). */
-    fun canRemove(id: String): Boolean = page(id) != null && (pages.size > 1 || google)
-
-    /** The page [id] removed, when it [canRemove]; otherwise unchanged. A Cards page's cards go to the first left. */
-    fun removed(id: String): PanelPages = if (canRemove(id)) copy(pages = pages.filter { it.id != id }) else this
-
-    /** Whether the page [id] can move [by] places without passing either end (nothing passes Google's Discover). */
-    fun canMove(id: String, by: Int): Boolean {
-        val from = pages.indexOfFirst { it.id == id }
-        return from >= 0 && by != 0 && from + by in pages.indices
+    /** Whether [page] can move [by] places: Google never moves, and nothing moves past it or past either end. */
+    fun canMove(page: PanelPage, by: Int): Boolean {
+        if (page == PanelPage.GOOGLE) return false
+        val to = order.indexOf(page) + by
+        return to in 0 until order.lastIndex && to != order.indexOf(page)
     }
 
-    /** The page [id] moved [by] places (negative: towards page 1), when it [canMove]; otherwise unchanged. */
-    fun moved(id: String, by: Int): PanelPages {
-        if (!canMove(id, by)) return this
-        val list = pages.toMutableList()
-        val from = list.indexOfFirst { it.id == id }
-        val page = list.removeAt(from)
+    /** [page] moved [by] places (negative: towards page 1), when it [canMove]; otherwise unchanged. */
+    fun moved(page: PanelPage, by: Int): PanelPages {
+        if (!canMove(page, by)) return this
+        val from = order.indexOf(page)
+        val list = order.toMutableList()
+        list.removeAt(from)
         list.add(from + by, page)
-        return copy(pages = list)
+        return copy(order = list)
     }
 
-    /** Google's Discover turned on or off as the last page; turning it off when it is the only page changes nothing. */
-    fun withGoogle(on: Boolean): PanelPages = if (!on && pages.isEmpty()) this else copy(google = on)
-
-    /**
-     * The number the page [id]'s name carries when the panel has several pages of its kind ("Cards 2"): its place
-     * among them from 1; null when it is the only one of its kind (or not a page).
-     */
-    fun numberOf(id: String): Int? {
-        val page = page(id) ?: return null
-        val same = pages.filter { it.kind == page.kind }
-        return if (same.size > 1) same.indexOf(page) + 1 else null
-    }
-
-    fun encode(): String =
-        (pages.map { "+${it.kind.name}:${it.id}" } + ((if (google) "+" else "-") + PanelPage.GOOGLE.name)).joinToString(",")
+    fun encode(): String = order.joinToString(",") { (if (it in on) "+" else "-") + it.name }
 
     companion object {
-        /** Cards then News: what the panel was before it had pages (Both, the default mode). */
-        val DEFAULT: PanelPages = PanelPages(
-            listOf(PanelPageEntry(DEFAULT_CARDS_PAGE_ID, PanelPage.CARDS), PanelPageEntry(DEFAULT_NEWS_PAGE_ID, PanelPage.NEWS)),
-            google = false,
-        )
+        /** Cards then News, both on: what the panel was before it had pages (Both, the default mode). */
+        val DEFAULT: PanelPages = PanelPages(PanelPage.entries.toList(), PanelPage.entries.filter { it.onByDefault }.toSet())
 
-        private val CARDS_ONLY = PanelPages(listOf(PanelPageEntry(DEFAULT_CARDS_PAGE_ID, PanelPage.CARDS)), google = false)
-
-        /** The pages that show what the old single setting [mode] showed (2.2.0's Settings › Panel). */
+        /** The pages that show what the old single setting [mode] showed (the setting the pages replace). */
         fun fromMode(mode: PanelMode): PanelPages = when (mode) {
-            PanelMode.CARDS -> CARDS_ONLY
-            PanelMode.NEWS -> PanelPages(listOf(PanelPageEntry(DEFAULT_NEWS_PAGE_ID, PanelPage.NEWS)), google = false)
+            PanelMode.CARDS -> PanelPages(PanelPage.entries.toList(), setOf(PanelPage.CARDS))
+            PanelMode.NEWS -> PanelPages(PanelPage.entries.toList(), setOf(PanelPage.NEWS))
             PanelMode.BOTH -> DEFAULT
-            PanelMode.GOOGLE -> PanelPages(emptyList(), google = true)
+            PanelMode.GOOGLE -> PanelPages(PanelPage.entries.toList(), setOf(PanelPage.GOOGLE))
         }
 
         /**
          * The pages [stored]; while nothing is stored (a version before pages), those of the old mode setting
-         * [legacyMode] (null when that isn't set either: the default). Any string reads: unknown kinds, unusable or
-         * repeated ids and pages marked off (2.3.0 kept them, off) are dropped; a page without an id (2.3.0) gets its
-         * kind's first id; a panel left with no page gets its Cards back.
+         * [legacyMode] (null when that isn't set either: the default).
          */
         fun decode(stored: String?, legacyMode: PanelMode? = null): PanelPages {
             if (stored.isNullOrBlank()) return legacyMode?.let(::fromMode) ?: DEFAULT
-            val pages = ArrayList<PanelPageEntry>()
-            var google: Boolean? = null
+            val order = ArrayList<PanelPage>()
+            val on = HashSet<PanelPage>()
             for (token in stored.split(',')) {
                 val text = token.trim()
                 if (text.length < 2 || (text[0] != '+' && text[0] != '-')) continue
-                val on = text[0] == '+'
-                val name = text.substring(1).substringBefore(':')
-                val kind = PanelPage.entries.firstOrNull { it.name == name } ?: continue
-                if (kind == PanelPage.GOOGLE) {
-                    if (google == null) google = on
-                    continue
-                }
-                if (!on) continue
-                val id = if (':' in text) text.substringAfter(':') else defaultId(kind)
-                if (!validPageId(id) || id == GOOGLE_PAGE_ID || pages.any { it.id == id }) continue
-                if (pages.size >= MAX_PANEL_PAGES) continue
-                pages += PanelPageEntry(id, kind)
+                val page = PanelPage.entries.firstOrNull { it.name == text.substring(1).substringBefore(':') } ?: continue
+                if (page in order) continue
+                order += page
+                if (text[0] == '+') on += page
             }
-            val withGoogle = google == true
-            if (pages.isEmpty() && !withGoogle) return CARDS_ONLY
-            return PanelPages(pages, withGoogle)
-        }
-
-        private fun defaultId(kind: PanelPage): String = when (kind) {
-            PanelPage.CARDS -> DEFAULT_CARDS_PAGE_ID
-            PanelPage.NEWS -> DEFAULT_NEWS_PAGE_ID
-            PanelPage.GOOGLE -> GOOGLE_PAGE_ID
+            for (page in PanelPage.entries) {
+                if (page !in order) {
+                    order += page
+                    if (page.onByDefault) on += page
+                }
+            }
+            order.remove(PanelPage.GOOGLE)
+            order += PanelPage.GOOGLE
+            if (on.isEmpty()) on += PanelPage.CARDS
+            return PanelPages(order, on)
         }
     }
 }
 
-/** A page id that can be stored: 1 to 32 letters, digits, `-` and `_`. */
-fun validPageId(id: String): Boolean = id.length in 1..32 && id.all { it.isLetterOrDigit() || it == '-' || it == '_' }
-
 /**
- * What the panel shows now: [pages], from page 1 on (empty only when Google's Discover is the whole panel), and whether
- * Google's Discover follows them ([google]), reached by a swipe right on the last of them.
+ * What the panel shows now: [pages], our own pages from page 1 on (empty only when Google's Discover is the whole
+ * panel), and whether Google's Discover follows them ([google]), reached by a swipe right on the last of them.
  */
-data class PanelStack(val pages: List<PanelPageEntry>, val google: Boolean) {
+data class PanelStack(val pages: List<PanelPage>, val google: Boolean) {
     /** Google's Discover is the whole panel: home's swipe, Open panel and HOME go straight to it. */
     val googleAlone: Boolean get() = google && pages.isEmpty()
-
-    /** The Cards pages' ids in the order shown: each card is on one of them ([cardPageOf]). */
-    val cardPageIds: List<String> get() = pages.filter { it.kind == PanelPage.CARDS }.map { it.id }
 }
 
 /**
  * The panel [pages] make while PocketNews is as [feed] says (null: not checked yet) and Google's Discover can be used
  * ([googleReady]):
- * - News pages are left out while PocketNews isn't installed at all ([FeedStatus.MISSING]) and a Cards page is there,
- *   rather than pages that can only ask for an app the user never installed. Too old or without the permission, they
- *   stay, and say what to do; with no Cards page they stay whatever the feed says (they explain what changed);
- * - Google's Discover follows only while it can be used. When it can't, and it was the only page, a Cards page shows
+ * - News is left out while PocketNews isn't installed at all ([FeedStatus.MISSING]) and another of our pages is on,
+ *   rather than a page that can only ask for an app the user never installed. Too old or without the permission, it
+ *   stays, and says what to do; the only page on, it stays whatever the feed says (it explains what changed);
+ * - Google's Discover follows only while it can be used. When it can't, and it was the only page, the Cards show
  *   instead, so the panel's swipe never does nothing.
  */
 fun panelStack(pages: PanelPages, feed: FeedStatus?, googleReady: Boolean): PanelStack {
-    val ours = pages.pages
-    val kept = if (feed == FeedStatus.MISSING && ours.any { it.kind != PanelPage.NEWS }) ours.filter { it.kind != PanelPage.NEWS } else ours
-    val google = pages.google && googleReady
+    val ours = pages.shown.filter { it != PanelPage.GOOGLE }
+    val kept = if (feed == FeedStatus.MISSING && ours.size > 1) ours - PanelPage.NEWS else ours
+    val google = pages.isOn(PanelPage.GOOGLE) && googleReady
     return when {
         kept.isNotEmpty() -> PanelStack(kept, google)
         google -> PanelStack(emptyList(), google = true)
-        else -> PanelStack(listOf(PanelPageEntry(DEFAULT_CARDS_PAGE_ID, PanelPage.CARDS)), google = false)
+        else -> PanelStack(listOf(PanelPage.CARDS), google = false)
     }
 }
 
-/** Whether a page of [page]'s kind can be added (or Google's Discover turned on) now, and if not, why. */
+/** One page's row in Settings › Panel › Pages: whether its switch can be turned on, and if not, why. */
 data class PageChoice(val page: PanelPage, val canTurnOn: Boolean, val blockedBy: ModeBlock? = null)
 
 /**
- * The page kinds' rows (L20, L21): Cards pages can always be added; News pages only while PocketNews is
- * [FeedStatus.READY]; Google's Discover can be turned on only while its panel is [GoogleFeedStatus.AVAILABLE] and the
- * Google app hasn't refused it ([googleRefused]: Google app 17.82 and later). Otherwise they say what is missing. A
- * page already there can always be removed (unless it is the only one). [feed] and [google] null mean not checked yet.
+ * The pages' rows (L20): Cards can always be turned on; News only while PocketNews is [FeedStatus.READY]; Google only
+ * while its panel is [GoogleFeedStatus.AVAILABLE] and the Google app hasn't refused it ([googleRefused]: Google app
+ * 17.82 and later, L21). Otherwise they say what is missing. A page already on can always be turned off (unless it is
+ * the only one). [feed] and [google] null mean not checked yet.
  */
 fun panelPageChoices(feed: FeedStatus?, google: GoogleFeedStatus?, googleRefused: Boolean = false): List<PageChoice> {
     val newsBlock = when (feed) {

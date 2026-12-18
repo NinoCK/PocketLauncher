@@ -175,19 +175,15 @@ system's per-app language settings.
   while the card shows, once a minute, and nothing is kept.
 - **Pocket cards:** cards the other Pocket apps offer, drawn by the launcher in the panel's style, added from *Add
   card* (see [Pocket cards](#pocket-cards)).
-- **Edit mode:** long-press a card (or anywhere on a page with no cards). Its header has *Add card* and *Done*; nothing
+- **Edit mode:** long-press a card (or anywhere on the Cards page while it has none). Its header has *Add card* and *Done*; nothing
   under the cards takes room. *Add card* offers People, Shortcuts, Screen time (until it is on the panel), Widget, any
   built-in card you removed, and the cards the other Pocket apps offer.
 - **News:** [PocketNews](#pocketnews)'s headlines.
-- **Pages:** the panel has as many pages as you like (up to 12), Cards and News in any mix, plus *Google Discover*
-  as the last (see [Google Discover](#google-discover)). Settings › Panel › Pages adds them (*Add a Cards page*, *Add
-  a News page*), removes them and puts them in order; several of a kind are numbered (Cards 1, Cards 2). Each Cards page
-  has its own cards: *Add card* adds to the page it is on, and in edit mode a card's *Move to page* button moves it to
-  another Cards page. Removing a Cards page moves its cards to the first one left, so nothing is lost. Swipe sideways
-  to move between pages; a small indicator at the top shows where you are, and a tap on a dot goes there. Page 1 is
-  the one nearest home: the panel always opens on it, and a swipe left on it closes the panel. A News page can be
-  added only while PocketNews works, and News pages are left out while PocketNews isn't installed (unless the panel
-  has no Cards page).
+- **Pages:** Settings › Panel › Pages turns each page on or off and puts them in order: Cards, News and *Google
+  Discover* (see [Google Discover](#google-discover)). Swipe sideways to move between pages; a small indicator at the
+  top shows where you are, and a tap on a dot goes there. Page 1 is the one nearest home: the panel always opens on it,
+  and a swipe left on it closes the panel. News can be turned on only while PocketNews works, and is left out while
+  PocketNews isn't installed (unless it is the only page).
 - The panel's sources connect only while it is showing.
 
 ### Focus

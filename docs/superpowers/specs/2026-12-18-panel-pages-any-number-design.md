@@ -1,5 +1,10 @@
 # Any number of panel pages, and Google Discover after Google app 17.82 (design, L21)
 
+**Pages part withdrawn in 2.4.3.** The owner wants exactly the three pages (Cards, News, Google Discover), on or off
+and in order, as in 2.3.0: no adding pages, no second Cards page. 2.4.3 restores 2.3.0's model; `PanelPages.decode`
+reads 2.4.x's `+KIND:id` strings by ignoring the ids (the first of each kind counts). The cards keep a `panel.page`
+extra from 2.4.x, which nothing reads any more. The Google Discover part below still holds.
+
 Asked for by the owner on 2026-12-18: "I need the functionality where I can have any number of side panels that I
 want, and I can slide to the left or right in order to navigate through these pages", and: Google Discover doesn't
 appear.
