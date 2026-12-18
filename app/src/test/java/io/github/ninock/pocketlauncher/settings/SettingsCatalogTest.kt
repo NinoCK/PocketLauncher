@@ -104,7 +104,7 @@ class SettingsCatalogTest {
         assertTrue("double tap", "double_tap" in rows("double tap"))
         assertTrue("the accessibility service", "accessibility_service" in rows("accessibility"))
         assertTrue("the panel section", "PANEL" in rows("panel"))
-        assertTrue("the panel's pages, by their summary", "panel_pages" in rows("any number"))
+        assertTrue("the panel's pages, by their summary", "panel_pages" in rows("headlines"))
         assertTrue("PocketNews's state", "pocketnews_state" in rows("pocketnews"))
         assertTrue("headlines in the browser", "news_in_browser" in rows("browser"))
         assertEquals("headlines in the browser is the Panel section's", "PANEL", catalog.sectionOfRow("news_in_browser")?.section?.name)

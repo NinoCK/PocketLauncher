@@ -16,7 +16,6 @@ import io.github.ninock.pocketlauncher.core.layout.canStack
 import io.github.ninock.pocketlauncher.core.panel.PanelCard
 import io.github.ninock.pocketlauncher.core.panel.PanelCardKind
 import io.github.ninock.pocketlauncher.core.panel.addPanelCard
-import io.github.ninock.pocketlauncher.core.panel.onPage
 import io.github.ninock.pocketlauncher.core.widgets.CellSize
 import io.github.ninock.pocketlauncher.core.widgets.WidgetSizeSpec
 import io.github.ninock.pocketlauncher.core.widgets.WidgetSpans
@@ -221,7 +220,6 @@ class WidgetController(
 
     private suspend fun placeOnPanel(add: PendingWidgetAdd, target: WidgetTarget.PanelCard): PlaceResult {
         val card = PanelCard(add.itemId, PanelCardKind.WIDGET, add.widgetId, add.provider, target.heightDp)
-            .let { c -> target.pageId?.let { c.onPage(it) } ?: c }
         return when (layout.editPanel { cards -> addPanelCard(cards, card, target.position ?: cards.size) }) {
             is PanelEditResult.Saved -> PlaceResult.Placed(null)
             is PanelEditResult.Refused -> PlaceResult.Refused

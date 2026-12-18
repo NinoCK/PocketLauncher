@@ -88,7 +88,6 @@ import io.github.ninock.pocketlauncher.core.home.HomeAction
 import io.github.ninock.pocketlauncher.core.panel.CardSlot
 import io.github.ninock.pocketlauncher.core.panel.PanelCard
 import io.github.ninock.pocketlauncher.core.panel.PanelCardKind
-import io.github.ninock.pocketlauncher.core.panel.cardsOnPage
 import io.github.ninock.pocketlauncher.core.panel.reorderStep
 import io.github.ninock.pocketlauncher.home.menu.MenuRequest
 import kotlinx.coroutines.CancellationException
@@ -107,16 +106,13 @@ const val PANEL_EDIT_DONE_TAG = "panel_edit_done"
 /** Test tag of a card's Remove in edit mode: this prefix plus the card's id. */
 const val PANEL_CARD_REMOVE_TAG_PREFIX = "panel_card_remove:"
 
-/** Test tag of a card's Move to page in edit mode (L21): this prefix plus the card's id. */
-const val PANEL_CARD_MOVE_TAG_PREFIX = "panel_card_move:"
-
 /** The list key of an empty page's hint (the cards' keys are their ids). */
 private const val EMPTY_KEY = "\u0000empty"
 
 /**
  * The Cards tab (spec §5.4, §6.7): the panel's cards in their stored order (media, calendar, widget, people, shortcuts,
- * screen-time and Pocket cards), and nothing under them (L21: no row of Edit and Add card taking room). A long press on
- * a card, or anywhere on a page with no cards, brings in the panel's edit mode: a header with Add card and Done, and on
+ * screen-time and Pocket cards), and nothing under them (no row of Edit and Add card taking room). A long press on a
+ * card, or anywhere on the tab while it has no cards, brings in the panel's edit mode: a header with Add card and Done, and on
  * every card a drag handle, Remove (with Undo), a widget's options (Padding, Reconfigure) and its height bar, while
  * the cards' own content takes no touches. Moving on in the long press's gesture, or dragging a card's handle, drags
  * the card through the list, the others making room, and the drop is written once. Back, Done, the tab going, the
@@ -126,16 +122,11 @@ private const val EMPTY_KEY = "\u0000empty"
  *
  * The drag is a simple in-list one, not B's drag controller: that one moves layout items between home's pages and
  * folders, while this only reorders one list (logged in the decisions).
- *
- * L21: the panel can have several Cards pages; this one is [page], and shows only its own cards (`:core`'s
- * [cardsOnPage]; [cardPages] are all the Cards pages' ids, in order). What "Add card" adds goes on it, a drag reorders
- * its cards only, and in edit mode each card can be moved to another Cards page ([pageNames]: their names).
  */
 @Composable
-fun CardsTab(controller: PanelController, page: String, cardPages: List<String>, pageNames: Map<String, String>, active: Boolean) {
+fun CardsTab(controller: PanelController, active: Boolean) {
     val sources = controller.sources
-    val all by sources.cards.collectAsStateWithLifecycle()
-    val stored = remember(all, page, cardPages) { all?.let { cardsOnPage(it, page, cardPages) } }
+    val stored by sources.cards.collectAsStateWithLifecycle()
     var unreadable by remember { mutableStateOf(false) }
     // A resize the card menu began ends when the tab goes (the panel closed, or the other tab shows).
     DisposableEffect(controller) {
@@ -191,7 +182,7 @@ fun CardsTab(controller: PanelController, page: String, cardPages: List<String>,
         val to = (drag.order ?: return@drop).indexOf(id)
         scope.launch {
             animate(drag.offset, 0f, animationSpec = spatial) { value, _ -> drag.offset = value }
-            controller.move(id, to, cardPages)
+            controller.move(id, to)
             drag.finish()
         }
     }
@@ -223,9 +214,9 @@ fun CardsTab(controller: PanelController, page: String, cardPages: List<String>,
         enter = fadeIn() + expandVertically(expandFrom = Alignment.Top),
         exit = fadeOut() + shrinkVertically(shrinkTowards = Alignment.Top),
     ) {
-        // L21: Add card lives here, in edit mode, not in a row of its own under the cards. None while home is locked (I4).
+        // Add card lives here, in edit mode, not in a row of its own under the cards. None while home is locked (I4).
         val onAdd: ((Rect?) -> Unit)? =
-            if (controller.state.allows(HomeAction.PANEL_ADD)) ({ anchor -> controller.addCard(anchor, page) }) else null
+            if (controller.state.allows(HomeAction.PANEL_ADD)) ({ anchor -> controller.addCard(anchor) }) else null
         EditHeader(onAdd = onAdd, onDone = { controller.stopEdit() })
     }
     LazyColumn(
@@ -266,20 +257,13 @@ fun CardsTab(controller: PanelController, page: String, cardPages: List<String>,
                     Modifier.animateItem(fadeInSpec = null, fadeOutSpec = null)
                 },
             ) {
-                val moves = cardMoves(controller, card, index, shown.size, cardPages)
-                val elsewhere = cardPages.filter { it != page }
+                val moves = cardMoves(controller, card, index, shown.size)
                 val edit = CardEdit(
                     canEdit = canEdit,
                     editing = editing,
                     onGrip = { if (controller.editing) drag.arm(card.id, null) },
                     onRemove = { controller.remove(card) },
                     onOptions = if (card.kind == PanelCardKind.WIDGET) { coordinates -> onOptions(card, coordinates) } else null,
-                    onMoveToPage = if (elsewhere.isEmpty()) null else { coordinates ->
-                        rootBounds(coordinates)?.let { anchor ->
-                            val targets = elsewhere.map { it to (pageNames[it] ?: it) }
-                            controller.state.openMenu(controller.moveToPageMenu(card, anchor, targets, cardPages))
-                        }
-                    },
                 )
                 CompositionLocalProvider(LocalCardEdit provides edit) {
                     when (card.kind) {
@@ -294,7 +278,7 @@ fun CardsTab(controller: PanelController, page: String, cardPages: List<String>,
                 }
             }
         }
-        // A page with no cards yet: a long press anywhere on it brings in edit mode, whose header has Add card.
+        // No cards yet: a long press anywhere brings in edit mode, whose header has Add card.
         if (shown.isEmpty() && !editing && canEdit) item(key = EMPTY_KEY) {
             Box(
                 Modifier
@@ -356,14 +340,14 @@ private fun EditHeader(onAdd: ((Rect?) -> Unit)?, onDone: () -> Unit) {
 
 /** A card's accessible alternatives to dragging: move up, move down (none while home is locked). */
 @Composable
-private fun cardMoves(controller: PanelController, card: PanelCard, index: Int, count: Int, cardPages: List<String>): List<CustomAccessibilityAction> {
+private fun cardMoves(controller: PanelController, card: PanelCard, index: Int, count: Int): List<CustomAccessibilityAction> {
     val up = stringResource(R.string.a11y_card_move_up)
     val down = stringResource(R.string.a11y_card_move_down)
     val scope = rememberCoroutineScope()
     if (!controller.state.allows(HomeAction.PANEL_REORDER)) return emptyList()
     return buildList {
-        if (index > 0) add(CustomAccessibilityAction(up) { scope.launch { controller.move(card.id, index - 1, cardPages) }; true })
-        if (index < count - 1) add(CustomAccessibilityAction(down) { scope.launch { controller.move(card.id, index + 1, cardPages) }; true })
+        if (index > 0) add(CustomAccessibilityAction(up) { scope.launch { controller.move(card.id, index - 1) }; true })
+        if (index < count - 1) add(CustomAccessibilityAction(down) { scope.launch { controller.move(card.id, index + 1) }; true })
     }
 }
 
@@ -499,8 +483,7 @@ internal fun rootBounds(coordinates: LayoutCoordinates): Rect? =
 
 /**
  * What edit mode gives a card, provided by the Cards tab around each one. [canEdit] is false while home is locked;
- * while [editing], the card shows its handle ([onGrip] arms the list's drag), Remove, for a widget its options, and,
- * when the panel has other Cards pages, Move to page ([onMoveToPage], L21).
+ * while [editing], the card shows its handle ([onGrip] arms the list's drag), Remove and, for a widget, its options.
  */
 internal class CardEdit(
     val canEdit: Boolean,
@@ -508,7 +491,6 @@ internal class CardEdit(
     val onGrip: () -> Unit,
     val onRemove: () -> Unit,
     val onOptions: ((LayoutCoordinates) -> Unit)?,
-    val onMoveToPage: ((LayoutCoordinates) -> Unit)? = null,
 )
 
 internal val LocalCardEdit = compositionLocalOf<CardEdit?> { null }
@@ -608,15 +590,6 @@ private fun EditChrome(card: PanelCard, edit: CardEdit, coordinates: () -> Layou
             }
         }
         Row(Modifier.align(Alignment.TopEnd), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            val moveToPage = edit.onMoveToPage
-            if (moveToPage != null) {
-                FilledTonalIconButton(
-                    onClick = { coordinates()?.let(moveToPage) },
-                    modifier = Modifier.size(ChromeButtonSize).testTag(PANEL_CARD_MOVE_TAG_PREFIX + card.id),
-                ) {
-                    Icon(painterResource(R.drawable.ic_flip_to_front), contentDescription = stringResource(R.string.a11y_card_move_to_page), modifier = Modifier.size(20.dp))
-                }
-            }
             val options = edit.onOptions
             if (options != null) {
                 FilledTonalIconButton(

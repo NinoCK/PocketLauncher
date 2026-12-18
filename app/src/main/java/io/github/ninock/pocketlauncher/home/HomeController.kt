@@ -636,7 +636,7 @@ class HomeController(
     fun addWidget(provider: WidgetProvider) {
         val target = when (val t = state.pickerTarget) {
             PickerTarget.Home -> WidgetTarget.HomePage(currentRealPage())
-            is PickerTarget.PanelCard -> WidgetTarget.PanelCard(t.position, pageId = t.pageId)
+            is PickerTarget.PanelCard -> WidgetTarget.PanelCard(t.position)
             is PickerTarget.Stack -> WidgetTarget.Stack(t.itemId)
         }
         state.closeWidgetPicker()

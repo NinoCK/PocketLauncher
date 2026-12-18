@@ -48,10 +48,7 @@ import io.github.ninock.pocketlauncher.core.gestures.SwipeOwner
 import io.github.ninock.pocketlauncher.core.gestures.classifySwipe
 import io.github.ninock.pocketlauncher.core.gestures.panelCloseSwipe
 import io.github.ninock.pocketlauncher.core.gestures.SwipeDirection
-import io.github.ninock.pocketlauncher.core.panel.GOOGLE_PAGE_ID
 import io.github.ninock.pocketlauncher.core.panel.PanelPage
-import io.github.ninock.pocketlauncher.core.panel.PanelPageEntry
-import io.github.ninock.pocketlauncher.core.panel.PanelPages
 import io.github.ninock.pocketlauncher.core.panel.PanelStack
 import io.github.ninock.pocketlauncher.core.panel.panelStack
 import io.github.ninock.pocketlauncher.core.panel.settlePage
@@ -83,10 +80,10 @@ import kotlin.math.roundToInt
 
 const val PANEL_TAG = "panel"
 
-/** Test tag of a panel page: this prefix plus the page's id (`cards` and `news` for the first ones). */
+/** Test tag of a panel page: this prefix plus the page's name (CARDS, NEWS). */
 const val PANEL_PAGE_TAG_PREFIX = "panel_page:"
 
-/** Test tag of a page's dot in the panel's indicator: this prefix plus the page's id ([GOOGLE_DOT] for Google's Discover). */
+/** Test tag of a page's dot in the panel's indicator: this prefix plus the page's name (CARDS, NEWS, GOOGLE). */
 const val PANEL_DOT_TAG_PREFIX = "panel_dot:"
 
 private const val SCRIM_ALPHA = 0.45f
@@ -100,11 +97,10 @@ const val PANEL_HOME_SHIFT = 0.12f
  * is composed from the first time it is opened on, and stays parked off-screen while closed, so opening it again never
  * waits on composition.
  *
- * - **Pages (L20, L21):** the pages chosen in Settings › Panel › Pages, any number of Cards and News pages, page 1
- *   nearest home and each next one further left. Each Cards page shows its own cards. It always opens on page 1; a
- *   swipe sideways moves between pages, following the finger, and a small indicator at the top shows where it is (a
- *   tap on a dot goes there). Google's Discover, when it follows, comes in from our last page with a swipe right
- *   ([HomeState.panelEndExternal]), following the finger, and its own swipe left brings back our last page.
+ * - **Pages (L20):** the pages chosen in Settings › Panel › Pages, page 1 nearest home and each next one further left.
+ *   It always opens on page 1; a swipe sideways moves between pages, following the finger, and a small indicator at
+ *   the top shows where it is (a tap on a dot goes there). Google's Discover, when it follows, comes in from our last
+ *   page with a swipe right ([HomeState.panelEndExternal]).
  * - **Closing:** a swipe left on page 1 follows the finger (Back and HOME close it through [HomeState]). A swipe a
  *   child takes first stays the child's: a list scrolling, the topic chips, a widget that scrolls sideways (D's rule).
  * - **Dormant while hidden:** a page's sources connect only while the panel is in the stack and home's window is
@@ -129,7 +125,7 @@ fun PanelLayer(state: HomeState, controller: PanelController, widgetTouch: Widge
     val pages by sources.pages.collectAsStateWithLifecycle()
     val news by sources.news.state.collectAsStateWithLifecycle()
     // Google's Discover follows our last page only while home's activity has set it ([HomeState.panelEndExternal]).
-    val stack = panelStack(pages, news.status, googleReady = false).copy(google = state.panelEndExternal != null)
+    val stack = panelStack(pages, news.status, googleReady = false).let { it.copy(google = state.panelEndExternal != null) }
     SideEffect { pager.count = stack.pages.size }
     // Closed, it opens on page 1 again.
     LaunchedEffect(shown) { if (!shown) pager.snapTo(0) }
@@ -160,48 +156,37 @@ fun PanelLayer(state: HomeState, controller: PanelController, widgetTouch: Widge
                 }
                 .panelSwipeGesture(state, pager, widgetTouch) { widthPx },
         ) {
-            PanelContent(state, controller, pages, stack, pager, active)
+            PanelContent(state, controller, stack, pager, active)
         }
     }
 }
 
-/** The name of [page] as the panel and its settings show it: "Cards", "News 2", "Google Discover". */
 @Composable
-internal fun panelPageName(page: PanelPageEntry, pages: PanelPages): String {
-    val kind = stringResource(page.kind.label())
-    val number = pages.numberOf(page.id) ?: return kind
-    return stringResource(R.string.panel_page_numbered, kind, number)
-}
-
-@Composable
-private fun PanelContent(state: HomeState, controller: PanelController, pages: PanelPages, stack: PanelStack, pager: PanelPager, active: Boolean) {
+private fun PanelContent(state: HomeState, controller: PanelController, stack: PanelStack, pager: PanelPager, active: Boolean) {
     val dots = stack.pages.size + if (stack.google) 1 else 0
-    val names = stack.pages.map { panelPageName(it, pages) }
-    val cardPages = stack.cardPageIds
-    val cardNames = stack.pages.zip(names).filter { it.first.kind == PanelPage.CARDS }.associate { it.first.id to it.second }
     Column(Modifier.fillMaxSize().statusBarsPadding()) {
         if (dots > 1) {
-            PageIndicator(stack, names, pager) { state.panelEndExternal?.open() }
+            PageIndicator(stack, pager) { state.panelEndExternal?.open() }
         } else {
             Spacer(Modifier.height(8.dp))
         }
         Box(Modifier.weight(1f).fillMaxWidth().clipToBounds()) {
             stack.pages.forEachIndexed { index, page ->
-                key(page.id) {
+                key(page) {
                     // In view: the page shown, or one coming in under the finger.
                     val inView by remember(pager, index) { derivedStateOf { abs(pager.position - index) < 1f } }
                     Box(
                         Modifier
                             .fillMaxSize()
-                            .testTag(PANEL_PAGE_TAG_PREFIX + page.id)
+                            .testTag(PANEL_PAGE_TAG_PREFIX + page.name)
                             .graphicsLayer {
                                 // Page 1 at the origin, each next one a width further left.
                                 translationX = (pager.position - index) * size.width
                                 alpha = if (inView) 1f else 0f
                             },
                     ) {
-                        when (page.kind) {
-                            PanelPage.CARDS -> CardsTab(controller, page.id, cardPages, cardNames, active && inView)
+                        when (page) {
+                            PanelPage.CARDS -> CardsTab(controller, active && inView)
                             PanelPage.NEWS -> NewsTab(controller, active && inView)
                             // Never one of our pages: Google's Discover is drawn by the Google app.
                             PanelPage.GOOGLE -> Unit
@@ -215,13 +200,13 @@ private fun PanelContent(state: HomeState, controller: PanelController, pages: P
 
 /**
  * Where the panel is among its pages: a dot per page, the one in view filled and wide, and an outlined one for Google's
- * Discover when it follows. Laid out as the pages lie, page 1 on the right nearest home. A tap on a dot goes to its
- * page ([openGoogle] for Google's). [names] are our pages' names, in order.
+ * Discover when it follows. Laid out as the pages lie, page 1 on the right nearest home. A tap on a dot goes to its page
+ * ([openGoogle] for Google's).
  */
 @Composable
-private fun PageIndicator(stack: PanelStack, names: List<String>, pager: PanelPager, openGoogle: () -> Unit) {
+private fun PageIndicator(stack: PanelStack, pager: PanelPager, openGoogle: () -> Unit) {
     val count = stack.pages.size + if (stack.google) 1 else 0
-    val labels = names + if (stack.google) listOf(stringResource(R.string.panel_page_google)) else emptyList()
+    val labels = stack.pages.map { stringResource(it.label()) } + if (stack.google) listOf(stringResource(R.string.panel_page_google)) else emptyList()
     val selectedColor = MaterialTheme.colorScheme.primary
     val unselectedColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.38f)
     Row(
@@ -243,7 +228,7 @@ private fun PageIndicator(stack: PanelStack, names: List<String>, pager: PanelPa
                         role = Role.Tab
                         this.selected = !isGoogle && pager.page == index
                     }
-                    .testTag(PANEL_DOT_TAG_PREFIX + (if (isGoogle) GOOGLE_DOT else stack.pages[index].id)),
+                    .testTag(PANEL_DOT_TAG_PREFIX + (if (isGoogle) PanelPage.GOOGLE else stack.pages[index]).name),
                 contentAlignment = Alignment.Center,
             ) {
                 val weight by remember(pager, index) { derivedStateOf { (1f - abs(pager.position - index)).coerceIn(0f, 1f) } }
@@ -262,10 +247,7 @@ private fun PageIndicator(stack: PanelStack, names: List<String>, pager: PanelPa
     }
 }
 
-/** The test tag suffix of the dot of Google's Discover (L19): an id our pages never take. */
-const val GOOGLE_DOT = GOOGLE_PAGE_ID
-
-internal fun PanelPage.label(): Int = when (this) {
+private fun PanelPage.label(): Int = when (this) {
     PanelPage.CARDS -> R.string.panel_tab_cards
     PanelPage.NEWS -> R.string.panel_tab_news
     PanelPage.GOOGLE -> R.string.panel_page_google

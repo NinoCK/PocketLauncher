@@ -21,8 +21,7 @@ import io.github.ninock.pocketlauncher.core.layout.LayoutItem
 import io.github.ninock.pocketlauncher.core.layout.Page
 import io.github.ninock.pocketlauncher.core.panel.FeedStatus
 import io.github.ninock.pocketlauncher.core.panel.PanelCardKind
-import io.github.ninock.pocketlauncher.core.panel.DEFAULT_CARDS_PAGE_ID
-import io.github.ninock.pocketlauncher.core.panel.DEFAULT_NEWS_PAGE_ID
+import io.github.ninock.pocketlauncher.core.panel.PanelPage
 import io.github.ninock.pocketlauncher.home.HOME_TILE_TAG_PREFIX
 import io.github.ninock.pocketlauncher.home.HomeActivity
 import io.github.ninock.pocketlauncher.home.OwnerHomeGuard
@@ -136,17 +135,17 @@ class PanelTest {
         rule.waitUntil(5_000) { displayed(PANEL_TAG) }
         // Cards alone: the cards, no indicator.
         rule.waitUntil(5_000) { exists(PANEL_CARDS_TAG) }
-        assertTrue(!exists(PANEL_DOT_TAG_PREFIX + DEFAULT_CARDS_PAGE_ID) && !exists(PANEL_NEWS_TAG))
+        assertTrue(!exists(PANEL_DOT_TAG_PREFIX + PanelPage.CARDS.name) && !exists(PANEL_NEWS_TAG))
         // News alone: the News page (whatever PocketNews's state, the page says it).
         set(Prefs.PanelPages, "-CARDS,+NEWS,-GOOGLE")
         rule.waitUntil(5_000) { exists(PANEL_NEWS_TAG) && !exists(PANEL_CARDS_TAG) }
-        assertTrue(!exists(PANEL_DOT_TAG_PREFIX + DEFAULT_NEWS_PAGE_ID))
+        assertTrue(!exists(PANEL_DOT_TAG_PREFIX + PanelPage.NEWS.name))
         // Cards then News: two pages, unless PocketNews isn't installed at all (then the cards alone). Any installed
         // PocketNews counts, also one too old for the feed or without the permission.
         set(Prefs.PanelPages, "+CARDS,+NEWS,-GOOGLE")
         val pocketNewsInstalled = PocketNews.presence(app).status != FeedStatus.MISSING
         if (pocketNewsInstalled) {
-            rule.waitUntil(5_000) { exists(PANEL_DOT_TAG_PREFIX + DEFAULT_NEWS_PAGE_ID) }
+            rule.waitUntil(5_000) { exists(PANEL_DOT_TAG_PREFIX + PanelPage.NEWS.name) }
             rule.waitUntil(5_000) { displayed(PANEL_CARDS_TAG) }
             // A swipe right goes on to page 2, News; a swipe left comes back to the cards, and another closes the panel.
             swipeOnPanel(0.2f, 0.9f)
@@ -159,15 +158,9 @@ class PanelTest {
             swipeRight { width -> width * 0.3f }
             rule.waitUntil(5_000) { displayed(PANEL_CARDS_TAG) }
         } else {
-            rule.waitUntil(5_000) { exists(PANEL_CARDS_TAG) && !exists(PANEL_DOT_TAG_PREFIX + DEFAULT_CARDS_PAGE_ID) }
+            rule.waitUntil(5_000) { exists(PANEL_CARDS_TAG) && !exists(PANEL_DOT_TAG_PREFIX + PanelPage.CARDS.name) }
             assertTrue("no News page without PocketNews", !exists(PANEL_NEWS_TAG))
         }
-        // L21: two Cards pages, each its own dot; a swipe right goes on to the second.
-        set(Prefs.PanelPages, "+CARDS:cards,+CARDS:c2,-GOOGLE")
-        rule.waitUntil(5_000) { exists(PANEL_DOT_TAG_PREFIX + DEFAULT_CARDS_PAGE_ID) && exists(PANEL_DOT_TAG_PREFIX + "c2") }
-        rule.waitUntil(5_000) { displayed(PANEL_PAGE_TAG_PREFIX + DEFAULT_CARDS_PAGE_ID) }
-        swipeOnPanel(0.2f, 0.9f)
-        rule.waitUntil(5_000) { displayed(PANEL_PAGE_TAG_PREFIX + "c2") }
         back()
         rule.waitUntil(5_000) { !displayed(PANEL_TAG) }
     }
